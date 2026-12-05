@@ -254,6 +254,86 @@ public sealed class DatabaseViewEndpointTests
         await AssertStoredAsync(h, both);
     }
 
+    [Fact]
+    public async Task Editing_calcs_merges_the_keys_named_and_clearing_empties_the_map()
+    {
+        await using var h = await SeedAsync();
+
+        var first = await ReadAsync(await PutAsync(h, "/views/vw111111", """{"set":{"calcs":{"num11111":"sum"}}}"""));
+        Assert.True(SameJson(View(first, "vw111111").GetProperty("calcs"), """{"num11111":"sum"}"""));
+
+        var merged = await ReadAsync(await PutAsync(h, "/views/vw111111", """{"set":{"calcs":{"txt11111":"count_all","num11111":"none"}}}"""));
+        Assert.True(SameJson(View(merged, "vw111111").GetProperty("calcs"), """{"num11111":"none","txt11111":"count_all"}"""));
+
+        var both = await ReadAsync(await PutAsync(h, "/views/vw111111", """{"set":{"calcs":{"title":"count_all"}},"clear":["calcs"]}"""));
+        Assert.True(SameJson(View(both, "vw111111").GetProperty("calcs"), """{"title":"count_all"}"""));
+
+        var cleared = await ReadAsync(await PutAsync(h, "/views/vw111111", """{"clear":["calcs"]}"""));
+        Assert.True(SameJson(View(cleared, "vw111111").GetProperty("calcs"), "{}"));
+        await AssertStoredAsync(h, cleared);
+    }
+
+    [Fact]
+    public async Task Editing_showIcon_sets_and_clears_the_flag()
+    {
+        await using var h = await SeedAsync();
+
+        var shown = await ReadAsync(await PutAsync(h, "/views/vw111111", """{"set":{"showIcon":true}}"""));
+        Assert.True(View(shown, "vw111111").GetProperty("showIcon").GetBoolean());
+        var hidden = await ReadAsync(await PutAsync(h, "/views/vw111111", """{"set":{"showIcon":false}}"""));
+        Assert.False(View(hidden, "vw111111").GetProperty("showIcon").GetBoolean());
+
+        var cleared = await ReadAsync(await PutAsync(h, "/views/vw111111", """{"clear":["showIcon"]}"""));
+        Assert.False(View(cleared, "vw111111").TryGetProperty("showIcon", out _));
+        await AssertStoredAsync(h, cleared);
+    }
+
+    [Fact]
+    public async Task Clearing_sorts_or_filters_empties_that_list_and_leaves_the_rest()
+    {
+        await using var h = await SeedAsync();
+        var before = await GetAsync(h);
+
+        var noSorts = await ReadAsync(await PutAsync(h, "/views/vw111111", """{"clear":["sorts"]}"""));
+        Assert.True(SameJson(View(noSorts, "vw111111").GetProperty("sorts"), "[]"));
+        Assert.True(SameJson(View(noSorts, "vw111111").GetProperty("filters"), View(before, "vw111111").GetProperty("filters")));
+
+        var none = await ReadAsync(await PutAsync(h, "/views/vw111111", """{"clear":["filters"]}"""));
+        Assert.True(SameJson(View(none, "vw111111").GetProperty("filters"), "[]"));
+        Assert.True(SameJson(View(none, "vw111111").GetProperty("group"), View(before, "vw111111").GetProperty("group")));
+        await AssertStoredAsync(h, none);
+    }
+
+    [Fact]
+    public async Task Clearing_keys_a_view_does_not_have_changes_nothing()
+    {
+        await using var h = await SeedAsync();
+        var before = await GetAsync(h);
+
+        var after = await ReadAsync(await PutAsync(h, "/views/vw777777", """{"clear":["calcs","filters","sorts"]}"""));
+
+        Assert.Equal(UpdatedAt(before), UpdatedAt(after));
+        Assert.True(SameJson(View(before, "vw777777"), View(after, "vw777777")));
+    }
+
+    [Theory]
+    [InlineData("""{"set":{"calcs":{"num11111":3}}}""")]
+    [InlineData("""{"set":{"calcs":{"num11111":""}}}""")]
+    [InlineData("""{"set":{"calcs":{"":"sum"}}}""")]
+    [InlineData("""{"set":{"calcs":["sum"]}}""")]
+    [InlineData("""{"set":{"calcs":null}}""")]
+    [InlineData("""{"set":{"showIcon":"yes"}}""")]
+    [InlineData("""{"set":{"showIcon":null}}""")]
+    [InlineData("""{"set":{"sorts":[]}}""")]
+    public async Task Editing_calcs_and_showIcon_refuse_a_bad_body_and_change_nothing(string json)
+    {
+        await using var h = await SeedAsync();
+        var before = await GetAsync(h);
+
+        await AssertErrorAsync(await PutAsync(h, "/views/vw111111", json), HttpStatusCode.BadRequest, "invalid_request");
+        await AssertViewsUnchangedAsync(h, before);
+    }
+
     [Theory]
     [InlineData("""{"set":{"widths":{"title":39}}}""")]
     [InlineData("""{"set":{"widths":{"title":2001}}}""")]

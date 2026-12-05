@@ -648,6 +648,24 @@ public static class DatabaseSchemaCodec
         return true;
     }
 
+    private static bool TryDecodeCalcs(JsonElement element, out IReadOnlyDictionary<string, string> calcs)
+    {
+        calcs = ReadOnlyDictionary<string, string>.Empty;
+        if (element.ValueKind != JsonValueKind.Object)
+            return false;
+
+        var map = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var entry in element.EnumerateObject())
+        {
+            if (!DatabaseJson.TryString(entry.Value, out var calc))
+                return false;
+            map[entry.Name] = calc;
+        }
+
+        calcs = new ReadOnlyDictionary<string, string>(map);
+        return true;
+    }
+
     private static bool TryDecodeView(JsonElement element, out DatabaseView view)
     {
         view = null!;
@@ -665,6 +683,8 @@ public static class DatabaseSchemaCodec
         ViewGroup? group = null;
         IReadOnlyList<string>? visible = null;
         IReadOnlyDictionary<string, double>? widths = null;
+        IReadOnlyDictionary<string, string>? calcs = null;
+        bool? showIcon = null;
         Dictionary<string, JsonElement>? extra = null;
         foreach (var entry in element.EnumerateObject())
         {
@@ -728,6 +748,16 @@ public static class DatabaseSchemaCodec
                         return false;
                     widths = w;
                     break;
+                case "calcs":
+                    if (!TryDecodeCalcs(entry.Value, out var c))
+                        return false;
+                    calcs = c;
+                    break;
+                case "showIcon":
+                    if (!DatabaseJson.TryBool(entry.Value, out var icon))
+                        return false;
+                    showIcon = icon;
+                    break;
                 default:
                     (extra ??= new(StringComparer.Ordinal))[entry.Name] = entry.Value.Clone();
                     break;
@@ -747,6 +777,8 @@ public static class DatabaseSchemaCodec
             Group = group,
             Visible = visible,
             Widths = widths,
+            Calcs = calcs,
+            ShowIcon = showIcon,
             OpenIn = openIn,
             OwnerBlockId = ownerBlockId,
             Extra = DatabaseJson.FreezeExtra(extra),
@@ -808,6 +840,16 @@ public static class DatabaseSchemaCodec
             writer.WriteEndObject();
         }
 
+        if (view.Calcs is { } calcs)
+        {
+            writer.WriteStartObject("calcs");
+            foreach (var key in calcs.Keys.Order(StringComparer.Ordinal))
+                writer.WriteString(key, calcs[key]);
+            writer.WriteEndObject();
+        }
+
+        if (view.ShowIcon is { } showIcon)
+            writer.WriteBoolean("showIcon", showIcon);
         if (view.OpenIn is not null)
             writer.WriteString("openIn", view.OpenIn);
         if (view.OwnerBlockId is not null)

@@ -7,9 +7,11 @@ public sealed record AddDatabaseViewDto(string? Name, string? Layout);
 
 /// <summary>
 /// Changes to one view. The <c>Set</c> keys are <c>name</c>, <c>layout</c>, <c>openIn</c>, <c>visible</c>,
-/// <c>widths</c> and <c>group</c>. The <c>Clear</c> keys are <c>visible</c>, <c>widths</c> and <c>group</c>.
-/// <c>widths</c> merges the keys it names into the stored widths, and <c>group</c> replaces the whole group.
-/// A key in both ends up set. When <c>widths</c> is in both, the map is replaced by the keys sent.
+/// <c>widths</c>, <c>calcs</c>, <c>showIcon</c> and <c>group</c>. The <c>Clear</c> keys are those except
+/// <c>name</c>, <c>layout</c> and <c>openIn</c>, plus <c>sorts</c> and <c>filters</c>, which empty that list
+/// (raw entries included). <c>widths</c> and <c>calcs</c> (property id to a non-empty calculation id, stored
+/// as sent) merge the keys they name into the stored map, and <c>group</c> replaces the whole group.
+/// A key in both ends up set. When <c>widths</c> or <c>calcs</c> is in both, the map is replaced by the keys sent.
 /// </summary>
 public sealed record EditDatabaseViewDto(
     Dictionary<string, JsonElement>? Set,

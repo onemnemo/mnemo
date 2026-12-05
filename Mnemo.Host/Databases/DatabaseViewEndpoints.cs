@@ -213,6 +213,35 @@ public static partial class DatabaseSchemaEndpoints
         return null;
     }
 
+    private static IResult? ReadCalcs(Dictionary<string, JsonElement>? set, out Dictionary<string, string>? calcs)
+    {
+        calcs = null;
+        if (set is null || !set.TryGetValue("calcs", out var element))
+            return null;
+        if (element.ValueKind != JsonValueKind.Object)
+            return Invalid("'calcs' must be an object.");
+
+        var read = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var entry in element.EnumerateObject())
+        {
+            if (read.Count >= MaxEntries)
+                return Invalid($"'calcs' holds more than {MaxEntries} entries.");
+            if (entry.Name.Length == 0 || entry.Name.Length > MaxName)
+                return Invalid($"A property id in 'calcs' is empty or longer than {MaxName} characters.");
+            if (entry.Value.ValueKind != JsonValueKind.String
+                || entry.Value.GetString() is not { Length: > 0 } calc
+                || calc.Length > MaxName)
+            {
+                return Invalid($"The calculation of '{entry.Name}' must be text of 1 to {MaxName} characters.");
+            }
+
+            read[entry.Name] = calc;
+        }
+
+        calcs = read;
+        return null;
+    }
+
     private static IResult? ReadGroup(Dictionary<string, JsonElement>? set, out ViewGroup? group)
     {
         group = null;
@@ -306,7 +335,7 @@ public static partial class DatabaseSchemaEndpoints
         INoteService notes,
         CancellationToken cancellationToken)
     {
-        if (CheckKeys(body.Set, body.Clear, ["name", "layout", "openIn", "visible", "widths", "group"], ["visible", "widths", "group"]) is { } keys)
+        if (CheckKeys(body.Set, body.Clear, ["name", "layout", "openIn", "visible", "widths", "calcs", "showIcon", "group"], ["visible", "widths", "calcs", "showIcon", "group", "sorts", "filters"]) is { } keys)
             return keys;
         if (ReadText(body.Set, "name", MaxName, out var name) is { } nameRefusal)
             return nameRefusal;
@@ -322,13 +351,21 @@ public static partial class DatabaseSchemaEndpoints
             return visibleRefusal;
         if (ReadWidths(body.Set, out var widths) is { } widthsRefusal)
             return widthsRefusal;
+        if (ReadCalcs(body.Set, out var calcs) is { } calcsRefusal)
+            return calcsRefusal;
+        if (ReadFlag(body.Set, "showIcon", out var showIcon) is { } showIconRefusal)
+            return showIconRefusal;
         if (ReadGroup(body.Set, out var group) is { } groupRefusal)
             return groupRefusal;
 
         var clear = body.Clear ?? [];
         var clearVisible = visible is null && clear.Contains("visible");
         var clearWidths = clear.Contains("widths");
+        var clearCalcs = clear.Contains("calcs");
+        var clearShowIcon = showIcon is null && clear.Contains("showIcon");
         var clearGroup = group is null && clear.Contains("group");
+        var clearSorts = clear.Contains("sorts");
+        var clearFilters = clear.Contains("filters");
 
         return await EditAsync(id, record =>
         {
@@ -359,6 +396,25 @@ public static partial class DatabaseSchemaEndpoints
                 merged = map;
             }
 
+            var mergedCalcs = view.Calcs;
+            if (calcs is not null || (clearCalcs && view.Calcs is not null))
+            {
+                var map = new Dictionary<string, string>(StringComparer.Ordinal);
+                if (!clearCalcs)
+                {
+                    foreach (var (key, calc) in view.Calcs ?? new Dictionary<string, string>())
+                        map[key] = calc;
+                }
+
+                if (calcs is not null)
+                {
+                    foreach (var (key, calc) in calcs)
+                        map[key] = calc;
+                }
+
+                mergedCalcs = map;
+            }
+
             return WithView(record, index, view with
             {
                 Name = name ?? view.Name,
@@ -366,6 +422,10 @@ public static partial class DatabaseSchemaEndpoints
                 OpenIn = openIn ?? view.OpenIn,
                 Visible = clearVisible ? null : visible ?? view.Visible,
                 Widths = merged,
+                Calcs = mergedCalcs,
+                ShowIcon = clearShowIcon ? null : showIcon ?? view.ShowIcon,
+                Filters = clearFilters && view.Filters is not null ? [] : view.Filters,
+                Sorts = clearSorts && view.Sorts is not null ? [] : view.Sorts,
                 Group = clearGroup ? null : group ?? view.Group,
             });
         }, databases, notes, cancellationToken).ConfigureAwait(false);

@@ -11,15 +11,19 @@ public sealed record NewDatabaseOptionDto(string? Name, string? Color, string? G
 /// <summary>
 /// A new property, always added to the end of the properties. With <c>ViewId</c> and a view that already
 /// lists its visible properties, the new property is listed in that view too. It goes after
-/// <c>AfterPropertyId</c> when that id is in the list and at the end otherwise. Other views are left
-/// alone. <c>Options</c> are allowed for select, multi and status.
+/// <c>AfterPropertyId</c> when that id is in the list and at the end otherwise. With <c>AtStart</c> it goes
+/// before the first column of that view, which writes a visible list when the view has none; <c>AtStart</c>
+/// needs <c>ViewId</c> and is refused together with <c>AfterPropertyId</c>. Every other view that has no
+/// visible list gets one naming what it showed before, so the new property appears only in the view it was
+/// added from. <c>Options</c> are allowed for select, multi and status.
 /// </summary>
 public sealed record AddDatabasePropertyDto(
     string? Name,
     string? Type,
     string? ViewId,
     string? AfterPropertyId,
-    IReadOnlyList<NewDatabaseOptionDto>? Options);
+    IReadOnlyList<NewDatabaseOptionDto>? Options,
+    bool? AtStart = null);
 
 /// <summary>
 /// Changes to one property. The <c>Set</c> keys are <c>name</c>, <c>type</c>, <c>deleted</c> and

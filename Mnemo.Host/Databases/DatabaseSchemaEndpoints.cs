@@ -40,6 +40,8 @@ public static partial class DatabaseSchemaEndpoints
             .RequireNotesMigrated().RequireLibraryReady();
         endpoints.MapPut("/api/databases/{id}/properties/{propertyId}", EditPropertyAsync)
             .RequireNotesMigrated().RequireLibraryReady();
+        endpoints.MapDelete("/api/databases/{id}/properties/{propertyId}", DeletePropertyAsync)
+            .RequireNotesMigrated().RequireLibraryReady();
         endpoints.MapPost("/api/databases/{id}/properties/{propertyId}/options", AddOptionAsync)
             .RequireNotesMigrated().RequireLibraryReady();
         endpoints.MapPut("/api/databases/{id}/properties/{propertyId}/options/{optionId}", EditOptionAsync)
@@ -131,16 +133,17 @@ public static partial class DatabaseSchemaEndpoints
         Func<DatabaseRecord, Outcome> change,
         IDatabaseStore databases,
         INoteService notes,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Func<IReadOnlyDictionary<string, CellValue>, IReadOnlyDictionary<string, CellValue>?>? changeValues = null)
     {
         IResult? refusal = null;
-        var updated = await databases.UpdateAsync(id, current =>
+        var updated = await databases.UpdateWithRowsAsync(id, current =>
         {
             refusal = null;
             var outcome = change(current);
             refusal = outcome.Refusal;
             return refusal is null ? outcome.Record : null;
-        }, cancellationToken).ConfigureAwait(false);
+        }, changeValues, cancellationToken).ConfigureAwait(false);
 
         if (refusal is not null)
             return refusal;
@@ -327,6 +330,13 @@ public static partial class DatabaseSchemaEndpoints
 
     // ---- Properties --------------------------------------------------------------------------------
 
+    /// <summary>What a view with no visible list shows: the live properties in order, the Name property first.</summary>
+    private static List<string> ShownWithoutList(IReadOnlyList<Element<DatabaseProperty>> properties)
+    {
+        var live = properties.Where(e => e.Item is { Deleted: not true }).Select(e => e.Item!.Id).ToList();
+        return [.. live.Where(i => i == TitlePropertyId), .. live.Where(i => i != TitlePropertyId)];
+    }
+
     private static async Task<IResult> AddPropertyAsync(
         string id,
         AddDatabasePropertyDto body,
@@ -356,6 +366,11 @@ public static partial class DatabaseSchemaEndpoints
 
         var viewId = Blank(body.ViewId);
         var afterId = Blank(body.AfterPropertyId);
+        var atStart = body.AtStart == true;
+        if (atStart && afterId is not null)
+            return Invalid("A property goes at the start or after another property, not both.");
+        if (atStart && viewId is null)
+            return Invalid("A property at the start needs the view it is added from.");
         var name = body.Name!;
 
         return await EditAsync(id, record =>
@@ -393,12 +408,21 @@ public static partial class DatabaseSchemaEndpoints
             if (views is not null)
             {
                 var index = Find(record.Views, viewId!, v => v.Id).Index;
-                var view = record.Views[index].Item!;
-                if (view.Visible is { } visible)
+
+                // A view with no visible list shows every property, so the others pin what they showed.
+                var shownBefore = ShownWithoutList(record.Properties);
+                for (var i = 0; i < views.Count; i++)
                 {
-                    var shown = new List<string>(visible);
-                    var place = afterId is null ? -1 : shown.IndexOf(afterId);
-                    shown.Insert(place < 0 ? shown.Count : place + 1, propertyId);
+                    if (i != index && views[i].Item is { Visible: null } other)
+                        views[i] = Element<DatabaseView>.Of(other with { Visible = shownBefore });
+                }
+
+                var view = record.Views[index].Item!;
+                if (view.Visible is not null || atStart)
+                {
+                    var shown = new List<string>(view.Visible ?? shownBefore);
+                    var place = atStart ? -1 : afterId is null ? -1 : shown.IndexOf(afterId);
+                    shown.Insert(atStart ? 0 : place < 0 ? shown.Count : place + 1, propertyId);
                     views[index] = Element<DatabaseView>.Of(view with { Visible = shown });
                 }
             }
@@ -541,6 +565,58 @@ public static partial class DatabaseSchemaEndpoints
             options.Insert(insertAt, minted[0]);
             return WithOptions(record, index, property, options);
         }, databases, notes, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Removes a property that is already marked deleted, and every trace of it, in one write: the
+    /// property, its place in each view's visible list, widths and calcs, the filters and sorts on it, a
+    /// group on it, and its cell in every row, including rows whose note the trash holds. Rows keep their
+    /// edit time. A raw property, view, filter or sort is left as stored.
+    /// </summary>
+    private static async Task<IResult> DeletePropertyAsync(
+        string id,
+        string propertyId,
+        IDatabaseStore databases,
+        INoteService notes,
+        CancellationToken cancellationToken) =>
+        await EditAsync(id, record =>
+        {
+            if (propertyId == TitlePropertyId)
+                return Outcome.Refused(Reserved());
+            var found = Find(record.Properties, propertyId, p => p.Id);
+            if (found.Kind == FoundKind.Missing)
+                return Outcome.Refused(UnknownProperty(propertyId));
+            if (found.Kind == FoundKind.Raw)
+                return Outcome.Refused(ReadOnlyElement(propertyId));
+            if (record.Properties[found.Index].Item!.Deleted != true)
+                return Outcome.Refused(Results.Conflict(new ErrorDto("database_property_live", $"The property '{propertyId}' is not deleted. Delete it first.")));
+
+            var properties = record.Properties.Where((_, i) => i != found.Index).ToList();
+            var views = record.Views.Select(e => e.Item is { } view ? Element<DatabaseView>.Of(WithoutProperty(view, propertyId)) : e).ToList();
+            return Outcome.Changed(record with { Properties = properties, Views = views });
+        }, databases, notes, cancellationToken, values =>
+            values.ContainsKey(propertyId)
+                ? values.Where(pair => pair.Key != propertyId).ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal)
+                : null).ConfigureAwait(false);
+
+    private static DatabaseView WithoutProperty(DatabaseView view, string propertyId)
+    {
+        var widths = view.Widths is { } w && w.ContainsKey(propertyId)
+            ? w.Where(pair => pair.Key != propertyId).ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal)
+            : view.Widths;
+        var calcs = view.Calcs is { } c && c.ContainsKey(propertyId)
+            ? c.Where(pair => pair.Key != propertyId).ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal)
+            : view.Calcs;
+
+        return view with
+        {
+            Visible = view.Visible?.Where(i => i != propertyId).ToList(),
+            Widths = widths,
+            Calcs = calcs,
+            Filters = view.Filters?.Where(e => e.Item?.PropertyId != propertyId).ToList(),
+            Sorts = view.Sorts?.Where(e => e.Item?.PropertyId != propertyId).ToList(),
+            Group = view.Group?.PropertyId == propertyId ? null : view.Group,
+        };
     }
 
     private static async Task<IResult> EditOptionAsync(

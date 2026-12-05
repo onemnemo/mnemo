@@ -963,6 +963,8 @@ export interface AddDatabasePropertyDto {
   type: string
   viewId?: string | null
   afterPropertyId?: string | null
+  /** Before the first column of `viewId`. Needs `viewId` and is refused with `afterPropertyId`. */
+  atStart?: boolean
   options?: NewDatabaseOptionDto[]
 }
 
@@ -997,7 +999,7 @@ export interface AddDatabaseViewDto {
   layout: "table" | "board" | "list"
 }
 
-/** Mirrors Mnemo.Host/Contracts/Databases/DatabaseViewDto.cs EditDatabaseViewDto. `widths` merges, `group` replaces the whole group. */
+/** Mirrors Mnemo.Host/Contracts/Databases/DatabaseViewDto.cs EditDatabaseViewDto. `widths` and `calcs` merge, `group` replaces the whole group. `clear` of `sorts` or `filters` empties that list. */
 export interface EditDatabaseViewDto {
   set?: {
     name?: string
@@ -1005,9 +1007,11 @@ export interface EditDatabaseViewDto {
     openIn?: "peek" | "page"
     visible?: string[]
     widths?: Record<string, number>
+    calcs?: Record<string, string>
+    showIcon?: boolean
     group?: { propertyId: string; hideEmpty?: boolean }
   }
-  clear?: ("visible" | "widths" | "group")[]
+  clear?: ("visible" | "widths" | "calcs" | "showIcon" | "group" | "sorts" | "filters")[]
 }
 
 /** Mirrors Mnemo.Host/Contracts/Databases/DatabaseViewDto.cs AddViewFilterDto. `value` is any JSON value except null. */

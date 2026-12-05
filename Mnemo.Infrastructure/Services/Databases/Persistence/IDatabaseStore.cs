@@ -54,6 +54,21 @@ public interface IDatabaseStore
     Task<DatabaseRecord?> UpdateAsync(string id, Func<DatabaseRecord, DatabaseRecord?> change, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Like <see cref="UpdateAsync"/>, and when <paramref name="change"/> returns a changed record it also
+    /// passes the cells of every row of the database, whether or not the row's note is here or held, to
+    /// <paramref name="changeValues"/> (when it is not null). A null from <paramref name="changeValues"/> keeps the row. Rows are
+    /// stored in the same transaction as the record, and a row's <see cref="DatabaseRow.UpdatedAt"/> is
+    /// left as it was. Cells are written as they come back: a ref or raw cell that <paramref name="changeValues"/>
+    /// passes through is kept exactly. Returns null when there is no such database. Both callbacks run
+    /// inside the write gate, so they must not call back into a store.
+    /// </summary>
+    Task<DatabaseRecord?> UpdateWithRowsAsync(
+        string id,
+        Func<DatabaseRecord, DatabaseRecord?> change,
+        Func<IReadOnlyDictionary<string, CellValue>, IReadOnlyDictionary<string, CellValue>?>? changeValues,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Creates a database, optionally its host note, and its first rows in one transaction. With
     /// <paramref name="newHostNote"/> the database is hosted by that note and
     /// <see cref="DatabaseRecord.HostNoteId"/> is set to its id; without one the host must exist and

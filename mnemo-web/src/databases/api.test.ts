@@ -21,9 +21,11 @@ import {
   databaseListKey,
   databaseRowKey,
   databaseRowsKey,
+  deleteDatabaseProperty,
   deleteDatabaseView,
   deleteViewFilter,
   deleteViewSort,
+  duplicateDatabaseRow,
   duplicateDatabaseView,
   editDatabaseOption,
   editDatabaseProperty,
@@ -268,6 +270,19 @@ describe("requests", () => {
     expect(lastRequest().body).toEqual({ afterRowId: null, beforeRowId: null })
   })
 
+  it("duplicates a row with a POST and no body", async () => {
+    respondWith(200, rowDto({ noteId: "copy", values: { p: { t: "number", v: 4 } } }))
+
+    const row = await duplicateDatabaseRow("d 1", "n/1")
+
+    const { url, init } = lastRequest()
+    expect(url).toBe("/api/databases/d%201/rows/n%2F1/duplicate")
+    expect(init.method).toBe("POST")
+    expect(init.body).toBeUndefined()
+    expect(row.noteId).toBe("copy")
+    expect(row.values.p).toEqual({ kind: "number", value: 4 })
+  })
+
   it("sends only the cells it sets and clears", async () => {
     respondWith(200, rowDto({ values: { p: { t: "number", v: 4 } } }))
 
@@ -361,6 +376,26 @@ describe("property and option requests", () => {
     await addDatabaseProperty("d1", { name: "", type: "text" })
 
     expect(lastRequest().body).toEqual({ name: "", type: "text", viewId: null, afterPropertyId: null })
+  })
+
+  it("adds a property at the start of a view", async () => {
+    respondWith(200, databaseDto())
+
+    await addDatabaseProperty("d1", { name: "Due", type: "date", viewId: "v1", atStart: true })
+
+    expect(lastRequest().body).toEqual({ name: "Due", type: "date", viewId: "v1", afterPropertyId: null, atStart: true })
+  })
+
+  it("deletes a property for good with a DELETE and no body", async () => {
+    respondWith(200, databaseDto())
+
+    const database = await deleteDatabaseProperty("d 1", "p/1")
+
+    const { url, init } = lastRequest()
+    expect(url).toBe("/api/databases/d%201/properties/p%2F1")
+    expect(init.method).toBe("DELETE")
+    expect(init.body).toBeUndefined()
+    expect(database.id).toBe("d1")
   })
 
   it("edits a property with a set body and no other keys", async () => {

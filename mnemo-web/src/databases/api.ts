@@ -199,6 +199,14 @@ export async function createDatabaseRow(
   return rowFromDto(await apiFetch<DatabaseRowDto>(`${path(id)}/rows`, post(body)))
 }
 
+/**
+ * Copies a row: its title, emoji and body, and the same cells, in a new row right after the source.
+ * The host refuses a row in the trash with 409 `database_row_held`.
+ */
+export async function duplicateDatabaseRow(id: string, noteId: string): Promise<DatabaseRow> {
+  return rowFromDto(await apiFetch<DatabaseRowDto>(`${rowPath(id, noteId)}/duplicate`, { method: "POST" }))
+}
+
 /** Sets and clears the cells named and leaves every other cell as stored. */
 export async function setDatabaseCells(
   id: string,
@@ -241,8 +249,9 @@ const optionPath = (id: string, propertyId: string, optionId: string) =>
 /**
  * Adds a property. It always goes at the end of the properties. With `viewId`, a view that lists its
  * visible properties lists the new one too, after `afterPropertyId` when that id is in the list and at
- * the end otherwise. Other views are left alone. `options` are for select, multi and status types.
- * Answers with the whole database.
+ * the end otherwise, or before the first column with `atStart`. Every other view that had no visible
+ * list gets one without the new property. `options` are for select, multi and status types. Answers
+ * with the whole database.
  */
 export function addDatabaseProperty(id: string, request: AddDatabasePropertyDto): Promise<DatabaseDto> {
   const body: AddDatabasePropertyDto = {
@@ -250,6 +259,7 @@ export function addDatabaseProperty(id: string, request: AddDatabasePropertyDto)
     type: request.type,
     viewId: request.viewId ?? null,
     afterPropertyId: request.afterPropertyId ?? null,
+    ...(request.atStart ? { atStart: true } : {}),
     options: request.options,
   }
   return apiFetch<DatabaseDto>(`${path(id)}/properties`, post(body))
@@ -258,6 +268,15 @@ export function addDatabaseProperty(id: string, request: AddDatabasePropertyDto)
 /** Changes the keys named in `set` and nothing else. A type change keeps the property's config keys. */
 export function editDatabaseProperty(id: string, propertyId: string, change: EditDatabasePropertyDto): Promise<DatabaseDto> {
   return apiFetch<DatabaseDto>(propertyPath(id, propertyId), put({ set: change.set, clear: change.clear }))
+}
+
+/**
+ * Removes a property that is already marked deleted, for good: from the schema, every view and every
+ * row, held rows included. The host refuses a live property with 409 `database_property_live` and a
+ * missing one with 404. Answers with the whole database.
+ */
+export function deleteDatabaseProperty(id: string, propertyId: string): Promise<DatabaseDto> {
+  return apiFetch<DatabaseDto>(propertyPath(id, propertyId), { method: "DELETE" })
 }
 
 /** Adds an option to a select, multi or status property. A status option needs a `group`. */
@@ -498,6 +517,19 @@ export function useCreateDatabaseRow() {
   })
 }
 
+/** Copies a row. The copy is a note too, so the note lists follow, and it goes into the row caches. */
+export function useDuplicateDatabaseRow() {
+  const client = useQueryClient()
+  return useMutation<DatabaseRow, ApiError, { databaseId: string; noteId: string }>({
+    mutationFn: ({ databaseId, noteId }) => duplicateDatabaseRow(databaseId, noteId),
+    onSuccess: (row, args) => {
+      invalidateLibrary(client)
+      void invalidateNoteLibrary(client)
+      writeRow(client, args.databaseId, row, "create")
+    },
+  })
+}
+
 /**
  * Sets and clears cells. The values show at once through the pending overlay. The answer, the stored
  * row, goes into the caches and then the overlay entries go. A failed write drops only its own
@@ -607,6 +639,19 @@ export function useAddDatabaseProperty() {
   return useSchemaMutation(({ databaseId, ...request }: { databaseId: string } & AddDatabasePropertyDto) =>
     addDatabaseProperty(databaseId, request),
   )
+}
+
+/** Removes a deleted property for good. Every row loses its cell, so the rows are read again. */
+export function useDeleteDatabaseProperty() {
+  const client = useQueryClient()
+  return useMutation<DatabaseDto, ApiError, { databaseId: string; propertyId: string }>({
+    mutationFn: ({ databaseId, propertyId }) => deleteDatabaseProperty(databaseId, propertyId),
+    onSuccess: (database) => {
+      writeDatabaseIfNewer(client, database)
+      void client.invalidateQueries({ queryKey: databaseRowsKey(database.id) })
+      void client.invalidateQueries({ queryKey: [...databaseKey(database.id), "row"] })
+    },
+  })
 }
 
 export function useEditDatabaseProperty() {

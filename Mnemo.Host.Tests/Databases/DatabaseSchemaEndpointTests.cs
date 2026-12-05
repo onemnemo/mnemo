@@ -45,7 +45,7 @@ public sealed class DatabaseSchemaEndpointTests
 
     private static readonly string[] RawIds = ["raw11111", "raw22222", "vw333333"];
 
-    private static async Task<DatabaseHttpHarness> SeedAsync()
+    private static async Task<DatabaseHttpHarness> SeedAsync(string properties = Properties, string views = Views)
     {
         var h = new DatabaseHttpHarness();
         await h.StartAsync();
@@ -60,8 +60,8 @@ public sealed class DatabaseSchemaEndpointTests
             "host",
             DatabaseNames.PlacementPage,
             string.Empty,
-            DatabaseSchemaCodec.DecodeProperties(Properties),
-            DatabaseSchemaCodec.DecodeViews(Views),
+            DatabaseSchemaCodec.DecodeProperties(properties),
+            DatabaseSchemaCodec.DecodeViews(views),
             default,
             default);
         var created = await h.Databases.CreateAsync(record, host, [new NewRow(new Note { NoteId = "r0", Title = string.Empty })]);
@@ -166,8 +166,90 @@ public sealed class DatabaseSchemaEndpointTests
         var added = ids[^1];
         Assert.Equal(PropertyIds(before), ids[..^1]);
         Assert.Equal(["title", added, "txt11111"], View(after, "vw111111").GetProperty("visible").EnumerateArray().Select(v => v.GetString()));
-        Assert.True(SameJson(View(before, "vw222222"), View(after, "vw222222")));
+        Assert.Equal(["title", "txt11111", "sel11111", "sta11111", "fut11111"], View(after, "vw222222").GetProperty("visible").EnumerateArray().Select(v => v.GetString()));
         Assert.True(SameJson(View(before, "vw333333"), View(after, "vw333333")));
+    }
+
+    [Fact]
+    public async Task Other_views_without_a_visible_list_get_one_that_leaves_the_new_property_out_in_one_write()
+    {
+        await using var h = await SeedAsync();
+        var before = await GetAsync(h);
+
+        await ReadAsync(await PostAsync(h, "/properties", """{"name":"Due","type":"date","viewId":"vw111111"}"""));
+
+        var after = await GetAsync(h);
+        var added = PropertyIds(after)[^1];
+        var other = View(after, "vw222222");
+        Assert.DoesNotContain(added, other.GetProperty("visible").EnumerateArray().Select(v => v.GetString()));
+        Assert.Equal(["title", "txt11111", "sel11111", "sta11111", "fut11111"], other.GetProperty("visible").EnumerateArray().Select(v => v.GetString()));
+        Assert.Equal(before.GetProperty("views")[1].GetProperty("widths").GetRawText(), other.GetProperty("widths").GetRawText());
+        Assert.Equal(["title", "txt11111", added], View(after, "vw111111").GetProperty("visible").EnumerateArray().Select(v => v.GetString()));
+    }
+
+    [Fact]
+    public async Task A_deleted_property_stays_out_of_the_list_written_to_other_views_and_the_title_comes_first()
+    {
+        const string props = """[{"id":"txt11111","name":"A","type":"text","config":{}},{"id":"title","name":"Name","type":"title","config":{}},{"id":"del11111","name":"D","type":"text","config":{},"deleted":true},{"id":"raw11111","name":5}]""";
+        const string views = """[{"id":"vw111111","name":"T","layout":"table","order":"i"},{"id":"vw222222","name":"U","layout":"table","order":"j","visible":["txt11111"]},{"id":"vw444444","name":"V","layout":"table","order":"k"}]""";
+        await using var h = await SeedAsync(props, views);
+
+        await ReadAsync(await PostAsync(h, "/properties", """{"name":"Due","type":"date","viewId":"vw111111"}"""));
+
+        var after = await GetAsync(h);
+        Assert.Equal(["title", "txt11111"], View(after, "vw444444").GetProperty("visible").EnumerateArray().Select(v => v.GetString()));
+        Assert.Equal(["txt11111"], View(after, "vw222222").GetProperty("visible").EnumerateArray().Select(v => v.GetString()));
+        Assert.False(View(after, "vw111111").TryGetProperty("visible", out _));
+    }
+
+    [Fact]
+    public async Task Adding_a_property_without_a_view_leaves_every_view_alone()
+    {
+        await using var h = await SeedAsync();
+        var before = await GetAsync(h);
+
+        await ReadAsync(await PostAsync(h, "/properties", """{"name":"Due","type":"date"}"""));
+
+        Assert.True(SameJson(before.GetProperty("views"), (await GetAsync(h)).GetProperty("views")));
+    }
+
+    [Fact]
+    public async Task At_start_puts_the_property_before_the_first_column_of_the_view_with_a_visible_list()
+    {
+        await using var h = await SeedAsync();
+
+        await ReadAsync(await PostAsync(h, "/properties", """{"name":"Due","type":"date","viewId":"vw111111","atStart":true}"""));
+
+        var after = await GetAsync(h);
+        var added = PropertyIds(after)[^1];
+        Assert.Equal([added, "title", "txt11111"], View(after, "vw111111").GetProperty("visible").EnumerateArray().Select(v => v.GetString()));
+        Assert.DoesNotContain(added, View(after, "vw222222").GetProperty("visible").EnumerateArray().Select(v => v.GetString()));
+    }
+
+    [Fact]
+    public async Task At_start_in_a_view_with_no_visible_list_writes_one_with_the_new_property_first()
+    {
+        await using var h = await SeedAsync();
+
+        await ReadAsync(await PostAsync(h, "/properties", """{"name":"Due","type":"date","viewId":"vw222222","atStart":true}"""));
+
+        var after = await GetAsync(h);
+        var added = PropertyIds(after)[^1];
+        Assert.Equal([added, "title", "txt11111", "sel11111", "sta11111", "fut11111"], View(after, "vw222222").GetProperty("visible").EnumerateArray().Select(v => v.GetString()));
+        Assert.Equal(["title", "txt11111"], View(after, "vw111111").GetProperty("visible").EnumerateArray().Select(v => v.GetString()));
+    }
+
+    [Theory]
+    [InlineData("""{"name":"X","type":"text","viewId":"vw111111","atStart":true,"afterPropertyId":"title"}""")]
+    [InlineData("""{"name":"X","type":"text","atStart":true}""")]
+    public async Task At_start_is_refused_with_an_after_id_or_without_a_view_and_changes_nothing(string json)
+    {
+        await using var h = await SeedAsync();
+        var before = await GetAsync(h);
+
+        await AssertErrorAsync(await PostAsync(h, "/properties", json), HttpStatusCode.BadRequest, "invalid_request");
+
+        Assert.True(SameJson(before, await GetAsync(h)));
     }
 
     [Fact]

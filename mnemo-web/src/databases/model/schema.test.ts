@@ -77,6 +77,12 @@ describe('view vectors', () => {
     if ('widths' in vector) {
       expect(item.widths).toEqual(vector.widths);
     }
+    if ('calcs' in vector) {
+      expect(item.calcs).toEqual(vector.calcs);
+    }
+    if ('showIcon' in vector) {
+      expect(item.showIcon).toBe(vector.showIcon);
+    }
     if ('group' in vector) {
       expect(item.group).toEqual(vector.group);
     } else {

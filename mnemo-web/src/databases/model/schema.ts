@@ -69,6 +69,10 @@ export interface View {
   /** Property ids in display order. */
   readonly visible?: readonly string[];
   readonly widths?: Readonly<Record<string, number>>;
+  /** Property id to the id of the footer calculation under that column. */
+  readonly calcs?: Readonly<Record<string, string>>;
+  /** Whether a row shows its page icon next to the title. */
+  readonly showIcon?: boolean;
   readonly openIn?: string;
   readonly ownerBlockId?: string;
 }
@@ -240,6 +244,10 @@ function isWidths(value: unknown): value is Readonly<Record<string, number>> {
   return isRecord(value) && Object.values(value).every(isFiniteNumber);
 }
 
+function isCalcs(value: unknown): value is Readonly<Record<string, string>> {
+  return isRecord(value) && Object.values(value).every(isString);
+}
+
 function decodeView(json: unknown): View | null {
   if (!isRecord(json)) {
     return null;
@@ -254,6 +262,8 @@ function decodeView(json: unknown): View | null {
   const sorts = field(json, 'sorts', isArray);
   const visible = field(json, 'visible', isStringList);
   const widths = field(json, 'widths', isWidths);
+  const calcs = field(json, 'calcs', isCalcs);
+  const showIcon = field(json, 'showIcon', isBool);
   const group = Object.hasOwn(json, 'group') ? decodeGroup(json.group) : undefined;
   if (
     id === undefined ||
@@ -267,6 +277,8 @@ function decodeView(json: unknown): View | null {
     sorts === BAD ||
     visible === BAD ||
     widths === BAD ||
+    calcs === BAD ||
+    showIcon === BAD ||
     group === null
   ) {
     return null;
@@ -281,6 +293,8 @@ function decodeView(json: unknown): View | null {
     group,
     visible,
     widths,
+    calcs,
+    showIcon,
     openIn,
     ownerBlockId: owner ?? undefined,
   };

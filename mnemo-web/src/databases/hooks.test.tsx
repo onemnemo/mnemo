@@ -11,10 +11,13 @@ import type { DatabaseDto, DatabaseRowDto } from "@/api/types"
 import { useI18nStore } from "@/i18n/store"
 
 import {
+  databaseKey,
   databaseRowKey,
   databaseRowsKey,
   databasesKey,
   useCreateDatabaseRow,
+  useDeleteDatabaseProperty,
+  useDuplicateDatabaseRow,
   useDatabaseRowQuery,
   useMoveDatabaseRow,
   useSetDatabaseCells,
@@ -108,7 +111,8 @@ function installHost(initial: DatabaseRowDto[]): FakeHost {
       const cells = /\/rows\/([^/]+)\/cells$/.exec(url)
       const position = /\/rows\/([^/]+)\/position$/.exec(url)
       const single = /\/rows\/[^/]+$/.test(url)
-      const label = cells ? "PUT cells" : position ? "PUT position" : /\/rows$/.test(url) ? `${method} rows` : single ? `${method} row` : `${method} other`
+      const duplicate = /\/rows\/([^/]+)\/duplicate$/.exec(url)
+      const label = duplicate ? "POST duplicate" : /\/properties\/[^/]+$/.test(url) ? `${method} property` : cells ? "PUT cells" : position ? "PUT position" : /\/rows$/.test(url) ? `${method} rows` : single ? `${method} row` : `${method} other`
       host.calls.push(label)
 
       const taken = holds.find((candidate) => !candidate.used && label.includes(candidate.match))
@@ -129,6 +133,15 @@ function installHost(initial: DatabaseRowDto[]): FakeHost {
           const row = host.rows.find((candidate) => candidate.noteId === decodeURIComponent(position[1]))!
           row.sortKey = body.beforeRowId === "n2" ? "b" : body.beforeRowId ? "d" : "m"
           response = json(200, row)
+        } else if (duplicate && method === "POST") {
+          const source = host.rows.find((candidate) => candidate.noteId === decodeURIComponent(duplicate[1]))!
+          const row = { ...structuredClone(source), noteId: `copy${++created}`, sortKey: "b", updatedAt: stamp() }
+          host.rows.push(row)
+          response = json(200, row)
+        } else if (/\/properties\/[^/]+$/.test(url) && method === "DELETE") {
+          const propertyId = decodeURIComponent(url.split("/").at(-1)!)
+          for (const row of host.rows) delete row.values[propertyId]
+          response = json(200, { ...databaseDto, updatedAt: stamp() })
         } else if (/\/rows$/.test(url) && method === "POST") {
           const row = rowDto(`new${++created}`, "b")
           row.updatedAt = stamp()
@@ -203,6 +216,8 @@ function useAll() {
     set: useSetDatabaseCells(),
     create: useCreateDatabaseRow(),
     move: useMoveDatabaseRow(),
+    removeProperty: useDeleteDatabaseProperty(),
+    duplicate: useDuplicateDatabaseRow(),
   }
 }
 
@@ -718,5 +733,40 @@ describe("useDatabaseView", () => {
     expect(call.search).toBe("q")
     expect(views.current?.status).toBe("success")
     useI18nStore.setState({ language: "en" })
+  })
+})
+
+describe("removing a property for good", () => {
+  it("reads the rows again so they lose the key, and writes the database", async () => {
+    const host = installHost(base())
+    const screen = await mountLoaded()
+    expect(cell(screen, "n1", "p2")).toBe("two")
+
+    await act(async () => {
+      screen.current!.removeProperty.mutate({ databaseId: "d1", propertyId: "p2" })
+    })
+    await until(() => cell(screen, "n1", "p2") === undefined)
+
+    expect(host.rows[0].values).toEqual({ p1: wireText("one") })
+    expect(host.count("DELETE property")).toBe(1)
+    expect(client.getQueryData<DatabaseDto>(databaseKey("d1"))?.updatedAt).toMatch(/^2026-12-05T10:/)
+  })
+})
+
+describe("duplicating a row", () => {
+  it("puts the copy into the cached rows at once, in its place and with the same cells", async () => {
+    const host = installHost(base())
+    const screen = await mountLoaded()
+
+    await act(async () => {
+      screen.current!.duplicate.mutate({ databaseId: "d1", noteId: "n1" })
+    })
+    await until(() => ids(screen)?.includes("copy1") === true)
+
+    expect(ids(screen)).toEqual(["n1", "copy1", "n2"])
+    expect(cell(screen, "copy1")).toBe("one")
+    expect(cell(screen, "copy1", "p2")).toBe("two")
+    expect(host.count("POST duplicate")).toBe(1)
+    expect(host.count("GET rows")).toBe(1)
   })
 })
