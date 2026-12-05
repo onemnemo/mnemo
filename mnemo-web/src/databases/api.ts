@@ -1,4 +1,4 @@
-import { queryOptions, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query"
+import { notifyManager, queryOptions, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query"
 
 import { apiFetch, apiFetchResponse, apiSend, ApiError } from "@/api/client"
 import type {
@@ -29,9 +29,12 @@ import { invalidateLibrary } from "@/library/keys"
 import { invalidateNote, invalidateNoteLibrary } from "@/notes/api"
 
 import { decodeCell, encodeCell, type CellValue } from "./model/cell"
+import { fetchRowMerged, fetchRowsMerged, finishMove, isLaterStamp, startMove, writeRowToCaches } from "./rows-cache"
+import { addPending, nextMutationId, settlePending } from "./rows-overlay"
 
-// Query keys for one database and what hangs off it. A write invalidates the database's whole key, so
-// its record, its row list and every cached row refetch together.
+// Query keys for one database and what hangs off it. A schema or trash write invalidates the database's
+// whole key, so its record, its row list and every cached row refetch together. Creating, editing and
+// moving a row write the answer into the row caches instead.
 export const databasesKey = ["databases"] as const
 /** The list of every database. It sits under {@link databasesKey}, apart from any one database's key. */
 export const databaseListKey = [...databasesKey, "list"] as const
@@ -397,7 +400,7 @@ export function useDatabaseListQuery() {
 export function databaseRowsQueryOptions(id: string | undefined) {
   return queryOptions<DatabaseRow[], ApiError>({
     queryKey: databaseRowsKey(id ?? ""),
-    queryFn: () => fetchDatabaseRows(id!),
+    queryFn: ({ client }) => fetchRowsMerged(client, id!, databaseRowsKey(id!), () => fetchDatabaseRows(id!)),
     enabled: Boolean(id),
     retry: retryUnlessMissing,
   })
@@ -419,7 +422,8 @@ export function useDatabaseRowsQuery(id: string | undefined) {
 export function databaseRowQueryOptions(id: string | undefined, noteId: string | undefined) {
   return queryOptions<DatabaseRow, ApiError>({
     queryKey: databaseRowKey(id ?? "", noteId ?? ""),
-    queryFn: () => fetchDatabaseRow(id!, noteId!),
+    queryFn: ({ client }) =>
+      fetchRowMerged(client, id!, noteId!, databaseRowKey(id!, noteId!), () => fetchDatabaseRow(id!, noteId!)),
     enabled: Boolean(id && noteId),
     retry: retryUnlessMissing,
   })
@@ -470,26 +474,85 @@ export function useCreateDatabase() {
   })
 }
 
-export function useCreateDatabaseRow() {
-  return useDatabaseMutation(
-    ({ databaseId, ...options }: { databaseId: string; afterRowId?: string; beforeRowId?: string; cells?: Record<string, WritableCell> }) =>
-      createDatabaseRow(databaseId, options),
-    { notes: true },
-  )
+/** Puts a row a mutation answered with into the cached list and row, and refreshes the in-note block. */
+function writeRow(client: QueryClient, databaseId: string, row: DatabaseRow, kind: "create" | "cells" | "move"): void {
+  writeRowToCaches(client, databaseId, row, { rows: databaseRowsKey(databaseId), row: databaseRowKey(databaseId, row.noteId) }, kind)
+  // The block in a note reads a short page of rows under its own key, which no write here updates.
+  void client.invalidateQueries({ queryKey: [...databaseRowsKey(databaseId), "page"] })
 }
 
+export function useCreateDatabaseRow() {
+  const client = useQueryClient()
+  return useMutation<
+    DatabaseRow,
+    ApiError,
+    { databaseId: string; afterRowId?: string; beforeRowId?: string; cells?: Record<string, WritableCell> }
+  >({
+    mutationFn: ({ databaseId, ...options }) => createDatabaseRow(databaseId, options),
+    onSuccess: (row, args) => {
+      // A new row is a note too, so the note lists and the library follow it.
+      invalidateLibrary(client)
+      void invalidateNoteLibrary(client)
+      writeRow(client, args.databaseId, row, "create")
+    },
+  })
+}
+
+/**
+ * Sets and clears cells. The values show at once through the pending overlay. The answer, the stored
+ * row, goes into the caches and then the overlay entries go. A failed write drops only its own
+ * entries and reads the rows again.
+ */
 export function useSetDatabaseCells() {
-  return useDatabaseMutation(
-    ({ databaseId, noteId, ...change }: { databaseId: string; noteId: string; set?: Record<string, WritableCell>; clear?: string[] }) =>
-      setDatabaseCells(databaseId, noteId, change),
-  )
+  const client = useQueryClient()
+  return useMutation<
+    DatabaseRow,
+    ApiError,
+    { databaseId: string; noteId: string; set?: Record<string, WritableCell>; clear?: string[] },
+    { mutationId: number }
+  >({
+    mutationFn: ({ databaseId, noteId, ...change }) => setDatabaseCells(databaseId, noteId, change),
+    onMutate: ({ databaseId, noteId, ...change }) => {
+      const mutationId = nextMutationId()
+      addPending(databaseId, mutationId, noteId, change)
+      return { mutationId }
+    },
+    onSuccess: (row, args, context) => {
+      notifyManager.batch(() => {
+        writeRow(client, args.databaseId, row, "cells")
+        settlePending(args.databaseId, context.mutationId)
+      })
+    },
+    onError: (_error, args, context) => {
+      notifyManager.batch(() => {
+        if (context) settlePending(args.databaseId, context.mutationId)
+        void client.invalidateQueries({ queryKey: databaseRowsKey(args.databaseId) })
+        void client.invalidateQueries({ queryKey: databaseRowKey(args.databaseId, args.noteId) })
+      })
+    },
+  })
 }
 
 export function useMoveDatabaseRow() {
-  return useDatabaseMutation(
-    ({ databaseId, noteId, ...place }: { databaseId: string; noteId: string; afterRowId?: string; beforeRowId?: string }) =>
-      moveDatabaseRow(databaseId, noteId, place),
-  )
+  const client = useQueryClient()
+  return useMutation<
+    DatabaseRow,
+    ApiError,
+    { databaseId: string; noteId: string; afterRowId?: string; beforeRowId?: string },
+    { moveNumber: number }
+  >({
+    mutationFn: ({ databaseId, noteId, ...place }) => moveDatabaseRow(databaseId, noteId, place),
+    onMutate: ({ databaseId, noteId }) => ({ moveNumber: startMove(databaseId, noteId) }),
+    onSuccess: (row, args, context) => {
+      // An answer to an earlier move would put the row back where the later one took it from.
+      if (finishMove(args.databaseId, args.noteId, context.moveNumber)) writeRow(client, args.databaseId, row, "move")
+    },
+    onError: (_error, args, context) => {
+      if (context) finishMove(args.databaseId, args.noteId, context.moveNumber)
+      void client.invalidateQueries({ queryKey: databaseRowsKey(args.databaseId) })
+      void client.invalidateQueries({ queryKey: databaseRowKey(args.databaseId, args.noteId) })
+    },
+  })
 }
 
 export function useRenameDatabase() {
@@ -516,18 +579,6 @@ export function useSetRowTitle() {
     ({ noteId, title }: { databaseId: string; noteId: string; title: string }) => setNoteTitle(noteId, title),
     { notes: true, noteId: (args) => args.noteId },
   )
-}
-
-const HOST_UTC_STAMP = /(Z|\+00:00)$/
-
-/**
- * Whether the first stamp is later than the second. The host writes UTC stamps of one fixed length with
- * seven fractional digits, so two of those compare as text. Anything else falls back to `Date.parse`,
- * which drops digits finer than a millisecond.
- */
-function isLaterStamp(a: string, b: string): boolean {
-  if (a.length === b.length && HOST_UTC_STAMP.test(a) && HOST_UTC_STAMP.test(b)) return a > b
-  return Date.parse(a) > Date.parse(b)
 }
 
 /**
