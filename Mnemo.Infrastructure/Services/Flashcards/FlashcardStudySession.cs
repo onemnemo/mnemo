@@ -72,17 +72,23 @@ internal sealed class FlashcardStudySession : IFlashcardSession
         return current is null ? string.Empty : _scheduler.DescribeInterval(current.Schedule, grade, _clock.Now, _preset);
     }
 
-    public async Task GradeAsync(FlashcardReviewGrade grade, CancellationToken cancellationToken = default)
+    public async Task<bool> GradeAsync(FlashcardReviewGrade grade, CancellationToken cancellationToken = default)
     {
         var current = Current;
         if (current is null)
-            return;
+            return false;
 
         // The stored schedule is read back so a change made while the card waited is not overwritten.
         if (WritesSchedule)
         {
             var stored = await _service.GetScheduleAsync(current.Card.Id, cancellationToken).ConfigureAwait(false);
-            if (stored is not null && stored != current.Schedule)
+            // Every queued card had a schedule row, and only deleting the card removes it.
+            if (stored is null)
+            {
+                Drop(current.Card.Id);
+                return false;
+            }
+            if (stored != current.Schedule)
                 current = current with { Schedule = stored };
         }
 
@@ -131,6 +137,7 @@ internal sealed class FlashcardStudySession : IFlashcardSession
         _total -= buried.Length;
 
         _undo.Push(new UndoRecord(current, receipt?.ReviewId ?? 0, wasNew, localDay, requeued, receipt?.Leech, receipt?.SiblingsHeld ?? Array.Empty<string>(), buried));
+        return true;
     }
 
     /// <summary>Removes the other cards of one piece of material from the queue. Undo restores each card's place.</summary>
@@ -171,11 +178,18 @@ internal sealed class FlashcardStudySession : IFlashcardSession
         if (_undo.Count == 0)
             return false;
 
-        var record = _undo.Pop();
-        // The lift follows the receipt because the store holds every card of the material.
+        var record = _undo.Peek();
+        var deleted = false;
         if (WritesSchedule && record.ReviewId > 0)
+        {
+            // A card deleted after its grade has no schedule row left. The rest of the undo still applies.
+            deleted = await _service.GetScheduleAsync(record.Before.Card.Id, cancellationToken).ConfigureAwait(false) is null;
+            // The lift follows the receipt because the store holds every card of the material.
             await _service.UndoReviewAsync(DeckId, record.Before.Schedule, record.ReviewId, record.LocalDay, record.WasNew,
                 record.Leech, record.SiblingsHeld, !_ahead, cancellationToken).ConfigureAwait(false);
+        }
+
+        _undo.Pop();
 
         var idx = _queue.FindIndex(v => string.Equals(v.Card.Id, record.Before.Card.Id, StringComparison.Ordinal));
         if (idx >= 0)
@@ -188,7 +202,11 @@ internal sealed class FlashcardStudySession : IFlashcardSession
             _queue.Insert(Math.Min(position, _queue.Count), view);
         _total += record.Buried.Length;
 
-        _queue.Insert(0, record.Before);
+        // A deleted card is not put back. It leaves the total, unless a requeued copy already left it when dropped.
+        if (!deleted)
+            _queue.Insert(0, record.Before);
+        else if (idx >= 0 || !record.Requeued)
+            _total--;
         return true;
     }
 

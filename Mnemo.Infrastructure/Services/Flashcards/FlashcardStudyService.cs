@@ -294,7 +294,9 @@ public sealed class FlashcardStudyService : IFlashcardStudyService
         ArgumentNullException.ThrowIfNull(restoredSchedule);
         return _store.WriteAsync(async (conn, tx, ct) =>
         {
-            await _schedules.UpsertAsync(conn, tx, restoredSchedule, ct).ConfigureAwait(false);
+            // Only deleting the card removes its schedule row. Writing one back would break the foreign key.
+            if (await _schedules.GetAsync(conn, restoredSchedule.CardId, ct).ConfigureAwait(false) is not null)
+                await _schedules.UpsertAsync(conn, tx, restoredSchedule, ct).ConfigureAwait(false);
             await _reviews.DeleteAsync(conn, tx, reviewId, ct).ConfigureAwait(false);
             if (releaseSiblings is { Count: > 0 })
                 await _schedules.SetBuriedAsync(conn, tx, releaseSiblings, null, ct).ConfigureAwait(false);

@@ -283,7 +283,7 @@ public sealed class StudySessionRegistryTests
         public FlashcardView? Current => null;
         public FlashcardSessionProgress Progress => FlashcardSessionProgress.Empty;
         public string DescribeInterval(FlashcardReviewGrade grade) => "";
-        public Task GradeAsync(FlashcardReviewGrade grade, CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task<bool> GradeAsync(FlashcardReviewGrade grade, CancellationToken cancellationToken = default) => Task.FromResult(true);
         public Task<bool> UndoAsync(CancellationToken cancellationToken = default) => Task.FromResult(false);
     }
 }

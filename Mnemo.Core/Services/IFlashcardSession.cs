@@ -18,7 +18,8 @@ public interface IFlashcardSession
 
     string DescribeInterval(FlashcardReviewGrade grade);
 
-    Task GradeAsync(FlashcardReviewGrade grade, CancellationToken cancellationToken = default);
+    /// <summary>False when nothing was graded: the queue was empty, or the card was deleted and has left the queue.</summary>
+    Task<bool> GradeAsync(FlashcardReviewGrade grade, CancellationToken cancellationToken = default);
 
     Task<bool> UndoAsync(CancellationToken cancellationToken = default);
 
