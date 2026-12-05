@@ -41,7 +41,8 @@ public sealed record DatabaseDto(
 
 /// <summary>
 /// One row: the fields of its note a table shows, its place, and its cells as the stored JSON object
-/// keyed by property id. <c>Held</c> is true when the trash holds the row's note. Hand-mirrored in
+/// keyed by property id. <c>UpdatedAt</c> is when the row's cells last changed; a note edit changes
+/// <c>ModifiedAt</c> instead. <c>Held</c> is true when the trash holds the row's note. Hand-mirrored in
 /// <c>mnemo-web/src/api/types.ts</c>; the C# side is authoritative.
 /// </summary>
 public sealed record DatabaseRowDto(
@@ -50,6 +51,7 @@ public sealed record DatabaseRowDto(
     string? Emoji,
     DateTimeOffset? CreatedAt,
     DateTimeOffset? ModifiedAt,
+    DateTimeOffset UpdatedAt,
     string SortKey,
     JsonElement Values,
     bool Held)
@@ -61,6 +63,7 @@ public sealed record DatabaseRowDto(
         row.Emoji,
         row.CreatedAt,
         row.ModifiedAt,
+        row.UpdatedAt,
         row.SortKey,
         DatabaseDto.ParseJson(CellValueCodec.EncodeValues(row.Values)),
         held);

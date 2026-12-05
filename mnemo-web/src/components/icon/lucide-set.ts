@@ -28,6 +28,7 @@ import {
   ChevronsUpDown,
   Circle,
   CircleAlert,
+  CircleChevronDown,
   CircleCheck,
   CircleHelp,
   Camera,
@@ -72,6 +73,7 @@ import {
   Link,
   List,
   ListFilter,
+  Mail,
   ListOrdered,
   Lock,
   RectangleHorizontal,
@@ -93,6 +95,7 @@ import {
   PanelLeft,
   Pencil,
   Pentagon,
+  Phone,
   Pin,
   Play,
   Plus,
@@ -315,4 +318,8 @@ export const LUCIDE_SET: Readonly<Record<string, LucideIcon>> = {
   "heading-2": Heading2,
   "heading-3": Heading3,
   "heading-4": Heading4,
+  // The icons of the database property types.
+  "circle-chevron-down": CircleChevronDown,
+  mail: Mail,
+  phone: Phone,
 }

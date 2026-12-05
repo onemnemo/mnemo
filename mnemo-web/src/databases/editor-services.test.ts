@@ -80,6 +80,7 @@ const rowDto = (noteId: string, title: string) => ({
   emoji: null,
   createdAt: null,
   modifiedAt: null,
+  updatedAt: "2026-01-01T00:00:00+00:00",
   sortKey: "a",
   values: {},
   held: false,
@@ -169,6 +170,19 @@ describe("reads", () => {
   it("reads a view with no name or layout as empty strings, and leaves out one it cannot make sense of", async () => {
     vi.mocked(apiFetch).mockResolvedValue(databaseDto({ views: ["not a view", { name: "no id" }, { id: "v" }] }))
     expect((await databaseReadServices.get("db-1"))?.views).toEqual([{ id: "v", name: "", layout: "" }])
+  })
+
+  it("gives the views in the order of their order keys, ties in stored order", async () => {
+    vi.mocked(apiFetch).mockResolvedValue(
+      databaseDto({
+        views: [
+          { id: "c", name: "Third", layout: "list", order: "b" },
+          { id: "a", name: "First", layout: "table", order: "a0" },
+          { id: "b", name: "Second", layout: "board", order: "a0" },
+        ],
+      }),
+    )
+    expect((await databaseReadServices.get("db-1"))?.views.map((view) => view.id)).toEqual(["a", "b", "c"])
   })
 
   it("keeps the first of two views that share an id", async () => {

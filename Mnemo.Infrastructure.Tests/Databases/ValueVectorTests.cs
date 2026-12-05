@@ -50,6 +50,46 @@ public sealed class ValueVectorTests
         Assert.Equal(vector.Utc, DateValueCodec.FormatInstant(DateValueCodec.StartInstantTicks(value, vector.Zone)));
     }
 
+    [Theory]
+    [MemberData(nameof(ValueVectors.Types), MemberType = typeof(ValueVectors))]
+    public void A_property_type_has_the_value_tag_the_vector_says(TypeCase vector)
+    {
+        Assert.Equal(vector.Known, DatabaseNames.PropertyTypes.IsKnown(vector.Type));
+        Assert.Equal(vector.ValueTag, DatabaseNames.PropertyTypes.ValueTagOf(vector.Type));
+    }
+
+    [Theory]
+    [MemberData(nameof(ValueVectors.Layouts), MemberType = typeof(ValueVectors))]
+    public void A_layout_is_known_as_the_vector_says(NameCase vector) =>
+        Assert.Equal(vector.Known, DatabaseNames.Layouts.IsKnown(vector.Name));
+
+    [Theory]
+    [MemberData(nameof(ValueVectors.StatusGroups), MemberType = typeof(ValueVectors))]
+    public void A_status_group_is_known_as_the_vector_says(NameCase vector) =>
+        Assert.Equal(vector.Known, DatabaseNames.StatusGroups.IsKnown(vector.Name));
+
+    [Theory]
+    [MemberData(nameof(ValueVectors.Conversions), MemberType = typeof(ValueVectors))]
+    public void A_cell_converts_as_the_vector_says(ConversionCase vector)
+    {
+        var options = vector.Options is { } list
+            ? DatabaseSchemaCodec.DecodeProperties("[{\"id\":\"p\",\"config\":{\"options\":" + list.GetRawText() + "}}]")[0].Item!.Config!.Options
+            : null;
+
+        var converted = CellConversion.Convert(CellValueCodec.Decode(vector.Cell), vector.ToType, options);
+
+        if (vector.Expected.ValueKind == JsonValueKind.Null)
+        {
+            Assert.Null(converted);
+            return;
+        }
+
+        Assert.NotNull(converted);
+        Assert.True(
+            JsonElement.DeepEquals(vector.Expected, JsonDocument.Parse(CellValueCodec.Encode(converted)).RootElement),
+            $"Expected {vector.Expected.GetRawText()} but got {CellValueCodec.Encode(converted)}.");
+    }
+
     [Fact]
     public void The_vectors_cover_every_group()
     {
@@ -57,6 +97,10 @@ public sealed class ValueVectorTests
         Assert.NotEmpty(ValueVectors.Dates());
         Assert.NotEmpty(ValueVectors.Orders());
         Assert.NotEmpty(ValueVectors.Instants());
+        Assert.NotEmpty(ValueVectors.Types());
+        Assert.NotEmpty(ValueVectors.Layouts());
+        Assert.NotEmpty(ValueVectors.StatusGroups());
+        Assert.NotEmpty(ValueVectors.Conversions());
     }
 
     [Fact]

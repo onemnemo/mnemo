@@ -52,6 +52,8 @@ export interface DatabaseRow {
   emoji: string | null
   createdAt: string | null
   modifiedAt: string | null
+  /** When the row's cells last changed; the note's own edits are in `modifiedAt`. */
+  updatedAt: string
   sortKey: string
   /** Cells by property id. A cell this build cannot read is `raw` and shown read only. */
   values: Readonly<Record<string, CellValue>>
@@ -71,6 +73,7 @@ export function rowFromDto(dto: DatabaseRowDto): DatabaseRow {
     emoji: dto.emoji,
     createdAt: dto.createdAt,
     modifiedAt: dto.modifiedAt,
+    updatedAt: dto.updatedAt,
     sortKey: dto.sortKey,
     values,
     held: dto.held,

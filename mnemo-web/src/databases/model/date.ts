@@ -122,28 +122,38 @@ export function encodeDateValue(value: DateValue): Record<string, unknown> {
 
 // ---- Zones -----------------------------------------------------------------------------------
 
-const formatters = new Map<string, Intl.DateTimeFormat | null>();
+interface Zone {
+  readonly formatter: Intl.DateTimeFormat;
+  /** Per UTC day: the zone's offset when it holds all day, or null on a day it changes. */
+  readonly days: Map<number, number | null>;
+}
 
-function formatterFor(zone: string): Intl.DateTimeFormat | null {
-  let formatter = formatters.get(zone);
-  if (formatter === undefined) {
+const zones = new Map<string, Zone | null>();
+const MAX_CACHED_DAYS = 4096;
+
+function zoneFor(name: string): Zone | null {
+  let zone = zones.get(name);
+  if (zone === undefined) {
     try {
-      formatter = new Intl.DateTimeFormat('en-US', {
-        timeZone: zone,
-        hourCycle: 'h23',
-        year: 'numeric',
-        month: 'numeric',
-        day: 'numeric',
-        hour: 'numeric',
-        minute: 'numeric',
-        second: 'numeric',
-      });
+      zone = {
+        formatter: new Intl.DateTimeFormat('en-US', {
+          timeZone: name,
+          hourCycle: 'h23',
+          year: 'numeric',
+          month: 'numeric',
+          day: 'numeric',
+          hour: 'numeric',
+          minute: 'numeric',
+          second: 'numeric',
+        }),
+        days: new Map(),
+      };
     } catch {
-      formatter = null;
+      zone = null;
     }
-    formatters.set(zone, formatter);
+    zones.set(name, zone);
   }
-  return formatter;
+  return zone;
 }
 
 /**
@@ -151,7 +161,7 @@ function formatterFor(zone: string): Intl.DateTimeFormat | null {
  * range because a zone behind UTC reports a local year before 0001 at the first instant, and the
  * formatter cannot write that year.
  */
-function offsetAt(formatter: Intl.DateTimeFormat, instant: number): number {
+function formattedOffsetAt(formatter: Intl.DateTimeFormat, instant: number): number {
   const at = Math.floor(Math.min(Math.max(instant, MIN_INSTANT + 2 * DAY_MS), MAX_INSTANT) / 1000) * 1000;
   const parts: Record<string, number> = {};
   for (const part of formatter.formatToParts(new Date(at))) {
@@ -163,19 +173,38 @@ function offsetAt(formatter: Intl.DateTimeFormat, instant: number): number {
 }
 
 /**
+ * The offset at an instant. A day on which the offset is the same at its first and last second is
+ * answered from a bounded cache; a day it changes on is always read, so a change is never missed.
+ */
+function offsetAt(zone: Zone, instant: number): number {
+  const day = Math.floor(instant / DAY_MS);
+  let held = zone.days.get(day);
+  if (held === undefined) {
+    const first = formattedOffsetAt(zone.formatter, day * DAY_MS);
+    const last = formattedOffsetAt(zone.formatter, (day + 1) * DAY_MS - 1000);
+    held = first === last ? first : null;
+    if (zone.days.size >= MAX_CACHED_DAYS) {
+      zone.days.clear();
+    }
+    zone.days.set(day, held);
+  }
+  return held ?? formattedOffsetAt(zone.formatter, instant);
+}
+
+/**
  * The instant a wall time is in a zone. A time inside a daylight saving gap moves forward by the gap
  * and an ambiguous one takes the earlier instant.
  */
-function resolveInZone(wall: number, formatter: Intl.DateTimeFormat): number {
-  const before = offsetAt(formatter, wall - DAY_MS);
-  const after = offsetAt(formatter, wall + DAY_MS);
+function resolveInZone(wall: number, zone: Zone): number {
+  const before = offsetAt(zone, wall - DAY_MS);
+  const after = offsetAt(zone, wall + DAY_MS);
   if (before === after) {
     return wall - before;
   }
   const first = wall - before;
   const second = wall - after;
-  const firstHolds = offsetAt(formatter, first) === before;
-  const secondHolds = offsetAt(formatter, second) === after;
+  const firstHolds = offsetAt(zone, first) === before;
+  const secondHolds = offsetAt(zone, second) === after;
   if (firstHolds && secondHolds) {
     return Math.min(first, second);
   }
@@ -190,9 +219,9 @@ function instantOfText(text: string, tz: string | undefined, viewerZone: string)
   if (!wall) {
     throw new Error('Not a date value.');
   }
-  const own = wall.hasTime && tz !== undefined ? formatterFor(tz) : null;
-  const formatter = own ?? formatterFor(viewerZone) ?? formatterFor('UTC');
-  const instant = formatter ? resolveInZone(wall.ms, formatter) : wall.ms;
+  const own = wall.hasTime && tz !== undefined ? zoneFor(tz) : null;
+  const zone = own ?? zoneFor(viewerZone) ?? zoneFor('UTC');
+  const instant = zone ? resolveInZone(wall.ms, zone) : wall.ms;
   return Math.min(Math.max(instant, MIN_INSTANT), MAX_INSTANT);
 }
 
@@ -233,6 +262,16 @@ export function compareDateValues(a: DateValue, b: DateValue, viewerZone: string
     return Number(endA !== null) - Number(endB !== null);
   }
   return endA - endB;
+}
+
+/**
+ * The calendar day (`YYYY-MM-DD`) an instant falls on in a zone. A zone this engine does not know
+ * counts as UTC. The day stays inside years 0001 to 9999.
+ */
+export function dayOf(instant: number, zone: string): string {
+  const info = zoneFor(zone) ?? zoneFor('UTC');
+  const local = instant + (info ? offsetAt(info, instant) : 0);
+  return new Date(Math.min(Math.max(local, MIN_INSTANT), MAX_INSTANT)).toISOString().slice(0, 10);
 }
 
 /** An instant as `YYYY-MM-DDTHH:mm:ss.fffZ`, the form the shared vectors use. */

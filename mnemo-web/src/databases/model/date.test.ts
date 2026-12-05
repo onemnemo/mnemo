@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   compareDateValues,
+  dayOf,
   encodeDateValue,
   formatInstant,
   instantOf,
@@ -70,5 +71,53 @@ describe('instants', () => {
 
   it('refuses to resolve text that is not a date', () => {
     expect(() => instantOf({ start: 'tomorrow' }, 'UTC')).toThrow();
+  });
+});
+
+describe('dayOf', () => {
+  const at = (iso: string) => Date.parse(iso);
+
+  it('gives the day in the zone, not in UTC', () => {
+    expect(dayOf(at('2026-01-01T15:30:00Z'), 'Asia/Tokyo')).toBe('2026-01-02');
+    expect(dayOf(at('2026-01-01T15:30:00Z'), 'UTC')).toBe('2026-01-01');
+    expect(dayOf(at('2026-01-01T00:30:00Z'), 'America/New_York')).toBe('2025-12-31');
+  });
+
+  it('follows the offset change on a daylight saving day', () => {
+    expect(dayOf(at('2026-03-28T22:59:59Z'), 'Europe/Oslo')).toBe('2026-03-28');
+    expect(dayOf(at('2026-03-28T23:00:00Z'), 'Europe/Oslo')).toBe('2026-03-29');
+    expect(dayOf(at('2026-10-24T21:59:59Z'), 'Europe/Oslo')).toBe('2026-10-24');
+    expect(dayOf(at('2026-10-24T22:00:00Z'), 'Europe/Oslo')).toBe('2026-10-25');
+    expect(dayOf(at('2026-10-25T22:59:59Z'), 'Europe/Oslo')).toBe('2026-10-25');
+    expect(dayOf(at('2026-10-25T23:00:00Z'), 'Europe/Oslo')).toBe('2026-10-26');
+  });
+
+  it('counts a zone it does not know as UTC', () => {
+    expect(dayOf(at('2026-01-01T23:30:00Z'), 'Not/AZone')).toBe('2026-01-01');
+  });
+
+  it('stays inside years 0001 to 9999', () => {
+    expect(dayOf(MIN_INSTANT, 'America/New_York')).toBe('0001-01-01');
+    expect(dayOf(MAX_INSTANT, 'Asia/Tokyo')).toBe('9999-12-31');
+  });
+});
+
+describe('zone offsets read from the cache', () => {
+  it('give the same instants as the first read, on and around a change day, in either order', () => {
+    const wall = (start: string) => ({ start, tz: 'Europe/Oslo' });
+    const read = () =>
+      ['2026-03-29T03:30', '2026-03-29T01:30', '2026-03-29T02:30', '2026-03-30T00:00', '2026-03-28T23:59'].map((start) =>
+        formatInstant(instantOf(wall(start), 'UTC')),
+      );
+
+    const first = read();
+    expect(first).toEqual([
+      '2026-03-29T01:30:00.000Z',
+      '2026-03-29T00:30:00.000Z',
+      '2026-03-29T01:30:00.000Z',
+      '2026-03-29T22:00:00.000Z',
+      '2026-03-28T22:59:00.000Z',
+    ]);
+    expect(read()).toEqual(first);
   });
 });

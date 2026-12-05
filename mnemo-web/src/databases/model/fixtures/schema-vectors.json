@@ -1,0 +1,1056 @@
+{
+  "note": "Shared by the C# and web tests. An element is valid when it decodes and raw when it breaks a rule of DatabaseSchemaCodec.cs; kinds list how each nested option, filter and sort decodes. Two cases decode differently and are left out on purpose, since JSON.parse loses the source text: a whole number written as 2.0 or 2e0 (raw in C#, valid on the web) and a repeated key (C# checks every copy, the web keeps the last). Only hand-edited data has them.",
+  "properties": [
+    {
+      "name": "minimal property",
+      "json": {
+        "id": "p1"
+      },
+      "valid": true,
+      "id": "p1"
+    },
+    {
+      "name": "full text property",
+      "json": {
+        "id": "p1",
+        "name": "Notes",
+        "type": "text",
+        "config": {
+          "format": "plain"
+        }
+      },
+      "valid": true,
+      "id": "p1",
+      "type": "text"
+    },
+    {
+      "name": "unknown type is kept",
+      "json": {
+        "id": "p1",
+        "type": "rollup",
+        "config": {
+          "x": 1
+        }
+      },
+      "valid": true,
+      "id": "p1",
+      "type": "rollup"
+    },
+    {
+      "name": "missing id",
+      "json": {
+        "name": "No id",
+        "type": "text"
+      },
+      "valid": false
+    },
+    {
+      "name": "empty id",
+      "json": {
+        "id": "",
+        "type": "text"
+      },
+      "valid": false
+    },
+    {
+      "name": "id is a number",
+      "json": {
+        "id": 7,
+        "type": "text"
+      },
+      "valid": false
+    },
+    {
+      "name": "name is not a string",
+      "json": {
+        "id": "p1",
+        "name": 5
+      },
+      "valid": false
+    },
+    {
+      "name": "name is null",
+      "json": {
+        "id": "p1",
+        "name": null
+      },
+      "valid": false
+    },
+    {
+      "name": "type is not a string",
+      "json": {
+        "id": "p1",
+        "type": [
+          "text"
+        ]
+      },
+      "valid": false
+    },
+    {
+      "name": "deleted is not a boolean",
+      "json": {
+        "id": "p1",
+        "deleted": "yes"
+      },
+      "valid": false
+    },
+    {
+      "name": "deleted true",
+      "json": {
+        "id": "p1",
+        "type": "text",
+        "deleted": true
+      },
+      "valid": true,
+      "id": "p1",
+      "deleted": true
+    },
+    {
+      "name": "element is a string",
+      "json": "not a property",
+      "valid": false
+    },
+    {
+      "name": "element is null",
+      "json": null,
+      "valid": false
+    },
+    {
+      "name": "element is an array",
+      "json": [
+        {
+          "id": "p1"
+        }
+      ],
+      "valid": false
+    },
+    {
+      "name": "config is null",
+      "json": {
+        "id": "p1",
+        "config": null
+      },
+      "valid": false
+    },
+    {
+      "name": "config is an array",
+      "json": {
+        "id": "p1",
+        "config": []
+      },
+      "valid": false
+    },
+    {
+      "name": "config options is not an array",
+      "json": {
+        "id": "p1",
+        "type": "select",
+        "config": {
+          "options": {
+            "id": "o1"
+          }
+        }
+      },
+      "valid": false
+    },
+    {
+      "name": "config format is not a string",
+      "json": {
+        "id": "p1",
+        "config": {
+          "format": 3
+        }
+      },
+      "valid": false
+    },
+    {
+      "name": "config default is not a string",
+      "json": {
+        "id": "p1",
+        "config": {
+          "default": false
+        }
+      },
+      "valid": false
+    },
+    {
+      "name": "config decimals is a whole number",
+      "json": {
+        "id": "p1",
+        "type": "number",
+        "config": {
+          "decimals": 2
+        }
+      },
+      "valid": true,
+      "id": "p1",
+      "decimals": 2
+    },
+    {
+      "name": "config decimals has a fraction",
+      "json": {
+        "id": "p1",
+        "type": "number",
+        "config": {
+          "decimals": 1.5
+        }
+      },
+      "valid": false
+    },
+    {
+      "name": "config decimals is a string",
+      "json": {
+        "id": "p1",
+        "type": "number",
+        "config": {
+          "decimals": "2"
+        }
+      },
+      "valid": false
+    },
+    {
+      "name": "config decimals is past 32 bits",
+      "json": {
+        "id": "p1",
+        "type": "number",
+        "config": {
+          "decimals": 3000000000
+        }
+      },
+      "valid": false
+    },
+    {
+      "name": "config hour12 is not a boolean",
+      "json": {
+        "id": "p1",
+        "type": "date",
+        "config": {
+          "hour12": 1
+        }
+      },
+      "valid": false
+    },
+    {
+      "name": "config with unknown keys",
+      "json": {
+        "id": "p1",
+        "type": "number",
+        "config": {
+          "format": "percent",
+          "future": {
+            "a": [
+              1
+            ]
+          }
+        }
+      },
+      "valid": true,
+      "id": "p1"
+    },
+    {
+      "name": "options all valid",
+      "json": {
+        "id": "p1",
+        "type": "select",
+        "config": {
+          "options": [
+            {
+              "id": "o1",
+              "name": "A",
+              "color": "red"
+            },
+            {
+              "id": "o2",
+              "name": "B",
+              "deleted": true
+            }
+          ]
+        }
+      },
+      "valid": true,
+      "id": "p1",
+      "options": [
+        "item",
+        "item"
+      ]
+    },
+    {
+      "name": "option without an id stays raw inside a valid property",
+      "json": {
+        "id": "p1",
+        "type": "select",
+        "config": {
+          "options": [
+            {
+              "id": "o1",
+              "name": "A"
+            },
+            {
+              "name": "No id"
+            },
+            {
+              "id": "o3"
+            }
+          ]
+        }
+      },
+      "valid": true,
+      "id": "p1",
+      "options": [
+        "item",
+        "raw",
+        "item"
+      ]
+    },
+    {
+      "name": "option with an empty id",
+      "json": {
+        "id": "p1",
+        "type": "select",
+        "config": {
+          "options": [
+            {
+              "id": ""
+            }
+          ]
+        }
+      },
+      "valid": true,
+      "id": "p1",
+      "options": [
+        "raw"
+      ]
+    },
+    {
+      "name": "option with a non-string name",
+      "json": {
+        "id": "p1",
+        "type": "select",
+        "config": {
+          "options": [
+            {
+              "id": "o1",
+              "name": 9
+            }
+          ]
+        }
+      },
+      "valid": true,
+      "id": "p1",
+      "options": [
+        "raw"
+      ]
+    },
+    {
+      "name": "option with a non-boolean deleted",
+      "json": {
+        "id": "p1",
+        "type": "select",
+        "config": {
+          "options": [
+            {
+              "id": "o1",
+              "deleted": 0
+            }
+          ]
+        }
+      },
+      "valid": true,
+      "id": "p1",
+      "options": [
+        "raw"
+      ]
+    },
+    {
+      "name": "option that is not an object",
+      "json": {
+        "id": "p1",
+        "type": "select",
+        "config": {
+          "options": [
+            "a",
+            null,
+            3,
+            []
+          ]
+        }
+      },
+      "valid": true,
+      "id": "p1",
+      "options": [
+        "raw",
+        "raw",
+        "raw",
+        "raw"
+      ]
+    },
+    {
+      "name": "status option with a group and an unknown key",
+      "json": {
+        "id": "p1",
+        "type": "status",
+        "config": {
+          "default": "o1",
+          "options": [
+            {
+              "id": "o1",
+              "group": "todo",
+              "extra": 1
+            }
+          ]
+        }
+      },
+      "valid": true,
+      "id": "p1",
+      "options": [
+        "item"
+      ]
+    },
+    {
+      "name": "empty options list",
+      "json": {
+        "id": "p1",
+        "type": "select",
+        "config": {
+          "options": []
+        }
+      },
+      "valid": true,
+      "id": "p1",
+      "options": []
+    },
+    {
+      "name": "unknown top-level keys",
+      "json": {
+        "id": "p1",
+        "type": "text",
+        "future": true,
+        "nested": {
+          "a": 1
+        }
+      },
+      "valid": true,
+      "id": "p1",
+      "type": "text"
+    }
+  ],
+  "views": [
+    {
+      "name": "minimal view",
+      "json": {
+        "id": "v1"
+      },
+      "valid": true,
+      "id": "v1"
+    },
+    {
+      "name": "full view",
+      "json": {
+        "id": "v1",
+        "name": "All",
+        "layout": "table",
+        "order": "a0",
+        "filters": [],
+        "sorts": [],
+        "group": null,
+        "visible": [
+          "title"
+        ],
+        "widths": {
+          "title": 240
+        },
+        "openIn": "peek",
+        "ownerBlockId": null
+      },
+      "valid": true,
+      "id": "v1",
+      "layout": "table",
+      "order": "a0",
+      "filters": [],
+      "sorts": [],
+      "visible": [
+        "title"
+      ],
+      "widths": {
+        "title": 240
+      }
+    },
+    {
+      "name": "unknown layout is kept",
+      "json": {
+        "id": "v1",
+        "layout": "gallery"
+      },
+      "valid": true,
+      "id": "v1",
+      "layout": "gallery"
+    },
+    {
+      "name": "missing id",
+      "json": {
+        "name": "No id"
+      },
+      "valid": false
+    },
+    {
+      "name": "empty id",
+      "json": {
+        "id": ""
+      },
+      "valid": false
+    },
+    {
+      "name": "name is not a string",
+      "json": {
+        "id": "v1",
+        "name": false
+      },
+      "valid": false
+    },
+    {
+      "name": "order is not a string",
+      "json": {
+        "id": "v1",
+        "order": 1
+      },
+      "valid": false
+    },
+    {
+      "name": "layout is not a string",
+      "json": {
+        "id": "v1",
+        "layout": [
+          "table"
+        ]
+      },
+      "valid": false
+    },
+    {
+      "name": "openIn is not a string",
+      "json": {
+        "id": "v1",
+        "openIn": 2
+      },
+      "valid": false
+    },
+    {
+      "name": "ownerBlockId is a string",
+      "json": {
+        "id": "v1",
+        "ownerBlockId": "blk"
+      },
+      "valid": true,
+      "id": "v1",
+      "ownerBlockId": "blk"
+    },
+    {
+      "name": "ownerBlockId is null",
+      "json": {
+        "id": "v1",
+        "ownerBlockId": null
+      },
+      "valid": true,
+      "id": "v1"
+    },
+    {
+      "name": "ownerBlockId is a number",
+      "json": {
+        "id": "v1",
+        "ownerBlockId": 4
+      },
+      "valid": false
+    },
+    {
+      "name": "element is a string",
+      "json": "not a view",
+      "valid": false
+    },
+    {
+      "name": "element is null",
+      "json": null,
+      "valid": false
+    },
+    {
+      "name": "element is an array",
+      "json": [],
+      "valid": false
+    },
+    {
+      "name": "filters is not an array",
+      "json": {
+        "id": "v1",
+        "filters": {}
+      },
+      "valid": false
+    },
+    {
+      "name": "filters is null",
+      "json": {
+        "id": "v1",
+        "filters": null
+      },
+      "valid": false
+    },
+    {
+      "name": "filter with any value",
+      "json": {
+        "id": "v1",
+        "filters": [
+          {
+            "id": "f1",
+            "propertyId": "p1",
+            "condition": "is",
+            "value": null
+          },
+          {
+            "id": "f2",
+            "propertyId": "p1",
+            "condition": "is",
+            "value": [
+              "o1",
+              "o2"
+            ]
+          },
+          {
+            "id": "f3",
+            "propertyId": "p1",
+            "condition": "between",
+            "value": {
+              "start": "2026-01-01",
+              "end": "2026-01-31"
+            }
+          },
+          {
+            "id": "f4",
+            "propertyId": "p1",
+            "condition": "is_empty"
+          },
+          {
+            "id": "f5",
+            "propertyId": "p1",
+            "condition": "gt",
+            "value": 1.5
+          }
+        ]
+      },
+      "valid": true,
+      "id": "v1",
+      "filters": [
+        {
+          "kind": "item",
+          "hasValue": true,
+          "value": null
+        },
+        {
+          "kind": "item",
+          "hasValue": true,
+          "value": [
+            "o1",
+            "o2"
+          ]
+        },
+        {
+          "kind": "item",
+          "hasValue": true,
+          "value": {
+            "start": "2026-01-01",
+            "end": "2026-01-31"
+          }
+        },
+        {
+          "kind": "item",
+          "hasValue": false
+        },
+        {
+          "kind": "item",
+          "hasValue": true,
+          "value": 1.5
+        }
+      ]
+    },
+    {
+      "name": "filter with an unknown condition is kept",
+      "json": {
+        "id": "v1",
+        "filters": [
+          {
+            "id": "f1",
+            "propertyId": "p1",
+            "condition": "someday",
+            "value": "x"
+          }
+        ]
+      },
+      "valid": true,
+      "id": "v1",
+      "filters": [
+        {
+          "kind": "item",
+          "hasValue": true,
+          "value": "x"
+        }
+      ]
+    },
+    {
+      "name": "filter without an id stays raw",
+      "json": {
+        "id": "v1",
+        "filters": [
+          {
+            "propertyId": "p1",
+            "condition": "is"
+          },
+          {
+            "id": "f2"
+          }
+        ]
+      },
+      "valid": true,
+      "id": "v1",
+      "filters": [
+        {
+          "kind": "raw"
+        },
+        {
+          "kind": "item",
+          "hasValue": false
+        }
+      ]
+    },
+    {
+      "name": "filter with a non-string propertyId stays raw",
+      "json": {
+        "id": "v1",
+        "filters": [
+          {
+            "id": "f1",
+            "propertyId": 7
+          }
+        ]
+      },
+      "valid": true,
+      "id": "v1",
+      "filters": [
+        {
+          "kind": "raw"
+        }
+      ]
+    },
+    {
+      "name": "filter with a non-string condition stays raw",
+      "json": {
+        "id": "v1",
+        "filters": [
+          {
+            "id": "f1",
+            "condition": {
+              "is": 1
+            }
+          }
+        ]
+      },
+      "valid": true,
+      "id": "v1",
+      "filters": [
+        {
+          "kind": "raw"
+        }
+      ]
+    },
+    {
+      "name": "filter that is not an object stays raw",
+      "json": {
+        "id": "v1",
+        "filters": [
+          "f",
+          1,
+          null
+        ]
+      },
+      "valid": true,
+      "id": "v1",
+      "filters": [
+        {
+          "kind": "raw"
+        },
+        {
+          "kind": "raw"
+        },
+        {
+          "kind": "raw"
+        }
+      ]
+    },
+    {
+      "name": "sorts with both directions",
+      "json": {
+        "id": "v1",
+        "sorts": [
+          {
+            "id": "s1",
+            "propertyId": "p1",
+            "direction": "asc"
+          },
+          {
+            "id": "s2",
+            "propertyId": "p2",
+            "direction": "desc"
+          }
+        ]
+      },
+      "valid": true,
+      "id": "v1",
+      "sorts": [
+        "item",
+        "item"
+      ]
+    },
+    {
+      "name": "sort with an unknown direction is kept",
+      "json": {
+        "id": "v1",
+        "sorts": [
+          {
+            "id": "s1",
+            "propertyId": "p1",
+            "direction": "sideways"
+          }
+        ]
+      },
+      "valid": true,
+      "id": "v1",
+      "sorts": [
+        "item"
+      ]
+    },
+    {
+      "name": "sort with a non-string direction stays raw",
+      "json": {
+        "id": "v1",
+        "sorts": [
+          {
+            "id": "s1",
+            "propertyId": "p1",
+            "direction": 1
+          }
+        ]
+      },
+      "valid": true,
+      "id": "v1",
+      "sorts": [
+        "raw"
+      ]
+    },
+    {
+      "name": "sort without an id stays raw",
+      "json": {
+        "id": "v1",
+        "sorts": [
+          {
+            "propertyId": "p1",
+            "direction": "asc"
+          },
+          {
+            "id": "s2",
+            "propertyId": "p1",
+            "direction": "asc"
+          }
+        ]
+      },
+      "valid": true,
+      "id": "v1",
+      "sorts": [
+        "raw",
+        "item"
+      ]
+    },
+    {
+      "name": "sorts is not an array",
+      "json": {
+        "id": "v1",
+        "sorts": "asc"
+      },
+      "valid": false
+    },
+    {
+      "name": "group with hideEmpty",
+      "json": {
+        "id": "v1",
+        "group": {
+          "propertyId": "p1",
+          "hideEmpty": true
+        }
+      },
+      "valid": true,
+      "id": "v1",
+      "group": {
+        "propertyId": "p1",
+        "hideEmpty": true
+      }
+    },
+    {
+      "name": "group without hideEmpty",
+      "json": {
+        "id": "v1",
+        "group": {
+          "propertyId": "p1"
+        }
+      },
+      "valid": true,
+      "id": "v1",
+      "group": {
+        "propertyId": "p1"
+      }
+    },
+    {
+      "name": "group is null",
+      "json": {
+        "id": "v1",
+        "group": null
+      },
+      "valid": true,
+      "id": "v1"
+    },
+    {
+      "name": "group without a propertyId",
+      "json": {
+        "id": "v1",
+        "group": {
+          "hideEmpty": true
+        }
+      },
+      "valid": false
+    },
+    {
+      "name": "group with a non-string propertyId",
+      "json": {
+        "id": "v1",
+        "group": {
+          "propertyId": 1
+        }
+      },
+      "valid": false
+    },
+    {
+      "name": "group with a non-boolean hideEmpty",
+      "json": {
+        "id": "v1",
+        "group": {
+          "propertyId": "p1",
+          "hideEmpty": "true"
+        }
+      },
+      "valid": false
+    },
+    {
+      "name": "group is a string",
+      "json": {
+        "id": "v1",
+        "group": "p1"
+      },
+      "valid": false
+    },
+    {
+      "name": "visible with property ids",
+      "json": {
+        "id": "v1",
+        "visible": [
+          "title",
+          "p1"
+        ]
+      },
+      "valid": true,
+      "id": "v1",
+      "visible": [
+        "title",
+        "p1"
+      ]
+    },
+    {
+      "name": "visible is empty",
+      "json": {
+        "id": "v1",
+        "visible": []
+      },
+      "valid": true,
+      "id": "v1",
+      "visible": []
+    },
+    {
+      "name": "visible holds a number",
+      "json": {
+        "id": "v1",
+        "visible": [
+          "title",
+          3
+        ]
+      },
+      "valid": false
+    },
+    {
+      "name": "visible is not an array",
+      "json": {
+        "id": "v1",
+        "visible": "title"
+      },
+      "valid": false
+    },
+    {
+      "name": "widths are numbers",
+      "json": {
+        "id": "v1",
+        "widths": {
+          "title": 240,
+          "p1": 96.5
+        }
+      },
+      "valid": true,
+      "id": "v1",
+      "widths": {
+        "title": 240,
+        "p1": 96.5
+      }
+    },
+    {
+      "name": "widths hold a string",
+      "json": {
+        "id": "v1",
+        "widths": {
+          "title": "240"
+        }
+      },
+      "valid": false
+    },
+    {
+      "name": "widths is an array",
+      "json": {
+        "id": "v1",
+        "widths": [
+          240
+        ]
+      },
+      "valid": false
+    },
+    {
+      "name": "widths is null",
+      "json": {
+        "id": "v1",
+        "widths": null
+      },
+      "valid": false
+    },
+    {
+      "name": "unknown top-level keys",
+      "json": {
+        "id": "v1",
+        "future": [
+          1,
+          2
+        ],
+        "cardSize": "large"
+      },
+      "valid": true,
+      "id": "v1"
+    }
+  ]
+}
