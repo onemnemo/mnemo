@@ -7,6 +7,7 @@ import { createEditorSchema } from '../schema';
 import { createDocumentMapper } from '../mapper/document';
 import { parseBlocks, serializeBlocks } from '../../model/wire';
 import { backspaceStructural, convertBlockType, deleteForwardStructural } from './structure';
+import { defaultTextStyle, type Block, type InlineSpan } from '../../model/types';
 
 const { schema, registry } = createEditorSchema();
 const mapper = createDocumentMapper(schema, registry);
@@ -104,5 +105,66 @@ describe('atoms that reach a code line', () => {
     const next = run(document, backspaceStructural, at);
     expect(next.textContent).toContain('codeax^2');
     expect(lines(reopened(next))).toEqual(lines(next));
+  });
+});
+
+describe('a code line saved with atoms before they were turned into text', () => {
+  const style = { ...defaultTextStyle };
+  const stored = (source: string, spans: InlineSpan[]): Block => ({
+    id: 'b1',
+    sid: 's1',
+    type: 'Code',
+    spans,
+    payload: { kind: 'code', language: 'text', source },
+    meta: {},
+    order: 0,
+    children: null,
+  });
+  const loaded = (block: Block): PMNode => {
+    const result = mapper.toDoc([block]);
+    if (!result.ok) throw new Error(result.reason.message);
+    return result.doc;
+  };
+  const atomsOf = (document: PMNode): string[] => {
+    const out: string[] = [];
+    document.descendants((node) => {
+      if (node.type.name === 'equationSpan' || node.type.name === 'fractionSpan') out.push(node.type.name);
+    });
+    return out;
+  };
+
+  it('loads the equation from the spans when the source is the text around it', () => {
+    const document = loaded(
+      stored('RG  X', [
+        { kind: 'text', text: 'RG ', style },
+        { kind: 'equation', latex: 'x^2', style },
+        { kind: 'text', text: ' X', style },
+      ]),
+    );
+    expect(atomsOf(document)).toEqual(['equationSpan']);
+    expect(document.child(0).textContent).toBe('RG  X');
+    expect(lines(reopened(document))).toEqual(lines(document));
+  });
+
+  it('loads a fraction the same way', () => {
+    const document = loaded(
+      stored(' left', [
+        { kind: 'fraction', numerator: 1, denominator: 3, style },
+        { kind: 'text', text: ' left', style },
+      ]),
+    );
+    expect(atomsOf(document)).toEqual(['fractionSpan']);
+    expect(lines(reopened(document))).toEqual(lines(document));
+  });
+
+  it('keeps the source when the spans hold other text', () => {
+    const document = loaded(
+      stored('changed', [
+        { kind: 'text', text: 'RG ', style },
+        { kind: 'equation', latex: 'x^2', style },
+      ]),
+    );
+    expect(atomsOf(document)).toEqual([]);
+    expect(document.child(0).textContent).toBe('changed');
   });
 });

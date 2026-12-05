@@ -1,16 +1,24 @@
 // Both use `codeLine` which forbids marks so a URL in a sketch is not link styled.
 
 import type { AiSegment, AnyBlockModule } from '../registry/types';
-import type { Block, BlockType, InlineSpan } from '../../model/types';
+import { isAtomSpan, type Block, type BlockType, type InlineSpan } from '../../model/types';
 import { formatCodeFenceInfo } from '../../model/code-fence-info';
 import { plainSpan } from '../../model/spans';
 import { defineBlock, lineText, metrics, type BlockDeps } from './shared';
 import { convertHere } from './slash-insert';
 import { codeBlockView, CODE_FOLD_AT } from '../code/code-block-view';
 
-/** The payload is authoritative and the spans are the fallback when it is empty. */
 function sourceSpans(source: string, spans: readonly InlineSpan[]): readonly InlineSpan[] {
-  return source.length > 0 ? [plainSpan(source)] : spans;
+  if (source.length === 0) return spans;
+  // Older builds saved an atom in a code line only in the spans, with the source holding the text around it.
+  if (spans.some(isAtomSpan) && textOf(spans) === source) return spans;
+  return [plainSpan(source)];
+}
+
+function textOf(spans: readonly InlineSpan[]): string {
+  let text = '';
+  for (const span of spans) if (span.kind === 'text') text += span.text;
+  return text;
 }
 
 export function codeBlock(deps: BlockDeps): AnyBlockModule {
