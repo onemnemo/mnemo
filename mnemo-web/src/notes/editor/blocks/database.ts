@@ -1,18 +1,5 @@
-/**
- * The database block: a reference to a database by id, drawn from the database
- * and never from the block.
- *
- * Like the page reference it carries a line on the wire, its spans are cleared
- * on read, and its view has no `contentDOM`, so nothing inside it is editable
- * text. It writes nothing to markdown and has no find text.
- *
- * ## The view
- *
- * The body is a React island mounted through the portal bridge, in editable, read-only and peek
- * editors alike, because the block only reads. Everything inside is the island's own work, so
- * `ignoreMutation` swallows it and `stopEvent` lets its controls take their own events. A mount with
- * no database services or no portal layer (a test, a preview) keeps the neutral line.
- */
+// The database block: a reference to a database by id. Its view is a React island with no contentDOM,
+// so it swallows its own mutations and events. A mount without database services shows a neutral line.
 
 import type { Node as PMNode } from 'prosemirror-model';
 import { createElement } from 'react';
@@ -49,6 +36,9 @@ export function databaseBlockView(
   dom.setAttribute('role', 'group');
   dom.setAttribute('aria-label', editorText('DatabaseBlock'));
 
+  // Read once at creation. A note that turns read only later (deleted elsewhere) does not rebuild
+  // the node view, so the island also reads the surface's editable context.
+  const editable = args.view.editable;
   const reads = services.databases;
   const portals = services.portals;
   let island: PortalNodeView | null = null;
@@ -58,7 +48,7 @@ export function databaseBlockView(
     dom.setAttribute('data-database-island', '');
     island = mountPortalNodeView(
       portals,
-      createElement(DatabaseBlock, { services: reads, databaseId: databaseIdOf(args.node) }),
+      createElement(DatabaseBlock, { services: reads, databaseId: databaseIdOf(args.node), editable }),
     );
     dom.appendChild(island.dom);
   } else {
@@ -70,15 +60,12 @@ export function databaseBlockView(
     update: (node: PMNode) => {
       if (node.type !== args.node.type) return false;
       if (reads && island) {
-        island.update(createElement(DatabaseBlock, { services: reads, databaseId: databaseIdOf(node) }));
+        island.update(createElement(DatabaseBlock, { services: reads, databaseId: databaseIdOf(node), editable }));
       }
       return true;
     },
     ignoreMutation: (mutation) => mutation.type !== 'selection',
-    stopEvent: (event) =>
-      event.target instanceof Element &&
-      dom.contains(event.target) &&
-      event.target.closest('button') !== null,
+    stopEvent: (event) => event.target instanceof Node && island !== null && island.dom.contains(event.target),
     destroy: () => {
       island?.destroy();
     },

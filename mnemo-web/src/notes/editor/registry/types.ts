@@ -7,6 +7,7 @@ import type {
   NodeSpec,
   NodeType,
 } from 'prosemirror-model';
+import type { ComponentType } from 'react';
 import type { Command, EditorState, Transaction } from 'prosemirror-state';
 import type { EditorView, ViewMutationRecord } from 'prosemirror-view';
 import type { IconName } from '@/components/icon/icon-registry';
@@ -139,6 +140,11 @@ export interface DatabaseReadServices {
    * `isShown` accepts was renamed or trashed. Returns the unsubscribe.
    */
   subscribe(listener: () => void, isShown: (noteId: string) => boolean): () => void;
+  /**
+   * Draws a database in full. Without it the block draws only the loading, missing and error lines and
+   * a table of the Name column, which is what a test or a preview gets.
+   */
+  readonly View?: ComponentType<{ databaseId: string; editable: boolean }>;
 }
 
 /** Making databases from the open note. A refusal is shown to the user where it is made, then rejects. */

@@ -13,6 +13,7 @@ import { useT } from '@/i18n/useT';
 import { PageBarSlot } from '@/components/shell/pagebar/page-bar-slots';
 import { whenIdle } from '@/lib/idle';
 import { useAfterPaint } from '@/lib/useAfterPaint';
+import { NoteEditableContext, NoteScrollerContext } from '@/lib/scroller-context';
 import { cn } from '@/lib/utils';
 import { formatRelative } from '@/lib/relative-date';
 import { useSettingValue } from '@/settings/store';
@@ -329,7 +330,11 @@ export function NoteSurface({
           <BlockGutter view={chromeView} registry={registry} scrollRef={scrollRef} />
         </>
       ) : null}
-      <NodeViewPortals registry={portals} />
+      <NoteScrollerContext value={scrollRef}>
+        <NoteEditableContext value={!deleted}>
+          <NodeViewPortals registry={portals} />
+        </NoteEditableContext>
+      </NoteScrollerContext>
       <PasteProgressOverlay />
     </div>
   );

@@ -1,0 +1,129 @@
+/**
+ * One cell of a row, drawn read only. The value is read through the registry, so a cell stored under an
+ * earlier type shows as the current type reads it.
+ */
+
+import { memo } from "react"
+
+import { Checkbox } from "@/components/ui/checkbox"
+import { TagPill } from "@/components/ui/tag-pill"
+import { useT } from "@/i18n/useT"
+import { cn } from "@/lib/utils"
+
+import type { DatabaseRow } from "../api"
+import type { CellValue } from "../model/cell"
+import { read, readInstant, specOf } from "../model/registry"
+import type { Property } from "../model/schema"
+import { formatDateCell, formatInstantCell, formatNumberCell } from "./format"
+import { hueOf, optionOf } from "./option-tint"
+
+const MUTED = "truncate text-ink-3"
+const LINK = "truncate text-accent-ink hover:underline"
+
+/** A tinted rectangle with the option's name. A colour with no hue draws as a neutral wash. */
+export function OptionPill({ name, color }: { name: string; color: string | undefined }) {
+  const hue = hueOf(color)
+  const shape = "shrink-0 rounded-[4px] px-2 py-0.5 text-[12px] leading-4 font-medium whitespace-nowrap"
+  return hue === null ? (
+    <span className={cn(shape, "bg-frame-active text-ink-2")}>{name}</span>
+  ) : (
+    <TagPill hue={hue} className={shape}>
+      {name}
+    </TagPill>
+  )
+}
+
+function Pill({ property, optionId }: { property: Property; optionId: string }) {
+  const option = optionOf(property, optionId)
+  if (option?.name === undefined || option.name === "") return null
+  return <OptionPill name={option.name} color={option.color} />
+}
+
+function describeRaw(value: unknown): string {
+  try {
+    return JSON.stringify(value) ?? ""
+  } catch {
+    return ""
+  }
+}
+
+function TitleCell({ row, showIcon }: { row: DatabaseRow; showIcon: boolean }) {
+  const t = useT()
+  const untitled = row.title.trim() === ""
+  return (
+    <>
+      {showIcon && row.emoji ? <span className="shrink-0 text-[15px] leading-none">{row.emoji}</span> : null}
+      <span className={cn("truncate", untitled ? "text-ink-3" : "text-ink")}>
+        {untitled ? t("NotesEditor", "DatabaseRowUntitled") : row.title}
+      </span>
+    </>
+  )
+}
+
+function Typed({ cell, property, locale }: { cell: CellValue; property: Property; locale: string }) {
+  const t = useT()
+  switch (cell.kind) {
+    case "text":
+      if (cell.value === "") return null
+      if (property.type === "url" || property.type === "email" || property.type === "phone") {
+        return <span className={LINK}>{cell.value}</span>
+      }
+      return <span className="truncate">{cell.value}</span>
+    case "number":
+      return <span className="truncate tabular-nums">{formatNumberCell(cell.value, property.config, locale)}</span>
+    case "option":
+      return cell.optionId === "" ? null : <Pill property={property} optionId={cell.optionId} />
+    case "multi":
+      return (
+        <span className="flex min-w-0 items-center gap-1 overflow-hidden">
+          {cell.optionIds.map((id) => (
+            <Pill key={id} property={property} optionId={id} />
+          ))}
+        </span>
+      )
+    case "date":
+      return <span className="truncate">{formatDateCell(cell.value, locale, property.config?.hour12)}</span>
+    case "check":
+      return (
+        <Checkbox
+          checked={cell.value}
+          disabled
+          onToggle={() => undefined}
+          label={t("NotesEditor", cell.value ? "DatabaseChecked" : "DatabaseUnchecked")}
+        />
+      )
+    default:
+      return <span className={MUTED}>{describeRaw(cell.kind === "raw" ? cell.json : cell)}</span>
+  }
+}
+
+export interface CellViewProps {
+  row: DatabaseRow
+  property: Property
+  locale: string
+  /** The title cell shows the row's page icon when true. */
+  showIcon: boolean
+}
+
+function CellViewImpl({ row, property, locale, showIcon }: CellViewProps) {
+  const type = property.type
+  if (specOf(type) === null) {
+    const stored = row.values[property.id]
+    return stored === undefined ? null : <span className={MUTED}>{describeRaw(stored.kind === "raw" ? stored.json : stored)}</span>
+  }
+  if (type === "title") return <TitleCell row={row} showIcon={showIcon} />
+  if (type === "created" || type === "edited") {
+    const instant = readInstant(row, type)
+    return instant === null ? null : (
+      <span className="truncate text-ink-2">{formatInstantCell(instant, locale, property.config?.hour12)}</span>
+    )
+  }
+  const cell = read(row, property)
+  if (cell === null) {
+    // An empty checkbox still draws its box.
+    return type === "check" ? <Typed cell={{ kind: "check", value: false }} property={property} locale={locale} /> : null
+  }
+  return <Typed cell={cell} property={property} locale={locale} />
+}
+
+export const CellView = memo(CellViewImpl)
