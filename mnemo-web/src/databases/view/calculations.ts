@@ -31,10 +31,16 @@ function calculateNumber(calcId: string, numbers: readonly number[]): number | n
   let min = numbers[0];
   let max = numbers[0];
   let sum = 0;
+  let magnitude = 0;
   for (const n of numbers) {
     sum += n;
+    magnitude += Math.abs(n);
     min = n < min ? n : min;
     max = n > max ? n : max;
+  }
+  // A total no larger than what rounding alone can leave is 0, as for 0.1 + 0.2 - 0.3.
+  if (Math.abs(sum) <= numbers.length * Number.EPSILON * magnitude) {
+    sum = 0;
   }
   switch (calcId) {
     case 'sum':

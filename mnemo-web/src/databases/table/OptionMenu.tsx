@@ -92,7 +92,7 @@ export function OptionMenu({ gridId, cellDomId, row, property, seed, onClose }: 
       setHighlight(0)
       return
     }
-    // Picking the chosen select option takes it off; a status always holds one, as in Notion.
+    // Picking the chosen select option takes it off; a status always holds one.
     if (current[0] === optionId) {
       if (property.type !== "status") write([])
     } else write([optionId])

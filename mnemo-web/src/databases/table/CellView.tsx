@@ -16,7 +16,7 @@ import type { DatabaseRow } from "../api"
 import type { CellValue } from "../model/cell"
 import { read, readInstant, specOf } from "../model/registry"
 import type { Property } from "../model/schema"
-import { formatDateCell, formatInstantCell, formatNumberCell } from "./format"
+import { dateFormatOf, formatDateCell, formatInstantCell, formatNumberCell } from "./format"
 import { CellEditingContext } from "./cell-editing"
 import { linkTarget } from "./link-target"
 import { statusGroupOf } from "./option-list"
@@ -124,7 +124,7 @@ function Typed({ cell, rowId, property, locale }: { cell: CellValue; rowId: stri
         </span>
       )
     case "date":
-      return <span className="truncate">{formatDateCell(cell.value, locale, property.config?.hour12)}</span>
+      return <span className="truncate">{formatDateCell(cell.value, locale, property.config?.hour12, dateFormatOf(property.config))}</span>
     case "check":
       return <CheckCell checked={cell.value} rowId={rowId} property={property} />
     default:

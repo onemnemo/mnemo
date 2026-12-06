@@ -38,6 +38,13 @@ const EN = {
   DatabaseStatusDoneOption: "Done",
   DatabaseColumnName: "Property name",
   DatabaseColumnChangeType: "Change type",
+  DatabaseColumnEditProperty: "Edit property",
+  DatabaseNumberFormat: "Number format",
+  DatabaseNumberPercent: "Percent",
+  DatabaseDecimals: "Decimal places",
+  DatabaseDecimalsDefault: "Default",
+  DatabaseTimeFormat: "Time format",
+  DatabaseTime24: "24 hour",
   DatabaseColumnFilter: "Filter",
   DatabaseColumnSortAscending: "Sort ascending",
   DatabaseColumnSortDescending: "Sort descending",
@@ -228,6 +235,7 @@ describe("column menu", () => {
     const labels = [...document.querySelectorAll("[role^='menuitem']")].map((el) => el.textContent?.trim())
     expect(labels).toEqual([
       "Change type",
+      "Edit property",
       "Filter",
       "Sort ascending",
       "Sort descending",
@@ -338,6 +346,28 @@ describe("column menu", () => {
     choose("Group")
     await settle()
     expect(writes()[1]).toMatchObject({ method: "PUT", body: { set: { group: { propertyId: "st" } } } })
+  })
+
+  it("writes number and time settings from Edit property", async () => {
+    mount([tableView])
+    const startsWith = (label: string) =>
+      act(() => [...document.querySelectorAll<HTMLElement>("[role^='menuitem']")].find((el) => el.textContent?.trim().startsWith(label))!.click())
+    openMenu("qty")
+    choose("Edit property")
+    startsWith("Number format")
+    choose("Percent")
+    await settle()
+    openMenu("qty")
+    choose("Edit property")
+    startsWith("Decimal places")
+    choose("Default")
+    await settle()
+    openMenu("when")
+    choose("Edit property")
+    startsWith("Time format")
+    choose("24 hour")
+    await settle()
+    expect(writes().map((write) => write.body)).toEqual([{ set: { format: "percent" } }, { clear: ["decimals"] }, { set: { hour12: false } }])
   })
 
   it("marks a column deleted without a dialog", async () => {

@@ -57,7 +57,7 @@ export function matchOptions(property: Property, query: string): { shown: Select
   return { shown: matched.slice(0, MAX_SHOWN), total: matched.length }
 }
 
-/** The name a "Create" row would add, or null when the query is empty or names a live option. Status has no create, as in Notion. */
+/** The name a "Create" row would add, or null when the query is empty or names a live option. A status has no create, since a new option needs a group. */
 export function nameToCreate(property: Property, query: string): string | null {
   if (property.type === "status") return null
   const name = query.trim()

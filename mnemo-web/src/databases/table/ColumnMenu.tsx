@@ -9,6 +9,7 @@ import { useT } from "@/i18n/useT"
 import { specOf } from "../model/registry"
 import type { Property, View } from "../model/schema"
 import { calcLabelKey, calculationsFor, TYPE_CHOICES } from "./column-edits"
+import { PropertySettingsMenu } from "./PropertySettings"
 import type { ColumnActions } from "./use-column-actions"
 
 /** The draft of the name field, or null when there is nothing to write. The header reads it as the menu closes. */
@@ -121,6 +122,7 @@ export function ColumnMenuContent({
               ) : null
             })}
           </MenuSubMenu>
+          <PropertySettingsMenu property={property} onEdit={(change) => actions.settings(property.id, change)} />
           <MenuSeparator />
         </>
       ) : null}
