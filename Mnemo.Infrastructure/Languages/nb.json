@@ -627,7 +627,8 @@
     "StoppedTitle": "Mnemo har stoppet",
     "DetailsWrittenTo": "Alle detaljer ble skrevet til:",
     "AlreadyRunningTitle": "Mnemo kjører fortsatt",
-    "AlreadyRunningBody": "Mnemo kjører fortsatt, men svarte ikke. Vent litt og prøv igjen, eller lukk Mnemo først."
+    "AlreadyRunningBody": "Mnemo kjører fortsatt, men svarte ikke. Vent litt og prøv igjen, eller lukk Mnemo først.",
+    "NewerDataBody": "Dataene dine ble lagret av en nyere versjon av Mnemo. Oppdater Mnemo for å åpne dem."
   },
   "Notes": {
     "SpellingManageIgnored": "Ord som ignoreres her",

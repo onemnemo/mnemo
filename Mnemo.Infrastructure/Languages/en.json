@@ -627,7 +627,8 @@
     "StoppedTitle": "Mnemo has stopped",
     "DetailsWrittenTo": "The full details were written to:",
     "AlreadyRunningTitle": "Mnemo is still running",
-    "AlreadyRunningBody": "Mnemo is still running but did not respond. Wait a moment and try again, or close Mnemo first."
+    "AlreadyRunningBody": "Mnemo is still running but did not respond. Wait a moment and try again, or close Mnemo first.",
+    "NewerDataBody": "Your data was saved by a newer version of Mnemo. Update Mnemo to open it."
   },
   "Notes": {
     "SpellingManageIgnored": "Words ignored here",

@@ -1,4 +1,5 @@
 using Mnemo.Host.Startup;
+using Mnemo.Infrastructure.Storage;
 
 namespace Mnemo.Host.Tests.Startup;
 
@@ -46,5 +47,15 @@ public sealed class FatalDialogTests
         var crash = FatalDialog.ComposeMessage(SampleError, "Mnemo has stopped", logsDirectory: null);
 
         Assert.NotEqual(startup, crash);
+    }
+
+    [Fact]
+    public void ANewerDatabase_IsRecognisedEvenWhenWrapped()
+    {
+        var newer = new NewerSchemaException(999, 14);
+
+        Assert.True(FatalDialog.IsNewerData(newer));
+        Assert.True(FatalDialog.IsNewerData(new InvalidOperationException("Startup failed.", newer)));
+        Assert.False(FatalDialog.IsNewerData(SampleError));
     }
 }

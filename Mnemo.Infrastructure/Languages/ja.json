@@ -624,7 +624,8 @@
     "StoppedTitle": "Mnemo が停止しました",
     "DetailsWrittenTo": "詳細は次の場所に書き込まれました:",
     "AlreadyRunningTitle": "Mnemo はまだ実行中です",
-    "AlreadyRunningBody": "Mnemo は実行中ですが応答しませんでした。しばらく待ってからもう一度お試しいただくか、先に Mnemo を閉じてください。"
+    "AlreadyRunningBody": "Mnemo は実行中ですが応答しませんでした。しばらく待ってからもう一度お試しいただくか、先に Mnemo を閉じてください。",
+    "NewerDataBody": "データはより新しいバージョンの Mnemo で保存されています。開くには Mnemo を更新してください。"
   },
   "Notes": {
     "SpellingManageIgnored": "このノートで無視した単語",

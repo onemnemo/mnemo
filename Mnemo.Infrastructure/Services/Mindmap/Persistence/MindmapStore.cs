@@ -47,14 +47,16 @@ public sealed partial class MindmapStore : IMindmapStore, IAsyncDisposable
             return;
 
         await _initGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        SqliteConnection? writer = null;
         try
         {
             if (_initialized)
                 return;
 
-            var writer = new SqliteConnection(_connectionString);
+            writer = new SqliteConnection(_connectionString);
             await writer.OpenAsync(cancellationToken).ConfigureAwait(false);
             await ApplyPragmasAsync(writer, isWriter: true, cancellationToken).ConfigureAwait(false);
+            await NewerSchemaException.ThrowIfNewerAsync(writer, "MindmapSchemaVersion", MindmapStoreSchema.TargetVersion, cancellationToken).ConfigureAwait(false);
 
             await using (var cmd = writer.CreateCommand())
             {
@@ -71,6 +73,9 @@ public sealed partial class MindmapStore : IMindmapStore, IAsyncDisposable
         }
         catch (Exception ex)
         {
+            // A refused or failed open must not keep the file locked.
+            if (writer is not null)
+                await writer.DisposeAsync().ConfigureAwait(false);
             _logger.Error("Mindmap", "Mindmap store initialization failed.", ex);
             throw;
         }

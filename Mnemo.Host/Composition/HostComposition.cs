@@ -38,6 +38,7 @@ using Mnemo.Infrastructure.Services.Statistics;
 using Mnemo.Infrastructure.Services.Trash;
 using Mnemo.Infrastructure.Services.Updates;
 using Mnemo.Infrastructure.Services.Widgets;
+using Mnemo.Infrastructure.Storage;
 
 namespace Mnemo.Host.Composition;
 
@@ -356,7 +357,7 @@ public static class HostComposition
             await services.GetRequiredService<IFlashcardStoreMigrator>()
                 .MigrateAsync().ConfigureAwait(false);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not NewerSchemaException)
         {
             // A failed migration must not stop startup.
             logger.Error("Mnemo.Host", "Flashcard store migration failed during startup.", ex);
@@ -376,7 +377,7 @@ public static class HostComposition
             await services.GetRequiredService<IFlashcardFactlessCardRepair>()
                 .RepairAsync().ConfigureAwait(false);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not NewerSchemaException)
         {
             logger.Error("Mnemo.Host", "Repair of flashcards without material failed during startup.", ex);
         }
@@ -389,8 +390,9 @@ public static class HostComposition
             await services.GetRequiredService<IFlashcardStore>()
                 .InitializeAsync().ConfigureAwait(false);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not NewerSchemaException)
         {
+            // Data saved by a newer build stops startup with its message instead of opening without flashcards.
             // One corrupt or locked flashcards table must not take Notes and Settings down with it.
             logger.Error("Mnemo.Host", "Flashcard store initialization failed during startup.", ex);
         }
@@ -409,7 +411,7 @@ public static class HostComposition
             if (!libraryReady)
                 logger.Error("Mnemo.Host", $"Folder migration failed; folders, notes and the trash stay closed. {library.FailureMessage}");
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not NewerSchemaException)
         {
             logger.Error("Mnemo.Host", "Folder migration failed during startup; folders, notes and the trash stay closed.", ex);
         }

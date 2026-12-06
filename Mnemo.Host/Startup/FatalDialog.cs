@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 
 using Mnemo.Infrastructure.Common;
+using Mnemo.Infrastructure.Storage;
 
 namespace Mnemo.Host.Startup;
 
@@ -18,7 +19,24 @@ internal static class FatalDialog
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     private static extern int MessageBoxW(IntPtr hWnd, string text, string caption, uint type);
 
-    public static void ShowStartupFailure(Exception error) => Show(error, StartupText.Get("StartupFailedTitle"));
+    public static void ShowStartupFailure(Exception error)
+    {
+        if (IsNewerData(error))
+            ShowError(StartupText.Get("StartupFailedTitle"), StartupText.Get("NewerDataBody"));
+        else
+            Show(error, StartupText.Get("StartupFailedTitle"));
+    }
+
+    internal static bool IsNewerData(Exception error)
+    {
+        for (Exception? current = error; current is not null; current = current.InnerException)
+        {
+            if (current is NewerSchemaException)
+                return true;
+        }
+
+        return false;
+    }
 
     // The app was running so a person may have lost work.
     public static void ShowCrash(Exception error) => Show(error, StartupText.Get("StoppedTitle"));

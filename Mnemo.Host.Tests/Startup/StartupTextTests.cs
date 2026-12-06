@@ -15,6 +15,21 @@ public sealed class StartupTextTests
         Assert.Equal(expected, StartupText.Get(null, "StartupFailedTitle", CultureInfo.GetCultureInfo(culture)));
     }
 
+    [Theory]
+    [InlineData("en-US")]
+    [InlineData("de-DE")]
+    [InlineData("es-ES")]
+    [InlineData("ja-JP")]
+    [InlineData("nb-NO")]
+    public void TheNewerDataMessage_IsTranslatedForEveryShippedLanguage(string culture)
+    {
+        var text = StartupText.Get(null, "NewerDataBody", CultureInfo.GetCultureInfo(culture));
+
+        Assert.NotEqual("NewerDataBody", text);
+        Assert.Contains("Mnemo", text);
+        Assert.True(culture == "en-US" || text != StartupText.Get(null, "NewerDataBody", CultureInfo.GetCultureInfo("en-US")));
+    }
+
     [Fact]
     public void AnUnknownKey_ComesBackAsTheKey()
     {

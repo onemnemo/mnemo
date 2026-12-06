@@ -39,14 +39,16 @@ public sealed class FlashcardStore : IFlashcardStore, IAsyncDisposable
             return;
 
         await _initGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        SqliteConnection? writer = null;
         try
         {
             if (_initialized)
                 return;
 
-            var writer = new SqliteConnection(_connectionString);
+            writer = new SqliteConnection(_connectionString);
             await writer.OpenAsync(cancellationToken).ConfigureAwait(false);
             await ApplyConnectionPragmasAsync(writer, cancellationToken, isWriter: true).ConfigureAwait(false);
+            await NewerSchemaException.ThrowIfNewerAsync(writer, "FlashcardSchemaVersion", FlashcardStoreSchema.TargetVersion, cancellationToken).ConfigureAwait(false);
 
             await using (var cmd = writer.CreateCommand())
             {
@@ -61,6 +63,9 @@ public sealed class FlashcardStore : IFlashcardStore, IAsyncDisposable
         }
         catch (Exception ex)
         {
+            // A refused or failed open must not keep the file locked.
+            if (writer is not null)
+                await writer.DisposeAsync().ConfigureAwait(false);
             _logger.Error("Flashcards", "Flashcard store initialization failed.", ex);
             throw;
         }
