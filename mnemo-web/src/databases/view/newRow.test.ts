@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { emptyAfterConversion, newRowCells } from './newRow';
-import { BASE_PROPERTIES, check, makeRow, multi, num, OPTIONS, property, schemaOf, select, text, viewOf } from './test-support';
+import { emptyAfterConversion, newRowCells, newRowClear } from './newRow';
+import { BASE_PROPERTIES, check, date, makeRow, multi, num, OPTIONS, property, schemaOf, select, text, viewOf } from './test-support';
 import { propertyById } from '../model/schema';
 
 function cellsFor(view: Record<string, unknown>, groupKey: string, properties: unknown[] = BASE_PROPERTIES) {
@@ -112,6 +112,29 @@ describe('newRowCells', () => {
   });
 });
 
+describe('newRowClear', () => {
+  const clearFor = (view: Record<string, unknown>, groupKey: string) => {
+    const schema = schemaOf(view);
+    return newRowClear(viewOf(schema), schema, groupKey, newRowCells(viewOf(schema), schema, groupKey));
+  };
+
+  it('leaves the status empty for a row added to the no status group', () => {
+    expect(clearFor({ group: { propertyId: 'st' } }, 'none')).toEqual(['st']);
+    expect(clearFor({ group: { propertyId: 'st' } }, 'opt:s1')).toEqual([]);
+  });
+
+  it('leaves the status empty under an is empty filter, and nothing for other types', () => {
+    expect(clearFor({ filters: [filter('st', 'is_empty', null)] }, 'all')).toEqual(['st']);
+    expect(clearFor({ filters: [filter('sel', 'is_empty', null)] }, 'all')).toEqual([]);
+    expect(clearFor({ group: { propertyId: 'sel' } }, 'none')).toEqual([]);
+    expect(clearFor({}, 'all')).toEqual([]);
+  });
+
+  it('does not clear a status a filter sets', () => {
+    expect(clearFor({ group: { propertyId: 'st' }, filters: [filter('st', 'is', ['s2'])] }, 'none')).toEqual([]);
+  });
+});
+
 describe('emptyAfterConversion', () => {
   const schema = schemaOf({}, [property('title', 'title'), property('p', 'select', OPTIONS)]);
   const p = propertyById(schema, 'p');
@@ -126,6 +149,31 @@ describe('emptyAfterConversion', () => {
     expect(emptyAfterConversion(rows, p, 'number')).toBe(3);
     expect(emptyAfterConversion(rows, p, 'text')).toBe(1);
     expect(emptyAfterConversion(rows, p, 'multi')).toBe(1);
+  });
+
+  it('leaves out rows in the trash', () => {
+    const rows = [rowOf('a', select('a')), makeRow('b', { held: true, values: { p: select('b') } })];
+
+    expect(emptyAfterConversion(rows, p, 'number')).toBe(1);
+  });
+
+  it('counts text, number and date values as kept on a change to an option type', () => {
+    const textual = schemaOf({}, [property('title', 'title'), property('t', 'text')]);
+    const t = propertyById(textual, 't');
+    if (!t) {
+      throw new Error('Expected property t.');
+    }
+    const rows = [
+      makeRow('a', { values: { t: text('Red') } }),
+      makeRow('b', { values: { t: num(4) } }),
+      makeRow('c', { values: { t: date('2026-12-05') } }),
+      makeRow('d', { values: { t: text('x'.repeat(201)) } }),
+    ];
+
+    expect(emptyAfterConversion(rows, t, 'select')).toBe(1);
+    expect(emptyAfterConversion(rows.slice(0, 3), t, 'select')).toBe(0);
+    expect(emptyAfterConversion(rows, t, 'status')).toBe(1);
+    expect(emptyAfterConversion(rows, t, 'multi')).toBe(1);
   });
 
   it('is zero for the same type and for an unknown current type', () => {

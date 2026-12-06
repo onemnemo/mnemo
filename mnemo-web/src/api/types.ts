@@ -936,6 +936,8 @@ export interface CreateDatabaseRowDto {
   afterRowId?: string | null
   beforeRowId?: string | null
   cells?: Record<string, unknown>
+  /** Property ids that start empty, so a status does not take its starting option. */
+  clear?: string[]
 }
 
 /** Mirrors Mnemo.Host/Contracts/Databases/DatabaseDto.cs SetDatabaseCellsDto. */
@@ -968,10 +970,19 @@ export interface AddDatabasePropertyDto {
   options?: NewDatabaseOptionDto[]
 }
 
-/** Mirrors Mnemo.Host/Contracts/Databases/DatabaseSchemaDto.cs EditDatabasePropertyDto. There are no `clear` keys. */
+/** Mirrors Mnemo.Host/Contracts/Databases/DatabaseSchemaDto.cs EditDatabasePropertyDto. */
 export interface EditDatabasePropertyDto {
-  set?: { name?: string; type?: string; deleted?: boolean; options?: NewDatabaseOptionDto[] }
-  clear?: never[]
+  set?: {
+    name?: string
+    type?: string
+    deleted?: boolean
+    options?: NewDatabaseOptionDto[]
+    format?: string
+    decimals?: number
+    hour12?: boolean
+    default?: string
+  }
+  clear?: ("format" | "decimals" | "hour12" | "default")[]
 }
 
 /** Mirrors Mnemo.Host/Contracts/Databases/DatabaseSchemaDto.cs AddDatabaseOptionDto. */

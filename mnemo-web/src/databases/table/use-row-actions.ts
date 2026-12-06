@@ -20,7 +20,7 @@ import {
 } from "../api"
 import type { DatabaseSchema, View } from "../model/schema"
 import { groupPropertyOf } from "../view/engine"
-import { newRowCells } from "../view/newRow"
+import { newRowCells, newRowClear } from "../view/newRow"
 import { groupCellChange, type RowMove } from "./row-drag"
 
 /** The most rows the host trashes in one call. */
@@ -56,11 +56,13 @@ export function useRowActions(
     return {
       create: async (groupKey, afterRowId) => {
         const cells = newRowCells(view, schema, groupKey)
+        const clear = newRowClear(view, schema, groupKey, cells)
         try {
           const row = await createRow({
             databaseId,
             ...(afterRowId === undefined ? {} : { afterRowId }),
             ...(Object.keys(cells).length === 0 ? {} : { cells }),
+            ...(clear.length === 0 ? {} : { clear }),
           })
           return row.noteId
         } catch {
