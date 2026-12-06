@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -18,7 +19,56 @@ namespace Mnemo.Host.Lifecycle;
 // The request sends a name only so only paths built here reach the shell.
 public static class LifecycleEndpoints
 {
+    /// <param name="Url">An absolute http, https, mailto or tel URI. Anything else is refused.</param>
     public sealed record OpenExternalRequest(string Url);
+
+    private static readonly string[] MailtoKeys = ["subject", "body", "cc", "bcc"];
+
+    /// <summary>
+    /// The URI a link may open, or the error name to answer with. The shell hands mailto and tel to the
+    /// user's mail or phone app, so a mailto may carry only the compose fields and a tel only a number.
+    /// </summary>
+    public static Uri? ResolveExternal(string? url, out string error)
+    {
+        error = string.Empty;
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri))
+        {
+            error = "invalid_url";
+            return null;
+        }
+
+        if (uri.Scheme is not ("http" or "https" or "mailto" or "tel"))
+        {
+            error = "unsupported_scheme";
+            return null;
+        }
+
+        var allowed = uri.Scheme switch
+        {
+            "mailto" => MailtoQueryAllowed(uri.Query),
+            "tel" => Uri.UnescapeDataString(uri.AbsolutePath).All(c => char.IsAsciiDigit(c) || c is '+' or '-' or '(' or ')' or '.' or ' '),
+            _ => true,
+        };
+        if (!allowed)
+        {
+            error = "unsupported_scheme";
+            return null;
+        }
+
+        return uri;
+    }
+
+    private static bool MailtoQueryAllowed(string query)
+    {
+        foreach (var pair in query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var key = Uri.UnescapeDataString(pair.Split('=', 2)[0]);
+            if (!MailtoKeys.Contains(key, StringComparer.OrdinalIgnoreCase))
+                return false;
+        }
+
+        return true;
+    }
 
     public sealed record OpenFolderRequest(string Target);
 
@@ -129,11 +179,8 @@ public static class LifecycleEndpoints
         // The scheme allowlist is the security boundary since the shell would open file paths.
         endpoints.MapPost("/api/app/open-external", (OpenExternalRequest body, ILoggerService logger) =>
         {
-            if (!Uri.TryCreate(body.Url, UriKind.Absolute, out var uri))
-                return Results.BadRequest(new { error = "invalid_url" });
-
-            if (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps)
-                return Results.BadRequest(new { error = "unsupported_scheme" });
+            if (ResolveExternal(body.Url, out var error) is not { } uri)
+                return Results.BadRequest(new { error });
 
             try
             {
@@ -142,7 +189,7 @@ public static class LifecycleEndpoints
             catch (Exception ex)
             {
                 // The caller is told so a button does not silently do nothing.
-                logger.Log(LogLevel.Warning, "Lifecycle", $"Could not open the {uri.Scheme} link in the system browser.", ex);
+                logger.Log(LogLevel.Warning, "Lifecycle", $"Could not open the {uri.Scheme} link.", ex);
                 return Results.Problem("Could not open the link.", statusCode: StatusCodes.Status502BadGateway);
             }
 
