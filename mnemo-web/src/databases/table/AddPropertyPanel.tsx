@@ -1,0 +1,51 @@
+/** The content of the Add property popover: a name field over the list of types. Choosing a type adds the property. */
+
+import { useState } from "react"
+
+import { AppIcon } from "@/components/icon/AppIcon"
+import { ICON_CLASS, itemClass } from "@/components/ui/menu-styles"
+import { PopoverGroupLabel } from "@/components/ui/popover"
+import { useT } from "@/i18n/useT"
+
+import { specOf } from "../model/registry"
+import { TYPE_CHOICES } from "./column-edits"
+
+export function AddPropertyPanel({ onCreate }: { onCreate: (name: string, type: string) => void }) {
+  const t = useT()
+  const [name, setName] = useState("")
+
+  return (
+    <div className="w-[244px]">
+      <label className="mx-0.5 mb-1 flex h-8 items-center rounded-md border border-line px-2 focus-within:border-accent">
+        <input
+          value={name}
+          maxLength={200}
+          onChange={(event) => setName(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault()
+              onCreate(name.trim(), "text")
+            }
+          }}
+          aria-label={t("NotesEditor", "DatabaseColumnName")}
+          placeholder={t("NotesEditor", "DatabaseColumnName")}
+          className="min-w-0 flex-1 bg-transparent text-[13.5px] text-ink outline-none placeholder:text-ink-3"
+        />
+      </label>
+      <PopoverGroupLabel>{t("NotesEditor", "DatabaseAddPropertyType")}</PopoverGroupLabel>
+      <ul className="m-0 list-none p-0">
+        {TYPE_CHOICES.map((type) => {
+          const spec = specOf(type)
+          return spec ? (
+            <li key={type}>
+              <button type="button" onClick={() => onCreate(name.trim(), type)} className={`${itemClass()} w-full text-left`}>
+                <AppIcon name={spec.icon} size={15} className={ICON_CLASS} />
+                <span className="flex-1 truncate">{t("NotesEditor", spec.labelKey)}</span>
+              </button>
+            </li>
+          ) : null
+        })}
+      </ul>
+    </div>
+  )
+}

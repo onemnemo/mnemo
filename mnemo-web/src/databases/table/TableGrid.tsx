@@ -2,7 +2,6 @@
 
 import { memo, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type KeyboardEvent, type FocusEvent } from "react"
 
-import { AppIcon } from "@/components/icon/AppIcon"
 import { IconButton } from "@/components/ui/icon-button"
 import { useT } from "@/i18n/useT"
 import { isMac } from "@/keybinds/chord"
@@ -10,13 +9,14 @@ import { NoteScrollerContext } from "@/lib/scroller-context"
 import { cn } from "@/lib/utils"
 
 import type { DatabaseRow } from "../api"
-import { specOf } from "../model/registry"
 import type { DatabaseSchema, Property, View } from "../model/schema"
 import { groupPropertyOf, type ViewGroupResult } from "../view/engine"
 import { CellView, OptionPill } from "./CellView"
 import { optionOf } from "./option-tint"
+import { ADD_COLUMN_WIDTH } from "./column-edits"
 import { columnWidth } from "./column-width"
 import { cellId, IDLE, indexOfActive, reduceGridKey, scrollToReveal, type GridEffect, type GridLayout, type GridState } from "./grid-keys"
+import { HeaderStrip, type HeaderEditing } from "./HeaderStrip"
 import { TitleEditor } from "./TitleEditor"
 import { findVerticalScroller, ROW_HEIGHT, useWindowedRows } from "./use-window"
 
@@ -36,25 +36,6 @@ function entriesOf(groups: readonly ViewGroupResult[], collapsed: ReadonlySet<st
     for (const row of group.rows) entries.push({ kind: "row", key: `${group.key}:${row.noteId}`, row })
   }
   return entries
-}
-
-function HeaderCell({ property, width, last }: { property: Property; width: number; last: boolean }) {
-  const t = useT()
-  const spec = specOf(property.type)
-  const named = (property.name ?? "").trim() !== ""
-  return (
-    <div
-      role="columnheader"
-      style={{ width }}
-      className={cn(
-        "flex h-[34px] shrink-0 items-center gap-1.5 overflow-hidden border-b border-line px-2 text-[13px] font-medium text-ink-3",
-        !last && "border-r",
-      )}
-    >
-      {spec ? <AppIcon name={spec.icon} size={14} className="shrink-0" /> : null}
-      <span className="truncate">{named ? property.name : spec ? t("NotesEditor", spec.labelKey) : ""}</span>
-    </div>
-  )
 }
 
 interface RowProps {
@@ -201,6 +182,7 @@ export function TableGrid({
   editable,
   onSetTitle,
   onOpenRow,
+  headerEditing,
 }: {
   schema: DatabaseSchema
   view: View
@@ -214,6 +196,8 @@ export function TableGrid({
   editable: boolean
   onSetTitle: (noteId: string, title: string) => void
   onOpenRow: (noteId: string) => void
+  /** What the header writes with; null leaves it plain. */
+  headerEditing: HeaderEditing | null
 }) {
   const gridId = useId()
   const gridRef = useRef<HTMLDivElement>(null)
@@ -222,7 +206,12 @@ export function TableGrid({
   const sidewaysRef = useRef<HTMLDivElement>(null)
   const provided = useContext(NoteScrollerContext)
 
-  const widths = useMemo(() => columns.map((property) => columnWidth(view, property.id, property.type)), [columns, view])
+  // The width a column has while its edge is dragged, until the host has stored it.
+  const [liveWidth, setLiveWidth] = useState<{ id: string; width: number } | null>(null)
+  const widths = useMemo(
+    () => columns.map((property) => (liveWidth?.id === property.id ? liveWidth.width : columnWidth(view, property.id, property.type))),
+    [columns, view, liveWidth],
+  )
   const total = useMemo(() => widths.reduce((sum, width) => sum + width, 0), [widths])
   const groupProperty = useMemo(() => groupPropertyOf(view, schema), [view, schema])
   const showIcon = view.showIcon !== false
@@ -321,6 +310,8 @@ export function TableGrid({
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     // A button inside the grid, the group toggle say, keeps its own keys.
     if (event.target !== event.currentTarget && !(event.target instanceof HTMLInputElement)) return
+    // A menu or panel opened from the header portals out of the grid but still bubbles through it.
+    if (event.target instanceof Node && !event.currentTarget.contains(event.target)) return
     if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return
     const previous = stateRef.current
     const result = reduceGridKey(
@@ -502,14 +493,10 @@ export function TableGrid({
       className="relative outline-none"
     >
       <div ref={headRef} role="rowgroup" className="sticky top-0 z-10 overflow-hidden bg-canvas">
-        <div role="row" style={{ width: total }} className="flex">
-          {columns.map((property, index) => (
-            <HeaderCell key={property.id} property={property} width={widths[index]} last={index === columns.length - 1} />
-          ))}
-        </div>
+        <HeaderStrip columns={columns} widths={widths} total={total} editing={headerEditing} onLiveWidth={setLiveWidth} />
       </div>
       <div ref={sidewaysRef} className="scroll-thin overflow-x-auto" onScroll={onSideways}>
-        <div ref={bodyRef} role="rowgroup" data-database-body style={{ width: total }}>
+        <div ref={bodyRef} role="rowgroup" data-database-body style={{ width: total + (headerEditing ? ADD_COLUMN_WIDTH : 0) }}>
           {nodes}
         </div>
       </div>

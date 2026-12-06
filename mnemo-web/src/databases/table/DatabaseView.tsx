@@ -19,7 +19,9 @@ import { invalidateDatabase, useDatabaseQuery, useSetRowTitle } from "../api"
 import { useDatabaseRows, useDatabaseSchema, useDatabaseView } from "../hooks"
 import { orderedViews, visiblePropertiesOf, type View } from "../model/schema"
 import { TableGrid } from "./TableGrid"
+import { useColumnActions } from "./use-column-actions"
 import { useRowNotices } from "./use-row-notices"
+import { ViewSettings } from "./ViewSettings"
 
 const TABLE_LAYOUT = "table"
 const BOARD_LAYOUT = "board"
@@ -50,6 +52,7 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
   const calcs = useMemo(() => (selected?.calcs), [selected])
   const state = useDatabaseView(databaseId, selected?.id, { search: "", calcs, hideEmptyDefault: false })
 
+  const actions = useColumnActions(databaseId, schema, selected)
   const setTitle = useSetRowTitle().mutate
   const setRowTitle = useCallback((noteId: string, title: string) => setTitle({ databaseId, noteId, title }), [setTitle, databaseId])
   const openInPage = selected?.openIn === OPEN_AS_PAGE
@@ -125,14 +128,22 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
   const title = database.data.placement === "page" ? null : database.data.title
 
   return (
-    <div data-database-state="ready" data-database-layout={layout} data-database-editable={editable ? "" : undefined}>
+    <div data-database-state="ready" data-database-layout={layout} data-database-editable={editable ? "" : undefined} className="group/database">
       {title !== null || selected ? (
         <div data-database-band>
           <DatabaseHeader
             title={title}
+            tools={
+              editable && selected && actions ? (
+                <span className="opacity-0 transition-opacity duration-[var(--duration-fast)] focus-within:opacity-100 group-hover/database:opacity-100 has-[[data-state=open]]:opacity-100">
+                  <ViewSettings schema={schema} view={selected} actions={actions} />
+                </span>
+              ) : undefined
+            }
             viewTabs={
               selected && (
                 <Tabs
+                  className={editable ? "pr-9" : undefined}
                   label={t("NotesEditor", "DatabaseViews")}
                   value={selected.id}
                   onChange={setChosenViewId}
@@ -162,6 +173,7 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
             editable={editable}
             onSetTitle={setRowTitle}
             onOpenRow={openRow}
+            headerEditing={editable && actions ? { view: selected, rows: rows ?? [], actions } : null}
           />
         ) : null}
         {layout !== TABLE_LAYOUT && selected ? (
