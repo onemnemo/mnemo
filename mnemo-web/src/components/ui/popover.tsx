@@ -16,7 +16,12 @@ export function PopoverContent({
   onOpenAutoFocus,
   onCloseAutoFocus,
   onEscapeKeyDown,
+  onPointerDownOutside,
+  onFocusOutside,
   label,
+  sideOffset = 4,
+  avoidCollisions = true,
+  attributes,
 }: {
   children: ReactNode
   align?: "start" | "center" | "end"
@@ -25,18 +30,32 @@ export function PopoverContent({
   onOpenAutoFocus?: (event: Event) => void
   onCloseAutoFocus?: (event: Event) => void
   onEscapeKeyDown?: (event: KeyboardEvent) => void
+  /** A press outside the panel. Preventing the default keeps it open. */
+  onPointerDownOutside?: (event: CustomEvent<{ originalEvent: PointerEvent }>) => void
+  /** Focus moving outside the panel. Preventing the default keeps it open. */
+  onFocusOutside?: (event: CustomEvent<{ originalEvent: FocusEvent }>) => void
   label?: string
+  /** Gap from the anchor; a negative one lays the panel over it, as a cell editor does. */
+  sideOffset?: number
+  /** False keeps the panel on its side when there is no room, for one that must cover its anchor. */
+  avoidCollisions?: boolean
+  /** `data-` attributes for the panel element, so a caller can recognise its own panel. */
+  attributes?: Readonly<Record<`data-${string}`, string>>
 }) {
   return (
     <RadixPopover.Portal>
       <RadixPopover.Content
         align={align}
         side={side}
-        sideOffset={4}
+        {...attributes}
+        sideOffset={sideOffset}
+        avoidCollisions={avoidCollisions}
         collisionPadding={8}
         onOpenAutoFocus={onOpenAutoFocus}
         onCloseAutoFocus={onCloseAutoFocus}
         onEscapeKeyDown={onEscapeKeyDown}
+        onPointerDownOutside={onPointerDownOutside}
+        onFocusOutside={onFocusOutside}
         aria-label={label}
         className={cn(
           // Spelled out since Tailwind reads class names from source.

@@ -20,12 +20,14 @@ import { openNoteInPeek } from "@/peek/store"
 import { invalidateDatabase, useDatabaseQuery, useSetRowTitle } from "../api"
 import { useDatabaseRows, useDatabaseSchema, useDatabaseView } from "../hooks"
 import { orderedViews, visiblePropertiesOf, type Property, type View } from "../model/schema"
+import { CellEditingContext, type CellEditing } from "./cell-editing"
 import { FilterBar, type OpenPill } from "./FilterBar"
 import { itemsOf } from "./filter-model"
 import { pruneSelection } from "./row-select"
 import type { RowOps } from "./row-menu"
 import { SelectionBar } from "./SelectionBar"
 import { TableGrid } from "./TableGrid"
+import { useCellWrites } from "./use-cell-writes"
 import { useColumnActions } from "./use-column-actions"
 import { useRowActions } from "./use-row-actions"
 import { useRowNotices } from "./use-row-notices"
@@ -69,6 +71,11 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
   const schemaQuery = useDatabaseSchema(databaseId)
   const { rows } = useDatabaseRows(databaseId)
   useRowNotices(databaseId, rows)
+  const writes = useCellWrites(databaseId, rows)
+  const cellEditing = useMemo<CellEditing | null>(
+    () => (editable && rows ? { databaseId, writes, rows } : null),
+    [editable, rows, databaseId, writes],
+  )
 
   const schema = schemaQuery.data
   const views = useMemo(() => (schema ? orderedViews(schema) : []), [schema])
@@ -346,29 +353,31 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
       ) : null}
       <div {...(selected ? { role: "tabpanel", id: panelId, "aria-label": selectedLabel } : {})}>
         {selected && result ? (
-          <TableGrid
-            schema={schema}
-            view={selected}
-            groups={result.groups}
-            label={selectedLabel}
-            columns={columns}
-            collapsed={collapsedHere}
-            onToggleGroup={toggleGroup}
-            onSetAllGroups={setAllGroups}
-            locale={intlLocale(language)}
-            editable={editable}
-            onSetTitle={setRowTitle}
-            onOpenRow={openRow}
-            headerEditing={editable && actions ? { view: selected, rows: rows ?? [], actions, onFilter: filterColumn } : null}
-            ops={ops}
-            selection={rowSelection}
-            onSelectionChange={setRowSelection}
-            onMoveRow={(move) => void rowActions?.move(move)}
-            onCreateRow={createAndEdit}
-            pendingEdit={pendingEdit}
-            awaitingRow={awaitingRow}
-            onEditStarted={editStarted}
-          />
+          <CellEditingContext value={cellEditing}>
+            <TableGrid
+              schema={schema}
+              view={selected}
+              groups={result.groups}
+              label={selectedLabel}
+              columns={columns}
+              collapsed={collapsedHere}
+              onToggleGroup={toggleGroup}
+              onSetAllGroups={setAllGroups}
+              locale={intlLocale(language)}
+              editable={editable}
+              onSetTitle={setRowTitle}
+              onOpenRow={openRow}
+              headerEditing={editable && actions ? { view: selected, rows: rows ?? [], actions, onFilter: filterColumn } : null}
+              ops={ops}
+              selection={rowSelection}
+              onSelectionChange={setRowSelection}
+              onMoveRow={(move) => void rowActions?.move(move)}
+              onCreateRow={createAndEdit}
+              pendingEdit={pendingEdit}
+              awaitingRow={awaitingRow}
+              onEditStarted={editStarted}
+            />
+          </CellEditingContext>
         ) : null}
         {selected && result && result.total > 0 && result.shown === 0 ? (
           <EmptyState
