@@ -15,7 +15,7 @@
   { "name": "in a list item", "markdown": "- one<br>two", "rows": ["one\ntwo"] },
   { "name": "next to a hard break", "markdown": "one\\\n<br>two", "rows": ["one\n\ntwo"] },
   { "name": "other tags stay dropped", "markdown": "one<span>two</span>", "rows": ["onetwo"] },
-  { "name": "a longer tag name is not a break", "markdown": "one<brx>two", "rows": ["onetwo"] },
+  { "name": "a longer tag name is not a break", "markdown": "one<brx>two", "rows": ["one<brx>two"] },
   { "name": "a break with attributes stays dropped", "markdown": "one<br class=\"x\">two", "rows": ["onetwo"] },
   { "name": "text without a tag is untouched", "markdown": "a < b and b > a", "rows": ["a < b and b > a"] },
   { "name": "at the end of a heading", "markdown": "# T<br>", "rows": ["T\n"] },

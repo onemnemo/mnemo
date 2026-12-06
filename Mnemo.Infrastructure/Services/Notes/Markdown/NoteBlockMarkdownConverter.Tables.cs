@@ -22,7 +22,7 @@ public static partial class NoteBlockMarkdownConverter
     private static readonly Regex DelimiterCellPattern = new(@"^:?-+:?$", RegexOptions.Compiled);
 
     /// <summary>A table past the column or cell limit stays plain lines and no later line rereads it.</summary>
-    private sealed class PipeTableReader(string[] lines)
+    private sealed class PipeTableReader(string[] lines, InlineMarkdownParser.HtmlTagIndex tags)
     {
         private int _plainUntil;
 
@@ -61,7 +61,7 @@ public static partial class NoteBlockMarkdownConverter
             }
 
             next = end;
-            return CreateTable(rows);
+            return CreateTable(rows, tags);
         }
 
         private static bool Fits(int width, int rowCount) =>
@@ -195,7 +195,7 @@ public static partial class NoteBlockMarkdownConverter
         return -1;
     }
 
-    private static Block CreateTable(List<List<string>> rows)
+    private static Block CreateTable(List<List<string>> rows, InlineMarkdownParser.HtmlTagIndex tags)
     {
         var width = rows.Max(r => r.Count);
         var table = new Block
@@ -225,7 +225,7 @@ public static partial class NoteBlockMarkdownConverter
                 {
                     Type = BlockType.TableCell,
                     Order = c,
-                    Spans = InlineMarkdownParser.ToSpans(c < cells.Count ? cells[c] : string.Empty),
+                    Spans = InlineMarkdownParser.ToSpans(c < cells.Count ? cells[c] : string.Empty, tags),
                     Payload = new TableCellPayload()
                 });
             }

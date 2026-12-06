@@ -214,7 +214,12 @@ describe('block flattening', () => {
 
 describe('html', () => {
   it('drops inline html rather than showing the tag', () => {
-    expect(rows(parseInlineMarkdown('a <span> b'))).toEqual(['a  b']);
+    expect(rows(parseInlineMarkdown('a <span>x</span> b'))).toEqual(['a x b']);
+  });
+
+  it('keeps a tag with no partner as text', () => {
+    expect(rows(parseInlineMarkdown('a <span> b'))).toEqual(['a <span> b']);
+    expect(rows(parseInlineMarkdown('Use List<T> or **Vec<u8>**'))).toEqual(['Use List<T> or ', 'Vec<u8>|b']);
   });
 
   const lineBreakVectors = JSON.parse(

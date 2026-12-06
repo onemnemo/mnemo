@@ -23,6 +23,43 @@ public static class InlineMarkdownParser
 
     private static readonly MarkdownPipeline Pipeline = BuildPipeline();
 
+    private static readonly Regex TagTokenRegex = new(
+        @"<(/?)([A-Za-z][A-Za-z0-9-]*)(?=[\s/>])",
+        RegexOptions.CultureInvariant | RegexOptions.Compiled);
+
+    private static readonly Regex TagHeadRegex = new(
+        @"^<(/?)([A-Za-z][A-Za-z0-9-]*)",
+        RegexOptions.CultureInvariant | RegexOptions.Compiled);
+
+    private static readonly HashSet<string> VoidTags = new(StringComparer.Ordinal)
+    {
+        "area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr",
+    };
+
+    /// <summary>Tag names opened and closed anywhere in one document, since its blocks are parsed one at a time.</summary>
+    internal sealed record HtmlTagIndex(IReadOnlySet<string> Opened, IReadOnlySet<string> Closed);
+
+    internal static HtmlTagIndex IndexHtmlTags(string markdown)
+    {
+        var opened = new HashSet<string>(StringComparer.Ordinal);
+        var closed = new HashSet<string>(StringComparer.Ordinal);
+        foreach (Match match in TagTokenRegex.Matches(markdown))
+            (match.Groups[1].Length > 0 ? closed : opened).Add(match.Groups[2].Value.ToLowerInvariant());
+        return new HtmlTagIndex(opened, closed);
+    }
+
+    // CommonMark reads the <T> of List<T> as a tag. A tag with no partner anywhere in the document stays text.
+    private static bool ReadsAsHtml(string tag, HtmlTagIndex tags)
+    {
+        var head = TagHeadRegex.Match(tag);
+        if (!head.Success)
+            return true;
+        var name = head.Groups[2].Value.ToLowerInvariant();
+        if (head.Groups[1].Length > 0)
+            return tags.Opened.Contains(name);
+        return VoidTags.Contains(name) || tag.EndsWith("/>", StringComparison.Ordinal) || tags.Closed.Contains(name);
+    }
+
     /// <summary>Tables are removed so a pipe stays a literal character.</summary>
     private static MarkdownPipeline BuildPipeline()
     {
@@ -31,13 +68,16 @@ public static class InlineMarkdownParser
         return builder.Build();
     }
 
-    public static List<InlineSpan> ToSpans(string? markdown)
+    public static List<InlineSpan> ToSpans(string? markdown) => ToSpans(markdown, null);
+
+    internal static List<InlineSpan> ToSpans(string? markdown, HtmlTagIndex? tags)
     {
         if (string.IsNullOrEmpty(markdown))
             return new List<InlineSpan> { InlineSpan.Plain(string.Empty) };
 
         // CommonMark reads a trailing hard break as a literal backslash so trailing breaks are split off first.
         var text = MarkdownHardBreak.SplitTrailing(markdown, out var trailingBreaks);
+        tags ??= IndexHtmlTags(text);
         var doc = global::Markdig.Markdown.Parse(text, Pipeline);
         var spans = new List<InlineSpan>();
         var firstBlock = true;
@@ -49,7 +89,7 @@ public static class InlineMarkdownParser
             if (!firstBlock)
                 spans.Add(InlineSpan.Plain("\n"));
             firstBlock = false;
-            AppendBlock(block, spans);
+            AppendBlock(block, spans, tags);
         }
 
         if (trailingBreaks > 0)
@@ -68,15 +108,15 @@ public static class InlineMarkdownParser
     }
 
     /// <summary>Raw HTML keeps its text and containers keep their children's text so no prose is dropped.</summary>
-    private static void AppendBlock(Markdig.Syntax.Block block, List<InlineSpan> spans)
+    private static void AppendBlock(Markdig.Syntax.Block block, List<InlineSpan> spans, HtmlTagIndex tags)
     {
         switch (block)
         {
             case ParagraphBlock paragraph:
-                VisitInlines(paragraph.Inline, TextStyle.Default, spans);
+                VisitInlines(paragraph.Inline, TextStyle.Default, spans, tags);
                 break;
             case HeadingBlock heading:
-                VisitInlines(heading.Inline, TextStyle.Default, spans);
+                VisitInlines(heading.Inline, TextStyle.Default, spans, tags);
                 break;
             case ThematicBreakBlock:
                 break;
@@ -89,15 +129,15 @@ public static class InlineMarkdownParser
                 spans.Add(new TextSpan(LinesToString(code.Lines), TextStyle.Default));
                 break;
             case ContainerBlock container:
-                AppendBlockContainer(container, spans);
+                AppendBlockContainer(container, spans, tags);
                 break;
             case LeafBlock { Inline: { } leafInline }:
-                VisitInlines(leafInline, TextStyle.Default, spans);
+                VisitInlines(leafInline, TextStyle.Default, spans, tags);
                 break;
         }
     }
 
-    private static void AppendBlockContainer(ContainerBlock container, List<InlineSpan> spans)
+    private static void AppendBlockContainer(ContainerBlock container, List<InlineSpan> spans, HtmlTagIndex tags)
     {
         var first = true;
         foreach (var child in container)
@@ -107,7 +147,7 @@ public static class InlineMarkdownParser
             if (!first)
                 spans.Add(InlineSpan.Plain("\n"));
             first = false;
-            AppendBlock(child, spans);
+            AppendBlock(child, spans, tags);
         }
     }
 
@@ -132,7 +172,7 @@ public static class InlineMarkdownParser
         return string.Join("\n", lines);
     }
 
-    private static void VisitInlines(Inline? inline, TextStyle style, List<InlineSpan> spans)
+    private static void VisitInlines(Inline? inline, TextStyle style, List<InlineSpan> spans, HtmlTagIndex tags)
     {
         if (inline == null) return;
 
@@ -148,7 +188,7 @@ public static class InlineMarkdownParser
                 break;
 
             case EmphasisInline emphasis:
-                VisitEmphasis(emphasis, style, spans);
+                VisitEmphasis(emphasis, style, spans, tags);
                 break;
 
             case LineBreakInline:
@@ -162,7 +202,7 @@ public static class InlineMarkdownParser
                     ? style
                     : style.WithSet(InlineFormatKind.Link, InlineAutoLink.NormalizeUrl(href));
                 foreach (var c in link)
-                    VisitInlines(c, linkedStyle, spans);
+                    VisitInlines(c, linkedStyle, spans, tags);
                 break;
             }
 
@@ -183,13 +223,15 @@ public static class InlineMarkdownParser
             }
 
             case HtmlInline html:
-                if (LineBreakTagRegex.IsMatch(html.Tag))
+                if (!ReadsAsHtml(html.Tag, tags))
+                    AppendLiteralWithFractions(html.Tag, style, spans);
+                else if (LineBreakTagRegex.IsMatch(html.Tag))
                     spans.Add(new TextSpan("\n", style));
                 break;
 
             case ContainerInline container:
                 foreach (var c in container)
-                    VisitInlines(c, style, spans);
+                    VisitInlines(c, style, spans, tags);
                 break;
         }
     }
@@ -206,7 +248,7 @@ public static class InlineMarkdownParser
         return sb.ToString();
     }
 
-    private static void VisitEmphasis(EmphasisInline emphasis, TextStyle style, List<InlineSpan> spans)
+    private static void VisitEmphasis(EmphasisInline emphasis, TextStyle style, List<InlineSpan> spans, HtmlTagIndex tags)
     {
         var next = emphasis.DelimiterChar switch
         {
@@ -221,7 +263,7 @@ public static class InlineMarkdownParser
         };
 
         foreach (var c in emphasis)
-            VisitInlines(c, next, spans);
+            VisitInlines(c, next, spans, tags);
     }
 
     private static void AppendLiteralWithFractions(string text, TextStyle style, List<InlineSpan> spans)

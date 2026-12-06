@@ -5,7 +5,7 @@ vi.mock('../model/markdown', async (original) => {
   const actual = await original<Record<string, unknown>>();
   const counted = Object.entries(actual).map(([name, value]) => [
     name,
-    typeof value === 'function'
+    name === 'parseInlineMarkdown' || name === 'oneParagraphSpans'
       ? (...args: unknown[]) => {
           parses.count += 1;
           return (value as (...a: unknown[]) => unknown)(...args);

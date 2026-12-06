@@ -2,7 +2,7 @@
 
 import { parseCodeFenceInfo } from '../model/code-fence-info';
 import { endsWithBreakMarker } from '../model/hard-break';
-import { oneParagraphSpans, parseInlineMarkdown } from '../model/markdown';
+import { indexHtmlTags, oneParagraphSpans, parseInlineMarkdown } from '../model/markdown';
 import { plainSpan } from '../model/spans';
 import { TABLE_COL_W } from '../editor/table/model';
 import { withListStart } from '../editor/blocks/list-start';
@@ -108,7 +108,8 @@ export function parseMarkdownToBlocks(markdown: string): Block[] {
   let count = 0;
   let i = 0;
 
-  const inline = (text: string): InlineSpan[] => (reading === 'plain' ? [plainSpan(text)] : parseInlineMarkdown(text));
+  const tags = indexHtmlTags(markdown);
+  const inline = (text: string): InlineSpan[] => (reading === 'plain' ? [plainSpan(text)] : parseInlineMarkdown(text, tags));
 
   const place = (block: Block, container: Block[]): void => {
     block.order = container.length;
@@ -169,7 +170,7 @@ export function parseMarkdownToBlocks(markdown: string): Block[] {
       for (let column = 0; column < width; column++) {
         // The escaped pipe reads back as the separator the joined cells had.
         const text = column === width - 1 && cells.length > width ? cells.slice(column).join(' \\| ') : cells[column];
-        const cell = makeBlock('TableCell', parseInlineMarkdown(text ?? ''), { kind: 'tableCell', fill: '' });
+        const cell = makeBlock('TableCell', parseInlineMarkdown(text ?? '', tags), { kind: 'tableCell', fill: '' });
         place(cell, row.children);
       }
       place(row, table.children);
@@ -228,7 +229,7 @@ export function parseMarkdownToBlocks(markdown: string): Block[] {
       last = folded.next - 1;
     }
     const joined = pieces.join('');
-    const spans = oneParagraphSpans(joined);
+    const spans = oneParagraphSpans(joined, tags);
     return spans ? { text: joined, next: last + 1, spans } : single;
   };
 
@@ -363,7 +364,7 @@ export function parseMarkdownToBlocks(markdown: string): Block[] {
     const heading = reading === 'plain' ? null : headingOf(trimmed);
     if (heading) {
       const body = withContinuation(heading.content, i);
-      emit(heading.type, parseInlineMarkdown(body.text), { kind: 'empty' });
+      emit(heading.type, parseInlineMarkdown(body.text, tags), { kind: 'empty' });
       i = body.next;
       continue;
     }
@@ -452,15 +453,15 @@ export function parseMarkdownToBlocks(markdown: string): Block[] {
       ? withContinuation(line, i)
       : paragraph(line, i);
     if (reading === 'markdown' && body.next < lines.length && SETEXT_H1.test(lines[body.next].trim())) {
-      emit('Heading1', parseInlineMarkdown(body.text.trim()), { kind: 'empty' });
+      emit('Heading1', parseInlineMarkdown(body.text.trim(), tags), { kind: 'empty' });
       i = body.next + 1;
       continue;
     }
     i = body.next;
     // A number that did not open a list is plain text. The parser must not read it as a marker.
     const spans = numbered
-      ? parseInlineMarkdown(escapeBlockStart(body.text))
-      : (body.spans ?? parseInlineMarkdown(body.text));
+      ? parseInlineMarkdown(escapeBlockStart(body.text), tags)
+      : (body.spans ?? parseInlineMarkdown(body.text, tags));
     if (!showsNothing(spans)) {
       emit('Text', spans, { kind: 'empty' });
       continue;

@@ -479,3 +479,57 @@ describe('parseMarkdownToBlocks: hard breaks', () => {
     expect(textOf(one('tail\\\n'))).toBe('tail\n');
   });
 });
+
+describe('parseMarkdownToBlocks: angle brackets that are not HTML', () => {
+  const texts = (markdown: string) => parseMarkdownToBlocks(markdown).map(textOf);
+
+  it.each([
+    ['Use List<T> for this', 'Use List<T> for this'],
+    ['A Vec<u8> buffer', 'A Vec<u8> buffer'],
+    ['a<b>c', 'a<b>c'],
+    ['Map<Key> then </Value> here', 'Map<Key> then </Value> here'],
+  ])('keeps %s', (markdown, expected) => {
+    expect(texts(markdown)).toEqual([expected]);
+  });
+
+  it('keeps generics in every block of a document', () => {
+    expect(texts('# Option<T>\n\n- item Vec<u8>\n\n> Box<dyn Error>')).toEqual([
+      'Option<T>',
+      'item Vec<u8>',
+      'Box<dyn Error>',
+    ]);
+  });
+
+  it('still drops the tags of real inline HTML', () => {
+    expect(texts('a <span>x</span> b')).toEqual(['a x b']);
+    expect(texts('a <b>bold</b> c')).toEqual(['a bold c']);
+    expect(texts('one<br>two')).toEqual(['one\ntwo']);
+    expect(texts('a<img src=x>b')).toEqual(['ab']);
+    expect(texts('x<y/>z')).toEqual(['xz']);
+    expect(texts('a<!-- note -->b')).toEqual(['ab']);
+  });
+
+  it('drops an inline tag closed in a later block', () => {
+    expect(texts('# Head\n\na <span>start\n\nend</span> b')).toEqual(['Head', 'a start', 'end b']);
+  });
+
+  it('leaves no closer from a README block of HTML', () => {
+    const blocks = texts('<div align="center">\n\n# Title\n\n</div>\n\n<details>\n\n<summary>More</summary>\n\nBody\n\n</details>');
+    expect(blocks.join('|')).not.toContain('</div>');
+    expect(blocks.join('|')).not.toContain('</details>');
+    expect(blocks).toContain('Title');
+    expect(blocks).toContain('Body');
+  });
+
+  it('keeps a generic in a table cell', () => {
+    const table = one('| a | b |\n| --- | --- |\n| List<T> | x |');
+    const cells = (table.children ?? []).flatMap((row) => row.children ?? []).map(textOf);
+    expect(cells).toContain('List<T>');
+  });
+
+  it('keeps a link whose destination is in angle brackets', () => {
+    const block = one('[doc](<my file.md>)');
+    expect(textOf(block)).toBe('doc');
+    expect(block.spans[0].style.linkUrl).toBe('my file.md');
+  });
+});

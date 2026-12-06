@@ -161,7 +161,8 @@ public static partial class NoteBlockMarkdownConverter
     private static List<Block> Deserialize(string[] lines, bool joinParagraphs)
     {
         var result = new List<Block>();
-        var tables = new PipeTableReader(lines);
+        var tags = InlineMarkdownParser.IndexHtmlTags(string.Join('\n', lines));
+        var tables = new PipeTableReader(lines, tags);
         var i = 0;
 
         // A list line indented past the innermost open item becomes its child. Anything else closes them all.
@@ -381,28 +382,28 @@ public static partial class NoteBlockMarkdownConverter
 
             if (trimmed.StartsWith("#### ", StringComparison.Ordinal))
             {
-                AddTop(CreateRichBlock(BlockType.Heading4, WithContinuation(trimmed["#### ".Length..].Trim()), 0));
+                AddTop(CreateRichBlock(tags, BlockType.Heading4, WithContinuation(trimmed["#### ".Length..].Trim()), 0));
                 i++;
                 continue;
             }
 
             if (trimmed.StartsWith("### ", StringComparison.Ordinal))
             {
-                AddTop(CreateRichBlock(BlockType.Heading3, WithContinuation(trimmed["### ".Length..].Trim()), 0));
+                AddTop(CreateRichBlock(tags, BlockType.Heading3, WithContinuation(trimmed["### ".Length..].Trim()), 0));
                 i++;
                 continue;
             }
 
             if (trimmed.StartsWith("## ", StringComparison.Ordinal))
             {
-                AddTop(CreateRichBlock(BlockType.Heading2, WithContinuation(trimmed["## ".Length..].Trim()), 0));
+                AddTop(CreateRichBlock(tags, BlockType.Heading2, WithContinuation(trimmed["## ".Length..].Trim()), 0));
                 i++;
                 continue;
             }
 
             if (trimmed.StartsWith("# ", StringComparison.Ordinal))
             {
-                AddTop(CreateRichBlock(BlockType.Heading1, WithContinuation(trimmed["# ".Length..].Trim()), 0));
+                AddTop(CreateRichBlock(tags, BlockType.Heading1, WithContinuation(trimmed["# ".Length..].Trim()), 0));
                 i++;
                 continue;
             }
@@ -410,7 +411,7 @@ public static partial class NoteBlockMarkdownConverter
             if (Regex.IsMatch(trimmed, @"^-\s*\[\s*[xX]\s*\]"))
             {
                 var content = Regex.Replace(trimmed, @"^-\s*\[\s*[xX]\s*\]\s*", "", RegexOptions.None);
-                var b = CreateRichBlock(BlockType.Checklist, Paragraph(content, NumberedDepth(indent)), 0);
+                var b = CreateRichBlock(tags, BlockType.Checklist, Paragraph(content, NumberedDepth(indent)), 0);
                 b.Payload = new ChecklistPayload(true);
                 AddListItem(b, indent);
                 i++;
@@ -420,7 +421,7 @@ public static partial class NoteBlockMarkdownConverter
             if (Regex.IsMatch(trimmed, @"^-\s*\[\s*\]"))
             {
                 var content = Regex.Replace(trimmed, @"^-\s*\[\s*\]\s*", "", RegexOptions.None);
-                var b = CreateRichBlock(BlockType.Checklist, Paragraph(content, NumberedDepth(indent)), 0);
+                var b = CreateRichBlock(tags, BlockType.Checklist, Paragraph(content, NumberedDepth(indent)), 0);
                 b.Payload = new ChecklistPayload(false);
                 AddListItem(b, indent);
                 i++;
@@ -429,7 +430,7 @@ public static partial class NoteBlockMarkdownConverter
 
             if (trimmed.StartsWith("- ", StringComparison.Ordinal))
             {
-                AddListItem(CreateRichBlock(BlockType.BulletList, Paragraph(trimmed["- ".Length..].TrimStart(), NumberedDepth(indent)), 0), indent);
+                AddListItem(CreateRichBlock(tags, BlockType.BulletList, Paragraph(trimmed["- ".Length..].TrimStart(), NumberedDepth(indent)), 0), indent);
                 i++;
                 continue;
             }
@@ -437,7 +438,7 @@ public static partial class NoteBlockMarkdownConverter
             var starOrPlusBullet = StarOrPlusBulletPattern.Match(trimmed);
             if (starOrPlusBullet.Success)
             {
-                AddListItem(CreateRichBlock(BlockType.BulletList, Paragraph(starOrPlusBullet.Groups[2].Value, NumberedDepth(indent)), 0), indent);
+                AddListItem(CreateRichBlock(tags, BlockType.BulletList, Paragraph(starOrPlusBullet.Groups[2].Value, NumberedDepth(indent)), 0), indent);
                 i++;
                 continue;
             }
@@ -465,7 +466,7 @@ public static partial class NoteBlockMarkdownConverter
                     }
                 }
 
-                var callout = CreateRichBlock(BlockType.Callout, JoinQuoteLines(calloutLines, joinParagraphs, keepFirstLineApart: true), 0);
+                var callout = CreateRichBlock(tags, BlockType.Callout, JoinQuoteLines(calloutLines, joinParagraphs, keepFirstLineApart: true), 0);
                 callout.Payload = new CalloutPayload(
                     calloutHead.Groups[2].Value.Trim(),
                     calloutHead.Groups[1].Value.Trim().ToLowerInvariant());
@@ -496,7 +497,7 @@ public static partial class NoteBlockMarkdownConverter
                     }
                 }
 
-                AddTop(CreateRichBlock(BlockType.Quote, JoinQuoteLines(quoteLines, joinParagraphs, keepFirstLineApart: false), 0));
+                AddTop(CreateRichBlock(tags, BlockType.Quote, JoinQuoteLines(quoteLines, joinParagraphs, keepFirstLineApart: false), 0));
                 continue;
             }
 
@@ -505,7 +506,7 @@ public static partial class NoteBlockMarkdownConverter
                 var content = Regex.Replace(trimmed, @"^[0-9]{1,9}[.)]\s*", "", RegexOptions.None);
                 var m = Regex.Match(trimmed, @"^(\d+)[.)]\s");
                 var n = m.Success && int.TryParse(m.Groups[1].Value, out var num) ? num : 1;
-                var nb = CreateRichBlock(BlockType.NumberedList, Paragraph(content, indent), 0);
+                var nb = CreateRichBlock(tags, BlockType.NumberedList, Paragraph(content, indent), 0);
                 // Only the number that opens a run is stored and only when it is not 1.
                 if (AddListItem(nb, indent)?.Type != BlockType.NumberedList && n != 1)
                     nb.Meta[NumberedListStart.Key] = n;
@@ -525,11 +526,11 @@ public static partial class NoteBlockMarkdownConverter
             if (joinParagraphs && i + 1 < lines.Length && SetextH1UnderlinePattern.IsMatch(lines[i + 1].Trim()))
             {
                 i++;
-                AddTop(CreateRichBlock(BlockType.Heading1, paragraph.Trim(), 0));
+                AddTop(CreateRichBlock(tags, BlockType.Heading1, paragraph.Trim(), 0));
             }
             else
             {
-                AddTop(CreateRichBlock(BlockType.Text, paragraph.Trim() == EmptyParagraph ? string.Empty : paragraph, 0));
+                AddTop(CreateRichBlock(tags, BlockType.Text, paragraph.Trim() == EmptyParagraph ? string.Empty : paragraph, 0));
             }
 
             i++;
@@ -558,7 +559,7 @@ public static partial class NoteBlockMarkdownConverter
     private static Block CreateDivider(int order) =>
         new() { Id = Guid.NewGuid().ToString(), Type = BlockType.Divider, Order = order };
 
-    private static Block CreateRichBlock(BlockType type, string content, int order)
+    private static Block CreateRichBlock(InlineMarkdownParser.HtmlTagIndex tags, BlockType type, string content, int order)
     {
         var b = new Block
         {
@@ -568,7 +569,7 @@ public static partial class NoteBlockMarkdownConverter
         };
         if (type == BlockType.Divider)
             return b;
-        b.Spans = InlineMarkdownParser.ToSpans(content ?? string.Empty);
+        b.Spans = InlineMarkdownParser.ToSpans(content ?? string.Empty, tags);
         if (type is BlockType.Heading1 or BlockType.Heading2 or BlockType.Heading3 or BlockType.Heading4)
             EnsureHeadingBold(b);
         return b;
