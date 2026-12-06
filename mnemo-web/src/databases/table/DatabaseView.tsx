@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query"
 import { useCallback, useContext, useId, useMemo, useState } from "react"
 
 import { ApiError } from "@/api/client"
+import { navigateTo } from "@/app/router"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs } from "@/components/ui/tabs"
@@ -12,8 +13,9 @@ import { useI18nStore } from "@/i18n/store"
 import { useT } from "@/i18n/useT"
 import { NoteEditableContext } from "@/lib/scroller-context"
 import { DatabaseHeader } from "@/notes/editor/blocks/DatabaseBlock"
+import { openNoteInPeek } from "@/peek/store"
 
-import { invalidateDatabase, useDatabaseQuery } from "../api"
+import { invalidateDatabase, useDatabaseQuery, useSetRowTitle } from "../api"
 import { useDatabaseRows, useDatabaseSchema, useDatabaseView } from "../hooks"
 import { orderedViews, visiblePropertiesOf, type View } from "../model/schema"
 import { TableGrid } from "./TableGrid"
@@ -21,6 +23,8 @@ import { useRowNotices } from "./use-row-notices"
 
 const TABLE_LAYOUT = "table"
 const BOARD_LAYOUT = "board"
+
+const OPEN_AS_PAGE = "page"
 
 const isMissing = (error: unknown) => error instanceof ApiError && error.status === 404
 
@@ -45,6 +49,14 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
   const selected = views.find((view) => view.id === chosenViewId) ?? views[0]
   const calcs = useMemo(() => (selected?.calcs), [selected])
   const state = useDatabaseView(databaseId, selected?.id, { search: "", calcs, hideEmptyDefault: false })
+
+  const setTitle = useSetRowTitle().mutate
+  const setRowTitle = useCallback((noteId: string, title: string) => setTitle({ databaseId, noteId, title }), [setTitle, databaseId])
+  const openInPage = selected?.openIn === OPEN_AS_PAGE
+  const openRow = useCallback(
+    (noteId: string) => (openInPage ? navigateTo(`#/notes/${noteId}`) : openNoteInPeek(noteId)),
+    [openInPage],
+  )
 
   const toggleGroup = useCallback(
     (groupKey: string) => {
@@ -78,7 +90,7 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
       </p>
     )
   }
-  if (database.isError || schemaQuery.isError || state.status === "error") {
+  if (database.isLoadingError || state.status === "error") {
     return (
       <div data-database-state="error" className="flex items-center gap-3 py-1">
         <p className="text-[13px] text-ink-3">{t("NotesEditor", "DatabaseLoadFailed")}</p>
@@ -147,6 +159,9 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
             collapsed={collapsedHere}
             onToggleGroup={toggleGroup}
             locale={intlLocale(language)}
+            editable={editable}
+            onSetTitle={setRowTitle}
+            onOpenRow={openRow}
           />
         ) : null}
         {layout !== TABLE_LAYOUT && selected ? (

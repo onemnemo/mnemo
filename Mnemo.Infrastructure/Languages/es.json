@@ -817,6 +817,8 @@
     "DatabaseUntitled": "Base de datos sin título",
     "DatabaseNameColumn": "Nombre",
     "DatabaseRowUntitled": "Sin título",
+    "DatabaseRowTitle": "Nombre de la fila",
+    "DatabaseRowOpen": "Abrir",
     "DatabaseLoading": "Cargando la base de datos",
     "DatabaseMissing": "Esta base de datos no está en este dispositivo",
     "DatabaseLoadFailed": "No se pudo cargar esta base de datos",

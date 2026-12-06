@@ -817,6 +817,8 @@
     "DatabaseUntitled": "Untitled database",
     "DatabaseNameColumn": "Name",
     "DatabaseRowUntitled": "Untitled",
+    "DatabaseRowTitle": "Row name",
+    "DatabaseRowOpen": "Open",
     "DatabaseLoading": "Loading database",
     "DatabaseMissing": "This database is not on this device",
     "DatabaseLoadFailed": "This database could not be loaded",

@@ -64,11 +64,7 @@ export function useDatabaseView(id: string | undefined, viewId: string | undefin
     })
   }, [schema, view, rows, search, calcs, hideEmptyDefault, language])
 
-  const status =
-    schemaQuery.status === "error" || rowsStatus === "error"
-      ? "error"
-      : schemaQuery.status === "pending" || rowsStatus === "pending"
-        ? "pending"
-        : "success"
+  // A failed second read keeps what the first one gave, so the view and any open editor in it stay.
+  const status = schema && rows ? "success" : schemaQuery.status === "error" || rowsStatus === "error" ? "error" : "pending"
   return { status, schema, view, result }
 }

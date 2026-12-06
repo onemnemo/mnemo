@@ -814,6 +814,8 @@
     "DatabaseUntitled": "無題のデータベース",
     "DatabaseNameColumn": "名前",
     "DatabaseRowUntitled": "無題",
+    "DatabaseRowTitle": "行の名前",
+    "DatabaseRowOpen": "開く",
     "DatabaseLoading": "データベースを読み込み中",
     "DatabaseMissing": "このデータベースはこのデバイスにありません",
     "DatabaseLoadFailed": "このデータベースを読み込めませんでした",

@@ -817,6 +817,8 @@
     "DatabaseUntitled": "Database uten tittel",
     "DatabaseNameColumn": "Navn",
     "DatabaseRowUntitled": "Uten tittel",
+    "DatabaseRowTitle": "Radnavn",
+    "DatabaseRowOpen": "Åpne",
     "DatabaseLoading": "Laster databasen",
     "DatabaseMissing": "Denne databasen finnes ikke på denne enheten",
     "DatabaseLoadFailed": "Databasen kunne ikke lastes",

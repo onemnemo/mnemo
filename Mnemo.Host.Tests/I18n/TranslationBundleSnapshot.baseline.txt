@@ -3,9 +3,9 @@
 # The hash covers every namespace, key and value, so a changed string moves it too.
 
 culture en
-sha256 120d9f4ffd3874161c3568b88385747b4c070af1c5c626e5f97d3cec35d84b03
+sha256 c2b3936ca17c898c89a46d5474c387624a656b5dd052b559292365a76794fd8d
 namespaces 38
-keys 3141
+keys 3143
   App 78
   Common 107
   EmojiPicker 16
@@ -19,7 +19,7 @@ keys 3141
   Library 43
   Mindmap 428
   Notes 267
-  NotesEditor 283
+  NotesEditor 285
   Onboarding 43
   Overview 43
   Permissions 6
@@ -46,9 +46,9 @@ keys 3141
   WidgetToday 13
 
 culture de
-sha256 02fa24af7356afc1620614a712f0706ac473dc5117c10cff9f73001de0867c2a
+sha256 dbad0ad2396de0e91e0d6853a3a87e6cd2bd7fa269589d44d6542a59a291fd3e
 namespaces 38
-keys 3141
+keys 3143
   App 78
   Common 107
   EmojiPicker 16
@@ -62,7 +62,7 @@ keys 3141
   Library 43
   Mindmap 428
   Notes 267
-  NotesEditor 283
+  NotesEditor 285
   Onboarding 43
   Overview 43
   Permissions 6
@@ -89,9 +89,9 @@ keys 3141
   WidgetToday 13
 
 culture es
-sha256 d5f5939c9efe77e0ccf89ee403eaa4bb81ac7364dd406834565c25d1fd450de9
+sha256 2345b161fb14d8eff4d2e3d76d2ff1bc6881a47ed980d74376841e518dcbfac1
 namespaces 38
-keys 3141
+keys 3143
   App 78
   Common 107
   EmojiPicker 16
@@ -105,7 +105,7 @@ keys 3141
   Library 43
   Mindmap 428
   Notes 267
-  NotesEditor 283
+  NotesEditor 285
   Onboarding 43
   Overview 43
   Permissions 6
@@ -132,9 +132,9 @@ keys 3141
   WidgetToday 13
 
 culture ja
-sha256 95ea63d401b13ea013e0924394ac2a9e9c01267279cbdd48f0d5a5e735a8979e
+sha256 cdbfad6dffb3a72676d8fc495b64959e9301922ff9040028f17480c5a5151fd7
 namespaces 38
-keys 3141
+keys 3143
   App 78
   Common 107
   EmojiPicker 16
@@ -148,7 +148,7 @@ keys 3141
   Library 43
   Mindmap 428
   Notes 267
-  NotesEditor 283
+  NotesEditor 285
   Onboarding 43
   Overview 43
   Permissions 6
@@ -175,9 +175,9 @@ keys 3141
   WidgetToday 13
 
 culture nb
-sha256 4de2fe877c18051bb04014d1ef5633bb44cf82dad30bc023b7a4bcaf2dd9a150
+sha256 b0c9b2c33ce1c3cff8f3e9c07c2d08a3f4890481208d0dbe678be963816d4d5d
 namespaces 38
-keys 3141
+keys 3143
   App 78
   Common 107
   EmojiPicker 16
@@ -191,7 +191,7 @@ keys 3141
   Library 43
   Mindmap 428
   Notes 267
-  NotesEditor 283
+  NotesEditor 285
   Onboarding 43
   Overview 43
   Permissions 6
