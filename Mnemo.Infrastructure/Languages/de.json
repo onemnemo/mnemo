@@ -1147,6 +1147,7 @@
     "DatabaseOptionGroup": "Gruppe",
     "DatabaseOptionSetDefault": "Als Standard festlegen",
     "DatabaseOptionDefault": "Standard",
+    "DatabaseOptionDeleted": "Option gelöscht",
     "DatabaseStatusGroupTodo": "Zu erledigen",
     "DatabaseStatusGroupDoing": "In Bearbeitung",
     "DatabaseStatusGroupDone": "Abgeschlossen",

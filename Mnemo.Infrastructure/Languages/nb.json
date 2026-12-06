@@ -1147,6 +1147,7 @@
     "DatabaseOptionGroup": "Gruppe",
     "DatabaseOptionSetDefault": "Bruk som standard",
     "DatabaseOptionDefault": "Standard",
+    "DatabaseOptionDeleted": "Alternativet er slettet",
     "DatabaseStatusGroupTodo": "Å gjøre",
     "DatabaseStatusGroupDoing": "Pågår",
     "DatabaseStatusGroupDone": "Fullført",

@@ -8,6 +8,7 @@ import { type CellEditorProps, CellEditingContext, type EditorClose } from "./ce
 import { editKindOf } from "./cell-keys"
 import { EditorPanel } from "./EditorPanel"
 import { fieldCell, initialText } from "./field-cell"
+import { OptionMenu } from "./OptionMenu"
 import { ROW_HEIGHT } from "./use-window"
 
 /** Text, number, URL, email and phone: a field over the cell that grows down for long text. */
@@ -119,5 +120,6 @@ function FieldInput({
 export function CellEditor(props: CellEditorProps) {
   const kind = editKindOf(props.property)
   if (kind === "field") return <FieldEditor {...props} />
+  if (kind === "menu") return <OptionMenu {...props} />
   return null
 }

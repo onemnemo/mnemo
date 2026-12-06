@@ -1138,6 +1138,7 @@
     "DatabaseOptionGroup": "グループ",
     "DatabaseOptionSetDefault": "デフォルトに設定",
     "DatabaseOptionDefault": "デフォルト",
+    "DatabaseOptionDeleted": "オプションを削除しました",
     "DatabaseStatusGroupTodo": "未着手",
     "DatabaseStatusGroupDoing": "進行中",
     "DatabaseStatusGroupDone": "完了",

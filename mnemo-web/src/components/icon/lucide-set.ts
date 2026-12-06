@@ -155,6 +155,7 @@ import {
   Heading2,
   Heading3,
   Heading4,
+  Contrast,
   type LucideIcon,
 } from "lucide-react"
 
@@ -328,4 +329,6 @@ export const LUCIDE_SET: Readonly<Record<string, LucideIcon>> = {
   "circle-chevron-down": CircleChevronDown,
   mail: Mail,
   phone: Phone,
+  // The status groups: empty, half and full circle.
+  contrast: Contrast,
 }
