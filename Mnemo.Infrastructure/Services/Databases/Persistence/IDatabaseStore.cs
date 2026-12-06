@@ -69,6 +69,19 @@ public interface IDatabaseStore
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Like <see cref="UpdateWithRowsAsync"/>, but <paramref name="change"/> also sees every row of the
+    /// database, in sort key order and whether or not the row's note is here or held, so a change to the
+    /// record can depend on the cells. The returned <see cref="DatabaseRowsChange"/> holds the changed
+    /// record and, optionally, the per-row cell rewrite; a null result or a null record changes nothing.
+    /// Row edit times stay as they were. Both parts run inside the write gate, so they must not call
+    /// back into a store. Returns null when there is no such database.
+    /// </summary>
+    Task<DatabaseRecord?> UpdateFromRowsAsync(
+        string id,
+        Func<DatabaseRecord, IReadOnlyList<DatabaseRow>, DatabaseRowsChange?> change,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Creates a database, optionally its host note, and its first rows in one transaction. With
     /// <paramref name="newHostNote"/> the database is hosted by that note and
     /// <see cref="DatabaseRecord.HostNoteId"/> is set to its id; without one the host must exist and
@@ -170,3 +183,8 @@ public interface IDatabaseStore
     /// </summary>
     Task RepairAsync(CancellationToken cancellationToken = default);
 }
+
+/// <summary>A record change decided from the rows, and how to rewrite each row's cells with it.</summary>
+public sealed record DatabaseRowsChange(
+    DatabaseRecord? Record,
+    Func<IReadOnlyDictionary<string, CellValue>, IReadOnlyDictionary<string, CellValue>?>? ChangeValues);

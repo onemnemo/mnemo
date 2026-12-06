@@ -26,9 +26,10 @@ public sealed record AddDatabasePropertyDto(
     bool? AtStart = null);
 
 /// <summary>
-/// Changes to one property. The <c>Set</c> keys are <c>name</c>, <c>type</c>, <c>deleted</c> and
-/// <c>options</c>, which holds new options to append. There are no <c>Clear</c> keys. Only the named keys
-/// change, and a key in both ends up set.
+/// Changes to one property. The <c>Set</c> keys are <c>name</c>, <c>type</c>, <c>deleted</c>,
+/// <c>options</c>, which holds new options to append, <c>format</c>, <c>decimals</c>, <c>hour12</c> and
+/// <c>default</c>. <c>Clear</c> takes <c>format</c>, <c>decimals</c>, <c>hour12</c> and <c>default</c>.
+/// Only the named keys change, and a key in both ends up set.
 /// </summary>
 public sealed record EditDatabasePropertyDto(
     Dictionary<string, JsonElement>? Set,

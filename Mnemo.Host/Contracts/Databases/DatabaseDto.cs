@@ -72,12 +72,15 @@ public sealed record DatabaseRowDto(
 /// <summary>
 /// A new row. With <c>AfterRowId</c> it goes right after that row, with <c>BeforeRowId</c> right before
 /// that row, with both between them, and with neither at the end. <c>Cells</c> maps property id to a
-/// cell, <c>{"t": tag, "v": value}</c>.
+/// cell, <c>{"t": tag, "v": value}</c>. <c>Clear</c> lists property ids that start empty, which keeps a
+/// status property from taking its starting option. A property in both <c>Cells</c> and <c>Clear</c> is
+/// refused.
 /// </summary>
 public sealed record CreateDatabaseRowDto(
     string? AfterRowId,
     string? BeforeRowId,
-    Dictionary<string, JsonElement>? Cells);
+    Dictionary<string, JsonElement>? Cells,
+    IReadOnlyList<string>? Clear = null);
 
 /// <summary>
 /// Cell changes for one row. <c>Set</c> maps property id to the new cell and replaces what is stored;

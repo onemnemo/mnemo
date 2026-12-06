@@ -326,14 +326,33 @@ public sealed partial class DatabaseStore : IDatabaseStore
         UpdateWithRowsAsync(id, change, null, cancellationToken);
 
     /// <inheritdoc />
-    public async Task<DatabaseRecord?> UpdateWithRowsAsync(
+    public Task<DatabaseRecord?> UpdateWithRowsAsync(
         string id,
         Func<DatabaseRecord, DatabaseRecord?> change,
         Func<IReadOnlyDictionary<string, CellValue>, IReadOnlyDictionary<string, CellValue>?>? changeValues,
         CancellationToken cancellationToken = default)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(id);
         ArgumentNullException.ThrowIfNull(change);
+        return UpdateCoreAsync(id, false, (record, _) => change(record) is { } proposed ? new DatabaseRowsChange(proposed, changeValues) : null, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public Task<DatabaseRecord?> UpdateFromRowsAsync(
+        string id,
+        Func<DatabaseRecord, IReadOnlyList<DatabaseRow>, DatabaseRowsChange?> change,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+        return UpdateCoreAsync(id, true, (record, rows) => change(record, rows!), cancellationToken);
+    }
+
+    private async Task<DatabaseRecord?> UpdateCoreAsync(
+        string id,
+        bool readRows,
+        Func<DatabaseRecord, IReadOnlyList<DatabaseRow>?, DatabaseRowsChange?> plan,
+        CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(id);
         await InitializeAsync(cancellationToken).ConfigureAwait(false);
 
         var wrote = false;
@@ -345,9 +364,11 @@ public sealed partial class DatabaseStore : IDatabaseStore
                 return null;
 
             var before = stored.Record;
-            var proposed = change(before);
-            if (proposed is null)
+            var rows = readRows ? await ReadRowValuesAsync(write, id).ConfigureAwait(false) : null;
+            var decided = plan(before, rows?.Select(r => r.Row).ToList());
+            if (decided?.Record is not { } proposed)
                 return before;
+            var changeValues = decided.ChangeValues;
 
             // A column keeps the text it is stored as unless the change altered what it means, so a
             // write never rewrites a column it did not touch.
@@ -370,7 +391,7 @@ public sealed partial class DatabaseStore : IDatabaseStore
             if (updated.HostNoteId != before.HostNoteId)
                 await RecomputeInHostBodyAsync(write, updated.Id, updated.HostNoteId).ConfigureAwait(false);
             if (changeValues is not null)
-                await RewriteRowValuesAsync(write, id, changeValues).ConfigureAwait(false);
+                await RewriteRowValuesAsync(write, rows ?? await ReadRowValuesAsync(write, id).ConfigureAwait(false), changeValues).ConfigureAwait(false);
             wrote = true;
             return updated;
         }, cancellationToken).ConfigureAwait(false);
@@ -379,34 +400,37 @@ public sealed partial class DatabaseStore : IDatabaseStore
         return result;
     }
 
-    /// <summary>Rewrites the cells of every row of a database, changing nothing but the cells column. A row whose cells come back as they were is not written.</summary>
+    /// <summary>Every row of a database as stored, whether or not its note is here or held, in sort key then note id order.</summary>
+    private static async Task<List<StoredRow>> ReadRowValuesAsync(NoteCommitStore.SharedWrite write, string databaseId)
+    {
+        var ct = write.CancellationToken;
+        var stored = new List<StoredRow>();
+        await using var read = write.Connection.CreateCommand();
+        read.Transaction = write.Transaction;
+        read.CommandText = $"SELECT {DatabaseSqlMap.RowColumns} FROM DatabaseRows WHERE DatabaseId = $db ORDER BY SortKey, NoteId";
+        read.Parameters.AddWithValue("$db", databaseId);
+        await using var reader = await read.ExecuteReaderAsync(ct).ConfigureAwait(false);
+        while (await reader.ReadAsync(ct).ConfigureAwait(false))
+            stored.Add(DatabaseSqlMap.ReadRow(reader));
+        return stored;
+    }
+
+    /// <summary>Rewrites the cells of the given rows, changing nothing but the cells column. A row whose cells come back as they were is not written.</summary>
     private static async Task RewriteRowValuesAsync(
         NoteCommitStore.SharedWrite write,
-        string databaseId,
+        List<StoredRow> stored,
         Func<IReadOnlyDictionary<string, CellValue>, IReadOnlyDictionary<string, CellValue>?> changeValues)
     {
         var ct = write.CancellationToken;
-        var stored = new List<(string NoteId, string ValuesJson, IReadOnlyDictionary<string, CellValue> Values)>();
-        await using (var read = write.Connection.CreateCommand())
-        {
-            read.Transaction = write.Transaction;
-            read.CommandText = $"SELECT {DatabaseSqlMap.RowColumns} FROM DatabaseRows WHERE DatabaseId = $db";
-            read.Parameters.AddWithValue("$db", databaseId);
-            await using var reader = await read.ExecuteReaderAsync(ct).ConfigureAwait(false);
-            while (await reader.ReadAsync(ct).ConfigureAwait(false))
-            {
-                var row = DatabaseSqlMap.ReadRow(reader);
-                stored.Add((row.Row.NoteId, row.ValuesJson, row.Row.Values));
-            }
-        }
-
         await using var cmd = write.Connection.CreateCommand();
         cmd.Transaction = write.Transaction;
         cmd.CommandText = "UPDATE DatabaseRows SET ValuesJson = $values WHERE NoteId = $note";
         cmd.Parameters.Add("$values", SqliteType.Text);
         cmd.Parameters.Add("$note", SqliteType.Text);
-        foreach (var (noteId, valuesJson, values) in stored)
+        foreach (var (row, valuesJson, _) in stored)
         {
+            var noteId = row.NoteId;
+            var values = row.Values;
             ct.ThrowIfCancellationRequested();
             if (changeValues(values) is not { } proposed)
                 continue;

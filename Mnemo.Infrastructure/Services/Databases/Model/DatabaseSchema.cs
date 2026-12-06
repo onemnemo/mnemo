@@ -50,14 +50,21 @@ public sealed record SelectOption(string Id)
 /// </summary>
 public sealed record PropertyConfig
 {
-    /// <summary>A number format or a date format, whichever the property's type reads.</summary>
+    /// <summary>
+    /// A number format or a date format, whichever the property's type reads. The codec keeps any text. A
+    /// reader treats a name outside its type's vocabulary, including a name of the other type, as the
+    /// default; see <see cref="PropertySettings.ReadFormat"/>.
+    /// </summary>
     public string? Format { get; init; }
 
     public int? Decimals { get; init; }
 
     public bool? Hour12 { get; init; }
 
-    /// <summary>For a status property: the option new rows start with.</summary>
+    /// <summary>
+    /// For a status property: the option new rows start with. A reader falls back to the first live
+    /// <c>todo</c> option when it names no live option; see <see cref="PropertySettings.StatusDefaultOptionId"/>.
+    /// </summary>
     public string? Default { get; init; }
 
     public IReadOnlyList<Element<SelectOption>>? Options { get; init; }

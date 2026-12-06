@@ -132,6 +132,18 @@ public static class DatabaseEndpoints
             if (refusal is not null)
                 return refusal;
 
+            var clear = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var propertyId in body.Clear ?? [])
+            {
+                if (CheckProperty(record, propertyId, out _) is { } clearRefusal)
+                    return clearRefusal;
+                if (cells?.ContainsKey(propertyId) == true)
+                    return Results.BadRequest(new ErrorDto("invalid_request", $"'{propertyId}' is both given and cleared."));
+                clear.Add(propertyId);
+            }
+
+            cells = WithStatusDefaults(record, cells, clear);
+
             // Row notes carry no title of their own; screens show their placeholder.
             var note = new Note { Title = string.Empty };
             var result = await databases
@@ -556,6 +568,27 @@ public static class DatabaseEndpoints
 
             // The cell replaces the stored one, so nothing a newer build kept beside t and v comes along.
             cells[propertyId] = cell with { Extra = null };
+        }
+
+        return cells;
+    }
+
+    /// <summary>
+    /// Adds the starting option of every live status property the request gave no cell for: its default
+    /// while that names a live option, otherwise the first live option in group <c>todo</c>, otherwise
+    /// nothing. A property in <paramref name="clear"/> is skipped. See <see cref="PropertySettings.StatusDefaultOptionId"/>.
+    /// </summary>
+    private static Dictionary<string, CellValue>? WithStatusDefaults(DatabaseRecord record, Dictionary<string, CellValue>? cells, HashSet<string> clear)
+    {
+        foreach (var element in record.Properties)
+        {
+            if (element.Item is not { Type: PropertyTypes.Status, Deleted: not true } property || cells?.ContainsKey(property.Id) == true || clear.Contains(property.Id))
+                continue;
+            if (PropertySettings.StatusDefaultOptionId(property) is not { } optionId)
+                continue;
+
+            cells ??= new Dictionary<string, CellValue>(StringComparer.Ordinal);
+            cells[property.Id] = new OptionCell(ValueTags.Status, optionId);
         }
 
         return cells;
