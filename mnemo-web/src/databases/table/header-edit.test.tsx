@@ -530,6 +530,23 @@ describe("add property", () => {
     })
   })
 
+  it("moves through the types with the arrows and adds the highlighted one on Return", async () => {
+    mount([tableView])
+    act(() => byLabel("Add property").click())
+    const field = document.querySelector<HTMLInputElement>('input[aria-label="Property name"]')!
+    type(field, "Pages")
+    key(field, "ArrowDown")
+    key(field, "ArrowDown")
+    expect(document.querySelector("[data-highlighted]")?.textContent?.trim()).toBe("Number")
+    key(field, "ArrowUp")
+    expect(document.querySelector("[data-highlighted]")?.textContent?.trim()).toBe("Text")
+    key(field, "ArrowDown")
+    key(field, "Enter")
+    await settle()
+
+    expect(writes()[0]).toMatchObject({ method: "POST", body: { name: "Pages", type: "number" } })
+  })
+
   it("lists a view without its own list in the place asked for", async () => {
     const created = { id: "new1", name: "Due", type: "date" }
     mount([tableView], {

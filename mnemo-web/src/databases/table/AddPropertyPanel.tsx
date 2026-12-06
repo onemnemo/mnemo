@@ -1,6 +1,6 @@
 /** The content of the Add property popover: a name field over the list of types. Choosing a type adds the property. */
 
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 
 import { AppIcon } from "@/components/icon/AppIcon"
 import { ICON_CLASS, itemClass } from "@/components/ui/menu-styles"
@@ -13,6 +13,13 @@ import { TYPE_CHOICES } from "./column-edits"
 export function AddPropertyPanel({ onCreate }: { onCreate: (name: string, type: string) => void }) {
   const t = useT()
   const [name, setName] = useState("")
+  // The type the arrows are on; focus stays in the name field, so typing never stops.
+  const [active, setActive] = useState(-1)
+  const list = useRef<HTMLUListElement>(null)
+
+  useEffect(() => {
+    list.current?.querySelector("[data-highlighted]")?.scrollIntoView?.({ block: "nearest" })
+  }, [active])
 
   return (
     <div className="w-[244px]">
@@ -24,7 +31,11 @@ export function AddPropertyPanel({ onCreate }: { onCreate: (name: string, type: 
           onKeyDown={(event) => {
             if (event.key === "Enter") {
               event.preventDefault()
-              onCreate(name.trim(), "text")
+              onCreate(name.trim(), TYPE_CHOICES[active] ?? "text")
+            } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+              event.preventDefault()
+              const step = event.key === "ArrowDown" ? 1 : -1
+              setActive((current) => (current + step + TYPE_CHOICES.length) % TYPE_CHOICES.length)
             }
           }}
           aria-label={t("NotesEditor", "DatabaseColumnName")}
@@ -33,12 +44,17 @@ export function AddPropertyPanel({ onCreate }: { onCreate: (name: string, type: 
         />
       </label>
       <PopoverGroupLabel>{t("NotesEditor", "DatabaseAddPropertyType")}</PopoverGroupLabel>
-      <ul className="m-0 list-none p-0">
-        {TYPE_CHOICES.map((type) => {
+      <ul ref={list} className="m-0 list-none p-0">
+        {TYPE_CHOICES.map((type, index) => {
           const spec = specOf(type)
           return spec ? (
             <li key={type}>
-              <button type="button" onClick={() => onCreate(name.trim(), type)} className={`${itemClass()} w-full text-left`}>
+              <button
+                type="button"
+                data-highlighted={index === active ? "" : undefined}
+                onPointerMove={() => setActive(index)}
+                onClick={() => onCreate(name.trim(), type)}
+                className={`${itemClass()} w-full text-left`}>
                 <AppIcon name={spec.icon} size={15} className={ICON_CLASS} />
                 <span className="flex-1 truncate">{t("NotesEditor", spec.labelKey)}</span>
               </button>

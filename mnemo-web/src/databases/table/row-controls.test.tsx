@@ -340,6 +340,14 @@ describe("drag", () => {
     expect(writes()).toHaveLength(0)
   })
 
+  it("ticks the row when the handle is clicked, and keeps a selection the row is already in", () => {
+    mount(tableView)
+    pointer(handle("r1"), "pointerdown", { clientX: 5, clientY: 5 })
+    pointer(window, "pointerup", { clientX: 5, clientY: 5 })
+    expect(gutter("r1").querySelector('[role="checkbox"]')?.getAttribute("aria-checked")).toBe("true")
+    expect(host.textContent).toContain("1 selected")
+  })
+
   it("writes nothing when the row is dropped where it was", async () => {
     mount(tableView)
     dragHandle("r2", 1)

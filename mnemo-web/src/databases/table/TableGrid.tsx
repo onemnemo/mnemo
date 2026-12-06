@@ -463,6 +463,18 @@ export function TableGrid({
     [onSelectionChange],
   )
 
+  // Like Notion, a click on the handle ticks the row as well as opening its menu, unless it is part of a selection already.
+  const openRowMenu = useCallback(
+    (rowId: string) => {
+      if (!selectionRef.current.has(rowId)) {
+        anchor.current = rowId
+        onSelectionChange(new Set([rowId]))
+      }
+      setMenuRow(rowId)
+    },
+    [onSelectionChange],
+  )
+
   const dragItems = useMemo<DragItem[]>(
     () =>
       entries.map((entry): DragItem =>
@@ -483,7 +495,7 @@ export function TableGrid({
     options: dropOptions,
     scroller: scrollerOf,
     onDrop: onMoveRow,
-    onClick: setMenuRow,
+    onClick: openRowMenu,
   })
 
   const editorCommit = useRef<EditorCommit>({ current: null }).current
