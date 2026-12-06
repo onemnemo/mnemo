@@ -16,6 +16,17 @@ release takes in the sections of its own betas and release candidates.
 
 ## Unreleased
 
+## 0.9.3
+
+Version 0.9.3 fixes four bugs. The data format is unchanged. A profile opened in 0.9.3 still opens in 0.9.2.
+
+### Fixed
+
+- **Notes.** Code lines saved before 0.9.2 lost their equations and fractions when the note opened. They now keep them.
+- **Notes.** Text in angle brackets disappeared on paste and Markdown import. An example is the `<T>` in `List<T>`. It now stays as text.
+- **Flashcards.** A card deleted during a study session made every grade fail. The session now skips that card and shows the next one.
+- **Startup.** Data from a newer version of Mnemo could open without its flashcards or mind maps. Mnemo now stops and asks you to update.
+
 ## 0.9.2
 
 Mnemo 0.9.2 fixes find freezing a long note, an equation lost when its line became a code block, and a reopened note that could show older text. Going back to a note you just had open is also faster. Nothing in your data changes, so a profile opened in 0.9.2 still opens in 0.9.1.
