@@ -1,12 +1,13 @@
 /** A database drawn in a note: its title, a tab for each view and the view's grid. */
 
 import { useQueryClient } from "@tanstack/react-query"
-import { useCallback, useContext, useId, useMemo, useState } from "react"
+import { useCallback, useContext, useEffect, useId, useMemo, useState } from "react"
 
 import { ApiError } from "@/api/client"
 import { navigateTo } from "@/app/router"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
+import { SplitButton } from "@/components/ui/split-button"
 import { Tabs } from "@/components/ui/tabs"
 import { intlLocale } from "@/i18n/intl-locale"
 import { useI18nStore } from "@/i18n/store"
@@ -18,8 +19,12 @@ import { openNoteInPeek } from "@/peek/store"
 import { invalidateDatabase, useDatabaseQuery, useSetRowTitle } from "../api"
 import { useDatabaseRows, useDatabaseSchema, useDatabaseView } from "../hooks"
 import { orderedViews, visiblePropertiesOf, type View } from "../model/schema"
+import { pruneSelection } from "./row-select"
+import type { RowOps } from "./row-menu"
+import { SelectionBar } from "./SelectionBar"
 import { TableGrid } from "./TableGrid"
 import { useColumnActions } from "./use-column-actions"
+import { useRowActions } from "./use-row-actions"
 import { useRowNotices } from "./use-row-notices"
 import { ViewSettings } from "./ViewSettings"
 
@@ -27,6 +32,8 @@ const TABLE_LAYOUT = "table"
 const BOARD_LAYOUT = "board"
 
 const OPEN_AS_PAGE = "page"
+
+const NO_ROWS: ReadonlySet<string> = new Set()
 
 const isMissing = (error: unknown) => error instanceof ApiError && error.status === 404
 
@@ -40,6 +47,8 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
   const panelId = useId()
   const [chosenViewId, setChosenViewId] = useState<string | null>(null)
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set())
+  const [rowSelection, setRowSelection] = useState<ReadonlySet<string>>(NO_ROWS)
+  const [pendingEdit, setPendingEdit] = useState<string | null>(null)
 
   const database = useDatabaseQuery(databaseId)
   const schemaQuery = useDatabaseSchema(databaseId)
@@ -53,6 +62,10 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
   const state = useDatabaseView(databaseId, selected?.id, { search: "", calcs, hideEmptyDefault: false })
 
   const actions = useColumnActions(databaseId, schema, selected)
+  const result = state.result
+  // A sort the engine skips (its property is gone) leaves the stored order showing.
+  const sorted = selected !== undefined && result !== undefined && (selected.sorts?.length ?? 0) > result.inactiveSortIds.length
+  const rowActions = useRowActions(databaseId, schema, selected, sorted)
   const setTitle = useSetRowTitle().mutate
   const setRowTitle = useCallback((noteId: string, title: string) => setTitle({ databaseId, noteId, title }), [setTitle, databaseId])
   const openInPage = selected?.openIn === OPEN_AS_PAGE
@@ -78,6 +91,72 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
     for (const key of collapsed) if (key.startsWith(prefix)) keys.add(key.slice(prefix.length))
     return keys
   }, [collapsed, selected?.id])
+
+  const setAllGroups = useCallback(
+    (collapse: boolean) => {
+      const prefix = `${selected?.id ?? ""}:`
+      setCollapsed((current) => {
+        const next = new Set(current)
+        for (const group of result?.groups ?? []) {
+          if (group.key === "all") continue
+          if (collapse) next.add(prefix + group.key)
+          else next.delete(prefix + group.key)
+        }
+        return next
+      })
+    },
+    [selected?.id, result],
+  )
+
+  // Rows that left the view (filtered out, trashed, gone) are no longer ticked.
+  const shownIds = useMemo(() => new Set(result?.groups.flatMap((group) => group.rows.map((row) => row.noteId))), [result])
+  useEffect(() => {
+    setRowSelection((current) => pruneSelection(current, shownIds))
+  }, [shownIds])
+  // A new row that the view does not show has nothing to start editing.
+  useEffect(() => {
+    if (pendingEdit !== null && rows?.some((row) => row.noteId === pendingEdit) && !shownIds.has(pendingEdit)) setPendingEdit(null)
+  }, [pendingEdit, rows, shownIds])
+
+  const createAndEdit = useCallback(
+    (groupKey: string, afterRowId?: string) => {
+      if (collapsedHere.has(groupKey)) toggleGroup(groupKey)
+      void rowActions?.create(groupKey, afterRowId).then((id) => {
+        if (id !== null) setPendingEdit(id)
+      })
+    },
+    [rowActions, collapsedHere, toggleGroup],
+  )
+  const editStarted = useCallback(() => setPendingEdit(null), [])
+  const openRowOther = useCallback(
+    (noteId: string) => (openInPage ? openNoteInPeek(noteId) : navigateTo(`#/notes/${noteId}`)),
+    [openInPage],
+  )
+  const trashRows = useCallback(
+    (ids: readonly string[]) => {
+      setRowSelection((current) => {
+        const next = new Set(current)
+        for (const id of ids) next.delete(id)
+        return next
+      })
+      void rowActions?.trash(ids)
+    },
+    [rowActions],
+  )
+  const ops = useMemo<RowOps | null>(
+    () =>
+      editable && rowActions
+        ? {
+            openInPage,
+            open: openRow,
+            openOther: openRowOther,
+            duplicate: rowActions.duplicate,
+            trash: trashRows,
+            insertBelow: (rowId, groupKey) => createAndEdit(groupKey, rowId),
+          }
+        : null,
+    [editable, rowActions, openInPage, openRow, openRowOther, trashRows, createAndEdit],
+  )
 
   // A layout this build does not draw shows the Name column and a note.
   const columns = useMemo(() => {
@@ -124,7 +203,6 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
   }
   const layout = selected?.layout ?? ""
   const selectedLabel = selected ? viewLabel(selected) : ""
-  const result = state.result
   const title = database.data.placement === "page" ? null : database.data.title
 
   return (
@@ -135,18 +213,38 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
             title={title}
             tools={
               editable && selected && actions ? (
-                <span className="opacity-0 transition-opacity duration-[var(--duration-fast)] focus-within:opacity-100 group-hover/database:opacity-100 has-[[data-state=open]]:opacity-100">
-                  <ViewSettings schema={schema} view={selected} actions={actions} />
-                </span>
+                rowSelection.size > 0 && ops ? (
+                  <SelectionBar
+                    count={rowSelection.size}
+                    onDelete={() => ops.trash([...rowSelection])}
+                    onClear={() => setRowSelection(NO_ROWS)}
+                  />
+                ) : (
+                  <>
+                    <SplitButton
+                      size="sm"
+                      icon="plus"
+                      iconSize={13}
+                      label={t("NotesEditor", "DatabaseNewRow")}
+                      onClick={() => createAndEdit(result?.groups[0]?.key ?? "all")}
+                    />
+                    <span className="opacity-0 transition-opacity duration-[var(--duration-fast)] focus-within:opacity-100 group-hover/database:opacity-100 has-[[data-state=open]]:opacity-100">
+                      <ViewSettings schema={schema} view={selected} actions={actions} />
+                    </span>
+                  </>
+                )
               ) : undefined
             }
             viewTabs={
               selected && (
                 <Tabs
-                  className={editable ? "pr-9" : undefined}
+                  className={editable ? "pr-28" : undefined}
                   label={t("NotesEditor", "DatabaseViews")}
                   value={selected.id}
-                  onChange={setChosenViewId}
+                  onChange={(id) => {
+                    setChosenViewId(id)
+                    setRowSelection(NO_ROWS)
+                  }}
                   panelId={panelId}
                   items={views.map((view) => ({
                     value: view.id,
@@ -169,11 +267,19 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
             columns={columns}
             collapsed={collapsedHere}
             onToggleGroup={toggleGroup}
+            onSetAllGroups={setAllGroups}
             locale={intlLocale(language)}
             editable={editable}
             onSetTitle={setRowTitle}
             onOpenRow={openRow}
             headerEditing={editable && actions ? { view: selected, rows: rows ?? [], actions } : null}
+            ops={ops}
+            selection={rowSelection}
+            onSelectionChange={setRowSelection}
+            onMoveRow={(move) => void rowActions?.move(move)}
+            onCreateRow={createAndEdit}
+            pendingEdit={pendingEdit}
+            onEditStarted={editStarted}
           />
         ) : null}
         {layout !== TABLE_LAYOUT && selected ? (

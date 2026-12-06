@@ -2,7 +2,10 @@
 
 import { memo, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type KeyboardEvent, type FocusEvent } from "react"
 
+import { Checkbox } from "@/components/ui/checkbox"
+import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu"
 import { IconButton } from "@/components/ui/icon-button"
+import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu"
 import { useT } from "@/i18n/useT"
 import { isMac } from "@/keybinds/chord"
 import { NoteScrollerContext } from "@/lib/scroller-context"
@@ -16,24 +19,41 @@ import { optionOf } from "./option-tint"
 import { ADD_COLUMN_WIDTH } from "./column-edits"
 import { columnWidth } from "./column-width"
 import { cellId, IDLE, indexOfActive, reduceGridKey, scrollToReveal, type GridEffect, type GridLayout, type GridState } from "./grid-keys"
+import { FooterRow } from "./FooterRow"
 import { HeaderStrip, type HeaderEditing } from "./HeaderStrip"
+import { NewRowLine } from "./NewRowLine"
+import { GUTTER_WIDTH, RowGutter } from "./RowGutter"
+import { RowMenuItems } from "./RowMenu"
+import { groupAcceptsDrops, type DragItem, type RowMove } from "./row-drag"
+import type { RowOps } from "./row-menu"
+import { extendRange, headerState, toggleAll, toggleId } from "./row-select"
 import { TitleEditor } from "./TitleEditor"
+import { useRowDrag } from "./use-row-drag"
 import { findVerticalScroller, ROW_HEIGHT, useWindowedRows } from "./use-window"
 
 const GROUP_ROW = ROW_HEIGHT
 
 type Entry =
   | { readonly kind: "group"; readonly key: string; readonly group: ViewGroupResult; readonly collapsed: boolean }
-  | { readonly kind: "row"; readonly key: string; readonly row: DatabaseRow }
+  | { readonly kind: "row"; readonly key: string; readonly row: DatabaseRow; readonly groupKey: string }
+  | { readonly kind: "new"; readonly key: string; readonly groupKey: string }
+  | { readonly kind: "gap"; readonly key: string }
+  | { readonly kind: "footer"; readonly key: string; readonly groupKey: string; readonly values: Readonly<Record<string, number | null>> }
 
-function entriesOf(groups: readonly ViewGroupResult[], collapsed: ReadonlySet<string>): Entry[] {
+function entriesOf(groups: readonly ViewGroupResult[], collapsed: ReadonlySet<string>, extras: { newLine: boolean; footer: boolean }): Entry[] {
   const entries: Entry[] = []
   for (const group of groups) {
     const grouped = group.key !== "all"
     const isCollapsed = grouped && collapsed.has(group.key)
     if (grouped) entries.push({ kind: "group", key: `g:${group.key}`, group, collapsed: isCollapsed })
-    if (isCollapsed) continue
-    for (const row of group.rows) entries.push({ kind: "row", key: `${group.key}:${row.noteId}`, row })
+    if (isCollapsed) {
+      // An open group ends with its new line and footer; a closed one keeps a row of space so the next header does not touch it.
+      if (extras.newLine || extras.footer) entries.push({ kind: "gap", key: `s:${group.key}` })
+      continue
+    }
+    for (const row of group.rows) entries.push({ kind: "row", key: `${group.key}:${row.noteId}`, row, groupKey: group.key })
+    if (extras.newLine) entries.push({ kind: "new", key: `n:${group.key}`, groupKey: group.key })
+    if (extras.footer) entries.push({ kind: "footer", key: `f:${group.key}`, groupKey: group.key, values: group.calcs })
   }
   return entries
 }
@@ -44,11 +64,20 @@ interface RowProps {
   widths: readonly number[]
   locale: string
   showIcon: boolean
+  /** Width of the empty strip at the row's end, so its rule runs as far as the header's. */
+  tail: number
   gridId: string
   /** The column of this row's active cell, or null. */
   activeColumn: string | null
   editing: boolean
   seed: string | null
+  hovered: boolean
+  selected: boolean
+  dragging: boolean
+  /** Null when the table is read only: no row menu. */
+  ops: RowOps | null
+  onHover: (rowId: string) => void
+  onLeave: (rowId: string) => void
   onCellDown: (rowId: string, columnId: string) => void
   onEditStart: (rowId: string) => void
   onDraft: (value: string) => void
@@ -62,10 +91,17 @@ const Row = memo(function Row({
   widths,
   locale,
   showIcon,
+  tail,
   gridId,
   activeColumn,
   editing,
   seed,
+  hovered,
+  selected,
+  dragging,
+  ops,
+  onHover,
+  onLeave,
   onCellDown,
   onEditStart,
   onDraft,
@@ -73,8 +109,20 @@ const Row = memo(function Row({
   onOpen,
 }: RowProps) {
   const t = useT()
-  return (
-    <div role="row" data-row-id={row.noteId} style={{ height: ROW_HEIGHT }} className="group/row flex hover:bg-frame-hover">
+  const line = (
+    <div
+      role="row"
+      data-row-id={row.noteId}
+      aria-selected={selected || undefined}
+      style={{ height: ROW_HEIGHT }}
+      onPointerEnter={() => onHover(row.noteId)}
+      onPointerLeave={() => onLeave(row.noteId)}
+      className={cn(
+        "group/row flex",
+        selected ? "bg-accent-wash" : hovered ? "bg-frame-hover" : "hover:bg-frame-hover",
+        dragging && "opacity-50",
+      )}
+    >
       {columns.map((property, index) => {
         const isTitle = property.type === "title"
         const active = activeColumn === property.id
@@ -92,7 +140,8 @@ const Row = memo(function Row({
             className={cn(
               "flex shrink-0 items-center gap-1.5 overflow-hidden border-b border-line px-2 text-[15px] text-ink",
               index < columns.length - 1 && "border-r",
-              active && "outline-2 -outline-offset-2 outline-solid outline-accent",
+              property.type === "number" && "justify-end",
+              active && "outline-2 -outline-offset-2 outline-accent",
             )}
           >
             {isTitle && active && editing ? (
@@ -110,7 +159,7 @@ const Row = memo(function Row({
                     onClick={() => onOpen(row.noteId)}
                     className={cn(
                       "ml-auto p-1 opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100",
-                      active && "opacity-100",
+                      (active || hovered) && "opacity-100",
                     )}
                   />
                 ) : null}
@@ -119,7 +168,17 @@ const Row = memo(function Row({
           </div>
         )
       })}
+      {tail > 0 ? <div aria-hidden style={{ width: tail }} className="shrink-0 border-b border-line" /> : null}
     </div>
+  )
+  if (ops === null) return line
+  return (
+    <ContextMenu>
+      <ContextMenuTrigger asChild>{line}</ContextMenuTrigger>
+      <ContextMenuContent>
+        <RowMenuItems rowId={row.noteId} ops={ops} variant="context" />
+      </ContextMenuContent>
+    </ContextMenu>
   )
 })
 
@@ -138,33 +197,66 @@ function GroupRow({
   collapsed,
   property,
   width,
+  editable,
   onToggle,
+  onCreate,
+  onSetAll,
+  onEnter,
 }: {
   group: ViewGroupResult
   collapsed: boolean
   property: Property | undefined
   width: number
+  editable: boolean
   onToggle: (key: string) => void
+  onCreate: (groupKey: string) => void
+  onSetAll: (collapse: boolean) => void
+  onEnter: () => void
 }) {
   const t = useT()
   return (
     <div
       role="row"
       data-group-key={group.key}
+      onPointerEnter={onEnter}
       style={{ height: GROUP_ROW, width }}
-      className="flex border-b border-line hover:bg-frame-hover"
+      className="group/group flex border-b border-line hover:bg-frame-hover"
     >
       <div role="gridcell" className="flex items-center gap-1.5 pl-0.5">
-      <IconButton
-        icon={collapsed ? "chevron-right" : "chevron-down"}
-        iconSize={14}
-        label={t("NotesEditor", collapsed ? "DatabaseGroupExpand" : "DatabaseGroupCollapse")}
-        aria-expanded={!collapsed}
-        className="p-1"
-        onClick={() => onToggle(group.key)}
-      />
-      <GroupLabel group={group} property={property} />
-      <span className="text-[13px] tabular-nums text-ink-3">{group.rows.length}</span>
+        <IconButton
+          icon={collapsed ? "chevron-right" : "chevron-down"}
+          iconSize={14}
+          label={t("NotesEditor", collapsed ? "DatabaseGroupExpand" : "DatabaseGroupCollapse")}
+          aria-expanded={!collapsed}
+          className="p-1"
+          onClick={() => onToggle(group.key)}
+        />
+        <GroupLabel group={group} property={property} />
+        <span className="text-[13px] tabular-nums text-ink-3">{group.rows.length}</span>
+        {editable ? (
+          <span className="flex items-center opacity-0 transition-opacity duration-[var(--duration-fast)] focus-within:opacity-100 group-hover/group:opacity-100 has-[[data-state=open]]:opacity-100">
+            <IconButton
+              icon="plus"
+              iconSize={14}
+              label={t("NotesEditor", "DatabaseGroupAddRow")}
+              className="p-1"
+              onClick={() => onCreate(group.key)}
+            />
+            <Menu>
+              <MenuTrigger asChild>
+                <IconButton icon="ellipsis" iconSize={14} label={t("NotesEditor", "DatabaseGroupMore")} className="p-1" />
+              </MenuTrigger>
+              <MenuContent>
+                <MenuItem icon="chevrons-down-up" onSelect={() => onSetAll(true)}>
+                  {t("NotesEditor", "DatabaseGroupCollapseAll")}
+                </MenuItem>
+                <MenuItem icon="chevrons-up-down" onSelect={() => onSetAll(false)}>
+                  {t("NotesEditor", "DatabaseGroupExpandAll")}
+                </MenuItem>
+              </MenuContent>
+            </Menu>
+          </span>
+        ) : null}
       </div>
     </div>
   )
@@ -178,11 +270,19 @@ export function TableGrid({
   columns,
   collapsed,
   onToggleGroup,
+  onSetAllGroups,
   locale,
   editable,
   onSetTitle,
   onOpenRow,
   headerEditing,
+  ops,
+  selection,
+  onSelectionChange,
+  onMoveRow,
+  onCreateRow,
+  pendingEdit,
+  onEditStarted,
 }: {
   schema: DatabaseSchema
   view: View
@@ -192,13 +292,26 @@ export function TableGrid({
   columns: readonly Property[]
   collapsed: ReadonlySet<string>
   onToggleGroup: (groupKey: string) => void
+  /** Collapses every group, or opens every one. */
+  onSetAllGroups: (collapse: boolean) => void
   locale: string
   editable: boolean
   onSetTitle: (noteId: string, title: string) => void
   onOpenRow: (noteId: string) => void
   /** What the header writes with; null leaves it plain. */
   headerEditing: HeaderEditing | null
+  /** What the row controls do; null leaves the table without them. */
+  ops: RowOps | null
+  selection: ReadonlySet<string>
+  onSelectionChange: (next: ReadonlySet<string>) => void
+  onMoveRow: (move: RowMove) => void
+  /** A row at the end of a group, from a new-row line or a group header. */
+  onCreateRow: (groupKey: string) => void
+  /** A row made a moment ago whose title starts editing once it is in the list. */
+  pendingEdit: string | null
+  onEditStarted: () => void
 }) {
+  const t = useT()
   const gridId = useId()
   const gridRef = useRef<HTMLDivElement>(null)
   const bodyRef = useRef<HTMLDivElement>(null)
@@ -213,10 +326,17 @@ export function TableGrid({
     [columns, view, liveWidth],
   )
   const total = useMemo(() => widths.reduce((sum, width) => sum + width, 0), [widths])
+  // The header's add column is part of the table's width, so the rules under the rows run through it too.
+  const tail = headerEditing ? ADD_COLUMN_WIDTH : 0
   const groupProperty = useMemo(() => groupPropertyOf(view, schema), [view, schema])
   const showIcon = view.showIcon !== false
 
-  const entries = useMemo(() => entriesOf(groups, collapsed), [groups, collapsed])
+  const canEdit = ops !== null
+  const anyCalc = Object.keys(view.calcs ?? {}).length > 0
+  const entries = useMemo(
+    () => entriesOf(groups, collapsed, { newLine: canEdit, footer: canEdit || anyCalc }),
+    [groups, collapsed, canEdit, anyCalc],
+  )
   const { start, end } = useWindowedRows(entries.length, bodyRef)
 
   // The state lives in a ref as well, so two keys in one frame each see the other's result.
@@ -271,6 +391,45 @@ export function TableGrid({
   // The stored title of the row being edited, to tell an edit from none.
   const original = useRef("")
 
+  const [hover, setHover] = useState<string | null>(null)
+  const [menuRow, setMenuRow] = useState<string | null>(null)
+  const selectionRef = useRef(selection)
+  selectionRef.current = selection
+  const anchor = useRef<string | null>(null)
+  const allRowIds = useMemo(() => [...new Set(groups.flatMap((group) => group.rows.map((row) => row.noteId)))], [groups])
+
+  const selectRow = useCallback(
+    (rowId: string, shift: boolean) => {
+      const next = shift ? extendRange(selectionRef.current, layoutRef.current.rowIds, anchor.current, rowId) : toggleId(selectionRef.current, rowId)
+      anchor.current = rowId
+      onSelectionChange(next)
+    },
+    [onSelectionChange],
+  )
+
+  const dragItems = useMemo<DragItem[]>(
+    () =>
+      entries.map((entry): DragItem =>
+        entry.kind === "group"
+          ? { kind: "group", key: entry.group.key }
+          : entry.kind === "row"
+            ? { kind: "row", id: entry.row.noteId, groupKey: entry.groupKey }
+            : { kind: "edge" },
+      ),
+    [entries],
+  )
+  const crossGroups = groupAcceptsDrops(groupProperty)
+  const dropOptions = useMemo(() => ({ collapsed, crossGroups }), [collapsed, crossGroups])
+  const scrollerOf = useCallback(() => provided?.current ?? findVerticalScroller(bodyRef.current), [provided])
+  const { drag, begin } = useRowDrag({
+    bodyRef,
+    items: dragItems,
+    options: dropOptions,
+    scroller: scrollerOf,
+    onDrop: onMoveRow,
+    onClick: setMenuRow,
+  })
+
   // Ends an edit by writing the draft, the way leaving the field does.
   const finishEdit = useCallback(
     (next: GridState) => {
@@ -308,6 +467,32 @@ export function TableGrid({
   )
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    // Unless an edit is open, Escape lets go of the ticked rows.
+    if (
+      event.key === "Escape" &&
+      selectionRef.current.size > 0 &&
+      !stateRef.current.editing &&
+      event.target instanceof Node &&
+      event.currentTarget.contains(event.target)
+    ) {
+      event.preventDefault()
+      event.stopPropagation()
+      onSelectionChange(new Set())
+      return
+    }
+    // The menu key and Shift+F10 open the active row's menu, since the gutter is out of the tab order.
+    if (
+      ops &&
+      event.target === event.currentTarget &&
+      !stateRef.current.editing &&
+      stateRef.current.active &&
+      (event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey))
+    ) {
+      event.preventDefault()
+      event.stopPropagation()
+      setMenuRow(stateRef.current.active.rowId)
+      return
+    }
     // A button inside the grid, the group toggle say, keeps its own keys.
     if (event.target !== event.currentTarget && !(event.target instanceof HTMLInputElement)) return
     // A menu or panel opened from the header portals out of the grid but still bubbles through it.
@@ -359,6 +544,12 @@ export function TableGrid({
     },
     [setGrid],
   )
+
+  useEffect(() => {
+    if (pendingEdit === null || !entryIndexOf.has(pendingEdit)) return
+    onEditStart(pendingEdit)
+    onEditStarted()
+  }, [pendingEdit, entryIndexOf, onEditStart, onEditStarted])
 
   const onDraft = useCallback((value: string) => {
     draft.current = value
@@ -427,8 +618,14 @@ export function TableGrid({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeRowId, activeColumnId, activeEntry])
 
+  // Either strip can be the one the browser scrolls (focus scrolls the header to its "+"), so each follows the other.
   const onSideways = useCallback((event: { currentTarget: HTMLElement }) => {
-    if (headRef.current) headRef.current.scrollLeft = event.currentTarget.scrollLeft
+    const head = headRef.current
+    if (head && head.scrollLeft !== event.currentTarget.scrollLeft) head.scrollLeft = event.currentTarget.scrollLeft
+  }, [])
+  const onHeadScroll = useCallback((event: { currentTarget: HTMLElement }) => {
+    const sideways = sidewaysRef.current
+    if (sideways && sideways.scrollLeft !== event.currentTarget.scrollLeft) sideways.scrollLeft = event.currentTarget.scrollLeft
   }, [])
 
   // The row being edited stays mounted wherever the window is, so its draft is not lost.
@@ -438,45 +635,113 @@ export function TableGrid({
   const activeDescendant = activeMounted && activeRowId && activeColumnId ? cellId(gridId, activeRowId, activeColumnId) : undefined
 
   const segments: [number, number][] = keepEntry === null ? [[start, end]] : keepEntry < start ? [[keepEntry, keepEntry + 1], [start, end]] : [[start, end], [keepEntry, keepEntry + 1]]
-  const renderEntry = (entry: Entry) =>
-              entry.kind === "group" ? (
-                <GroupRow
-                  key={entry.key}
-                  group={entry.group}
-                  collapsed={entry.collapsed}
-                  property={groupProperty}
-                  width={total}
-                  onToggle={onToggleGroup}
-                />
-              ) : (
-                <Row
-                  key={entry.key}
-                  row={entry.row}
-                  columns={columns}
-                  widths={widths}
-                  locale={locale}
-                  showIcon={showIcon}
-                  gridId={gridId}
-                  activeColumn={activeRowId === entry.row.noteId ? activeColumnId : null}
-                  editing={grid.editing && activeRowId === entry.row.noteId}
-                  seed={grid.editing && activeRowId === entry.row.noteId ? seed : null}
-                  onCellDown={onCellDown}
-                  onEditStart={onEditStart}
-                  onDraft={onDraft}
-                  onEditBlur={onEditBlur}
-                  onOpen={openRow}
-                />
-              )
+  const gutterOn = drag?.id ?? menuRow ?? hover
+  const clearHover = () => setHover(null)
+  // A row the pointer left stops showing its controls even when the next thing it enters is not a row.
+  const leaveHover = useCallback((rowId: string) => setHover((current) => (current === rowId ? null : current)), [])
+  const renderEntry = (entry: Entry) => {
+    if (entry.kind === "group") {
+      return (
+        <GroupRow
+          key={entry.key}
+          group={entry.group}
+          collapsed={entry.collapsed}
+          property={groupProperty}
+          width={total + tail}
+          editable={canEdit}
+          onToggle={onToggleGroup}
+          onCreate={onCreateRow}
+          onSetAll={onSetAllGroups}
+          onEnter={clearHover}
+        />
+      )
+    }
+    if (entry.kind === "gap") return <div key={entry.key} aria-hidden style={{ height: ROW_HEIGHT }} onPointerEnter={clearHover} />
+    if (entry.kind === "new") {
+      return (
+        <div key={entry.key} style={{ height: ROW_HEIGHT }} onPointerEnter={clearHover}>
+          <NewRowLine width={total + tail} onCreate={() => onCreateRow(entry.groupKey)} />
+        </div>
+      )
+    }
+    if (entry.kind === "footer") {
+      return (
+        <div key={entry.key} style={{ height: ROW_HEIGHT, width: total + tail }} onPointerEnter={clearHover}>
+          <FooterRow
+            columns={columns}
+            widths={widths}
+            view={view}
+            values={entry.values}
+            locale={locale}
+            onCalculate={headerEditing ? headerEditing.actions.calculate : null}
+          />
+        </div>
+      )
+    }
+    const id = entry.row.noteId
+    return (
+      <Row
+        key={entry.key}
+        row={entry.row}
+        columns={columns}
+        widths={widths}
+        locale={locale}
+        showIcon={showIcon}
+        tail={tail}
+        gridId={gridId}
+        activeColumn={activeRowId === id ? activeColumnId : null}
+        editing={grid.editing && activeRowId === id}
+        seed={grid.editing && activeRowId === id ? seed : null}
+        hovered={gutterOn === id}
+        selected={selection.has(id)}
+        dragging={drag?.id === id}
+        ops={ops}
+        onHover={setHover}
+        onLeave={leaveHover}
+        onCellDown={onCellDown}
+        onEditStart={onEditStart}
+        onDraft={onDraft}
+        onEditBlur={onEditBlur}
+        onOpen={openRow}
+      />
+    )
+  }
 
   // Flat and keyed, so a row that moves between the window and the kept slot is the same element.
   const nodes: ReactNode[] = []
+  const gutters: ReactNode[] = []
   let cursor = 0
   segments.forEach(([from, to], at) => {
     nodes.push(<div key={`gap${String(at)}`} aria-hidden style={spacer(from - cursor)} />)
-    for (let index = from; index < to; index++) nodes.push(renderEntry(entries[index]))
+    for (let index = from; index < to; index++) {
+      const entry = entries[index]
+      nodes.push(renderEntry(entry))
+      if (ops && entry.kind === "row") {
+        gutters.push(
+          <RowGutter
+            key={entry.key}
+            rowId={entry.row.noteId}
+            groupKey={entry.groupKey}
+            style={{ top: index * ROW_HEIGHT, height: ROW_HEIGHT }}
+            active={gutterOn === entry.row.noteId}
+            selected={selection.has(entry.row.noteId)}
+            anySelected={selection.size > 0}
+            menuOpen={menuRow === entry.row.noteId}
+            ops={ops}
+            onHover={setHover}
+            onLeave={leaveHover}
+            onSelect={selectRow}
+            onMenu={setMenuRow}
+            onDragStart={begin}
+          />,
+        )
+      }
+    }
     cursor = to
   })
   nodes.push(<div key="tail" aria-hidden style={spacer(entries.length - cursor)} />)
+
+  const allState = headerState(selection, allRowIds)
 
   return (
     <div
@@ -490,14 +755,48 @@ export function TableGrid({
       onKeyDown={onKeyDown}
       onFocus={onFocus}
       onBlur={onBlur}
-      className="relative outline-none"
+      onPointerLeave={() => setHover(null)}
+      className="group/grid relative outline-none"
     >
-      <div ref={headRef} role="rowgroup" className="sticky top-0 z-10 overflow-hidden bg-canvas">
-        <HeaderStrip columns={columns} widths={widths} total={total} editing={headerEditing} onLiveWidth={setLiveWidth} />
+      <div className="sticky top-0 z-10 bg-canvas">
+        <div ref={headRef} role="rowgroup" onScroll={onHeadScroll} className="overflow-hidden">
+          <HeaderStrip columns={columns} widths={widths} total={total} editing={headerEditing} onLiveWidth={setLiveWidth} />
+        </div>
+        {canEdit && allRowIds.length > 0 ? (
+          <div
+            role="presentation"
+            style={{ width: GUTTER_WIDTH }}
+            className="absolute top-0 right-full flex h-[34px] items-center justify-end pr-1.5"
+          >
+            <span
+              className={cn(
+                "grid size-6 place-items-center transition-opacity duration-[var(--duration-fast)] focus-within:opacity-100 group-hover/grid:opacity-100",
+                selection.size > 0 ? "opacity-100" : "opacity-0",
+              )}
+            >
+              <Checkbox checked={allState} label={t("NotesEditor", "DatabaseRowsSelectAll")} onToggle={() => onSelectionChange(toggleAll(selection, allRowIds))} />
+            </span>
+          </div>
+        ) : null}
       </div>
-      <div ref={sidewaysRef} className="scroll-thin overflow-x-auto" onScroll={onSideways}>
-        <div ref={bodyRef} role="rowgroup" data-database-body style={{ width: total + (headerEditing ? ADD_COLUMN_WIDTH : 0) }}>
-          {nodes}
+      <div className="relative">
+        {ops ? (
+          <div role="presentation" style={{ width: GUTTER_WIDTH, height: entries.length * ROW_HEIGHT }} className="absolute top-0 right-full">
+            {gutters}
+          </div>
+        ) : null}
+        <div ref={sidewaysRef} className="scroll-thin overflow-x-auto" onScroll={onSideways}>
+          <div ref={bodyRef} role="rowgroup" data-database-body style={{ width: total + tail }} className="relative">
+            {nodes}
+            {drag?.place ? (
+              <div
+                aria-hidden
+                data-drop-line={drag.place.groupKey}
+                style={{ top: drag.place.slot * ROW_HEIGHT - 1, width: total + tail }}
+                className="pointer-events-none absolute left-0 z-10 h-0.5 bg-accent"
+              />
+            ) : null}
+          </div>
         </div>
       </div>
     </div>
