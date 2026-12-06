@@ -6,6 +6,7 @@ import { useT } from "@/i18n/useT"
 
 import { type CellEditorProps, CellEditingContext, type EditorClose } from "./cell-editing"
 import { editKindOf } from "./cell-keys"
+import { DatePicker } from "./DatePicker"
 import { EditorPanel } from "./EditorPanel"
 import { fieldCell, initialText } from "./field-cell"
 import { OptionMenu } from "./OptionMenu"
@@ -121,5 +122,6 @@ export function CellEditor(props: CellEditorProps) {
   const kind = editKindOf(props.property)
   if (kind === "field") return <FieldEditor {...props} />
   if (kind === "menu") return <OptionMenu {...props} />
+  if (kind === "date") return <DatePicker {...props} />
   return null
 }

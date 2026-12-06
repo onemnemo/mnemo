@@ -767,8 +767,8 @@ export function TableGrid({
         return
       }
       const kind = editKindOf(property)
-      // Select and status open on a click, as in Notion; a text cell waits for a key or a second click.
-      if (kind === "menu") onEditStart(rowId, columnId, "")
+      // Select, status and date open on a click, as in Notion; a text cell waits for a key or a second click.
+      if (kind === "menu" || kind === "date") onEditStart(rowId, columnId, "")
     },
     [propertyOf, follow, onEditStart],
   )
