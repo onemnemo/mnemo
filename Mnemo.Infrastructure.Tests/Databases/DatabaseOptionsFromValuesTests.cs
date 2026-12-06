@@ -5,8 +5,8 @@ using static Mnemo.Infrastructure.Tests.Databases.NoteStoreKit;
 namespace Mnemo.Infrastructure.Tests.Databases;
 
 /// <summary>
-/// The property settings readers (<see cref="PropertySettings"/>), the plan that turns text cells into
-/// options (<see cref="OptionsFromValues"/>) and the store call that writes it with the record.
+/// The property settings readers (<see cref="PropertySettings"/>), the plan that turns text, number and
+/// date cells into options (<see cref="OptionsFromValues"/>) and the store call that writes it with the record.
 /// </summary>
 public sealed class DatabaseOptionsFromValuesTests
 {
@@ -159,16 +159,71 @@ public sealed class DatabaseOptionsFromValuesTests
     }
 
     [Fact]
-    public void A_cell_that_is_not_text_is_left_alone()
+    public void An_option_or_checkbox_cell_is_left_alone()
     {
         var property = Property("select", new SelectOption("old00001") { Name = "Red" });
-        var cells = new CellValue[] { new OptionCell("select", "old00001"), new MultiCell(["old00001"]), new NumberCell(3), new CheckCell(true) };
+        var cells = new CellValue[] { new OptionCell("select", "old00001"), new MultiCell(["old00001"]), new CheckCell(true) };
         var rows = cells.Select((cell, i) => Row($"r{i}", cell)).ToArray();
 
         var plan = OptionsFromValues.Make(property, "multi", rows, MaxName, Ids());
 
         Assert.Single(plan.Options);
         Assert.All(rows, row => Assert.Null(plan.Rewrite(row.Values)));
+    }
+
+    [Theory]
+    [InlineData("select")]
+    [InlineData("multi")]
+    [InlineData("status")]
+    public void Number_and_date_cells_become_options_named_by_their_text(string toType)
+    {
+        var property = Property("number");
+        var rows = new[]
+        {
+            Row("r1", new NumberCell(1250.5)),
+            Row("r2", new DateCell(new DateValue("2026-12-05", null, null))),
+            Row("r3", new NumberCell(1250.5)),
+            Row("r4", new DateCell(new DateValue("2026-12-05T09:30", null, null))),
+        };
+
+        var plan = OptionsFromValues.Make(property, toType, rows, MaxName, Ids());
+
+        Assert.Equal(["1250.5", "2026-12-05", "2026-12-05T09:30"], OptionsOf(plan).Select(o => o.Name));
+        string[][] expected = [["new00001"], ["new00002"], ["new00001"], ["new00003"]];
+        for (var i = 0; i < rows.Length; i++)
+        {
+            var cell = plan.Rewrite(rows[i].Values)![property.Id];
+            if (toType == "multi")
+                AssertMulti(expected[i], cell);
+            else
+                Assert.Equal(new OptionCell(toType, expected[i][0]), cell);
+        }
+    }
+
+    [Theory]
+    [InlineData("2026-12-05", "2026-12-07", null)]
+    [InlineData("2026-12-05T09:30", null, "Europe/Oslo")]
+    public void A_date_a_name_cannot_hold_whole_stays_as_it_is(string start, string? end, string? zone)
+    {
+        var property = Property("date");
+        var row = Row("r1", new DateCell(new DateValue(start, end, zone)));
+
+        var plan = OptionsFromValues.Make(property, "select", [row], MaxName, Ids());
+
+        Assert.Empty(plan.Options);
+        Assert.Null(plan.Rewrite(row.Values));
+    }
+
+    [Fact]
+    public void A_number_changed_to_select_and_back_reads_the_same_number()
+    {
+        var property = Property("number");
+        var rows = new[] { Row("r1", new NumberCell(-3.25)) };
+
+        var plan = OptionsFromValues.Make(property, "select", rows, MaxName, Ids());
+        var option = plan.Rewrite(rows[0].Values)![property.Id];
+
+        Assert.Equal(new NumberCell(-3.25), CellConversion.Convert(option, "number", plan.Options));
     }
 
     [Fact]

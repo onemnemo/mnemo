@@ -33,10 +33,10 @@ public static partial class CellConversion
         return target switch
         {
             ValueTags.Text or ValueTags.Url or ValueTags.Email or ValueTags.Phone => ToText(cell, target, live),
-            ValueTags.Number => ToNumber(cell),
+            ValueTags.Number => ToNumber(cell, live),
             ValueTags.Select or ValueTags.Status => ToOption(cell, target, live),
             ValueTags.Multi => ToMulti(cell, live),
-            ValueTags.Date => ToDate(cell),
+            ValueTags.Date => ToDate(cell, live),
             _ => null,
         };
     }
@@ -90,12 +90,20 @@ public static partial class CellConversion
         return names.Count == 0 ? null : string.Join(", ", names);
     }
 
-    private static CellValue? ToNumber(CellValue cell)
+    /// <summary>The text a number or date is read from: a text, or the name of a live option, so a value made an option by a type change reads back.</summary>
+    private static string? SourceText(CellValue cell, List<SelectOption> live) => cell switch
     {
-        if (cell is not TextCell text)
+        TextCell t => t.Value,
+        OptionCell o => NameOf(live, o.OptionId),
+        _ => null,
+    };
+
+    private static CellValue? ToNumber(CellValue cell, List<SelectOption> live)
+    {
+        if (SourceText(cell, live) is not { } source)
             return null;
 
-        var trimmed = TrimAscii(text.Value);
+        var trimmed = TrimAscii(source);
         if (!NumberText().IsMatch(trimmed))
             return null;
 
@@ -127,12 +135,12 @@ public static partial class CellConversion
         return id is null ? null : new MultiCell([id]);
     }
 
-    private static CellValue? ToDate(CellValue cell)
+    private static CellValue? ToDate(CellValue cell, List<SelectOption> live)
     {
-        if (cell is not TextCell text)
+        if (SourceText(cell, live) is not { } source)
             return null;
 
-        var start = TrimAscii(text.Value);
+        var start = TrimAscii(source);
         return DateValueCodec.TryParseWall(start, out _) ? new DateCell(new DateValue(start, null, null)) : null;
     }
 

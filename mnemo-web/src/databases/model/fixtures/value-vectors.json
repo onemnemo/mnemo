@@ -5412,6 +5412,280 @@
         "t": "number",
         "v": 42
       }
+    },
+    {
+      "name": "select named by a number to number reads the name",
+      "cell": {
+        "t": "select",
+        "v": "n1"
+      },
+      "toType": "number",
+      "options": [
+        {
+          "id": "n1",
+          "name": " 1250.5 "
+        },
+        {
+          "id": "n2",
+          "name": "2026-12-05"
+        },
+        {
+          "id": "n3",
+          "name": "2026-12-05T09:30"
+        },
+        {
+          "id": "n4",
+          "name": "12",
+          "deleted": true
+        },
+        {
+          "id": "n5",
+          "name": "soon"
+        }
+      ],
+      "expected": {
+        "t": "number",
+        "v": 1250.5
+      }
+    },
+    {
+      "name": "status named by a number to number reads the name",
+      "cell": {
+        "t": "status",
+        "v": "n1"
+      },
+      "toType": "number",
+      "options": [
+        {
+          "id": "n1",
+          "name": " 1250.5 "
+        },
+        {
+          "id": "n2",
+          "name": "2026-12-05"
+        },
+        {
+          "id": "n3",
+          "name": "2026-12-05T09:30"
+        },
+        {
+          "id": "n4",
+          "name": "12",
+          "deleted": true
+        },
+        {
+          "id": "n5",
+          "name": "soon"
+        }
+      ],
+      "expected": {
+        "t": "number",
+        "v": 1250.5
+      }
+    },
+    {
+      "name": "select named by a day to date reads the name",
+      "cell": {
+        "t": "select",
+        "v": "n2"
+      },
+      "toType": "date",
+      "options": [
+        {
+          "id": "n1",
+          "name": " 1250.5 "
+        },
+        {
+          "id": "n2",
+          "name": "2026-12-05"
+        },
+        {
+          "id": "n3",
+          "name": "2026-12-05T09:30"
+        },
+        {
+          "id": "n4",
+          "name": "12",
+          "deleted": true
+        },
+        {
+          "id": "n5",
+          "name": "soon"
+        }
+      ],
+      "expected": {
+        "t": "date",
+        "v": {
+          "start": "2026-12-05"
+        }
+      }
+    },
+    {
+      "name": "select named by a wall time to date reads the name",
+      "cell": {
+        "t": "select",
+        "v": "n3"
+      },
+      "toType": "date",
+      "options": [
+        {
+          "id": "n1",
+          "name": " 1250.5 "
+        },
+        {
+          "id": "n2",
+          "name": "2026-12-05"
+        },
+        {
+          "id": "n3",
+          "name": "2026-12-05T09:30"
+        },
+        {
+          "id": "n4",
+          "name": "12",
+          "deleted": true
+        },
+        {
+          "id": "n5",
+          "name": "soon"
+        }
+      ],
+      "expected": {
+        "t": "date",
+        "v": {
+          "start": "2026-12-05T09:30"
+        }
+      }
+    },
+    {
+      "name": "deleted option to number is empty",
+      "cell": {
+        "t": "select",
+        "v": "n4"
+      },
+      "toType": "number",
+      "options": [
+        {
+          "id": "n1",
+          "name": " 1250.5 "
+        },
+        {
+          "id": "n2",
+          "name": "2026-12-05"
+        },
+        {
+          "id": "n3",
+          "name": "2026-12-05T09:30"
+        },
+        {
+          "id": "n4",
+          "name": "12",
+          "deleted": true
+        },
+        {
+          "id": "n5",
+          "name": "soon"
+        }
+      ],
+      "expected": null
+    },
+    {
+      "name": "option named by a word to number is empty",
+      "cell": {
+        "t": "select",
+        "v": "n5"
+      },
+      "toType": "number",
+      "options": [
+        {
+          "id": "n1",
+          "name": " 1250.5 "
+        },
+        {
+          "id": "n2",
+          "name": "2026-12-05"
+        },
+        {
+          "id": "n3",
+          "name": "2026-12-05T09:30"
+        },
+        {
+          "id": "n4",
+          "name": "12",
+          "deleted": true
+        },
+        {
+          "id": "n5",
+          "name": "soon"
+        }
+      ],
+      "expected": null
+    },
+    {
+      "name": "option named by a word to date is empty",
+      "cell": {
+        "t": "select",
+        "v": "n5"
+      },
+      "toType": "date",
+      "options": [
+        {
+          "id": "n1",
+          "name": " 1250.5 "
+        },
+        {
+          "id": "n2",
+          "name": "2026-12-05"
+        },
+        {
+          "id": "n3",
+          "name": "2026-12-05T09:30"
+        },
+        {
+          "id": "n4",
+          "name": "12",
+          "deleted": true
+        },
+        {
+          "id": "n5",
+          "name": "soon"
+        }
+      ],
+      "expected": null
+    },
+    {
+      "name": "multi to number stays empty",
+      "cell": {
+        "t": "multi",
+        "v": [
+          "n1"
+        ]
+      },
+      "toType": "number",
+      "options": [
+        {
+          "id": "n1",
+          "name": " 1250.5 "
+        },
+        {
+          "id": "n2",
+          "name": "2026-12-05"
+        },
+        {
+          "id": "n3",
+          "name": "2026-12-05T09:30"
+        },
+        {
+          "id": "n4",
+          "name": "12",
+          "deleted": true
+        },
+        {
+          "id": "n5",
+          "name": "soon"
+        }
+      ],
+      "expected": null
     }
   ]
 }

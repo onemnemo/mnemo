@@ -4,8 +4,10 @@ namespace Mnemo.Infrastructure.Services.Databases.Model;
 
 /// <summary>
 /// What changing a property to select, multi or status does to its text cells: each distinct text becomes
-/// an option and the cell points at it, so the value keeps showing. Only text, url, email and phone cells
-/// are read; an option, number, date or other cell stays as it is and reads through <see cref="CellConversion"/>.
+/// an option and the cell points at it, so the value keeps showing. Text, url, email and phone cells are read,
+/// and so are number and date cells, by the text they show as text (the number's shortest digits, the date's
+/// start). A date with an end or a time zone stays as it is, since a name would lose them, and so does an option,
+/// checkbox or other cell. Those read through <see cref="CellConversion"/>.
 /// </summary>
 public static class OptionsFromValues
 {
@@ -22,7 +24,7 @@ public static class OptionsFromValues
     /// over <paramref name="rows"/>, which are read in order, so options come in order of first use. A name is
     /// trimmed of ASCII whitespace like <see cref="CellConversion"/> does, and matches a live option by exact
     /// name before a new one is made. A name longer than <paramref name="maxName"/> makes no option, and a cell
-    /// holding one stays text as it was, whole. A multi cell is split on ", ", with empty parts dropped and
+    /// holding one stays as it was. A multi text cell is split on ", ", with empty parts dropped and
     /// repeats removed. New options have no colour; for status they, and existing options with no group,
     /// get group <c>todo</c>. <paramref name="mint"/> returns a new option id each call.
     /// </summary>
@@ -87,16 +89,23 @@ public static class OptionsFromValues
     }
 
     /// <summary>
-    /// The names a text cell turns into, or null when the cell is not text, holds no name, or holds a name
-    /// over the limit. A single type takes the whole trimmed text as one name.
+    /// The names a cell turns into, or null when it has no text form, holds no name, or holds a name over the
+    /// limit. A single type takes the whole trimmed text as one name, and only a text cell is split for multi.
     /// </summary>
     private static List<string>? NamesOf(CellValue cell, bool split, int maxName)
     {
-        if (cell is not TextCell text)
+        var (value, splits) = cell switch
+        {
+            TextCell text => (text.Value, split),
+            NumberCell number => (DatabaseJson.FormatNumber(number.Value), false),
+            DateCell { Value: { End: null, Tz: null } } date => (date.Value.Start, false),
+            _ => ((string?)null, false),
+        };
+        if (value is null)
             return null;
 
         var names = new List<string>();
-        foreach (var part in split ? text.Value.Split(Separator) : new[] { text.Value })
+        foreach (var part in splits ? value.Split(Separator) : new[] { value })
         {
             var name = part.Trim(' ', '\t', '\n', '\r', '\f', '\v');
             if (name.Length == 0)

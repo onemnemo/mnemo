@@ -486,9 +486,9 @@ public static partial class DatabaseSchemaEndpoints
     /// append), <c>format</c>, <c>decimals</c>, <c>hour12</c> and <c>default</c>; <c>clear</c> takes the last
     /// four. A format must be in the vocabulary of the property's type after the edit (number: plain,
     /// separators, percent; date: medium, iso), decimals is 0 to 5, and a default must name a live option
-    /// of a status property. A change to select, multi or status turns the property's text cells into
-    /// options in the same write (see <see cref="OptionsFromValues"/>); row edit times stay as they were,
-    /// as for the permanent delete, because the text a row shows does not change.
+    /// of a status property. A change to select, multi or status turns the property's text, number and date
+    /// cells into options in the same write (see <see cref="OptionsFromValues"/>); row edit times stay as they
+    /// were, as for the permanent delete, because the change is to the column, not to a row.
     /// </summary>
     private static async Task<IResult> EditPropertyAsync(
         string id,
