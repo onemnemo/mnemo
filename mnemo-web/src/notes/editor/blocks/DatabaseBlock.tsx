@@ -114,9 +114,15 @@ export function DatabaseHeader({
         </div>
       )}
       {viewTabs != null && (
-        <div data-slot="database-view-tabs" className="relative">
+        <div data-slot="database-view-tabs" className="relative flex items-center gap-2">
           {viewTabs}
-          {tools != null && <div className="absolute inset-y-0 right-0 flex items-center gap-0.5">{tools}</div>}
+          {tools != null && (
+            <div className="relative flex shrink-0 items-center gap-0.5 self-stretch">
+              {/* The tabs draw their own rule; this one carries it on under the tools, across the gap before them. */}
+              <div aria-hidden className="pointer-events-none absolute right-0 bottom-0 -left-2 h-px bg-line" />
+              {tools}
+            </div>
+          )}
         </div>
       )}
     </div>

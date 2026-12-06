@@ -651,11 +651,23 @@ export function writeDatabaseIfNewer(client: QueryClient, database: DatabaseDto)
   return true
 }
 
-function useSchemaMutation<TArgs extends { databaseId: string }>(mutationFn: (args: TArgs) => Promise<DatabaseDto>) {
+/** The scope that runs one database's view writes one at a time, in the order they were made. */
+const viewWriteScope = (databaseId: string) => ({ id: `database-view-writes:${databaseId}` })
+
+function useSchemaMutation<TArgs extends { databaseId: string }>(
+  mutationFn: (args: TArgs) => Promise<DatabaseDto>,
+  scopeDatabaseId?: string,
+) {
   const client = useQueryClient()
   return useMutation<DatabaseDto, ApiError, TArgs>({
     mutationFn,
+    ...(scopeDatabaseId === undefined ? {} : { scope: viewWriteScope(scopeDatabaseId) }),
     onSuccess: (database) => {
+      // A scoped write that still has later writes queued is not shown: the cache already holds those edits, and the last answer carries them all.
+      if (scopeDatabaseId !== undefined) {
+        const scopeId = viewWriteScope(scopeDatabaseId).id
+        if (client.isMutating({ predicate: (mutation) => mutation.options.scope?.id === scopeId }) > 1) return
+      }
       writeDatabaseIfNewer(client, database)
     },
   })
@@ -719,68 +731,78 @@ export function useAddDatabaseView() {
   )
 }
 
-export function useEditDatabaseView() {
+export function useEditDatabaseView(scopeId: string) {
   return useSchemaMutation(
     ({ databaseId, viewId, ...change }: { databaseId: string; viewId: string } & EditDatabaseViewDto) =>
       editDatabaseView(databaseId, viewId, change),
+    scopeId,
   )
 }
 
-export function useDeleteDatabaseView() {
-  return useSchemaMutation(({ databaseId, viewId }: { databaseId: string; viewId: string }) =>
-    deleteDatabaseView(databaseId, viewId),
+export function useDeleteDatabaseView(scopeId: string) {
+  return useSchemaMutation(
+    ({ databaseId, viewId }: { databaseId: string; viewId: string }) => deleteDatabaseView(databaseId, viewId),
+    scopeId,
   )
 }
 
-export function useDuplicateDatabaseView() {
-  return useSchemaMutation(({ databaseId, viewId }: { databaseId: string; viewId: string }) =>
-    duplicateDatabaseView(databaseId, viewId),
+export function useDuplicateDatabaseView(scopeId: string) {
+  return useSchemaMutation(
+    ({ databaseId, viewId }: { databaseId: string; viewId: string }) => duplicateDatabaseView(databaseId, viewId),
+    scopeId,
   )
 }
 
-export function useAddViewFilter() {
+export function useAddViewFilter(scopeId: string) {
   return useSchemaMutation(
     ({ databaseId, viewId, ...request }: { databaseId: string; viewId: string } & AddViewFilterDto) =>
       addViewFilter(databaseId, viewId, request),
+    scopeId,
   )
 }
 
-export function useEditViewFilter() {
+export function useEditViewFilter(scopeId: string) {
   return useSchemaMutation(
     ({ databaseId, viewId, filterId, ...change }: { databaseId: string; viewId: string; filterId: string } & EditViewFilterDto) =>
       editViewFilter(databaseId, viewId, filterId, change),
+    scopeId,
   )
 }
 
-export function useDeleteViewFilter() {
-  return useSchemaMutation(({ databaseId, viewId, filterId }: { databaseId: string; viewId: string; filterId: string }) =>
-    deleteViewFilter(databaseId, viewId, filterId),
+export function useDeleteViewFilter(scopeId: string) {
+  return useSchemaMutation(
+    ({ databaseId, viewId, filterId }: { databaseId: string; viewId: string; filterId: string }) => deleteViewFilter(databaseId, viewId, filterId),
+    scopeId,
   )
 }
 
-export function useAddViewSort() {
+export function useAddViewSort(scopeId: string) {
   return useSchemaMutation(
     ({ databaseId, viewId, ...request }: { databaseId: string; viewId: string } & AddViewSortDto) =>
       addViewSort(databaseId, viewId, request),
+    scopeId,
   )
 }
 
-export function useEditViewSort() {
+export function useEditViewSort(scopeId: string) {
   return useSchemaMutation(
     ({ databaseId, viewId, sortId, ...change }: { databaseId: string; viewId: string; sortId: string } & EditViewSortDto) =>
       editViewSort(databaseId, viewId, sortId, change),
+    scopeId,
   )
 }
 
-export function useMoveViewSort() {
+export function useMoveViewSort(scopeId: string) {
   return useSchemaMutation(
     ({ databaseId, viewId, sortId, ...place }: { databaseId: string; viewId: string; sortId: string; afterSortId?: string }) =>
       moveViewSort(databaseId, viewId, sortId, place),
+    scopeId,
   )
 }
 
-export function useDeleteViewSort() {
-  return useSchemaMutation(({ databaseId, viewId, sortId }: { databaseId: string; viewId: string; sortId: string }) =>
-    deleteViewSort(databaseId, viewId, sortId),
+export function useDeleteViewSort(scopeId: string) {
+  return useSchemaMutation(
+    ({ databaseId, viewId, sortId }: { databaseId: string; viewId: string; sortId: string }) => deleteViewSort(databaseId, viewId, sortId),
+    scopeId,
   )
 }

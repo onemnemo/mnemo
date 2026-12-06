@@ -5,19 +5,33 @@ import { useState } from "react"
 import { AppIcon } from "@/components/icon/AppIcon"
 import type { IconName } from "@/components/icon/icon-registry"
 import { IconButton } from "@/components/ui/icon-button"
-import { HINT_CLASS, ICON_CLASS, itemClass } from "@/components/ui/menu-styles"
+import { HINT_CLASS, ICON_CLASS, SEPARATOR_CLASS, itemClass } from "@/components/ui/menu-styles"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Switch } from "@/components/ui/switch"
 import { tPlural } from "@/i18n/plural"
 import { useT } from "@/i18n/useT"
 import { dialog } from "@/stores/dialog"
 
+import { specOf } from "../model/registry"
 import type { DatabaseSchema, Property, View } from "../model/schema"
 import { propertyLabel, visibleIdsOf } from "./column-edits"
 import { EditProperties } from "./EditProperties"
+import { pickableProperties } from "./filter-model"
+import { groupPropertyOf } from "../view/engine"
 import type { ColumnActions } from "./use-column-actions"
+import type { ViewActions } from "./use-view-actions"
 
-type Panel = "root" | "properties"
+/** The popover is not a menu, so no item is ever highlighted by the menu's own state. */
+const HOVER = "hover:bg-frame-hover hover:text-ink focus-visible:bg-frame-hover"
+
+type Panel = "root" | "layout" | "properties" | "group" | "openIn"
+
+const PANEL_TITLE: Record<Exclude<Panel, "root">, string> = {
+  layout: "DatabaseSettingsLayout",
+  properties: "DatabaseEditProperties",
+  group: "DatabaseSettingsGroup",
+  openIn: "DatabaseOpenIn",
+}
 
 /** A row of the root list: it opens a panel or flips a setting. */
 interface SettingsRow {
@@ -25,7 +39,7 @@ interface SettingsRow {
   readonly icon: IconName
   readonly label: string
   readonly hint?: string
-  readonly panel?: Panel
+  readonly panel?: Exclude<Panel, "root">
   readonly toggle?: { readonly checked: boolean; readonly onChange: (next: boolean) => void }
 }
 
@@ -38,7 +52,87 @@ function RowLabel({ row }: { row: SettingsRow }) {
   )
 }
 
-export function ViewSettings({ schema, view, actions }: { schema: DatabaseSchema; view: View; actions: ColumnActions }) {
+/** A choice among several, one of them ticked. */
+function ChoiceRow({
+  icon,
+  label,
+  checked,
+  disabled,
+  hint,
+  onSelect,
+}: {
+  icon?: IconName
+  label: string
+  checked: boolean
+  disabled?: boolean
+  hint?: string
+  onSelect: () => void
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={checked}
+      disabled={disabled}
+      onClick={onSelect}
+      className={`${itemClass()} ${HOVER} w-full disabled:pointer-events-none disabled:opacity-45`}
+    >
+      {icon ? <AppIcon name={icon} size={15} className={ICON_CLASS} /> : null}
+      <span className="flex-1 truncate text-left">{label}</span>
+      {hint ? <span className={HINT_CLASS}>{hint}</span> : null}
+      <span className="grid size-[14px] shrink-0 place-items-center">{checked ? <AppIcon name="check" size={13} className="text-ink-2" /> : null}</span>
+    </button>
+  )
+}
+
+function GroupPanel({ schema, view, viewActions }: { schema: DatabaseSchema; view: View; viewActions: ViewActions }) {
+  const t = useT()
+  const grouped = groupPropertyOf(view, schema)
+  return (
+    <div role="group" aria-label={t("NotesEditor", "DatabaseSettingsGroup")}>
+      {pickableProperties(schema, true).map((property) => (
+        <ChoiceRow
+          key={property.id}
+          icon={specOf(property.type)?.icon}
+          label={propertyLabel(property, t)}
+          checked={grouped?.id === property.id}
+          onSelect={() => viewActions.setGroup(property.id)}
+        />
+      ))}
+      <label className={`${itemClass()} mt-1`}>
+        <span className="flex-1 truncate">{t("NotesEditor", "DatabaseHideEmptyGroups")}</span>
+        <Switch
+          checked={view.group?.hideEmpty === true}
+          disabled={view.group === undefined}
+          onChange={viewActions.setHideEmpty}
+          label={t("NotesEditor", "DatabaseHideEmptyGroups")}
+        />
+      </label>
+      {view.group ? (
+        <button type="button" onClick={() => viewActions.setGroup(null)} className={`${itemClass()} ${HOVER} w-full`}>
+          <AppIcon name="x" size={15} className={ICON_CLASS} />
+          <span className="flex-1 truncate text-left">{t("NotesEditor", "DatabaseColumnUngroup")}</span>
+        </button>
+      ) : null}
+    </div>
+  )
+}
+
+export function ViewSettings({
+  schema,
+  view,
+  actions,
+  viewActions,
+  viewCount,
+  onSwitchView,
+}: {
+  schema: DatabaseSchema
+  view: View
+  actions: ColumnActions
+  viewActions: ViewActions
+  viewCount: number
+  /** Called with the copy's id once the host has made it. */
+  onSwitchView: (viewId: string) => void
+}) {
   const t = useT()
   const [open, setOpen] = useState(false)
   const [panel, setPanel] = useState<Panel>("root")
@@ -57,13 +151,51 @@ export function ViewSettings({ schema, view, actions }: { schema: DatabaseSchema
       })
   }
 
+  const removeView = () => {
+    setOpen(false)
+    void dialog
+      .confirm({
+        title: t("NotesEditor", "DatabaseDeleteViewTitle"),
+        message: t("NotesEditor", "DatabaseDeleteViewBody"),
+        confirmLabel: t("NotesEditor", "DatabaseDeleteViewConfirm"),
+        cancelLabel: t("Common", "Cancel"),
+        destructive: true,
+      })
+      .then((ok) => {
+        if (ok) viewActions.remove()
+      })
+  }
+
+  const grouped = groupPropertyOf(view, schema)
+  const openInPage = view.openIn === "page"
   const rows: SettingsRow[] = [
+    {
+      id: "layout",
+      icon: "table",
+      label: t("NotesEditor", "DatabaseSettingsLayout"),
+      hint: t("NotesEditor", "DatabaseLayoutTable"),
+      panel: "layout",
+    },
     {
       id: "properties",
       icon: "settings-2",
       label: t("NotesEditor", "DatabaseEditProperties"),
       hint: tPlural(t, "NotesEditor", "DatabasePropertiesShown", visibleIdsOf(view, schema).length),
       panel: "properties",
+    },
+    {
+      id: "group",
+      icon: "layers",
+      label: t("NotesEditor", "DatabaseSettingsGroup"),
+      hint: grouped ? propertyLabel(grouped, t) : t("NotesEditor", "DatabaseGroupOff"),
+      panel: "group",
+    },
+    {
+      id: "openIn",
+      icon: "panel-right",
+      label: t("NotesEditor", "DatabaseOpenIn"),
+      hint: t("NotesEditor", openInPage ? "DatabaseOpenInPage" : "DatabaseOpenInPeek"),
+      panel: "openIn",
     },
     {
       id: "showIcon",
@@ -95,21 +227,53 @@ export function ViewSettings({ schema, view, actions }: { schema: DatabaseSchema
                     <Switch checked={row.toggle.checked} onChange={row.toggle.onChange} label={row.label} />
                   </label>
                 ) : (
-                  <button key={row.id} type="button" onClick={() => row.panel && setPanel(row.panel)} className={`${itemClass()} w-full`}>
+                  <button key={row.id} type="button" onClick={() => row.panel && setPanel(row.panel)} className={`${itemClass()} ${HOVER} w-full`}>
                     <RowLabel row={row} />
                     {row.hint ? <span className={HINT_CLASS}>{row.hint}</span> : null}
                     <AppIcon name="chevron-right" size={12} className={ICON_CLASS} />
                   </button>
                 ),
               )}
+              <div role="separator" className={SEPARATOR_CLASS} />
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false)
+                  void viewActions.duplicate().then((id) => {
+                    if (id !== null) onSwitchView(id)
+                  })
+                }}
+                className={`${itemClass()} ${HOVER} w-full`}
+              >
+                <AppIcon name="copy" size={15} className={ICON_CLASS} />
+                <span className="flex-1 truncate text-left">{t("NotesEditor", "DatabaseDuplicateView")}</span>
+              </button>
+              <button type="button" disabled={viewCount <= 1} onClick={removeView} className={`${itemClass(true)} w-full hover:bg-danger-wash disabled:pointer-events-none disabled:opacity-45`}>
+                <AppIcon name="trash-2" size={15} />
+                <span className="flex-1 truncate text-left">{t("NotesEditor", "DatabaseDeleteView")}</span>
+              </button>
             </div>
           ) : (
             <div>
               <div className="flex items-center gap-1 pb-1">
                 <IconButton icon="chevron-left" iconSize={14} label={t("Common", "Back")} onClick={() => setPanel("root")} />
-                <h3 className="text-[13.5px] font-medium text-ink">{t("NotesEditor", "DatabaseEditProperties")}</h3>
+                <h3 className="text-[13.5px] font-medium text-ink">{t("NotesEditor", PANEL_TITLE[panel])}</h3>
               </div>
-              <EditProperties schema={schema} view={view} actions={actions} onDeleteForGood={deleteForGood} />
+              {panel === "properties" ? <EditProperties schema={schema} view={view} actions={actions} onDeleteForGood={deleteForGood} /> : null}
+              {panel === "group" ? <GroupPanel schema={schema} view={view} viewActions={viewActions} /> : null}
+              {panel === "layout" ? (
+                <div role="group" aria-label={t("NotesEditor", "DatabaseSettingsLayout")}>
+                  <ChoiceRow icon="table" label={t("NotesEditor", "DatabaseLayoutTable")} checked onSelect={() => setPanel("root")} />
+                  <ChoiceRow icon="square-kanban" label={t("NotesEditor", "DatabaseLayoutBoard")} checked={false} disabled hint={t("NotesEditor", "DatabaseLayoutSoon")} onSelect={() => undefined} />
+                  <ChoiceRow icon="list" label={t("NotesEditor", "DatabaseLayoutList")} checked={false} disabled hint={t("NotesEditor", "DatabaseLayoutSoon")} onSelect={() => undefined} />
+                </div>
+              ) : null}
+              {panel === "openIn" ? (
+                <div role="group" aria-label={t("NotesEditor", "DatabaseOpenIn")}>
+                  <ChoiceRow icon="panel-right" label={t("NotesEditor", "DatabaseOpenInPeek")} checked={!openInPage} onSelect={() => viewActions.setOpenIn("peek")} />
+                  <ChoiceRow icon="file-text" label={t("NotesEditor", "DatabaseOpenInPage")} checked={openInPage} onSelect={() => viewActions.setOpenIn("page")} />
+                </div>
+              ) : null}
             </div>
           )}
         </PopoverContent>

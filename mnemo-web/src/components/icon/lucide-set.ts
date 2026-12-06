@@ -14,6 +14,7 @@ import {
   ArrowRight,
   ArrowRightToLine,
   ArrowUp,
+  ArrowUpDown,
   Bell,
   Bold,
   Braces,
@@ -183,6 +184,7 @@ export const LUCIDE_SET: Readonly<Record<string, LucideIcon>> = {
   "arrow-left-right": ArrowLeftRight,
   "arrow-left-to-line": ArrowLeftToLine,
   "arrow-right-to-line": ArrowRightToLine,
+  "arrow-up-down": ArrowUpDown,
 
   plus: Plus,
   minus: Minus,

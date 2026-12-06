@@ -224,6 +224,7 @@ describe("column menu", () => {
     const labels = [...document.querySelectorAll("[role^='menuitem']")].map((el) => el.textContent?.trim())
     expect(labels).toEqual([
       "Change type",
+      "Filter",
       "Sort ascending",
       "Sort descending",
       "Calculate",
@@ -240,7 +241,7 @@ describe("column menu", () => {
     openMenu("title")
 
     const labels = [...document.querySelectorAll("[role^='menuitem']")].map((el) => el.textContent?.trim())
-    expect(labels).toEqual(["Sort ascending", "Sort descending", "Calculate", "Insert right"])
+    expect(labels).toEqual(["Filter", "Sort ascending", "Sort descending", "Calculate", "Insert right"])
   })
 
   it("renames on Return and writes once", async () => {

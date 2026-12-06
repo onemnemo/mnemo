@@ -64,6 +64,7 @@ export function ColumnMenuContent({
   onNameEnter,
   onChangeType,
   onInsert,
+  onFilter,
   opensField,
 }: {
   property: Property
@@ -76,6 +77,8 @@ export function ColumnMenuContent({
   /** The header decides between changing at once and asking first; true when it asked. */
   onChangeType: (type: string) => boolean
   onInsert: (side: "left" | "right") => void
+  /** Adds a filter on this property and opens it; absent when the view cannot take one. */
+  onFilter?: () => void
   /** Read as the menu closes: the chosen item opens a panel or a dialog that takes focus itself. */
   opensField: RefObject<boolean>
 }) {
@@ -120,6 +123,11 @@ export function ColumnMenuContent({
           </MenuSubMenu>
           <MenuSeparator />
         </>
+      ) : null}
+      {spec && onFilter ? (
+        <MenuItem icon="list-filter" onSelect={opens(onFilter)}>
+          {label("DatabaseColumnFilter")}
+        </MenuItem>
       ) : null}
       <MenuItem icon="arrow-up" onSelect={() => actions.sort(property.id, "asc")}>
         {label("DatabaseColumnSortAscending")}

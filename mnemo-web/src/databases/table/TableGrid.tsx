@@ -18,7 +18,7 @@ import { CellView, OptionPill } from "./CellView"
 import { optionOf } from "./option-tint"
 import { ADD_COLUMN_WIDTH } from "./column-edits"
 import { columnWidth } from "./column-width"
-import { cellId, IDLE, indexOfActive, reduceGridKey, scrollToReveal, type GridEffect, type GridLayout, type GridState } from "./grid-keys"
+import { cellId, IDLE, indexOfActive, reduceGridKey, scrollToReveal, type GridEffect, type GridLayout, type GridPosition, type GridState } from "./grid-keys"
 import { FooterRow } from "./FooterRow"
 import { HeaderStrip, type HeaderEditing } from "./HeaderStrip"
 import { NewRowLine } from "./NewRowLine"
@@ -79,7 +79,7 @@ interface RowProps {
   onHover: (rowId: string) => void
   onLeave: (rowId: string) => void
   onCellDown: (rowId: string, columnId: string) => void
-  onEditStart: (rowId: string) => void
+  onEditStart: (rowId: string, typed: string) => void
   onDraft: (value: string) => void
   onEditBlur: () => void
   onOpen: (rowId: string) => void
@@ -136,7 +136,7 @@ const Row = memo(function Row({
             data-column-id={property.id}
             style={{ width: widths[index] }}
             onMouseDown={() => onCellDown(row.noteId, property.id)}
-            onDoubleClick={isTitle ? () => onEditStart(row.noteId) : undefined}
+            onDoubleClick={isTitle ? () => onEditStart(row.noteId, "") : undefined}
             className={cn(
               "flex shrink-0 items-center gap-1.5 overflow-hidden border-b border-line px-2 text-[15px] text-ink",
               index < columns.length - 1 && "border-r",
@@ -282,6 +282,7 @@ export function TableGrid({
   onMoveRow,
   onCreateRow,
   pendingEdit,
+  awaitingRow,
   onEditStarted,
 }: {
   schema: DatabaseSchema
@@ -309,6 +310,8 @@ export function TableGrid({
   onCreateRow: (groupKey: string) => void
   /** A row made a moment ago whose title starts editing once it is in the list. */
   pendingEdit: string | null
+  /** A row was asked for and has not come back yet: the grid takes focus and keeps what is typed meanwhile. */
+  awaitingRow: boolean
   onEditStarted: () => void
 }) {
   const t = useT()
@@ -332,6 +335,8 @@ export function TableGrid({
   const showIcon = view.showIcon !== false
 
   const canEdit = ops !== null
+  const canEditRef = useRef(canEdit)
+  canEditRef.current = canEdit
   const anyCalc = Object.keys(view.calcs ?? {}).length > 0
   const entries = useMemo(
     () => entriesOf(groups, collapsed, { newLine: canEdit, footer: canEdit || anyCalc }),
@@ -388,6 +393,8 @@ export function TableGrid({
     (): GridLayout => ({ ...layoutRef.current, startRow: startRef.current.rowsBefore[startRef.current.start] ?? 0 }),
     [],
   )
+  // The cell a row was opened from, so it is active again when focus comes back from the peek.
+  const openedFrom = useRef<GridPosition | null>(null)
   // The stored title of the row being edited, to tell an edit from none.
   const original = useRef("")
 
@@ -459,14 +466,34 @@ export function TableGrid({
           const title = draft.current.trim()
           if (rowId !== undefined && title !== original.current.trim()) onSetTitle(rowId, title)
         } else if (effect.kind === "open") {
+          openedFrom.current = previous.active
           onOpenRow(effect.rowId)
+        } else if (effect.kind === "select" && canEditRef.current) {
+          anchor.current = effect.rowId
+          onSelectionChange(new Set([effect.rowId]))
         }
       }
     },
-    [onSetTitle, onOpenRow],
+    [onSetTitle, onOpenRow, onSelectionChange],
   )
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    // Keys typed while a new row is on its way wait for its title field.
+    if (awaitingRef.current && event.target === event.currentTarget && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) {
+      const plain = !event.ctrlKey && !event.metaKey && !event.altKey
+      if (plain && event.key.length === 1) {
+        event.preventDefault()
+        event.stopPropagation()
+        typedWhileWaiting.current += event.key
+        return
+      }
+      if (plain && event.key === "Backspace") {
+        event.preventDefault()
+        event.stopPropagation()
+        typedWhileWaiting.current = typedWhileWaiting.current.slice(0, -1)
+        return
+      }
+    }
     // Unless an edit is open, Escape lets go of the ticked rows.
     if (
       event.key === "Escape" &&
@@ -520,7 +547,7 @@ export function TableGrid({
     event.stopPropagation()
     setGrid(result.state)
     runEffects(result.effects, previous)
-    if (previous.editing && !result.state.editing) gridRef.current?.focus()
+    if (previous.editing && !result.state.editing) gridRef.current?.focus({ preventScroll: true })
   }
 
   const onCellDown = useCallback(
@@ -532,24 +559,59 @@ export function TableGrid({
     [finishEdit],
   )
 
+  // `typed` replaces the stored title, as a key press on the cell does; an empty one starts from the title.
   const onEditStart = useCallback(
-    (rowId: string) => {
+    (rowId: string, typed: string) => {
       if (!layoutRef.current.editable) return
       const titleColumn = layoutRef.current.titleColumnId
       if (titleColumn === null) return
       original.current = titleOfRef.current.get(rowId) ?? ""
-      draft.current = original.current
-      setSeed(null)
+      draft.current = typed === "" ? original.current : typed
+      setSeed(typed === "" ? null : typed)
       setGrid({ active: { rowId, columnId: titleColumn }, editing: true })
     },
     [setGrid],
   )
 
+  const awaitingRef = useRef(awaitingRow)
+  awaitingRef.current = awaitingRow
+  const typedWhileWaiting = useRef("")
+  useLayoutEffect(() => {
+    if (!awaitingRow) return
+    typedWhileWaiting.current = ""
+    gridRef.current?.focus({ preventScroll: true })
+  }, [awaitingRow])
+
   useEffect(() => {
     if (pendingEdit === null || !entryIndexOf.has(pendingEdit)) return
-    onEditStart(pendingEdit)
+    onEditStart(pendingEdit, typedWhileWaiting.current)
+    typedWhileWaiting.current = ""
     onEditStarted()
   }, [pendingEdit, entryIndexOf, onEditStart, onEditStarted])
+
+  // Text that arrives with no key press (dictation, the emoji panel, a touch keyboard) is aimed by the browser at the
+  // note's selection, which still sits in the editor. While the grid has focus it is the grid's: it opens the title or is dropped.
+  useEffect(() => {
+    const onBeforeInput = (event: InputEvent) => {
+      const grid = gridRef.current
+      if (!grid || document.activeElement !== grid || event.isComposing || event.inputType !== "insertText") return
+      if (event.target instanceof Node && grid.contains(event.target)) return
+      event.preventDefault()
+      event.stopPropagation()
+      const text = event.data ?? ""
+      if (awaitingRef.current) {
+        typedWhileWaiting.current += text
+        return
+      }
+      const current = stateRef.current
+      const layoutNowValue = layoutRef.current
+      if (text === "" || current.editing || !current.active || !layoutNowValue.editable) return
+      if (current.active.columnId !== layoutNowValue.titleColumnId) return
+      onEditStart(current.active.rowId, text)
+    }
+    window.addEventListener("beforeinput", onBeforeInput, true)
+    return () => window.removeEventListener("beforeinput", onBeforeInput, true)
+  }, [onEditStart])
 
   const onDraft = useCallback((value: string) => {
     draft.current = value
@@ -564,16 +626,29 @@ export function TableGrid({
     (rowId: string) => {
       // The button took focus with the click; the keys belong to the grid, at this row.
       const titleColumn = layoutRef.current.titleColumnId
-      if (titleColumn !== null) setGrid({ active: { rowId, columnId: titleColumn }, editing: false })
-      gridRef.current?.focus()
+      const next = titleColumn === null ? null : { rowId, columnId: titleColumn }
+      if (next) setGrid({ active: next, editing: false })
+      gridRef.current?.focus({ preventScroll: true })
+      // After the focus call, whose own focus event would clear it.
+      openedFrom.current = next
       onOpenRow(rowId)
     },
     [onOpenRow, setGrid],
   )
 
   const onFocus = (event: FocusEvent<HTMLDivElement>) => {
+    if (event.target !== event.currentTarget) return
+    // Focus is the grid's now, so the note's selection moves out of the editor, which would take text meant for a cell.
+    window.getSelection()?.removeAllRanges()
+    // Coming back from the row that was opened, the cell it was opened from is active again.
+    const returning = openedFrom.current
+    openedFrom.current = null
+    if (returning && !stateRef.current.active && indexOfActive({ active: returning, editing: false }, layoutRef.current)) {
+      setGrid({ active: returning, editing: false })
+      return
+    }
     // Only a keyboard arrival picks a cell; a click or a refocus from script leaves the grid as it is.
-    if (event.target !== event.currentTarget || stateRef.current.active) return
+    if (stateRef.current.active) return
     let keyboard = false
     try {
       keyboard = event.currentTarget.matches(":focus-visible")

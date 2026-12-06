@@ -86,13 +86,14 @@ describe("Return", () => {
 })
 
 describe("Escape", () => {
-  it("cancels an edit, then clears the active cell", () => {
+  it("cancels an edit, then clears the active cell and selects its row", () => {
     const cancelled = reduceGridKey(at("b", "title", true), key("Escape"), layout)
     expect(cancelled.state).toEqual(at("b", "title"))
     expect(cancelled.effects).toEqual([{ kind: "cancel" }])
     const cleared = reduceGridKey(cancelled.state, key("Escape"), layout)
     expect(cleared.state).toEqual(IDLE)
     expect(cleared.handled).toBe(true)
+    expect(cleared.effects).toEqual([{ kind: "select", rowId: "b" }])
   })
 
   it("is not the grid's when nothing is active", () => {

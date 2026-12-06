@@ -3,10 +3,7 @@
 import { useQueryClient } from "@tanstack/react-query"
 import { useMemo } from "react"
 
-import type { DatabaseDto } from "@/api/types"
-
 import {
-  databaseKey,
   invalidateDatabase,
   useAddDatabaseProperty,
   useAddViewSort,
@@ -17,6 +14,7 @@ import {
 } from "../api"
 import { decodeSchema, liveProperties, type DatabaseSchema, type Property, type View } from "../model/schema"
 import { clampWidth, insertId, moveAfter, moveId, sortOn, visibleIdsOf, type InsertPlace } from "./column-edits"
+import { isRecord, patchCachedView } from "./view-cache"
 
 export interface ColumnActions {
   rename: (propertyId: string, name: string) => void
@@ -40,28 +38,19 @@ export interface ColumnActions {
 }
 
 /** Null until the schema and a view are there to write against. */
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value)
-
 export function useColumnActions(databaseId: string, schema: DatabaseSchema | undefined, view: View | undefined): ColumnActions | null {
   const client = useQueryClient()
   const editProperty = useEditDatabaseProperty().mutate
-  const editView = useEditDatabaseView().mutate
+  const editView = useEditDatabaseView(databaseId).mutate
   const addProperty = useAddDatabaseProperty().mutateAsync
   const deleteProperty = useDeleteDatabaseProperty().mutate
-  const addSort = useAddViewSort().mutate
-  const editSort = useEditViewSort().mutate
+  const addSort = useAddViewSort(databaseId).mutate
+  const editSort = useEditViewSort(databaseId).mutate
 
   return useMemo<ColumnActions | null>(() => {
     if (!schema || !view) return null
     const viewId = view.id
-    // The cached view takes the edit at once, so a second edit starts from it and the header does not show the old state while the host answers.
-    const patch = (apply: (json: Record<string, unknown>) => Record<string, unknown>) => {
-      client.setQueryData<DatabaseDto>(databaseKey(databaseId), (cached) =>
-        cached && Array.isArray(cached.views)
-          ? { ...cached, views: cached.views.map((json: unknown) => (isRecord(json) && json.id === viewId ? apply(json) : json)) }
-          : cached,
-      )
-    }
+    const patch = (apply: (json: Record<string, unknown>) => Record<string, unknown>) => patchCachedView(client, databaseId, viewId, apply)
     const onError = () => void invalidateDatabase(client, databaseId)
     const setVisible = (visible: string[]) => {
       patch((json) => ({ ...json, visible }))

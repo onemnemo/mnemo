@@ -49,7 +49,7 @@ export function useRowActions(
   const trashRows = useTrashDatabaseRows().mutateAsync
   const setCells = useSetDatabaseCells().mutate
   const moveRow = useMoveDatabaseRow().mutate
-  const editView = useEditDatabaseView().mutateAsync
+  const editView = useEditDatabaseView(databaseId).mutateAsync
 
   return useMemo<RowActions | null>(() => {
     if (!schema || !view) return null
