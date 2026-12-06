@@ -23,13 +23,14 @@ export type OpenPill = { readonly kind: "sort" } | { readonly kind: "filter"; re
 const PILL_CLASS =
   "inline-flex h-7 max-w-[280px] items-center gap-1.5 rounded-full border px-2.5 text-[13px] whitespace-nowrap outline-none"
 const ACTIVE_CLASS = "border-line bg-canvas text-ink"
+const ACCENT_CLASS = "border-accent/40 bg-accent-wash text-accent-ink"
 const INACTIVE_CLASS = "border-line-soft bg-frame text-ink-3"
 const BUTTON_CLASS =
   "transition-colors duration-[var(--duration-fast)] hover:bg-frame-hover focus-visible:outline-2 focus-visible:outline-accent data-[state=open]:bg-frame-hover"
 
 /** A pill is a button that opens its popover, or plain text when the table cannot be edited. */
-function Pill({ id, inactive, editable, children }: { id: string; inactive: boolean; editable: boolean; children: ReactNode }) {
-  const className = cn(PILL_CLASS, inactive ? INACTIVE_CLASS : ACTIVE_CLASS)
+function Pill({ id, inactive, editable, accent = false, children }: { id: string; inactive: boolean; editable: boolean; accent?: boolean; children: ReactNode }) {
+  const className = cn(PILL_CLASS, inactive ? INACTIVE_CLASS : accent ? ACCENT_CLASS : ACTIVE_CLASS)
   if (!editable) {
     return (
       <span data-pill={id} data-inactive={inactive ? "" : undefined} className={className}>
@@ -74,10 +75,13 @@ function SortPill({
   const names = activeSortNames(schema, sorts, inactiveIds, t)
   // Two names fit on the pill; more read as a count.
   const text = names.length === 0 ? tPlural(t, "NotesEditor", "DatabaseSortCount", sorts.length) : names.length <= 2 ? names.join(", ") : tPlural(t, "NotesEditor", "DatabaseSortCount", names.length)
+  // One sort shows its direction; several show both arrows.
+  const only = names.length === 1 && sorts.length === 1 ? sorts[0] : undefined
+  const arrow = only ? (only.direction === "desc" ? "arrow-down" : "arrow-up") : "arrow-up-down"
   return (
     <Popover open={editable && open} onOpenChange={onOpenChange}>
-      <Pill id="sort" inactive={names.length === 0} editable={editable}>
-        <AppIcon name="arrow-up-down" size={13} className="shrink-0" />
+      <Pill id="sort" inactive={names.length === 0} editable={editable} accent>
+        <AppIcon name={arrow} size={13} className="shrink-0" />
         <span className="truncate">{text}</span>
       </Pill>
       {editable && actions ? (

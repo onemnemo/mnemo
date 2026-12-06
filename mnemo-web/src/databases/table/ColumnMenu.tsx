@@ -15,7 +15,19 @@ import type { ColumnActions } from "./use-column-actions"
 /** The draft of the name field, or null when there is nothing to write. The header reads it as the menu closes. */
 export type NameDraft = RefObject<string | null>
 
-function NameField({ property, draft, onBlur, onEnter }: { property: Property; draft: NameDraft; onBlur: () => void; onEnter: () => void }) {
+function NameField({
+  property,
+  draft,
+  onType,
+  onBlur,
+  onEnter,
+}: {
+  property: Property
+  draft: NameDraft
+  onType: (value: string) => void
+  onBlur: () => void
+  onEnter: () => void
+}) {
   const t = useT()
   const input = useRef<HTMLInputElement>(null)
   const spec = specOf(property.type)
@@ -37,6 +49,7 @@ function NameField({ property, draft, onBlur, onEnter }: { property: Property; d
         placeholder={spec ? t("NotesEditor", spec.labelKey) : ""}
         onChange={(event) => {
           draft.current = event.target.value
+          onType(event.target.value)
         }}
         onBlur={onBlur}
         onKeyDown={(event) => {
@@ -62,6 +75,7 @@ export function ColumnMenuContent({
   actions,
   draft,
   commitName,
+  onType,
   onNameEnter,
   onChangeType,
   onInsert,
@@ -73,7 +87,9 @@ export function ColumnMenuContent({
   actions: ColumnActions
   draft: NameDraft
   commitName: () => void
-  /** Return in the name field: write the name and close the menu. */
+  /** The name field changed: the header shows the text as it is typed. */
+  onType: (value: string) => void
+  /** Return in the name field: write the name and keep the menu open. */
   onNameEnter: () => void
   /** The header decides between changing at once and asking first; true when it asked. */
   onChangeType: (type: string) => boolean
@@ -102,7 +118,7 @@ export function ColumnMenuContent({
         draft.current = null
       }}
     >
-      <NameField property={property} draft={draft} onBlur={commitName} onEnter={onNameEnter} />
+      <NameField property={property} draft={draft} onType={onType} onBlur={commitName} onEnter={onNameEnter} />
       {!isTitle && spec ? (
         <>
           <MenuSubMenu label={label("DatabaseColumnChangeType")} icon="refresh-cw">

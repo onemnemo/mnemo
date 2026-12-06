@@ -239,6 +239,7 @@ describe("column menu", () => {
       "Filter",
       "Sort ascending",
       "Sort descending",
+      "Group",
       "Calculate",
       "Hide",
       "Insert left",
@@ -256,14 +257,24 @@ describe("column menu", () => {
     expect(labels).toEqual(["Filter", "Sort ascending", "Sort descending", "Calculate", "Insert right"])
   })
 
-  it("renames on Return and writes once", async () => {
+  it("shows the name in the header as it is typed", () => {
+    mount([tableView])
+    openMenu("qty")
+    type(nameField(), "Pages re")
+    expect(header("qty").textContent).toBe("Pages re")
+    expect(writes()).toHaveLength(0)
+    key(nameField(), "Escape")
+    expect(header("qty").textContent).toBe("Pages")
+  })
+
+  it("renames on Return, keeps the menu open and writes once", async () => {
     mount([tableView])
     openMenu("qty")
     type(nameField(), "Pages read")
     key(nameField(), "Enter")
     await settle()
 
-    expect(document.querySelector("[role='menu']")).toBeNull()
+    expect(document.querySelector("[role='menu']")).not.toBeNull()
     expect(writes()).toHaveLength(1)
     expect(writes()[0]).toMatchObject({ method: "PUT", body: { set: { name: "Pages read" } } })
     expect(writes()[0].url).toMatch(/\/databases\/db\/properties\/qty$/)

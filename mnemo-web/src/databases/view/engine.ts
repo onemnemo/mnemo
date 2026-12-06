@@ -6,7 +6,7 @@
 
 import type { DatabaseRow } from '../api';
 import type { CellValue } from '../model/cell';
-import { instantOf } from '../model/date';
+import { dayOf, instantOf } from '../model/date';
 import { read, readInstant, specOf, STATUS_GROUP_NAMES } from '../model/registry';
 import {
   type DatabaseSchema,
@@ -20,6 +20,7 @@ import {
   type ViewSort,
   visiblePropertiesOf,
 } from '../model/schema';
+import { formatNumberCell } from '../table/format';
 import { calculate } from './calculations';
 import { compileFilter, type RowPredicate } from './conditions';
 import { compareCodeUnits, foldText, resolveLocale } from './values';
@@ -42,10 +43,12 @@ export interface RunViewInput {
 }
 
 export interface ViewGroupResult {
-  /** `all` when the view is not grouped, else `none`, `opt:<id>`, `check:true` or `check:false`. */
+  /** `all` when the view is not grouped, else `none`, `opt:<id>`, `check:true`, `check:false`, `text:<value>`, `num:<value>` or `month:<YYYY-MM>`. */
   readonly key: string;
   /** The value the group stands for; null for `all` and `none`. */
   readonly value: CellValue | null;
+  /** What a group of plain values is called, such as `42` or `December 2026`; option and check groups are named by their option or box. */
+  readonly label?: string;
   readonly rows: DatabaseRow[];
   readonly calcs: Record<string, number | null>;
 }
@@ -244,6 +247,7 @@ function sortRows(
 interface GroupDraft {
   readonly key: string;
   readonly value: CellValue | null;
+  readonly label?: string;
   readonly rows: DatabaseRow[];
 }
 
@@ -301,6 +305,58 @@ function groupByCheck(rows: readonly DatabaseRow[], property: Property): GroupDr
     { key: 'check:true', value: { kind: 'check', value: true }, rows: checked },
     { key: 'check:false', value: { kind: 'check', value: false }, rows: unchecked },
   ];
+}
+
+const TEXT_GROUP_TYPES = new Set(['text', 'url', 'email', 'phone']);
+
+/**
+ * One group per distinct text or number, in ascending order, and one per month for a date. Rows with
+ * no value come first, as they do for an option property.
+ */
+function groupByValue(
+  rows: readonly DatabaseRow[],
+  property: Property,
+  ctx: { zone: string; locale: string },
+): GroupDraft[] {
+  const none: DatabaseRow[] = [];
+  const buckets = new Map<string, { draft: GroupDraft; sort: string | number }>();
+  const collator = new Intl.Collator(ctx.locale, { numeric: true, sensitivity: 'base' });
+  const monthName = new Intl.DateTimeFormat(ctx.locale, { month: 'long', year: 'numeric', timeZone: 'UTC' });
+  for (const row of rows) {
+    const cell = read(row, property);
+    let found: { key: string; value: CellValue | null; label: string; sort: string | number } | null = null;
+    if (cell?.kind === 'text' && cell.value.trim() !== '') {
+      const value = cell.value.trim();
+      found = { key: `text:${value}`, value: { kind: 'text', tag: cell.tag, value }, label: value, sort: value };
+    } else if (cell?.kind === 'number') {
+      found = { key: `num:${cell.value}`, value: { kind: 'number', value: cell.value }, label: formatNumberCell(cell.value, property.config, ctx.locale), sort: cell.value };
+    } else if (cell?.kind === 'date') {
+      const month = dayOf(instantOf(cell.value, ctx.zone), ctx.zone).slice(0, 7);
+      found = { key: `month:${month}`, value: null, label: monthName.format(new Date(`${month}-01T00:00:00Z`)), sort: month };
+    } else if (property.type === 'created' || property.type === 'edited') {
+      const instant = readInstant(row, property.type);
+      if (instant !== null) {
+        const month = dayOf(instant, ctx.zone).slice(0, 7);
+        found = { key: `month:${month}`, value: null, label: monthName.format(new Date(`${month}-01T00:00:00Z`)), sort: month };
+      }
+    }
+    if (found === null) {
+      none.push(row);
+      continue;
+    }
+    const bucket = buckets.get(found.key);
+    if (bucket) {
+      bucket.draft.rows.push(row);
+    } else {
+      buckets.set(found.key, { draft: { key: found.key, value: found.value, label: found.label, rows: [row] }, sort: found.sort });
+    }
+  }
+  const ordered = [...buckets.values()].sort((a, b) =>
+    typeof a.sort === 'number' && typeof b.sort === 'number'
+      ? compareNumbers(a.sort, b.sort)
+      : collator.compare(String(a.sort), String(b.sort)),
+  );
+  return [{ key: 'none', value: null, rows: none }, ...ordered.map((entry) => entry.draft)];
 }
 
 // ---- Totals ----------------------------------------------------------------------------------
@@ -388,6 +444,8 @@ export function runView(input: RunViewInput): ViewResult {
     drafts = [{ key: 'all', value: null, rows: sorted }];
   } else if (groupProperty.type === 'check') {
     drafts = groupByCheck(sorted, groupProperty);
+  } else if (groupProperty.type === 'number' || groupProperty.type === 'date' || groupProperty.type === 'created' || groupProperty.type === 'edited' || TEXT_GROUP_TYPES.has(groupProperty.type ?? '')) {
+    drafts = groupByValue(sorted, groupProperty, ctx);
   } else {
     drafts = groupByOption(sorted, groupProperty);
   }

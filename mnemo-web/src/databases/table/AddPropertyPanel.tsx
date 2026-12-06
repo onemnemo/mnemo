@@ -13,7 +13,7 @@ import { TYPE_CHOICES } from "./column-edits"
 export function AddPropertyPanel({ onCreate }: { onCreate: (name: string, type: string) => void }) {
   const t = useT()
   const [name, setName] = useState("")
-  // The type the arrows are on; focus stays in the name field, so typing never stops.
+  // The highlighted type. Focus stays in the name field.
   const [active, setActive] = useState(-1)
   const list = useRef<HTMLUListElement>(null)
 
@@ -29,6 +29,7 @@ export function AddPropertyPanel({ onCreate }: { onCreate: (name: string, type: 
           maxLength={200}
           onChange={(event) => setName(event.target.value)}
           onKeyDown={(event) => {
+            if (event.nativeEvent.isComposing) return
             if (event.key === "Enter") {
               event.preventDefault()
               onCreate(name.trim(), TYPE_CHOICES[active] ?? "text")

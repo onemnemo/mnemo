@@ -65,6 +65,16 @@ function cellFromGroup(property: Property, groupKey: string): WritableCell | nul
       ? { kind: 'check', value: groupKey === 'check:true' }
       : null;
   }
+  if (property.type === 'text' || property.type === 'url' || property.type === 'email' || property.type === 'phone') {
+    return groupKey.startsWith('text:') ? { kind: 'text', tag: property.type, value: groupKey.slice(5) } : null;
+  }
+  if (property.type === 'number') {
+    const value = groupKey.startsWith('num:') ? Number(groupKey.slice(4)) : Number.NaN;
+    return Number.isFinite(value) ? { kind: 'number', value } : null;
+  }
+  if (property.type === 'date') {
+    return /^month:\d{4}-\d{2}$/.test(groupKey) ? { kind: 'date', value: { start: `${groupKey.slice(6)}-01` } } : null;
+  }
   return groupKey.startsWith('opt:') ? cellForOption(property, groupKey.slice(4)) : null;
 }
 

@@ -1,12 +1,13 @@
 /** The writes the row controls make: add, duplicate, trash and move, each with the view and schema it was drawn from. */
 
 import { useQueryClient } from "@tanstack/react-query"
-import { useMemo } from "react"
+import { useMemo, useRef } from "react"
 
 import { useT } from "@/i18n/useT"
 import { dialog } from "@/stores/dialog"
 import { toast } from "@/stores/toast"
 import type { TrashActionDto } from "@/trash/types"
+import { restoreBatch, useTrashInvalidator } from "@/trash/api"
 import { useUndoDelete } from "@/trash/undo"
 
 import {
@@ -32,6 +33,8 @@ export interface RowActions {
   duplicate: (rowId: string) => void
   trash: (rowIds: readonly string[]) => Promise<void>
   move: (move: RowMove) => Promise<void>
+  /** Puts back the rows the last delete took, as Ctrl+Z does. False when there is nothing to put back. */
+  undoTrash: () => boolean
 }
 
 export function useRowActions(
@@ -50,6 +53,9 @@ export function useRowActions(
   const setCells = useSetDatabaseCells().mutate
   const moveRow = useMoveDatabaseRow().mutate
   const editView = useEditDatabaseView(databaseId).mutateAsync
+  const invalidateTrash = useTrashInvalidator()
+  // The batch of the last delete from this table, until it is put back.
+  const lastTrash = useRef<string | null>(null)
 
   return useMemo<RowActions | null>(() => {
     if (!schema || !view) return null
@@ -87,11 +93,26 @@ export function useRowActions(
             break
           }
         }
-        if (batches.length > 0) undo({ batchId: batches.join(","), entries, skippedCount })
+        if (batches.length > 0) {
+          lastTrash.current = batches.join(",")
+          undo({ batchId: batches.join(","), entries, skippedCount })
+        }
         if (failed) {
           toast.warning(t("App", "MutationErrorTitle"))
           void client.invalidateQueries({ queryKey: databaseRowsKey(databaseId) })
         }
+      },
+      undoTrash: () => {
+        const batchId = lastTrash.current
+        if (batchId === null) return false
+        lastTrash.current = null
+        void restoreBatch(batchId)
+          .then((result) => {
+            invalidateTrash()
+            if (result.pendingCount > 0) toast.warning(t("Trash", "UndoIncomplete"))
+          })
+          .catch(() => toast.warning(t("Trash", "UndoFailed")))
+        return true
       },
       move: async ({ rowId, sourceGroupKey, place }) => {
         // Another group's value goes in with the move, for the group types a drop can set.
@@ -120,5 +141,5 @@ export function useRowActions(
         moveRow({ databaseId, noteId: rowId, ...where })
       },
     }
-  }, [t, client, undo, schema, view, sorted, databaseId, createRow, duplicateRow, trashRows, setCells, moveRow, editView])
+  }, [t, client, undo, invalidateTrash, schema, view, sorted, databaseId, createRow, duplicateRow, trashRows, setCells, moveRow, editView])
 }

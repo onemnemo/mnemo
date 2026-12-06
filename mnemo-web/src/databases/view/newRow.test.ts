@@ -24,6 +24,13 @@ describe('newRowCells', () => {
     expect(cellsFor(view, 'opt:c').mu).toEqual({ kind: 'multi', optionIds: ['c'] });
   });
 
+  it('gives a row added to a text or number group that value', () => {
+    expect(cellsFor({ group: { propertyId: 'txt' } }, 'text:Draft').txt).toEqual({ kind: 'text', tag: 'text', value: 'Draft' });
+    expect(cellsFor({ group: { propertyId: 'num' } }, 'num:7').num).toEqual({ kind: 'number', value: 7 });
+    expect(cellsFor({ group: { propertyId: 'num' } }, 'none')).toEqual({});
+    expect(cellsFor({ group: { propertyId: 'dt' } }, 'month:2026-12').dt).toEqual({ kind: 'date', value: { start: '2026-12-01' } });
+  });
+
   it('starts empty for a view with no filters or group', () => {
     expect(cellsFor({}, 'all')).toEqual({});
   });

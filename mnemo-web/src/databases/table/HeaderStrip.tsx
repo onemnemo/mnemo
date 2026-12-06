@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, ty
 
 import { AppIcon } from "@/components/icon/AppIcon"
 import { IconButton } from "@/components/ui/icon-button"
+import { Tooltip } from "@/components/ui/tooltip"
 import { Menu, MenuTrigger } from "@/components/ui/menu"
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { useT } from "@/i18n/useT"
@@ -99,6 +100,10 @@ function HeaderCell({
   const name = propertyLabel(property, t)
 
   const [open, setOpen] = useState(false)
+  // What is typed in the menu's name field, shown in the header as it is typed.
+  const [typed, setTyped] = useState<string | null>(null)
+  const typedName = open && typed !== null ? typed.trim() : null
+  const shownName = typedName === null || typedName === "" ? name : typedName
   const [insert, setInsert] = useState<"left" | "right" | null>(null)
   const escape = useEscapeWatch()
   const draft = useRef<string | null>(null)
@@ -116,7 +121,7 @@ function HeaderCell({
   const label = (
     <>
       {spec ? <AppIcon name={spec.icon} size={14} className="shrink-0" /> : null}
-      <span className={cn("truncate", !named && "text-ink-3")}>{name}</span>
+      <span className={cn("truncate", !named && typedName === null && "text-ink-3")}>{shownName}</span>
     </>
   )
 
@@ -136,6 +141,7 @@ function HeaderCell({
   }
   const onOpenChange = (next: boolean) => {
     setOpen(next)
+    setTyped(null)
     if (next) {
       draft.current = null
       opensField.current = false
@@ -262,7 +268,8 @@ function HeaderCell({
                 actions={actions}
                 draft={draft}
                 commitName={commitName}
-                onNameEnter={() => onOpenChange(false)}
+                onType={setTyped}
+                onNameEnter={commitName}
                 onChangeType={changeType}
                 onInsert={setInsert}
                 onFilter={onFilter ? () => onFilter(property) : undefined}
@@ -303,9 +310,12 @@ function AddColumn({ lastId, actions }: { lastId: string | null; actions: Column
   return (
     <div role="presentation" style={{ width: ADD_COLUMN_WIDTH }} className="flex h-[34px] shrink-0 items-center justify-center border-b border-line">
       <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger asChild>
-          <IconButton icon="plus" iconSize={14} label={t("NotesEditor", "DatabaseAddProperty")} className="p-1" />
-        </PopoverTrigger>
+        {/* Below the button: above it the hint covers the New button over the table's right end. */}
+        <Tooltip label={t("NotesEditor", "DatabaseAddProperty")} side="bottom">
+          <PopoverTrigger asChild>
+            <IconButton icon="plus" iconSize={14} label={t("NotesEditor", "DatabaseAddProperty")} className="p-1" />
+          </PopoverTrigger>
+        </Tooltip>
         <PopoverContent align="end" label={t("NotesEditor", "DatabaseAddProperty")} className="scroll-thin overflow-y-auto">
           <AddPropertyPanel
             onCreate={(name, type) => {

@@ -22,6 +22,7 @@ import { windowRange } from "./use-window"
 
 const EN = {
   DatabaseUntitled: "Untitled database",
+  DatabaseTitleField: "Database name",
   DatabaseRowUntitled: "Untitled",
   DatabaseLoading: "Loading database",
   DatabaseMissing: "This database is not on this device",
@@ -35,6 +36,7 @@ const EN = {
   DatabaseGroupCollapse: "Collapse group",
   DatabaseGroupExpand: "Expand group",
   DatabaseGroupNone: "No value",
+  DatabaseGroupNoneNamed: "No {name}",
   DatabaseChecked: "Checked",
   DatabaseUnchecked: "Not checked",
 }
@@ -103,6 +105,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  localStorage.clear()
   act(() => root?.unmount())
   root = null
   host.remove()
@@ -153,7 +156,7 @@ describe("DatabaseView", () => {
     mount()
 
     expect(host.querySelector("[data-database-state]")?.getAttribute("data-database-state")).toBe("ready")
-    expect(host.textContent).toContain("Reading list")
+    expect(host.querySelector<HTMLInputElement>('input[aria-label="Database name"]')?.value).toBe("Reading list")
     expect(host.querySelector('[role="tab"]')?.textContent).toBe("All")
     expect([...host.querySelectorAll('[role="columnheader"]')].map((cell) => cell.textContent)).toEqual([
       "Name",
@@ -262,7 +265,7 @@ describe("DatabaseView", () => {
       expect(headers.map((header) => header.dataset.groupKey)).toEqual(["none", "opt:o1", "opt:o2"])
       const reading = host.querySelector('[data-group-key="opt:o1"]')!
       expect(reading.textContent).toBe("Reading2")
-      expect(host.querySelector('[data-group-key="none"]')?.textContent).toBe("No value1")
+      expect(host.querySelector('[data-group-key="none"]')?.textContent).toBe("No Status1")
       expect(rowIds()).toHaveLength(4)
 
       act(() => host.querySelector<HTMLButtonElement>('[data-group-key="opt:o1"] button')!.click())
@@ -272,6 +275,59 @@ describe("DatabaseView", () => {
       act(() => host.querySelector<HTMLButtonElement>('[data-group-key="opt:o1"] button')!.click())
       expect(rowIds()).toHaveLength(4)
     })
+
+    it("keeps a collapsed group collapsed when the table is mounted again", () => {
+      seed(databaseDto([grouped]), rows)
+      mount()
+      act(() => host.querySelector<HTMLButtonElement>('[data-group-key="opt:o1"] button')!.click())
+      act(() => root?.unmount())
+      root = null
+      host.replaceChildren()
+
+      mount()
+      expect(host.querySelector('[data-group-key="opt:o1"] button')?.getAttribute("aria-expanded")).toBe("false")
+      expect(host.querySelector('[data-group-key="opt:o2"] button')?.getAttribute("aria-expanded")).toBe("true")
+    })
+  })
+
+  it("renames the database from its title when the field is left", async () => {
+    seed(databaseDto([tableView]), [rowDto(1)])
+    mount()
+    const fetchMock = vi.fn(() =>
+      Promise.resolve(new Response(JSON.stringify({ ...databaseDto([tableView]), title: "Shelf" }), { status: 200, headers: { "Content-Type": "application/json" } })),
+    )
+    vi.stubGlobal("fetch", fetchMock)
+    const field = host.querySelector<HTMLInputElement>('input[aria-label="Database name"]')!
+    act(() => field.focus())
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, "Shelf")
+      field.dispatchEvent(new Event("input", { bubbles: true }))
+    })
+    act(() => field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })))
+    act(() => field.blur())
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)))
+
+    const call = (fetchMock.mock.calls as unknown as [string, RequestInit][]).find(([url]) => String(url).endsWith("/databases/db/title"))
+    expect(call?.[1].method).toBe("PUT")
+    expect(JSON.parse(String(call?.[1].body))).toEqual({ title: "Shelf" })
+  })
+
+  it("keeps the old title when Escape leaves the title field", async () => {
+    seed(databaseDto([tableView]), [rowDto(1)])
+    mount()
+    const fetchMock = vi.fn(() => Promise.resolve(new Response("{}", { status: 200 })))
+    vi.stubGlobal("fetch", fetchMock)
+    const field = host.querySelector<HTMLInputElement>('input[aria-label="Database name"]')!
+    act(() => field.focus())
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, "Typed")
+      field.dispatchEvent(new Event("input", { bubbles: true }))
+    })
+    act(() => field.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })))
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)))
+
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(field.value).toBe("Reading list")
   })
 
   describe("row notices", () => {

@@ -540,7 +540,7 @@ describe("a long list", () => {
     clickCell("r1", "title")
     press("Enter")
     type(host.querySelector<HTMLInputElement>('[data-row-id="r1"] input')!, "  Spaced  ")
-    press("Enter", {}, host.querySelector("input")!)
+    press("Enter", {}, host.querySelector<HTMLInputElement>('[data-row-id="r1"] input')!)
     await settle()
     expect(JSON.parse(String((titleRequests()[0][1] as RequestInit).body))).toEqual({ title: "Spaced" })
   })

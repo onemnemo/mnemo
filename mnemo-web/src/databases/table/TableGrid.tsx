@@ -24,7 +24,7 @@ import { CellView, OptionPill } from "./CellView"
 import { freezeGroups } from "./frozen-groups"
 import { linkTarget } from "./link-target"
 import { optionOf } from "./option-tint"
-import { ADD_COLUMN_WIDTH } from "./column-edits"
+import { ADD_COLUMN_WIDTH, propertyLabel } from "./column-edits"
 import { columnWidth } from "./column-width"
 import { cellId, IDLE, indexOfActive, reduceGridKey, scrollToReveal, type GridEffect, type GridLayout, type GridPosition, type GridState } from "./grid-keys"
 import { FooterRow } from "./FooterRow"
@@ -203,6 +203,8 @@ function GroupLabel({ group, property }: { group: ViewGroupResult; property: Pro
   }
   const option = group.key.startsWith("opt:") && property ? optionOf(property, group.key.slice(4)) : undefined
   if (option?.name) return <OptionPill name={option.name} color={option.color} />
+  if (group.label !== undefined) return <span className="min-w-0 truncate text-[13.5px] font-medium text-ink">{group.label}</span>
+  if (group.key === "none" && property) return <OptionPill name={t("NotesEditor", "DatabaseGroupNoneNamed", { name: propertyLabel(property, t) })} color={undefined} />
   return <OptionPill name={t("NotesEditor", "DatabaseGroupNone")} color={undefined} />
 }
 
@@ -312,6 +314,7 @@ export function TableGrid({
   pendingEdit,
   awaitingRow,
   onEditStarted,
+  onUndoTrash,
 }: {
   schema: DatabaseSchema
   view: View
@@ -341,6 +344,8 @@ export function TableGrid({
   /** A row was asked for and has not come back yet: the grid takes focus and keeps what is typed meanwhile. */
   awaitingRow: boolean
   onEditStarted: () => void
+  /** Ctrl+Z: puts back the rows the last delete took. False when there is nothing to put back. */
+  onUndoTrash?: () => boolean
 }) {
   const t = useT()
   const gridId = useId()
@@ -449,6 +454,8 @@ export function TableGrid({
 
   const [hover, setHover] = useState<string | null>(null)
   const [menuRow, setMenuRow] = useState<string | null>(null)
+  // The gutter hangs left of the table; where the note has less room than it needs, the add button gives way and the handle and box stay whole.
+  const [narrow, setNarrow] = useState(false)
   const selectionRef = useRef(selection)
   selectionRef.current = selection
   const anchor = useRef<string | null>(null)
@@ -473,6 +480,11 @@ export function TableGrid({
       setMenuRow(rowId)
     },
     [onSelectionChange],
+  )
+
+  const onGutterMenu = useCallback(
+    (rowId: string | null) => (rowId === null ? setMenuRow(null) : openRowMenu(rowId)),
+    [openRowMenu],
   )
 
   const dragItems = useMemo<DragItem[]>(
@@ -502,6 +514,22 @@ export function TableGrid({
   const columnsRef = useRef(columns)
   columnsRef.current = columns
   const propertyOf = useCallback((columnId: string) => columnsRef.current.find((property) => property.id === columnId), [])
+  useLayoutEffect(() => {
+    const measure = () => {
+      const grid = gridRef.current?.getBoundingClientRect()
+      if (!grid || grid.width === 0) return
+      const edge = scrollerOf()?.getBoundingClientRect().left ?? 0
+      setNarrow(grid.left - edge < GUTTER_WIDTH)
+    }
+    measure()
+    window.addEventListener("resize", measure)
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure)
+    if (gridRef.current) observer?.observe(gridRef.current)
+    return () => {
+      window.removeEventListener("resize", measure)
+      observer?.disconnect()
+    }
+  }, [scrollerOf])
 
   // Ends an edit by writing the draft, the way leaving the field does.
   const finishEdit = useCallback(
@@ -615,6 +643,21 @@ export function TableGrid({
         event.stopPropagation()
         return
       }
+    }
+    // Ctrl+Z puts back the rows the last delete took, the way the toast's Undo does.
+    if (
+      onUndoTrash &&
+      event.target === event.currentTarget &&
+      !stateRef.current.editing &&
+      !event.shiftKey &&
+      !event.altKey &&
+      event.key.toLowerCase() === "z" &&
+      (isMac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey) &&
+      onUndoTrash()
+    ) {
+      event.preventDefault()
+      event.stopPropagation()
+      return
     }
     // A button inside the grid, the group toggle say, keeps its own keys.
     if (event.target !== event.currentTarget && !(event.target instanceof HTMLInputElement)) return
@@ -981,12 +1024,13 @@ export function TableGrid({
             active={gutterOn === entry.row.noteId}
             selected={selection.has(entry.row.noteId)}
             anySelected={selection.size > 0}
+            narrow={narrow}
             menuOpen={menuRow === entry.row.noteId}
             ops={ops}
             onHover={setHover}
             onLeave={leaveHover}
             onSelect={selectRow}
-            onMenu={setMenuRow}
+            onMenu={onGutterMenu}
             onDragStart={begin}
           />,
         )

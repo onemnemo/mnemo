@@ -23,6 +23,8 @@ export interface RowGutterProps {
   selected: boolean
   /** Some row is ticked, so every row shows its box. */
   anySelected: boolean
+  /** The note leaves less room than the gutter needs, so the add button is left out. */
+  narrow: boolean
   menuOpen: boolean
   ops: RowOps
   onHover: (rowId: string) => void
@@ -39,6 +41,7 @@ export const RowGutter = memo(function RowGutter({
   active,
   selected,
   anySelected,
+  narrow,
   menuOpen,
   ops,
   onHover,
@@ -61,14 +64,16 @@ export const RowGutter = memo(function RowGutter({
       className="absolute inset-x-0 flex items-center justify-end gap-0.5 pr-1.5"
     >
       <span className={cn("flex items-center", reveal, active ? "opacity-100" : "opacity-0 focus-within:opacity-100")}>
-        <IconButton
-          icon="plus"
-          iconSize={15}
-          label={t("NotesEditor", "DatabaseRowAddBelow")}
-          className="p-1"
-          tabIndex={-1}
-          onClick={() => ops.insertBelow(rowId, groupKey)}
-        />
+        {narrow ? null : (
+          <IconButton
+            icon="plus"
+            iconSize={15}
+            label={t("NotesEditor", "DatabaseRowAddBelow")}
+            className="p-1"
+            tabIndex={-1}
+            onClick={() => ops.insertBelow(rowId, groupKey)}
+          />
+        )}
         <span className="relative">
           {/* The anchor is inert, so the menu opens from a click that ends the press and not from its start, which belongs to the drag. */}
           {menuOpen ? (

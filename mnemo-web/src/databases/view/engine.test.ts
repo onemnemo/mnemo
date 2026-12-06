@@ -377,9 +377,9 @@ describe('inactive reports', () => {
     expect(allIds(result)).toEqual(['b', 'a']);
   });
 
-  it('reports a group on a type that cannot group, a deleted or a missing property', () => {
+  it('reports a group on the title, a deleted or a missing property', () => {
     const properties = [...BASE_PROPERTIES, { ...property('old', 'select', OPTIONS), deleted: true }];
-    for (const propertyId of ['txt', 'num', 'dt', 'old', 'gone']) {
+    for (const propertyId of ['title', 'old', 'gone']) {
       const result = run({ group: { propertyId } }, [makeRow('a')], {}, properties);
 
       expect(result.inactiveGroup).toBe(true);
@@ -389,6 +389,63 @@ describe('inactive reports', () => {
 
   it('reports nothing for a view with no group', () => {
     expect(run({ group: null }, []).inactiveGroup).toBe(false);
+  });
+});
+
+describe('groups of plain values', () => {
+  it('groups text by its exact value, no value first', () => {
+    const rows = [
+      rowWith('a', { txt: text('b') }),
+      rowWith('b', {}),
+      rowWith('c', { txt: text('a') }),
+      rowWith('d', { txt: text('b') }),
+    ];
+    const result = run({ group: { propertyId: 'txt' } }, rows);
+
+    expect(result.groups.map((group) => [group.key, group.label, ids(group.rows)])).toEqual([
+      ['none', undefined, ['b']],
+      ['text:a', 'a', ['c']],
+      ['text:b', 'b', ['a', 'd']],
+    ]);
+    expect(result.groups[1].value).toEqual({ kind: 'text', tag: 'text', value: 'a' });
+  });
+
+  it('groups numbers by value in ascending order', () => {
+    const result = run({ group: { propertyId: 'num' } }, [rowWith('a', { num: num(10) }), rowWith('b', { num: num(2) }), rowWith('c', { num: num(10) })]);
+
+    expect(result.groups.map((group) => [group.key, group.label, ids(group.rows)])).toEqual([
+      ['none', undefined, []],
+      ['num:2', '2', ['b']],
+      ['num:10', '10', ['a', 'c']],
+    ]);
+  });
+
+  it('writes the number of a group as its cells do', () => {
+    const priced = [property('title', 'title'), { ...property('num', 'number'), config: { format: 'separators', decimals: 2 } }];
+    const label = (properties?: unknown[]) =>
+      run({ group: { propertyId: 'num' } }, [rowWith('a', { num: num(0.1 + 0.2) })], { locale: 'de' }, properties).groups.at(-1);
+
+    expect(label()).toMatchObject({ key: 'num:0.30000000000000004', label: '0.3' });
+    expect(label(priced)).toMatchObject({ key: 'num:0.30000000000000004', label: '0,30' });
+  });
+
+  it('groups dates by month, oldest first, in the viewer zone', () => {
+    const result = run({ group: { propertyId: 'dt' } }, [
+      rowWith('a', { dt: date('2026-12-05') }),
+      rowWith('b', { dt: date('2026-02-20') }),
+      rowWith('c', { dt: date('2026-12-31') }),
+    ]);
+
+    expect(result.groups.map((group) => [group.key, group.label, ids(group.rows)])).toEqual([
+      ['none', undefined, []],
+      ['month:2026-02', 'February 2026', ['b']],
+      ['month:2026-12', 'December 2026', ['a', 'c']],
+    ]);
+  });
+
+  it('hides empty groups when asked', () => {
+    const result = run({ group: { propertyId: 'num' } }, [rowWith('a', { num: num(1) })], { hideEmptyDefault: true });
+    expect(result.groups.map((group) => group.key)).toEqual(['num:1']);
   });
 });
 

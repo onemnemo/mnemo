@@ -264,6 +264,19 @@ describe("gutter", () => {
   })
 })
 
+describe("gutter in a narrow note", () => {
+  it("leaves the add button out when the note has too little room left of the table", () => {
+    const original = HTMLElement.prototype.getBoundingClientRect
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      return this.getAttribute("role") === "grid" ? ({ left: 30, right: 430, top: 0, bottom: 200, width: 400, height: 200, x: 30, y: 0, toJSON: () => ({}) } as DOMRect) : original.call(this)
+    })
+    mount(tableView)
+    expect(gutter("r1").querySelector('button[aria-label="Add a row below"]')).toBeNull()
+    expect(handle("r1")).not.toBeNull()
+    expect(gutter("r1").querySelector('[role="checkbox"]')).not.toBeNull()
+  })
+})
+
 describe("row menu", () => {
   it("opens from the handle with the verbs for the view's way of opening rows", () => {
     mount(tableView)
@@ -346,6 +359,16 @@ describe("drag", () => {
     pointer(window, "pointerup", { clientX: 5, clientY: 5 })
     expect(gutter("r1").querySelector('[role="checkbox"]')?.getAttribute("aria-checked")).toBe("true")
     expect(host.textContent).toContain("1 selected")
+  })
+
+  it("keeps a selection the row is already in", () => {
+    mount(tableView)
+    act(() => tickBox("r1").click())
+    act(() => tickBox("r2").click())
+    pointer(handle("r2"), "pointerdown", { clientX: 5, clientY: 5 })
+    pointer(window, "pointerup", { clientX: 5, clientY: 5 })
+    expect(host.textContent).toContain("2 selected")
+    expect(menuLabels()).toContain("Duplicate")
   })
 
   it("writes nothing when the row is dropped where it was", async () => {
@@ -518,6 +541,55 @@ describe("selection", () => {
     expect(writes()[0].url).toMatch(/\/databases\/db\/rows\/trash$/)
     expect(hoisted.undo).toHaveBeenCalledWith(expect.objectContaining({ batchId: "b1" }))
     expect(host.querySelector("[data-selection-bar]")).toBeNull()
+  })
+
+  it("puts the deleted rows back on Ctrl+Z in the grid", async () => {
+    mount(tableView)
+    const grid = host.querySelector<HTMLElement>('[role="grid"]')!
+    act(() => grid.focus())
+    act(() => grid.dispatchEvent(new KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true, cancelable: true })))
+    expect(writes()).toHaveLength(0)
+
+    act(() => tickBox("r1").click())
+    act(() => button("Delete").click())
+    await settle()
+    act(() => grid.focus())
+    const event = new KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true, cancelable: true })
+    act(() => {
+      grid.dispatchEvent(event)
+    })
+    await settle()
+
+    expect(event.defaultPrevented).toBe(true)
+    expect(writes().map((call) => call.url).filter((url) => /\/trash\/batches\/b1\/restore$/.test(url))).toHaveLength(1)
+  })
+
+  it("undoes a row delete before an older cell edit on Ctrl+Z", async () => {
+    const rows = [...plainRows]
+    mount(tableView, { rows })
+    const grid = host.querySelector<HTMLElement>('[role="grid"]')!
+    act(() => host.querySelector<HTMLElement>('[data-row-id="r2"] [data-column-id="qty"]')!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })))
+    act(() => grid.focus())
+    key(grid, "Delete")
+    await settle()
+    const edits = writes().length
+    expect(writesTo(/\/rows\/r2\/cells$/)).toHaveLength(1)
+    // The server now holds the cleared cell, so the cell undo could run.
+    rows[1] = rowDto(2)
+    act(() => client.setQueryData(databaseRowsKey("db"), rows.map(rowFromDto)))
+
+    act(() => tickBox("r1").click())
+    act(() => button("Delete").click())
+    await settle()
+    act(() => grid.focus())
+    act(() => {
+      grid.dispatchEvent(new KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true, cancelable: true }))
+    })
+    await settle()
+
+    const after = writes().slice(edits).map((call) => call.url)
+    expect(after.filter((url) => /\/trash\/batches\/b1\/restore$/.test(url))).toHaveLength(1)
+    expect(after.filter((url) => /\/cells/.test(url))).toHaveLength(0)
   })
 
   it("is cleared by Escape even while a cell is active, and not while a title is being edited", () => {

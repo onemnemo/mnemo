@@ -1,13 +1,46 @@
-/** A menu of properties to pick from, opened by the element it wraps. */
+/** A menu of properties to pick from, opened by the element it wraps. It starts with a search field. */
 
-import type { ReactNode } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 
+import { AppIcon } from "@/components/icon/AppIcon"
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu"
 import { useT } from "@/i18n/useT"
 
 import { specOf } from "../model/registry"
 import type { Property } from "../model/schema"
 import { propertyLabel } from "./column-edits"
+
+function SearchField({ value, label, onChange }: { value: string; label: string; onChange: (value: string) => void }) {
+  const input = useRef<HTMLInputElement>(null)
+  // The menu puts focus on itself as it opens, after this field mounts.
+  useEffect(() => {
+    const timer = window.setTimeout(() => input.current?.focus(), 0)
+    return () => window.clearTimeout(timer)
+  }, [])
+  return (
+    <label className="mx-0.5 mb-1 flex h-8 items-center gap-2 rounded-md border border-line px-2 focus-within:border-accent">
+      <AppIcon name="search" size={14} className="shrink-0 text-ink-3" />
+      <input
+        ref={input}
+        value={value}
+        aria-label={label}
+        placeholder={label}
+        onChange={(event) => onChange(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.nativeEvent.isComposing) return
+          // The menu would read typed letters as a search for an item and move focus onto it.
+          if (event.key === "ArrowDown") {
+            event.preventDefault()
+            event.currentTarget.closest<HTMLElement>("[role='menu']")?.querySelector<HTMLElement>("[role^='menuitem']")?.focus()
+          } else if (event.key !== "Escape") {
+            event.stopPropagation()
+          }
+        }}
+        className="min-w-0 flex-1 bg-transparent text-[13.5px] text-ink outline-none placeholder:text-ink-3"
+      />
+    </label>
+  )
+}
 
 export function PropertyMenu({
   properties,
@@ -22,12 +55,16 @@ export function PropertyMenu({
   children: ReactNode
 }) {
   const t = useT()
+  const [query, setQuery] = useState("")
+  const needle = query.trim().toLocaleLowerCase()
+  const shown = needle === "" ? properties : properties.filter((property) => propertyLabel(property, t).toLocaleLowerCase().includes(needle))
   return (
-    <Menu>
+    <Menu onOpenChange={(open) => (open ? undefined : setQuery(""))}>
       <MenuTrigger asChild>{children}</MenuTrigger>
       <MenuContent align={align} className="max-h-[320px] w-[220px]">
-        {properties.length === 0 ? <MenuItem disabled>{t("NotesEditor", "DatabaseNoProperties")}</MenuItem> : null}
-        {properties.map((property) => (
+        <SearchField value={query} label={t("NotesEditor", "DatabasePropertySearch")} onChange={setQuery} />
+        {shown.length === 0 ? <MenuItem disabled>{t("NotesEditor", "DatabaseNoProperties")}</MenuItem> : null}
+        {shown.map((property) => (
           <MenuItem key={property.id} icon={specOf(property.type)?.icon} onSelect={() => onPick(property)}>
             {propertyLabel(property, t)}
           </MenuItem>

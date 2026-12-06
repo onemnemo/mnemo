@@ -69,10 +69,10 @@ describe('PROPERTY_TYPES', () => {
     }
   });
 
-  it('groups on select, status, multi and check only, and sorts on every type', () => {
+  it('groups on every type but the title, and sorts on every type', () => {
     const groupable = PROPERTY_TYPE_NAMES.filter((type) => PROPERTY_TYPES[type].groupable);
 
-    expect(groupable.sort()).toEqual(['check', 'multi', 'select', 'status']);
+    expect(groupable.sort()).toEqual(PROPERTY_TYPE_NAMES.filter((type) => type !== 'title').sort());
     expect(PROPERTY_TYPE_NAMES.every((type) => PROPERTY_TYPES[type].sortable)).toBe(true);
   });
 
