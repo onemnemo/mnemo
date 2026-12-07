@@ -87,7 +87,7 @@ jobs:
 
       # A nightly must sort above every tag, a beta above every stable and beta tag, a
       # stable above every stable tag. ls-remote lists the names without deepening the clone.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Refuse a tag that sorts below an existing release
         shell: bash
@@ -129,13 +129,13 @@ jobs:
     env:
       PACK_ID: Mnemo.Desktop.V2
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: "10.0.x"
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           # Exact, not a major, and it has to stay in step with the node development runs
           # on. npm writes the lockfile's optional platform packages differently from one
@@ -452,7 +452,7 @@ jobs:
         shell: bash
         run: ls -l vpk-out
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: vpk-${{ matrix.rid }}
           path: vpk-out/**
@@ -473,16 +473,16 @@ jobs:
     env:
       PACK_ID: Mnemo.Desktop.V2
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: "10.0.x"
 
       - name: Restore vpk tool
         run: dotnet tool restore
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: artifacts
           pattern: vpk-*
@@ -592,14 +592,14 @@ jobs:
     if: ${{ !cancelled() && needs['publish-update-feed'].result == 'success' }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: artifacts
           pattern: vpk-*
           merge-multiple: false
 
       - name: Upload to GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ env.RELEASE_TAG }}
           prerelease: ${{ needs.meta.outputs.prerelease }}
@@ -643,14 +643,14 @@ jobs:
     if: ${{ !cancelled() && needs.meta.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: artifacts
           pattern: vpk-*
           merge-multiple: false
 
       - name: Upload update feed files
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: update-feed-${{ needs.meta.outputs.channel }}-${{ env.RELEASE_TAG }}
           path: |
