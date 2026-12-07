@@ -864,6 +864,40 @@ export interface DatabaseDto {
   views: unknown[]
   createdAt: string
   updatedAt: string
+  /** On the answer of a schema edit: what the edit replaced. Absent when it changed nothing. */
+  previous?: SchemaPreviousDto
+}
+
+/**
+ * What a schema edit replaced, as the host reports it under `previous`: the stored values, before the
+ * edit, of the fields it changed. A field that was absent is null. `afterOptionId` is an option's place,
+ * the option before it or null for the first.
+ */
+export interface SchemaPreviousDto {
+  title?: string
+  properties?: { id: string; fields: Record<string, unknown> }[]
+  options?: { propertyId: string; optionId: string; fields: Record<string, unknown> }[]
+  views?: { id: string; fields: Record<string, unknown> }[]
+  removedViews?: { index: number; view: unknown }[]
+  addedViews?: string[]
+  addedProperties?: string[]
+  addedOptions?: { propertyId: string; optionId: string }[]
+}
+
+/** One change of `POST /api/databases/{id}/schema/restore`. */
+export type SchemaRestoreChange =
+  | { kind: "property"; propertyId: string; expect: Record<string, unknown>; set: Record<string, unknown>; clear?: string[] }
+  | { kind: "option"; propertyId: string; optionId: string; expect: Record<string, unknown>; set: Record<string, unknown>; clear?: string[] }
+  | { kind: "view"; viewId: string; expect: Record<string, unknown>; set: Record<string, unknown>; clear?: string[] }
+  | { kind: "view-insert"; view: unknown; index: number }
+  | { kind: "view-remove"; viewId: string; expect: Record<string, unknown> }
+  | { kind: "title"; expect: string; set: string }
+
+/** Mirrors SchemaRestoreResultDto. `skipped` carries the index of a change that was left alone and why. */
+export interface SchemaRestoreResultDto {
+  database: DatabaseDto
+  applied: number[]
+  skipped: { index: number; reason: "changed" | "deleted" | "invalid" }[]
 }
 
 /**
@@ -959,15 +993,19 @@ export interface DatabaseListItemDto {
 /** Mirrors Mnemo.Host/Contracts/Databases/DatabaseDto.cs TrashDatabaseRowsDto. */
 export interface TrashDatabaseRowsDto {
   noteIds: string[]
+  /** A row whose `updatedAt` or title differs is left alone and listed in `changed`. */
+  expect?: Record<string, { updatedAt?: string; title?: string }>
 }
 
 /**
  * Mirrors Mnemo.Host/Contracts/Databases/DatabaseDto.cs TrashDatabaseRowsResultDto. `skipped` lists the
- * requested rows the trash already held, which are not in `action`.
+ * requested rows the trash already held or that are not rows of the database, which are not in `action`.
+ * `changed` lists the rows an `expect` kept out.
  */
 export interface TrashDatabaseRowsResultDto {
   action: TrashActionDto
   skipped: string[]
+  changed?: string[]
 }
 
 /** Mirrors Mnemo.Host/Contracts/Databases/DatabaseDto.cs DatabaseCreatedDto. */

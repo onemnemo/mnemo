@@ -96,8 +96,13 @@ public sealed class DatabasePropertyDeleteTests
     private static JsonElement View(JsonElement database, string id) =>
         database.GetProperty("views").EnumerateArray().First(v => v.GetProperty("id").GetString() == id);
 
-    private static bool SameJson(JsonElement a, string json) =>
-        JsonNode.DeepEquals(JsonNode.Parse(a.GetRawText()), JsonNode.Parse(json));
+    private static bool SameJson(JsonElement a, string json)
+    {
+        var node = JsonNode.Parse(a.GetRawText());
+        if (node is JsonObject obj)
+            obj.Remove("previous");
+        return JsonNode.DeepEquals(node, JsonNode.Parse(json));
+    }
 
     private static async Task AssertErrorAsync(HttpResponseMessage response, HttpStatusCode status, string code)
     {

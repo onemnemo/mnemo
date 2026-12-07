@@ -88,6 +88,11 @@ export function useRowActions(
             entries.push(...action.entries)
             batches.push(action.batchId)
             skippedCount += action.skippedCount
+            // A trash that failed partway took the rows before the failing one: offer those back and stop.
+            if ((action.failedCount ?? 0) > 0) {
+              failed = true
+              break
+            }
           } catch {
             failed = true
             break

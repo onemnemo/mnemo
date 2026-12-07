@@ -1,0 +1,340 @@
+using System.Net;
+using System.Net.Http;
+using System.Text;
+using System.Text.Json;
+using Mnemo.Core.Models;
+using Mnemo.Infrastructure.Services.Databases.Model;
+using Xunit;
+
+namespace Mnemo.Host.Tests.Databases;
+
+/// <summary>
+/// What a schema edit answers under <c>previous</c>, and <c>POST /api/databases/{id}/schema/restore</c> that
+/// puts those fields back: field level compare and set, stale changes skipped and reported, and keys this
+/// build does not know left alone.
+/// </summary>
+public sealed class DatabaseSchemaRestoreTests
+{
+    private const string Properties =
+        """
+        [
+          {"id":"title","name":"Name","type":"title","config":{}},
+          {"id":"txt11111","name":"Notes","type":"text","config":{"format":"plain"},"zzz":{"keep":1}},
+          {"id":"num11111","name":"Count","type":"number","config":{"format":"plain"},"zzz":{"keep":3}},
+          {"id":"sel11111","name":"Pick","type":"select","config":{"decimals":2,"hold":"x","options":[
+            {"id":"opt11111","name":"One","color":"red","future":true},
+            {"id":"opt22222","name":"Two"},
+            {"id":"opt33333","name":"Three"}]},"zzz":{"keep":2}}
+        ]
+        """;
+
+    private const string Views =
+        """
+        [
+          {"id":"vw111111","name":"Table","layout":"table","order":"i","filters":[],"sorts":[],"group":null,"visible":["title","txt11111"],"widths":{},"openIn":"peek","ownerBlockId":null},
+          {"id":"vw222222","name":"All","layout":"table","order":"j","filters":[],"sorts":[],"group":null,"widths":{},"openIn":"peek","ownerBlockId":null}
+        ]
+        """;
+
+    private static async Task<DatabaseHttpHarness> SeedAsync(string placement = DatabaseNames.PlacementPage)
+    {
+        var h = new DatabaseHttpHarness();
+        await h.StartAsync();
+        var host = new Note
+        {
+            NoteId = "host",
+            Title = "Tasks page",
+            Blocks = [new Block { Type = BlockType.Database, Payload = new DatabasePayload("db-1"), Spans = [InlineSpan.Plain(string.Empty)] }],
+        };
+        var record = new DatabaseRecord(
+            "db-1",
+            "host",
+            placement,
+            placement == DatabaseNames.PlacementInline ? "Old title" : string.Empty,
+            DatabaseSchemaCodec.DecodeProperties(Properties),
+            DatabaseSchemaCodec.DecodeViews(Views),
+            default,
+            default);
+        var created = await h.Databases.CreateAsync(record, host, [new NewRow(new Note { NoteId = "r0", Title = string.Empty })]);
+        Assert.True(created.IsSuccess, created.ErrorMessage);
+        return h;
+    }
+
+    private static StringContent Body(string json) => new(json, Encoding.UTF8, "application/json");
+
+    private static async Task<JsonElement> ReadAsync(HttpResponseMessage response, HttpStatusCode expected = HttpStatusCode.OK)
+    {
+        var text = await response.Content.ReadAsStringAsync();
+        Assert.True(response.StatusCode == expected, $"{(int)response.StatusCode}: {text}");
+        using var document = JsonDocument.Parse(text);
+        return document.RootElement.Clone();
+    }
+
+    private static Task<HttpResponseMessage> PutAsync(DatabaseHttpHarness h, string path, string json) => h.Client.PutAsync("/api/databases/db-1" + path, Body(json));
+
+    private static Task<HttpResponseMessage> PostAsync(DatabaseHttpHarness h, string path, string json) => h.Client.PostAsync("/api/databases/db-1" + path, Body(json));
+
+    private static Task<HttpResponseMessage> RestoreAsync(DatabaseHttpHarness h, string changes) => PostAsync(h, "/schema/restore", $$"""{"changes":{{changes}}}""");
+
+    private static JsonElement Prop(JsonElement database, string id) =>
+        database.GetProperty("properties").EnumerateArray().First(p => p.GetProperty("id").GetString() == id);
+
+    private static string[] OptionIds(JsonElement database) =>
+        [.. Prop(database, "sel11111").GetProperty("config").GetProperty("options").EnumerateArray().Select(o => o.GetProperty("id").GetString()!)];
+
+    // ---- previous ----------------------------------------------------------------------------------
+
+    [Fact]
+    public async Task A_property_edit_reports_the_stored_value_of_each_changed_field_only()
+    {
+        await using var h = await SeedAsync();
+
+        var answer = await ReadAsync(await PutAsync(h, "/properties/num11111", """{"set":{"name":"Total","format":"percent"}}"""));
+
+        var property = answer.GetProperty("previous").GetProperty("properties").EnumerateArray().Single();
+        Assert.Equal("num11111", property.GetProperty("id").GetString());
+        Assert.Equal("Count", property.GetProperty("fields").GetProperty("name").GetString());
+        Assert.Equal("plain", property.GetProperty("fields").GetProperty("format").GetString());
+        Assert.Equal(2, property.GetProperty("fields").EnumerateObject().Count());
+    }
+
+    [Fact]
+    public async Task An_edit_that_changes_nothing_has_no_previous()
+    {
+        await using var h = await SeedAsync();
+
+        var answer = await ReadAsync(await PutAsync(h, "/properties/txt11111", """{"set":{"name":"Notes"}}"""));
+
+        Assert.False(answer.TryGetProperty("previous", out _));
+    }
+
+    [Fact]
+    public async Task An_option_edit_and_move_report_the_old_fields_and_the_old_place()
+    {
+        await using var h = await SeedAsync();
+
+        var edited = await ReadAsync(await PutAsync(h, "/properties/sel11111/options/opt11111", """{"set":{"name":"Uno"},"clear":["color"]}"""));
+        var option = edited.GetProperty("previous").GetProperty("options").EnumerateArray().Single();
+        Assert.Equal("opt11111", option.GetProperty("optionId").GetString());
+        Assert.Equal("One", option.GetProperty("fields").GetProperty("name").GetString());
+        Assert.Equal("red", option.GetProperty("fields").GetProperty("color").GetString());
+
+        var moved = await ReadAsync(await PutAsync(h, "/properties/sel11111/options/opt33333/position", "{}"));
+        var place = moved.GetProperty("previous").GetProperty("options").EnumerateArray().Single();
+        Assert.Equal("opt22222", place.GetProperty("fields").GetProperty("afterOptionId").GetString());
+    }
+
+    [Fact]
+    public async Task Views_report_their_changed_fields_a_removed_view_with_its_index_and_an_added_view()
+    {
+        await using var h = await SeedAsync();
+
+        var renamed = await ReadAsync(await PutAsync(h, "/views/vw222222", """{"set":{"name":"Everything"}}"""));
+        Assert.Equal("All", renamed.GetProperty("previous").GetProperty("views").EnumerateArray().Single().GetProperty("fields").GetProperty("name").GetString());
+
+        var added = await ReadAsync(await PostAsync(h, "/views", """{"name":"Board","layout":"board"}"""));
+        Assert.Single(added.GetProperty("previous").GetProperty("addedViews").EnumerateArray());
+
+        var removed = await ReadAsync(await h.Client.DeleteAsync("/api/databases/db-1/views/vw111111"));
+        var gone = removed.GetProperty("previous").GetProperty("removedViews").EnumerateArray().Single();
+        Assert.Equal(0, gone.GetProperty("index").GetInt32());
+        Assert.Equal("vw111111", gone.GetProperty("view").GetProperty("id").GetString());
+    }
+
+    [Fact]
+    public async Task Renaming_an_inline_database_reports_the_old_title()
+    {
+        await using var h = await SeedAsync(DatabaseNames.PlacementInline);
+
+        var answer = await ReadAsync(await PutAsync(h, "/title", """{"title":"New title"}"""));
+
+        Assert.Equal("Old title", answer.GetProperty("previous").GetProperty("title").GetString());
+    }
+
+    [Fact]
+    public async Task Added_properties_and_options_are_reported_by_id()
+    {
+        await using var h = await SeedAsync();
+
+        var property = await ReadAsync(await PostAsync(h, "/properties", """{"name":"Due","type":"date"}"""));
+        var option = await ReadAsync(await PostAsync(h, "/properties/sel11111/options", """{"name":"Four"}"""));
+
+        var id = property.GetProperty("previous").GetProperty("addedProperties")[0].GetString();
+        Assert.Contains(property.GetProperty("properties").EnumerateArray(), p => p.GetProperty("id").GetString() == id);
+        var added = option.GetProperty("previous").GetProperty("addedOptions").EnumerateArray().Single();
+        Assert.Equal("sel11111", added.GetProperty("propertyId").GetString());
+        Assert.Equal(4, OptionIds(option).Length);
+    }
+
+    // ---- restore -----------------------------------------------------------------------------------
+
+    [Fact]
+    public async Task Restoring_a_property_puts_the_named_fields_back_and_leaves_every_other_key()
+    {
+        await using var h = await SeedAsync();
+        await ReadAsync(await PutAsync(h, "/properties/num11111", """{"set":{"name":"Total","format":"percent"}}"""));
+
+        var answer = await ReadAsync(await RestoreAsync(h, """[{"kind":"property","propertyId":"num11111","expect":{"name":"Total","format":"percent"},"set":{"name":"Count","format":"plain"}}]"""));
+
+        Assert.Equal([0], answer.GetProperty("applied").EnumerateArray().Select(i => i.GetInt32()));
+        var property = Prop(answer.GetProperty("database"), "num11111");
+        Assert.Equal("Count", property.GetProperty("name").GetString());
+        Assert.Equal("plain", property.GetProperty("config").GetProperty("format").GetString());
+        Assert.Equal(3, property.GetProperty("zzz").GetProperty("keep").GetInt32());
+    }
+
+    [Fact]
+    public async Task A_field_changed_since_is_skipped_and_the_rest_apply()
+    {
+        await using var h = await SeedAsync();
+        await ReadAsync(await PutAsync(h, "/properties/txt11111", """{"set":{"name":"Elsewhere"}}"""));
+
+        var answer = await ReadAsync(await RestoreAsync(h, """
+            [
+              {"kind":"property","propertyId":"txt11111","expect":{"name":"Memo"},"set":{"name":"Notes"}},
+              {"kind":"property","propertyId":"sel11111","expect":{"name":"Pick"},"set":{"name":"Choice"}},
+              {"kind":"property","propertyId":"gone1111","expect":{"name":"a"},"set":{"name":"b"}},
+              {"kind":"nope"}
+            ]
+            """));
+
+        Assert.Equal([1], answer.GetProperty("applied").EnumerateArray().Select(i => i.GetInt32()));
+        var skipped = answer.GetProperty("skipped").EnumerateArray().ToDictionary(s => s.GetProperty("index").GetInt32(), s => s.GetProperty("reason").GetString());
+        Assert.Equal("changed", skipped[0]);
+        Assert.Equal("deleted", skipped[2]);
+        Assert.Equal("invalid", skipped[3]);
+        Assert.Equal("Elsewhere", Prop(answer.GetProperty("database"), "txt11111").GetProperty("name").GetString());
+        Assert.Equal("Choice", Prop(answer.GetProperty("database"), "sel11111").GetProperty("name").GetString());
+    }
+
+    [Fact]
+    public async Task Restoring_an_option_puts_back_its_fields_and_its_place_and_keeps_unknown_keys()
+    {
+        await using var h = await SeedAsync();
+        await ReadAsync(await PutAsync(h, "/properties/sel11111/options/opt11111", """{"set":{"name":"Uno"},"clear":["color"]}"""));
+        await ReadAsync(await PutAsync(h, "/properties/sel11111/options/opt33333/position", "{}"));
+
+        var answer = await ReadAsync(await RestoreAsync(h, """
+            [
+              {"kind":"option","propertyId":"sel11111","optionId":"opt11111","expect":{"name":"Uno","color":null},"set":{"name":"One","color":"red"}},
+              {"kind":"option","propertyId":"sel11111","optionId":"opt33333","expect":{"afterOptionId":null},"set":{"afterOptionId":"opt22222"}}
+            ]
+            """));
+
+        Assert.Equal([0, 1], answer.GetProperty("applied").EnumerateArray().Select(i => i.GetInt32()));
+        var database = answer.GetProperty("database");
+        Assert.Equal(["opt11111", "opt22222", "opt33333"], OptionIds(database));
+        var first = Prop(database, "sel11111").GetProperty("config").GetProperty("options")[0];
+        Assert.Equal("One", first.GetProperty("name").GetString());
+        Assert.Equal("red", first.GetProperty("color").GetString());
+        Assert.True(first.GetProperty("future").GetBoolean());
+        Assert.Equal("x", Prop(database, "sel11111").GetProperty("config").GetProperty("hold").GetString());
+    }
+
+    [Fact]
+    public async Task A_removed_view_comes_back_at_its_index_and_an_added_one_goes()
+    {
+        await using var h = await SeedAsync();
+        var added = await ReadAsync(await PostAsync(h, "/views", """{"name":"Board","layout":"board"}"""));
+        var addedId = added.GetProperty("previous").GetProperty("addedViews")[0].GetString();
+        var removed = await ReadAsync(await h.Client.DeleteAsync("/api/databases/db-1/views/vw111111"));
+        var view = removed.GetProperty("previous").GetProperty("removedViews")[0].GetProperty("view").GetRawText();
+
+        var changes = "[{\"kind\":\"view-insert\",\"view\":" + view + ",\"index\":0},{\"kind\":\"view-remove\",\"viewId\":\"" + addedId + "\",\"expect\":{\"name\":\"Board\"}}]";
+        var answer = await ReadAsync(await RestoreAsync(h, changes));
+
+        Assert.Equal([0, 1], answer.GetProperty("applied").EnumerateArray().Select(i => i.GetInt32()));
+        Assert.Equal(["vw111111", "vw222222"], answer.GetProperty("database").GetProperty("views").EnumerateArray().Select(v => v.GetProperty("id").GetString()));
+    }
+
+    [Fact]
+    public async Task The_last_view_is_never_removed_and_a_view_edit_restores_by_field()
+    {
+        await using var h = await SeedAsync();
+        await h.Client.DeleteAsync("/api/databases/db-1/views/vw222222");
+
+        var answer = await ReadAsync(await RestoreAsync(h, """
+            [
+              {"kind":"view-remove","viewId":"vw111111","expect":{"name":"Table"}},
+              {"kind":"view","viewId":"vw111111","expect":{"name":"Table"},"set":{"name":"Main"},"clear":["visible"]}
+            ]
+            """));
+
+        Assert.Equal([1], answer.GetProperty("applied").EnumerateArray().Select(i => i.GetInt32()));
+        var view = answer.GetProperty("database").GetProperty("views")[0];
+        Assert.Equal("Main", view.GetProperty("name").GetString());
+        Assert.False(view.TryGetProperty("visible", out _));
+    }
+
+    [Fact]
+    public async Task An_inline_title_restores_when_it_still_holds_the_expected_value()
+    {
+        await using var h = await SeedAsync(DatabaseNames.PlacementInline);
+        await ReadAsync(await PutAsync(h, "/title", """{"title":"New title"}"""));
+
+        var answer = await ReadAsync(await RestoreAsync(h, """[{"kind":"title","expect":"Other","set":"Old title"},{"kind":"title","expect":"New title","set":"Old title"}]"""));
+
+        Assert.Equal([1], answer.GetProperty("applied").EnumerateArray().Select(i => i.GetInt32()));
+        Assert.Equal("Old title", answer.GetProperty("database").GetProperty("title").GetString());
+    }
+
+    [Fact]
+    public async Task A_value_that_no_longer_validates_is_skipped_and_a_malformed_body_is_refused()
+    {
+        await using var h = await SeedAsync();
+
+        var answer = await ReadAsync(await RestoreAsync(h, """
+            [
+              {"kind":"property","propertyId":"txt11111","expect":{"type":"text"},"set":{"type":"title"}},
+              {"kind":"property","propertyId":"title","expect":{"name":"Name"},"set":{"name":"X"}},
+              {"kind":"option","propertyId":"sel11111","optionId":"opt11111","expect":{"name":"One"},"set":{"group":"sideways"}}
+            ]
+            """));
+
+        Assert.Empty(answer.GetProperty("applied").EnumerateArray());
+        Assert.All(answer.GetProperty("skipped").EnumerateArray(), s => Assert.Equal("invalid", s.GetProperty("reason").GetString()));
+        await ReadAsync(await PostAsync(h, "/schema/restore", """{"changes":[1]}"""), HttpStatusCode.BadRequest);
+        await ReadAsync(await h.Client.PostAsync("/api/databases/nope/schema/restore", Body("""{"changes":[]}""")), HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task Undoing_a_soft_delete_of_an_option_that_had_no_deleted_key_leaves_it_readable()
+    {
+        await using var h = await SeedAsync();
+        var deleted = await ReadAsync(await PutAsync(h, "/properties/sel11111/options/opt22222", """{"set":{"deleted":true}}"""));
+        var fields = deleted.GetProperty("previous").GetProperty("options").EnumerateArray().Single().GetProperty("fields");
+        Assert.Equal(JsonValueKind.Null, fields.GetProperty("deleted").ValueKind);
+
+        var answer = await ReadAsync(await RestoreAsync(h, """[{"kind":"option","propertyId":"sel11111","optionId":"opt22222","expect":{"deleted":true},"set":{"deleted":null}}]"""));
+
+        Assert.Equal([0], answer.GetProperty("applied").EnumerateArray().Select(i => i.GetInt32()));
+        var option = Prop(answer.GetProperty("database"), "sel11111").GetProperty("config").GetProperty("options")[1];
+        Assert.False(option.TryGetProperty("deleted", out _));
+        await ReadAsync(await PutAsync(h, "/properties/sel11111/options/opt22222", """{"set":{"name":"Zwei"}}"""));
+    }
+
+    [Fact]
+    public async Task Undoing_a_view_field_that_was_absent_removes_it_and_a_moved_option_goes_back_with_one_entry()
+    {
+        await using var h = await SeedAsync();
+        await ReadAsync(await PutAsync(h, "/views/vw222222", """{"set":{"visible":["title"]}}"""));
+
+        var views = await ReadAsync(await RestoreAsync(h, """[{"kind":"view","viewId":"vw222222","expect":{"visible":["title"]},"set":{"visible":null}}]"""));
+        Assert.Equal([0], views.GetProperty("applied").EnumerateArray().Select(i => i.GetInt32()));
+        Assert.False(views.GetProperty("database").GetProperty("views")[1].TryGetProperty("visible", out _));
+
+        await ReadAsync(await PutAsync(h, "/properties/sel11111/options/opt33333/position", "{}"));
+        var back = await ReadAsync(await RestoreAsync(h, """[{"kind":"option","propertyId":"sel11111","optionId":"opt33333","expect":{"afterOptionId":null},"set":{"afterOptionId":"opt22222"}}]"""));
+        Assert.Equal(["opt11111", "opt22222", "opt33333"], OptionIds(back.GetProperty("database")));
+    }
+
+    [Fact]
+    public async Task A_rename_is_undone_even_when_the_default_option_was_deleted_since()
+    {
+        await using var h = await SeedAsync();
+
+        var answer = await ReadAsync(await RestoreAsync(h, """[{"kind":"property","propertyId":"sel11111","expect":{"name":"Pick"},"set":{"name":"Choice"}}]"""));
+
+        Assert.Equal([0], answer.GetProperty("applied").EnumerateArray().Select(i => i.GetInt32()));
+    }
+}

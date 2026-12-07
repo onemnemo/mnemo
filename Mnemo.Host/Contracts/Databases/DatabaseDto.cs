@@ -21,6 +21,13 @@ public sealed record DatabaseDto(
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt)
 {
+    /// <summary>
+    /// On the answer of a schema edit: the stored values of the fields the edit changed, before it. Absent
+    /// when nothing changed.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public JsonElement? Previous { get; init; }
+
     /// <summary>The wire shape of a stored database.</summary>
     public static DatabaseDto FromModel(DatabaseRecord record, string title, bool isLive) => new(
         record.Id,
@@ -139,14 +146,27 @@ public sealed record DatabaseListItemDto(
     DateTimeOffset UpdatedAt);
 
 /// <summary>The notes to move to the trash, all rows of one database.</summary>
-public sealed record TrashDatabaseRowsDto(IReadOnlyList<string>? NoteIds);
+public sealed record TrashDatabaseRowsDto(IReadOnlyList<string>? NoteIds, Dictionary<string, TrashRowExpectDto>? Expect = null);
+
+/// <summary>What a caller believes a row still holds. A row that holds something else is left alone.</summary>
+public sealed record TrashRowExpectDto(DateTimeOffset? UpdatedAt, string? Title);
 
 /// <summary>
-/// What a batch row trash did. <c>Skipped</c> lists the requested rows the trash already held, which
-/// are left out of <c>Action</c>. Hand-mirrored in <c>mnemo-web/src/api/types.ts</c>; the C# side is
+/// What a batch row trash did. <c>Skipped</c> lists the requested rows the trash already held or that are
+/// not rows of the database, which are left out of <c>Action</c>. <c>Changed</c> lists the rows an
+/// <c>Expect</c> kept out because their updated time or title differs. Hand-mirrored in <c>mnemo-web/src/api/types.ts</c>; the C# side is
 /// authoritative.
 /// </summary>
-public sealed record TrashDatabaseRowsResultDto(TrashActionDto Action, IReadOnlyList<string> Skipped);
+public sealed record TrashDatabaseRowsResultDto(TrashActionDto Action, IReadOnlyList<string> Skipped, IReadOnlyList<string>? Changed = null);
+
+/// <summary>The body of <c>POST /api/databases/{id}/schema/restore</c>. Each change is an object, read by its <c>kind</c>.</summary>
+public sealed record SchemaRestoreDto(IReadOnlyList<JsonElement>? Changes);
+
+/// <summary>A change a restore left alone and why: <c>changed</c>, <c>deleted</c> or <c>invalid</c>.</summary>
+public sealed record SchemaRestoreSkipDto(int Index, string Reason);
+
+/// <summary>What a schema restore did: the database, the indexes of the changes applied and those skipped.</summary>
+public sealed record SchemaRestoreResultDto(DatabaseDto Database, IReadOnlyList<int> Applied, IReadOnlyList<SchemaRestoreSkipDto> Skipped);
 
 /// <summary>
 /// The value a cell or title held before a write replaced it. <c>PropertyId</c> is <c>title</c> for a

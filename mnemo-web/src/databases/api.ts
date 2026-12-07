@@ -24,6 +24,8 @@ import type {
   MoveDatabaseRowDto,
   MoveViewSortDto,
   SetDatabaseCellsDto,
+  SchemaRestoreChange,
+  SchemaRestoreResultDto,
   TrashDatabaseRowsDto,
   TrashDatabaseRowsResultDto,
 } from "@/api/types"
@@ -129,14 +131,26 @@ export function fetchDatabases(): Promise<DatabaseListItemDto[]> {
 
 /**
  * Moves rows of one database to the trash in one action, so one Undo restores them all. Up to 1,000 rows.
- * The host answers 404 `unknown_row` and trashes nothing when an id is not a row of this database. A row
- * the trash already holds comes back in `skipped`. Callers raise the Undo toast only when
- * `action.entries.length > 0`, and rows already in the trash are listed in `skipped`, not counted in
- * `action.skippedCount`.
+ * A row the trash already holds, or that is not a row of this database any more, comes back in `skipped`
+ * and the rest are trashed. With `expect`, a row whose `updatedAt` or title differs stays and comes back in
+ * `changed`. A trash that failed partway answers with the rows it took and `action.failedCount`. Callers
+ * raise the Undo toast only when `action.entries.length > 0`.
  */
-export function trashDatabaseRows(databaseId: string, noteIds: readonly string[]): Promise<TrashDatabaseRowsResultDto> {
-  const body: TrashDatabaseRowsDto = { noteIds: [...noteIds] }
+export function trashDatabaseRows(
+  databaseId: string,
+  noteIds: readonly string[],
+  expect?: TrashDatabaseRowsDto["expect"],
+): Promise<TrashDatabaseRowsResultDto> {
+  const body: TrashDatabaseRowsDto = { noteIds: [...noteIds], ...(expect ? { expect } : {}) }
   return apiFetch<TrashDatabaseRowsResultDto>(`${path(databaseId)}/rows/trash`, post(body))
+}
+
+/**
+ * Puts schema fields back for an undo or a redo, in one transaction. A change that no longer fits (the
+ * field changed since, the element is gone) is skipped and listed, and the rest apply.
+ */
+export function restoreDatabaseSchema(databaseId: string, changes: readonly SchemaRestoreChange[]): Promise<SchemaRestoreResultDto> {
+  return apiFetch<SchemaRestoreResultDto>(`${path(databaseId)}/schema/restore`, post({ changes }))
 }
 
 /** The rows in order. The host leaves out a row whose note is in the trash. */

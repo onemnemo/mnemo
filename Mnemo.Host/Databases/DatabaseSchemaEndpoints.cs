@@ -138,15 +138,17 @@ public static partial class DatabaseSchemaEndpoints
         Func<IReadOnlyDictionary<string, CellValue>, IReadOnlyDictionary<string, CellValue>?>? changeValues = null)
     {
         IResult? refusal = null;
+        DatabaseRecord? before = null;
         var updated = await databases.UpdateWithRowsAsync(id, current =>
         {
             refusal = null;
+            before = current;
             var outcome = change(current);
             refusal = outcome.Refusal;
             return refusal is null ? outcome.Record : null;
         }, changeValues, cancellationToken).ConfigureAwait(false);
 
-        return await AnswerAsync(id, refusal, updated, databases, notes, cancellationToken).ConfigureAwait(false);
+        return await AnswerAsync(id, refusal, before, updated, databases, notes, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -161,19 +163,23 @@ public static partial class DatabaseSchemaEndpoints
         CancellationToken cancellationToken)
     {
         IResult? refusal = null;
+        DatabaseRecord? before = null;
         var updated = await databases.UpdateFromRowsAsync(id, (current, rows) =>
         {
+            before = current;
             var (outcome, changeValues) = change(current, rows);
             refusal = outcome.Refusal;
             return refusal is null ? new DatabaseRowsChange(outcome.Record, changeValues) : null;
         }, cancellationToken).ConfigureAwait(false);
 
-        return await AnswerAsync(id, refusal, updated, databases, notes, cancellationToken).ConfigureAwait(false);
+        return await AnswerAsync(id, refusal, before, updated, databases, notes, cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>Answers with the database and, under <c>previous</c>, the stored values the edit replaced.</summary>
     private static async Task<IResult> AnswerAsync(
         string id,
         IResult? refusal,
+        DatabaseRecord? before,
         DatabaseRecord? updated,
         IDatabaseStore databases,
         INoteService notes,
@@ -181,9 +187,13 @@ public static partial class DatabaseSchemaEndpoints
     {
         if (refusal is not null)
             return refusal;
-        return updated is null
-            ? DatabaseEndpoints.UnknownDatabase(id)
-            : Results.Ok(await DatabaseEndpoints.ToDtoAsync(updated, databases, notes, cancellationToken).ConfigureAwait(false));
+        if (updated is null)
+            return DatabaseEndpoints.UnknownDatabase(id);
+
+        var dto = await DatabaseEndpoints.ToDtoAsync(updated, databases, notes, cancellationToken).ConfigureAwait(false);
+        return Results.Ok(before is not null && SchemaPrevious.Describe(before, updated) is { } previous
+            ? dto with { Previous = JsonSerializer.SerializeToElement(previous) }
+            : dto);
     }
 
     // ---- Reading a body ----------------------------------------------------------------------------

@@ -117,8 +117,17 @@ public sealed class DatabaseSchemaEndpointTests
     private static string[] OptionIds(JsonElement property) =>
         [.. property.GetProperty("config").GetProperty("options").EnumerateArray().Select(o => o.GetProperty("id").GetString()!)];
 
+    /// <summary>Compares two values as JSON. An answer's <c>previous</c> is not stored, so it is left out.</summary>
     private static bool SameJson(JsonElement a, JsonElement b) =>
-        JsonNode.DeepEquals(JsonNode.Parse(a.GetRawText()), JsonNode.Parse(b.GetRawText()));
+        JsonNode.DeepEquals(WithoutPrevious(a), WithoutPrevious(b));
+
+    private static JsonNode? WithoutPrevious(JsonElement element)
+    {
+        var node = JsonNode.Parse(element.GetRawText());
+        if (node is JsonObject obj)
+            obj.Remove("previous");
+        return node;
+    }
 
     private static void AssertSame(JsonElement before, JsonElement after, string propertyId) =>
         Assert.True(SameJson(Prop(before, propertyId), Prop(after, propertyId)), propertyId);
