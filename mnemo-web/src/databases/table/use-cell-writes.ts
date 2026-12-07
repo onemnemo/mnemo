@@ -5,10 +5,31 @@ import { useCallback, useMemo, useRef } from "react"
 import { useT } from "@/i18n/useT"
 import { toast } from "@/stores/toast"
 
-import { type DatabaseRow, useSetDatabaseCells, type WritableCell } from "../api"
-import { normalizeCell } from "../batch"
-import { attachToast, beginEntry, undo } from "../history"
+import { tPlural } from "@/i18n/plural"
+
+import { useQueryClient } from "@tanstack/react-query"
+
+import { databaseRowsKey, type DatabaseRow, useApplyDatabaseBatch, useSetDatabaseCells, type WritableCell } from "../api"
+import { BatchLimitError, normalizeCell } from "../batch"
+import { attachToast, beginEntry, type CellChange, type TitleChange, undo } from "../history"
 import { type CellValue, stringifyCell } from "../model/cell"
+import type { Plan } from "./range-plan"
+
+export type PlanKind = "paste" | "clear" | "cut" | "fill"
+
+const TOAST_KEY: Readonly<Record<PlanKind, string>> = { paste: "DatabasePasted", clear: "DatabaseRangeCleared", cut: "DatabaseRangeCut", fill: "DatabaseRangeFilled" }
+const ENTRY_LABEL: Readonly<Record<PlanKind, string>> = { paste: "Paste", clear: "Clear", cut: "Cut", fill: "Fill" }
+
+/** The last edit toast of each database. A newer one takes its place, so a run of edits does not stack toasts over the table. */
+const editToast = new Map<string, string>()
+
+function offerEditUndo(databaseId: string, entryId: number, text: string, label: string): void {
+  const previous = editToast.get(databaseId)
+  if (previous !== undefined) toast.dismiss(previous)
+  const toastId = toast.action(text, { primary: { label, onClick: () => void undo(databaseId, entryId) } })
+  editToast.set(databaseId, toastId)
+  attachToast(databaseId, entryId, toastId)
+}
 
 export interface CellWrites {
   /** Writes a cell, or clears it when `next` is null. Nothing is sent when the stored cell already holds it. */
@@ -17,6 +38,8 @@ export interface CellWrites {
   clear: (rowId: string, propertyId: string) => boolean
   /** Ticks or unticks a checkbox cell. */
   toggle: (rowId: string, propertyId: string) => void
+  /** Sends the writes of a paste, a clear or a fill as one batch and one history entry, and says what happened. Answers with the ids of the rows it made, or null when nothing was written. */
+  applyPlan: (plan: Plan, kind: PlanKind) => Promise<{ created: readonly string[] } | null>
 }
 
 const same = (stored: CellValue | undefined, next: WritableCell | null) =>
@@ -29,6 +52,8 @@ function isWritable(cell: CellValue): cell is WritableCell {
 export function useCellWrites(databaseId: string, rows: readonly DatabaseRow[] | undefined): CellWrites {
   const t = useT()
   const setCells = useSetDatabaseCells().mutateAsync
+  const applyBatch = useApplyDatabaseBatch().mutateAsync
+  const client = useQueryClient()
   const rowsRef = useRef(rows)
   rowsRef.current = rows
 
@@ -71,10 +96,7 @@ export function useCellWrites(databaseId: string, rows: readonly DatabaseRow[] |
       if (!isWritable(before)) return false
       const entryId = write(rowId, propertyId, null)
       if (entryId === null) return false
-      const toastId = toast.action(t("NotesEditor", "DatabaseCellCleared"), {
-        primary: { label: t("Common", "Undo"), onClick: () => void undo(databaseId, entryId) },
-      })
-      attachToast(databaseId, entryId, toastId)
+      offerEditUndo(databaseId, entryId, t("NotesEditor", "DatabaseCellCleared"), t("Common", "Undo"))
       return true
     },
     [stored, write, t, databaseId],
@@ -89,6 +111,67 @@ export function useCellWrites(databaseId: string, rows: readonly DatabaseRow[] |
     [stored, write],
   )
 
+  const applyPlan = useCallback(
+    async (plan: Plan, kind: PlanKind) => {
+      const { counts } = plan
+      if (counts.tooManyRows) {
+        toast.warning(t("NotesEditor", "DatabasePasteTooManyRows"))
+        return null
+      }
+      if (plan.writes.length === 0 && plan.newRows.length === 0) {
+        toast.info(t("NotesEditor", counts.readOnly > 0 ? "DatabasePasteReadOnly" : "DatabaseRangeNothing"))
+        return null
+      }
+      const recorder = beginEntry(databaseId, ENTRY_LABEL[kind])
+      try {
+        const outcome = await applyBatch({
+          databaseId,
+          request: { writes: plan.writes, ...(plan.newRows.length > 0 ? { newRows: { ...(plan.afterRowId === undefined ? {} : { afterRowId: plan.afterRowId }), rows: plan.newRows } } : {}) },
+        })
+        // A write over 1,000 rows answers with no rows and the cache is read again: the stored cells are in the cache by now.
+        const answered = outcome.refetch ? (client.getQueryData<DatabaseRow[]>(databaseRowsKey(databaseId)) ?? []) : outcome.rows
+        const after = new Map(answered.map((row) => [row.noteId, row]))
+        const cells: CellChange[] = []
+        const titles: TitleChange[] = []
+        for (const entry of outcome.previous) {
+          const row = after.get(entry.noteId)
+          if (!row) continue
+          if (entry.propertyId === "title") titles.push({ noteId: entry.noteId, before: entry.title ?? "", after: row.title })
+          else cells.push({ noteId: entry.noteId, propertyId: entry.propertyId, before: normalizeCell(entry.value), after: normalizeCell(row.values[entry.propertyId] ?? null) })
+        }
+        let recorded = false
+        if (cells.length > 0 || titles.length > 0) {
+          recorder.add({ kind: "cells", cells, titles })
+          recorded = true
+        }
+        const rows = outcome.created.flatMap((id) => (after.get(id) ? [{ noteId: id, updatedAt: after.get(id)!.updatedAt, title: after.get(id)!.title }] : []))
+        if (rows.length > 0) {
+          recorder.add({ kind: "rows-created", rows, batchIds: [] })
+          recorded = true
+        }
+        recorder.finish()
+        const parts = [tPlural(t, "NotesEditor", TOAST_KEY[kind], counts.written)]
+        if (counts.misfit > 0) parts.push(tPlural(t, "NotesEditor", "DatabasePasteMisfit", counts.misfit))
+        if (counts.columnsDropped > 0) parts.push(tPlural(t, "NotesEditor", "DatabasePasteColumnsDropped", counts.columnsDropped))
+        if (counts.readOnly > 0) parts.push(t("NotesEditor", "DatabasePasteReadOnly"))
+        const text = parts.join(". ")
+        if (!recorded) {
+          toast.info(text)
+          return { created: outcome.created }
+        }
+        offerEditUndo(databaseId, recorder.entryId, text, t("Common", "Undo"))
+        return { created: outcome.created }
+      } catch (error) {
+        recorder.cancel()
+        if (error instanceof BatchLimitError) toast.warning(t("NotesEditor", error.limit === "newRows" ? "DatabasePasteTooManyRows" : "DatabaseRangeTooLarge"))
+        else if ((error as { status?: number }).status === 400) toast.warning(t("NotesEditor", "DatabasePasteFailed"))
+        else toast.warning(t("App", "MutationErrorTitle"))
+        return null
+      }
+    },
+    [applyBatch, client, databaseId, t],
+  )
+
   const plainWrite = useCallback((rowId: string, propertyId: string, next: WritableCell | null) => void write(rowId, propertyId, next), [write])
-  return useMemo(() => ({ write: plainWrite, clear, toggle }), [plainWrite, clear, toggle])
+  return useMemo(() => ({ write: plainWrite, clear, toggle, applyPlan }), [plainWrite, clear, toggle, applyPlan])
 }

@@ -230,6 +230,20 @@ describe("field editors", () => {
     expect(cellWrites()).toEqual([])
   })
 
+  it("shows a number without the digits arithmetic adds, and leaves the stored one when it is only looked at", async () => {
+    mount()
+    const [first, second] = rowDtos()
+    act(() => client.setQueryData(databaseRowsKey("db"), [{ ...first, values: { qty: { t: "number", v: -31.80000000000001 } } }, second].map(rowFromDto)))
+    await settle()
+    expect(cell("r1", "qty").textContent).toBe("-31.8")
+    activate("r1", "qty")
+    press("Enter")
+    expect(field()?.value).toBe("-31.8")
+    press("Enter", {}, field()!)
+    await settle()
+    expect(cellWrites()).toEqual([])
+  })
+
   it("commits and moves one cell on Tab", async () => {
     mount()
     activate("r1", "qty")

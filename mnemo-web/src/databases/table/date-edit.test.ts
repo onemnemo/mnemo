@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import { addDays, addMonths, monthGrid, parseTypedDate, parseTypedTime, shiftMonth, weekStartOf, withDay, withEnd, withTime, withTyped } from "./date-edit"
+import { formatDateCell } from "./format"
 
 describe("monthGrid", () => {
   it("lays out six weeks from the locale's first weekday", () => {
@@ -93,5 +94,36 @@ describe("date writes", () => {
     expect(withTyped({ start: "2026-12-05", end: "2026-12-09" }, "start", "2026-12-06", "08:00")).toEqual({ start: "2026-12-06T08:00", end: "2026-12-09T08:00" })
     expect(withTyped({ start: "2026-12-05", end: "2026-12-09" }, "end", "2026-12-10", "08:00")).toEqual({ start: "2026-12-05", end: "2026-12-10" })
     expect(withTyped({ start: "2026-12-05T10:00", end: "2026-12-09T11:00" }, "end", "2026-12-01", null)).toEqual({ start: "2026-12-01T11:00", end: "2026-12-05T10:00" })
+  })
+})
+
+describe("dates written with the month's name", () => {
+  const cases: [string, string, string, string | null][] = [
+    ["en", "Dec 24, 2026", "2026-12-24", null],
+    ["en", "December 24, 2026", "2026-12-24", null],
+    ["en", "Dec 24, 2026, 3:00 PM", "2026-12-24", "15:00"],
+    ["es", "24 dic 2026, 15:00", "2026-12-24", "15:00"],
+    ["es", "3 sept 2026", "2026-09-03", null],
+    ["nb-NO", "24. des. 2026", "2026-12-24", null],
+    ["nb-NO", "1. mai 2026, 00:00", "2026-05-01", "00:00"],
+    ["de", "24. Dez. 2026", "2026-12-24", null],
+    ["de", "24.12.2026, 15:00", "2026-12-24", "15:00"],
+    ["ja", "2026/12/24 15:00", "2026-12-24", "15:00"],
+    ["nb-NO", "24 Dec 2026", "2026-12-24", null],
+  ]
+  it.each(cases)("reads %s %s", (locale, text, day, time) => {
+    expect(parseTypedDate(text, locale)).toEqual({ day, time })
+  })
+
+  it.each(["Foo 24, 2026", "Feb 30, 2026", "Dec 2026"])("refuses %s", (text) => {
+    expect(parseTypedDate(text, "en")).toBeNull()
+  })
+
+  it.each(["en", "de", "es", "ja", "nb-NO"])("reads back every month a %s cell shows", (locale) => {
+    for (let month = 1; month <= 12; month++) {
+      const start = `2026-${String(month).padStart(2, "0")}-07`
+      expect(parseTypedDate(formatDateCell({ start }, locale), locale)).toEqual({ day: start, time: null })
+      expect(parseTypedDate(formatDateCell({ start: `${start}T18:30` }, locale), locale)).toEqual({ day: start, time: "18:30" })
+    }
   })
 })

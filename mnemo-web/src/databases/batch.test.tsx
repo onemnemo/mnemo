@@ -419,6 +419,8 @@ describe("useApplyDatabaseBatch", () => {
     })
 
     expect(failure).toBeInstanceOf(BatchLimitError)
+    // The caller says what was refused, so the app's own error toast stays away.
+    expect(client.getMutationCache().getAll().at(-1)?.meta?.silentError).toBe(true)
     expect(calls).not.toContain("POST batch")
     expect(getPending("d1")).toHaveLength(0)
     await tick()

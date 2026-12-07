@@ -3,11 +3,19 @@ import { describe, expect, it } from "vitest"
 import { formatDateCell, formatNumberCell } from "./format"
 
 describe("formatNumberCell", () => {
-  it("writes a plain number as stored, and a formatted one without float noise", () => {
+  it("writes a plain number and a formatted one", () => {
     expect(formatNumberCell(1250.5, undefined, "en")).toBe("1250.5")
     expect(formatNumberCell(0.1 + 0.2, { format: "separators" }, "en")).toBe("0.3")
     expect(formatNumberCell(100.1 * 3, { format: "separators" }, "en")).toBe("300.3")
     expect(formatNumberCell(123456789012.25, { format: "separators" }, "en")).toBe("123,456,789,012.25")
+  })
+
+  it("leaves out the digits arithmetic adds, and keeps every digit of a whole number", () => {
+    expect(formatNumberCell(-31.80000000000001, undefined, "en")).toBe("-31.8")
+    expect(formatNumberCell(0.1 + 0.2, { format: "percent" }, "en")).toBe("0.3%")
+    expect(formatNumberCell(9007199254740991, undefined, "en")).toBe("9007199254740991")
+    expect(formatNumberCell(9007199254740991, { format: "separators" }, "en")).toBe("9,007,199,254,740,991")
+    expect(formatNumberCell(1e-7, undefined, "en")).toBe("1e-7")
   })
 
   it("groups digits in the locale with separators", () => {

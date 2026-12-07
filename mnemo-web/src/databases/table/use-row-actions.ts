@@ -20,7 +20,7 @@ import {
   useTrashDatabaseRows,
 } from "../api"
 import { normalizeCell } from "../batch"
-import { attachToast, beginEntry, type CellChange, undo as undoEntry } from "../history"
+import { attachToast, beginEntry, type CellChange, type Part, undo as undoEntry } from "../history"
 import { intoEntry } from "../history-schema"
 import type { DatabaseSchema, View } from "../model/schema"
 import { groupPropertyOf } from "../view/engine"
@@ -34,16 +34,18 @@ export interface RowActions {
   /** Adds a row with the cells the view and group give it, after the row named or at the end. The id of the new row, or null when the host refused. */
   create: (groupKey: string, afterRowId?: string) => Promise<string | null>
   duplicate: (rowId: string) => void
+  /** Copies each row after itself, as one history entry. */
+  duplicateMany: (rowIds: readonly string[]) => Promise<void>
   trash: (rowIds: readonly string[]) => Promise<void>
   /** The id of the history entry the move made, or null when nothing was written. */
   move: (move: RowMove) => Promise<number | null>
 }
 
-function recordCreated(databaseId: string, rows: readonly DatabaseRow[]): void {
-  const recorder = beginEntry(databaseId, "Rows")
-  recorder.add({ kind: "rows-created", rows: rows.map((row) => ({ noteId: row.noteId, updatedAt: row.updatedAt, title: row.title })), batchIds: [] })
-  recorder.finish()
-}
+const createdPart = (rows: readonly DatabaseRow[]): Part => ({
+  kind: "rows-created",
+  rows: rows.map((row) => ({ noteId: row.noteId, updatedAt: row.updatedAt, title: row.title })),
+  batchIds: [],
+})
 
 export function useRowActions(
   databaseId: string,
@@ -68,6 +70,7 @@ export function useRowActions(
       create: async (groupKey, afterRowId) => {
         const cells = newRowCells(view, schema, groupKey)
         const clear = newRowClear(view, schema, groupKey, cells)
+        const recorder = beginEntry(databaseId, "Rows")
         try {
           const row = await createRow({
             databaseId,
@@ -75,17 +78,39 @@ export function useRowActions(
             ...(Object.keys(cells).length === 0 ? {} : { cells }),
             ...(clear.length === 0 ? {} : { clear }),
           })
-          recordCreated(databaseId, [row])
+          recorder.add(createdPart([row]))
+          recorder.finish()
           return row.noteId
         } catch {
+          recorder.cancel()
           return null
         }
       },
       duplicate: (noteId) => {
+        const recorder = beginEntry(databaseId, "Rows")
         duplicateRow({ databaseId, noteId }).then(
-          (row) => recordCreated(databaseId, [row]),
-          () => undefined,
+          (row) => {
+            recorder.add(createdPart([row]))
+            recorder.finish()
+          },
+          () => recorder.cancel(),
         )
+      },
+      duplicateMany: async (noteIds) => {
+        // The undo trashes them in one call, so no more than that call takes.
+        if (noteIds.length > TRASH_CHUNK) {
+          toast.warning(t("NotesEditor", "DatabaseRangeTooLarge"))
+          return
+        }
+        const made: DatabaseRow[] = []
+        const recorder = beginEntry(databaseId, "Rows")
+        try {
+          for (const noteId of noteIds) made.push(await duplicateRow({ databaseId, noteId }))
+        } catch {
+          // The app reports a failed write itself.
+        }
+        if (made.length > 0) recorder.add(createdPart(made))
+        recorder.finish()
       },
       trash: async (noteIds) => {
         // One toast for the whole delete: the chunks' batch ids are joined, and an undo restores each.
@@ -93,6 +118,7 @@ export function useRowActions(
         const batches: string[] = []
         let skippedCount = 0
         let failed = false
+        const recorder = beginEntry(databaseId, "Rows")
         for (let at = 0; at < noteIds.length; at += TRASH_CHUNK) {
           try {
             const { action } = await trashRows({ databaseId, noteIds: noteIds.slice(at, at + TRASH_CHUNK) })
@@ -110,11 +136,12 @@ export function useRowActions(
           }
         }
         if (batches.length > 0) {
-          const recorder = beginEntry(databaseId, "Rows")
           recorder.add({ kind: "rows-trashed", noteIds: entries.map((entry) => entry.itemId), batchIds: batches })
           recorder.finish()
           const toastId = offerUndo({ batchId: batches.join(","), entries, skippedCount }, () => void undoEntry(databaseId, recorder.entryId))
           if (toastId !== undefined) attachToast(databaseId, recorder.entryId, toastId)
+        } else {
+          recorder.cancel()
         }
         if (failed) {
           toast.warning(t("App", "MutationErrorTitle"))

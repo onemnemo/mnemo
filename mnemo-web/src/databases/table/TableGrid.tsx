@@ -1,6 +1,6 @@
 /** The grid of a table view: a sticky header strip over the rows of every group as one windowed list. */
 
-import { memo, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type KeyboardEvent, type FocusEvent, type MouseEvent } from "react"
+import { memo, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type KeyboardEvent, type FocusEvent, type MouseEvent, type ClipboardEvent } from "react"
 import { flushSync } from "react-dom"
 
 import { Checkbox } from "@/components/ui/checkbox"
@@ -17,6 +17,7 @@ import type { DatabaseRow } from "../api"
 import { read } from "../model/registry"
 import type { DatabaseSchema, Property, View } from "../model/schema"
 import { groupPropertyOf, type ViewGroupResult } from "../view/engine"
+import { newRowCells, newRowClear } from "../view/newRow"
 import { CellEditingContext, type EditorClose, type EditorCommit } from "./cell-editing"
 import { CellEditor } from "./CellEditor"
 import { cellKeyAction, editKindOf, type CellKeyAction } from "./cell-keys"
@@ -37,6 +38,10 @@ import type { RowOps } from "./row-menu"
 import { extendRange, headerState, toggleAll, toggleId } from "./row-select"
 import { TitleEditor } from "./TitleEditor"
 import { useRowDrag } from "./use-row-drag"
+import { toast } from "@/stores/toast"
+
+import { CELLS_FORMAT, parseTsv, readCells, writeClipboard } from "./clipboard"
+import { planClear, planFill, planPaste, rangeCopy, type PlanInput } from "./range-plan"
 import { columnAtOffset, columnOffsets, rangeRects } from "./range-geometry"
 import { findVerticalScroller, ROW_HEIGHT, useWindowedRows } from "./use-window"
 
@@ -306,6 +311,7 @@ function keyInputOf(event: KeyboardEvent<HTMLDivElement>) {
 }
 
 export function TableGrid({
+  databaseId,
   schema,
   view,
   groups,
@@ -328,6 +334,7 @@ export function TableGrid({
   awaitingRow,
   onEditStarted,
 }: {
+  databaseId: string
   schema: DatabaseSchema
   view: View
   groups: readonly ViewGroupResult[]
@@ -594,6 +601,82 @@ export function TableGrid({
     [onSetTitle, onOpenRow, onSelectionChange, editorCommit],
   )
 
+  /** What a row added below the last shown one starts with: what "+ New" gives in that row's group. */
+  const newRowOf = () => {
+    const last = entriesRef.current.findLast((entry) => entry.kind === "row")
+    const groupKey = last?.kind === "row" ? last.groupKey : "all"
+    const cells = newRowCells(view, schema, groupKey)
+    return { cells, clear: newRowClear(view, schema, groupKey, cells) }
+  }
+  const planInput = (): PlanInput => ({
+    databaseId,
+    checkWords: { yes: t("NotesEditor", "DatabaseCheckYes"), no: t("NotesEditor", "DatabaseCheckNo") },
+    rowIds: layoutRef.current.rowIds,
+    columnIds: layoutRef.current.columnIds,
+    rowOf: (id) => rowOfRef.current.get(id),
+    propertyOf,
+    locale,
+  })
+
+  // A pasted block, selected once the table shows it.
+  const pasted = useRef<{ rowIds: readonly string[]; columnIds: readonly string[]; state: GridState } | null>(null)
+  const [pasteCount, setPasteCount] = useState(0)
+
+  /** The range a clipboard command acts on: the range, or the active cell. Null while a field is open or when nothing is active. */
+  const clipboardRange = () => (stateRef.current.editing ? null : rangeOf(stateRef.current, layoutRef.current))
+
+  const onCopy = (event: ClipboardEvent<HTMLDivElement>, cut: boolean) => {
+    // A control inside the grid, or a menu portaled out of it, keeps its own clipboard. Ticked rows are the view's to copy.
+    if (event.target !== event.currentTarget || selectionRef.current.size > 0) return
+    const range = clipboardRange()
+    if (!range || !event.clipboardData) return
+    event.preventDefault()
+    writeClipboard(event.clipboardData, rangeCopy(range, planInput()))
+    if (cut && layoutRef.current.editable && cellEditingRef.current) void cellEditingRef.current.writes.applyPlan(planClear(range, planInput(), layoutRef.current.titleColumnId), "cut")
+  }
+
+  const onPaste = (event: ClipboardEvent<HTMLDivElement>) => {
+    if (event.target !== event.currentTarget) return
+    const range = clipboardRange()
+    if (!range || !layoutRef.current.editable || !cellEditingRef.current) return
+    event.preventDefault()
+    event.stopPropagation()
+    const copied = readCells(event.clipboardData?.getData(CELLS_FORMAT) ?? "") ?? undefined
+    const text = event.clipboardData?.getData("text/plain") ?? ""
+    if (!copied && text === "") {
+      toast.warning(t("NotesEditor", "DatabasePasteNothing"))
+      return
+    }
+    const values = copied ? copied.rows.map((row) => row.map((cell) => cell.text)) : parseTsv(text)
+    const plan = planPaste(values, range, { ...planInput(), newRow: newRowOf() }, copied)
+    const state = stateRef.current
+    const { rowIds, columnIds } = layoutRef.current
+    void cellEditingRef.current.writes.applyPlan(plan, "paste").then((done) => {
+      if (!done || !plan.extent) return
+      pasted.current = {
+        rowIds: [...rowIds.slice(range.rowFrom, range.rowFrom + plan.extent.rows), ...done.created],
+        columnIds: columnIds.slice(range.columnFrom, range.columnFrom + plan.extent.columns),
+        state,
+      }
+      setPasteCount((count) => count + 1)
+    })
+  }
+
+  // WebKit treats copy and cut as disabled with nothing selected unless the page cancels these first.
+  useEffect(() => {
+    const element = gridRef.current
+    if (!element) return
+    const allow = (event: Event) => {
+      if (clipboardRange()) event.preventDefault()
+    }
+    element.addEventListener("beforecopy", allow)
+    element.addEventListener("beforecut", allow)
+    return () => {
+      element.removeEventListener("beforecopy", allow)
+      element.removeEventListener("beforecut", allow)
+    }
+  }, [])
+
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     // Keys typed while a new row is on its way wait for its title field.
     if (awaitingRef.current && event.target === event.currentTarget && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) {
@@ -649,7 +732,30 @@ export function TableGrid({
         }
         return
       }
-      const action = cellKeyAction(property, keyInputOf(event), layoutRef.current.editable && cellEditingRef.current !== null)
+      const multi = rangeOf(stateRef.current, layoutRef.current)
+      const keyInput = keyInputOf(event)
+      // Ctrl+D fills a range down; on one cell it duplicates the row. With rows ticked the view duplicates those.
+      const duplicates = keyInput.primary && !keyInput.shift && !keyInput.other && event.key.toLowerCase() === "d"
+      if (duplicates && !isMultiCell(multi) && ops && selectionRef.current.size === 0) {
+        event.preventDefault()
+        event.stopPropagation()
+        ops.duplicate(idle.active.rowId)
+        return
+      }
+      if (isMultiCell(multi) && multi && selectionRef.current.size === 0 && layoutRef.current.editable && cellEditingRef.current) {
+        const clearKey = !keyInput.primary && !keyInput.other && (event.key === "Delete" || event.key === "Backspace")
+        const fillKey = keyInput.primary && !keyInput.shift && !keyInput.other && event.key.toLowerCase() === "d"
+        if (clearKey || fillKey) {
+          event.preventDefault()
+          event.stopPropagation()
+          void cellEditingRef.current.writes.applyPlan(
+            clearKey ? planClear(multi, planInput(), layoutRef.current.titleColumnId) : planFill(multi, planInput()),
+            clearKey ? "clear" : "fill",
+          )
+          return
+        }
+      }
+      const action = cellKeyAction(property, keyInput, layoutRef.current.editable && cellEditingRef.current !== null)
       if (action && runCellAction(action, idle.active.rowId, idle.active.columnId)) {
         event.preventDefault()
         event.stopPropagation()
@@ -697,6 +803,22 @@ export function TableGrid({
     },
     [finishEdit],
   )
+
+  useEffect(() => {
+    const block = pasted.current
+    if (!block) return
+    const from = layout.rowIds.indexOf(block.rowIds[0])
+    // Only a block that stayed together is selected: after a sort moved it, a rectangle would hold other rows.
+    if (from < 0 || !block.rowIds.every((id, index) => layout.rowIds[from + index] === id)) {
+      if (block.rowIds.every((id) => layout.rowIds.includes(id))) pasted.current = null
+      return
+    }
+    pasted.current = null
+    if (stateRef.current !== block.state) return
+    const active = { rowId: block.rowIds[0], columnId: block.columnIds[0] }
+    quiet.current = active
+    setRange({ ...rangeBetween({ rowId: block.rowIds[block.rowIds.length - 1], columnId: block.columnIds[block.columnIds.length - 1] }, active) })
+  }, [layout, pasteCount, setRange])
 
   /** The cell under a pointer, from index math over the body's box rather than the DOM, so it works over rows the window has not mounted. */
   const cellAt = useCallback(
@@ -1227,6 +1349,9 @@ export function TableGrid({
       data-database-table
       data-grid-id={gridId}
       onKeyDown={onKeyDown}
+      onCopy={(event) => onCopy(event, false)}
+      onCut={(event) => onCopy(event, true)}
+      onPaste={onPaste}
       onFocus={onFocus}
       onBlur={onBlur}
       onPointerLeave={() => setHover(null)}

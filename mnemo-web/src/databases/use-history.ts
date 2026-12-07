@@ -3,6 +3,7 @@
 import { useQueryClient, type QueryClient } from "@tanstack/react-query"
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react"
 
+import { ApiError } from "@/api/client"
 import { createTranslate } from "@/i18n/translate"
 import { useI18nStore } from "@/i18n/store"
 import { toast } from "@/stores/toast"
@@ -11,6 +12,7 @@ import { restoreBatch, useTrashInvalidator } from "@/trash/api"
 import {
   batchDatabaseCells,
   databaseRowsKey,
+  fetchDatabaseRow,
   databaseListKey,
   invalidateDatabase,
   moveDatabaseRow,
@@ -68,8 +70,17 @@ function makeApi(client: QueryClient): HistoryApi {
       writeMovedRow(client, databaseId, row)
       return row
     },
-    sortKeyOf: (databaseId, noteId) =>
-      client.getQueryData<DatabaseRow[]>(databaseRowsKey(databaseId))?.find((row) => row.noteId === noteId)?.sortKey,
+    async sortKeyOf(databaseId, noteId) {
+      const cached = client.getQueryData<DatabaseRow[]>(databaseRowsKey(databaseId))
+      if (cached) return cached.find((row) => row.noteId === noteId)?.sortKey ?? null
+      try {
+        const row = await fetchDatabaseRow(databaseId, noteId)
+        return row.held ? null : row.sortKey
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 404) return null
+        throw error
+      }
+    },
     dismiss: (toastId) => toast.dismiss(toastId),
     busy: (direction) => toast.progress(t()("NotesEditor", direction === "undo" ? "DatabaseUndoing" : "DatabaseRedoing")),
     say(message, label) {

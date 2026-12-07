@@ -637,6 +637,36 @@ describe("selection", () => {
     expect(writes().map((call) => call.url).filter((url) => /\/trash\/batches\/b1\/restore$/.test(url))).toHaveLength(1)
   })
 
+  it("waits for a delete that is still being sent, and then undoes it", async () => {
+    mount(tableView)
+    const grid = host.querySelector<HTMLElement>('[role="grid"]')!
+    act(() => host.querySelector<HTMLElement>('[data-row-id="r2"] [data-column-id="qty"]')!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })))
+    act(() => grid.focus())
+    key(grid, "Delete")
+    await settle()
+    const edits = writes().length
+
+    const answer = fetchMock.getMockImplementation() as (url: string, init?: RequestInit) => Promise<Response>
+    let release: () => void = () => undefined
+    fetchMock.mockImplementation((url: string, init?: RequestInit) =>
+      /\/rows\/trash$/.test(String(url)) ? new Promise((resolve) => (release = () => resolve(answer(url, init)))) : answer(url, init),
+    )
+    act(() => tickBox("r1").click())
+    act(() => button("Delete").click())
+    act(() => grid.focus())
+    act(() => {
+      grid.dispatchEvent(new KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true, cancelable: true }))
+    })
+    await settle()
+    expect(writes().slice(edits).map((call) => call.url).filter((url) => !/\/rows\/trash$/.test(url))).toEqual([])
+
+    release()
+    await settle()
+    const after = writes().slice(edits).map((call) => call.url)
+    expect(after.filter((url) => /\/trash\/batches\/b1\/restore$/.test(url))).toHaveLength(1)
+    expect(after.filter((url) => /\/cells/.test(url))).toHaveLength(0)
+  })
+
   it("undoes a row delete before an older cell edit on Ctrl+Z", async () => {
     const rows = [...plainRows]
     mount(tableView, { rows })

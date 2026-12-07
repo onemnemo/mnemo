@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { DatabaseDto, DatabaseRowDto } from "@/api/types"
 import { useI18nStore } from "@/i18n/store"
+import { useToastStore } from "@/stores/toast"
 
 import { databaseKey, databaseRowsKey, rowFromDto } from "../api"
 import { resetHistoryForTests } from "../history"
@@ -49,7 +50,17 @@ beforeEach(() => {
   client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity, gcTime: Infinity } } })
   host = document.createElement("div")
   document.body.appendChild(host)
-  fetchMock = vi.fn(() => Promise.resolve(new Response(null, { status: 204 })))
+  fetchMock = vi.fn((url: string, init?: RequestInit) => {
+    if (String(url).endsWith("/cells/batch") && init?.method === "POST") {
+      const body = JSON.parse(String(init.body)) as { writes: { noteId: string; set?: Record<string, unknown>; clear?: string[]; title?: string }[] }
+      const answered = body.writes.map((write) => {
+        const dto = rows().find((row) => row.noteId === write.noteId)!
+        return { ...dto, title: write.title ?? dto.title, values: { ...dto.values, ...write.set } }
+      })
+      return Promise.resolve(new Response(JSON.stringify({ rows: answered, created: [], previous: [], skipped: [] }), { status: 200, headers: { "Content-Type": "application/json" } }))
+    }
+    return Promise.resolve(new Response(null, { status: 204 }))
+  })
   vi.stubGlobal("fetch", fetchMock)
 })
 
@@ -62,6 +73,7 @@ afterEach(() => {
   resetHistoryForTests()
   vi.unstubAllGlobals()
   useI18nStore.setState({ bundle: {} })
+  useToastStore.setState({ toasts: [] })
   for (const child of [...document.body.children]) child.remove()
 })
 
@@ -198,6 +210,105 @@ describe("selecting a range", () => {
     down("r1", "qty")
     down("r2", "note", { shiftKey: true })
     expect(rects()).toHaveLength(1)
+  })
+
+  function clipboardEvent(type: "copy" | "cut" | "paste", text = "") {
+    const data = new Map<string, string>()
+    const event = new Event(type, { bubbles: true, cancelable: true })
+    Object.assign(event, { clipboardData: { getData: (format: string) => (format === "text/plain" ? text : ""), setData: (format: string, value: string) => data.set(format, value) } })
+    act(() => {
+      grid().dispatchEvent(event)
+    })
+    return { event, data }
+  }
+
+  const batches = () =>
+    (fetchMock.mock.calls as [string, RequestInit | undefined][])
+      .filter(([url, init]) => init?.method === "POST" && String(url).endsWith("/cells/batch"))
+      .map(([, init]) => JSON.parse(String(init!.body)) as { writes: { noteId: string; set?: unknown; clear?: string[]; title?: string }[] })
+  const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)))
+
+  it("copies a range as tab separated text and a table, and cancels the event", () => {
+    mount()
+    down("r1", "title")
+    key("ArrowDown", { shiftKey: true })
+    const { event, data } = clipboardEvent("copy")
+    expect(event.defaultPrevented).toBe(true)
+    expect(data.get("text/plain")).toBe("Row 1\r\nRow 2")
+    expect(data.get("text/html")).toBe("<table><tr><td>Row 1</td></tr><tr><td>Row 2</td></tr></table>")
+  })
+
+  it("copies what a cell shows and pastes the stored value back", async () => {
+    mount()
+    const dtos = rows().map((row) => (row.noteId === "r1" ? { ...row, values: { qty: { t: "number", v: 3.75 }, done: { t: "check", v: true } } } : row))
+    const properties = (database.properties as { id: string }[]).map((property) => (property.id === "qty" ? { ...property, config: { format: "plain", decimals: 0 } } : property))
+    act(() => {
+      client.setQueryData(databaseKey("db"), { ...database, properties })
+      client.setQueryData(databaseRowsKey("db"), dtos.map(rowFromDto))
+    })
+    await settle()
+    down("r1", "qty")
+    const { data } = clipboardEvent("copy")
+    expect(data.get("text/plain")).toBe("4")
+    expect(data.get("text/html")).toBe("<table><tr><td>4</td></tr></table>")
+    down("r2", "qty")
+    const paste = new Event("paste", { bubbles: true, cancelable: true })
+    Object.assign(paste, { clipboardData: { getData: (format: string) => data.get(format) ?? "" } })
+    act(() => {
+      grid().dispatchEvent(paste)
+    })
+    await settle()
+    expect(batches()[0].writes).toEqual([{ noteId: "r2", set: { qty: { t: "number", v: 3.75 } } }])
+  })
+
+  it("pastes a block in one request, once, and leaves the keydown alone", async () => {
+    mount()
+    down("r1", "qty")
+    const keydown = new KeyboardEvent("keydown", { key: "v", ctrlKey: true, bubbles: true, cancelable: true })
+    act(() => {
+      grid().dispatchEvent(keydown)
+    })
+    expect(keydown.defaultPrevented).toBe(false)
+    const { event } = clipboardEvent("paste", "7\thi\n8\tyo")
+    await settle()
+    expect(event.defaultPrevented).toBe(true)
+    expect(batches()).toHaveLength(1)
+    expect(batches()[0].writes).toEqual([
+      { noteId: "r1", set: { qty: { t: "number", v: 7 }, st: expect.objectContaining({ optionName: "hi" }) } },
+      { noteId: "r2", set: { qty: { t: "number", v: 8 }, st: expect.objectContaining({ optionName: "yo" }) } },
+    ])
+  })
+
+  it("says so and sends nothing when Delete finds no cell to clear in a range", async () => {
+    mount()
+    down("r1", "note")
+    key("ArrowDown", { shiftKey: true })
+    key("Delete")
+    await settle()
+    expect(batches()).toHaveLength(0)
+    expect(useToastStore.getState().toasts).toHaveLength(1)
+  })
+
+  it("leaves a paste alone while a field is open and in a read only table", async () => {
+    mount(false)
+    down("r1", "qty")
+    clipboardEvent("paste", "5")
+    await settle()
+    expect(batches()).toHaveLength(0)
+  })
+
+  it("ignores a paste aimed at a control inside the grid", async () => {
+    mount()
+    down("r1", "qty")
+    const box = host.querySelector<HTMLElement>('[data-row-gutter="r1"] [role="checkbox"]')!
+    const event = new Event("paste", { bubbles: true, cancelable: true })
+    Object.assign(event, { clipboardData: { getData: () => "9", setData: () => undefined } })
+    act(() => {
+      box.dispatchEvent(event)
+    })
+    await settle()
+    expect(event.defaultPrevented).toBe(false)
+    expect(batches()).toHaveLength(0)
   })
 })
 

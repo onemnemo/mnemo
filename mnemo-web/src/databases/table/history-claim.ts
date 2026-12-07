@@ -39,7 +39,7 @@ let watching = 0
  * `claim` goes on the view's capture handlers: they run after the document's, so a press inside takes
  * the claim back at once. `onKey` gets the keys pressed while focus is on the body.
  */
-export function useHistoryClaim(onKey: (event: KeyboardEvent) => void): () => void {
+export function useHistoryClaim(onKey: (event: KeyboardEvent) => void): { claim: () => void; held: () => boolean } {
   const self = useRef<Holder>({})
   const keyRef = useRef(onKey)
   keyRef.current = onKey
@@ -67,7 +67,9 @@ export function useHistoryClaim(onKey: (event: KeyboardEvent) => void): () => vo
     }
   }, [])
 
-  return useCallback(() => {
+  const claim = useCallback(() => {
     holder = self.current
   }, [])
+  const held = useCallback(() => holder === self.current, [])
+  return { claim, held }
 }

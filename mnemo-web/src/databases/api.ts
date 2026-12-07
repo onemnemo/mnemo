@@ -543,11 +543,12 @@ export function invalidateDatabase(client: QueryClient, id: string): Promise<voi
 
 function useDatabaseMutation<TArgs extends { databaseId: string }, TResult = unknown>(
   mutationFn: (args: TArgs) => Promise<TResult>,
-  options: { notes?: boolean; list?: boolean; noteId?: (args: TArgs) => string; recorded?: (result: TResult, args: TArgs) => void } = {},
+  options: { notes?: boolean; list?: boolean; noteId?: (args: TArgs) => string; recorded?: (result: TResult, args: TArgs) => void; silentError?: boolean } = {},
 ) {
   const client = useQueryClient()
   return useMutation<TResult, ApiError, TArgs>({
     mutationFn,
+    meta: { silentError: options.silentError },
     onSuccess: async (result, args) => {
       options.recorded?.(result, args)
       // A new or renamed row is a note too, so the note lists and the library follow it.
@@ -696,12 +697,13 @@ export async function writeBatchOutcome(client: QueryClient, databaseId: string,
  * pending overlay entry. The answer goes into the caches in one pass and then the entry goes; when the
  * answer says more rows changed than it carries, the entry stays until the rows list has been read
  * again. A failed write drops its entry and reads the rows again. A forward write over a limit fails
- * with a `BatchLimitError` before the overlay or the network is touched.
+ * with a `BatchLimitError` before the overlay or the network is touched. The caller says what failed.
  */
 export function useApplyDatabaseBatch() {
   const client = useQueryClient()
   return useMutation<BatchOutcome, ApiError, { databaseId: string; request: BatchRequest }, { mutationId: number }>({
     mutationFn: ({ databaseId, request }) => batchDatabaseCells(databaseId, request),
+    meta: { silentError: true },
     onMutate: ({ databaseId, request }) => {
       if (!request.guarded) {
         const cached = new Map((client.getQueryData<DatabaseRow[]>(databaseRowsKey(databaseId)) ?? []).map((row) => [row.noteId, row]))
@@ -758,14 +760,14 @@ export function useRenameDatabase() {
 }
 
 /**
- * Moves rows to the trash. The rows, the database list and the note lists follow, and the caller raises
- * the Undo toast. Callers raise it only when `action.entries.length > 0`. Rows already in the trash are
- * listed in `skipped`, not counted in `action.skippedCount`.
+ * Moves rows to the trash. The rows, the database list and the note lists follow. Callers raise the Undo
+ * toast, only when `action.entries.length > 0`, and say what failed. Rows already in the trash are listed
+ * in `skipped`, not counted in `action.skippedCount`.
  */
 export function useTrashDatabaseRows() {
   return useDatabaseMutation(
     ({ databaseId, noteIds }: { databaseId: string; noteIds: readonly string[] }) => trashDatabaseRows(databaseId, noteIds),
-    { notes: true, list: true },
+    { notes: true, list: true, silentError: true },
   )
 }
 

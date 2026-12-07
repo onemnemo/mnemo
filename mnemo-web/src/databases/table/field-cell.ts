@@ -3,13 +3,14 @@
 import type { DatabaseRow, WritableCell } from "../api"
 import { read } from "../model/registry"
 import type { Property } from "../model/schema"
+import { tidyNumber } from "./format"
 import { parseNumberInput } from "./number-input"
 
 export function initialText(row: DatabaseRow, property: Property, locale: string): string {
   const cell = read(row, property)
   if (cell === null) return ""
   if (cell.kind === "text") return cell.value
-  if (cell.kind === "number") return new Intl.NumberFormat(locale, { useGrouping: false, maximumFractionDigits: 20 }).format(cell.value)
+  if (cell.kind === "number") return new Intl.NumberFormat(locale, { useGrouping: false, maximumFractionDigits: 20 }).format(tidyNumber(cell.value))
   return ""
 }
 

@@ -27,17 +27,26 @@ export function decimalsOf(config: PropertyConfig | undefined): number | undefin
   return typeof decimals === "number" && Number.isInteger(decimals) && decimals >= 0 && decimals <= 5 ? decimals : undefined
 }
 
+/**
+ * The number without the digits binary arithmetic leaves at the end: 15 significant digits is what a
+ * double always holds, so 0.1 + 0.2 reads 0.3. For showing only, never for storing. A whole number
+ * keeps all of its digits.
+ */
+export function tidyNumber(value: number): number {
+  return Number.isInteger(value) ? value : Number(value.toPrecision(15))
+}
+
 /** The number as the property asks for it. Percent shows the stored number with a percent sign: 50 is 50%. */
 export function formatNumberCell(value: number, config: PropertyConfig | undefined, locale: string): string {
   const decimals = decimalsOf(config)
   const format = numberFormatOf(config)
   const percent = format === "percent" ? "%" : ""
-  if (decimals === undefined && format === "plain") return formatNumber(value)
+  const shown = tidyNumber(value)
+  if (decimals === undefined && format === "plain") return formatNumber(shown)
   const text = new Intl.NumberFormat(locale, {
-    // 15 significant digits is what a double always holds, so 0.1 + 0.2 shows as 0.3.
-    ...(decimals === undefined ? { maximumSignificantDigits: 15 } : { minimumFractionDigits: decimals, maximumFractionDigits: decimals }),
+    ...(decimals === undefined ? { maximumFractionDigits: 20 } : { minimumFractionDigits: decimals, maximumFractionDigits: decimals }),
     useGrouping: format === "separators",
-  }).format(value)
+  }).format(shown)
   return text + percent
 }
 

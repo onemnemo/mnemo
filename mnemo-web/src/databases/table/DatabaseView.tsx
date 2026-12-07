@@ -15,6 +15,7 @@ import { useI18nStore } from "@/i18n/store"
 import { useT } from "@/i18n/useT"
 import { NoteEditableContext } from "@/lib/scroller-context"
 import { DatabaseHeader } from "@/notes/editor/blocks/DatabaseBlock"
+import { isMac } from "@/keybinds/chord"
 import { openNoteInPeek } from "@/peek/store"
 
 import { invalidateDatabase, useDatabaseQuery, useRenameDatabase, useSetRowTitle } from "../api"
@@ -31,7 +32,9 @@ import { TableGrid } from "./TableGrid"
 import { beginEntry } from "../history"
 import { useDatabaseHistory } from "../use-history"
 import { useHistoryClaim } from "./history-claim"
-import { historyKey, type HistoryKeyEvent } from "./history-keys"
+import { historyKey, isTextTarget, type HistoryKeyEvent } from "./history-keys"
+import { writeClipboard } from "./clipboard"
+import { planClear, rangeCopy, type PlanInput } from "./range-plan"
 import { useCellWrites } from "./use-cell-writes"
 import { useColumnActions } from "./use-column-actions"
 import { useRowActions } from "./use-row-actions"
@@ -92,7 +95,6 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
     [editable, history],
   )
   const viewRef = useRef<HTMLDivElement>(null)
-  const claimKeys = useHistoryClaim(runHistoryKey)
   const cellEditing = useMemo<CellEditing | null>(
     () => (editable && rows ? { databaseId, writes, rows } : null),
     [editable, rows, databaseId, writes],
@@ -252,6 +254,67 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
     },
     [rowActions],
   )
+  // The ticked rows that can be seen, in the order shown. A row in a collapsed group is not copied or edited.
+  const openTicked = useMemo(() => {
+    if (rowSelection.size === 0) return []
+    const ids = new Set<string>()
+    for (const group of result?.groups ?? []) {
+      if (group.key !== "all" && collapsedHere.has(group.key)) continue
+      for (const row of group.rows) if (rowSelection.has(row.noteId)) ids.add(row.noteId)
+    }
+    return [...ids]
+  }, [rowSelection, result, collapsedHere])
+
+  // Ctrl+D with rows ticked copies each of them, wherever in the view the focus is.
+  const duplicateTicked = (event: HistoryKeyEvent) => {
+    const primary = isMac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey
+    if (!primary || event.shiftKey || event.altKey || event.defaultPrevented || event.key.toLowerCase() !== "d") return
+    if (!editable || !rowActions || openTicked.length === 0 || isTextTarget(event.target)) return
+    event.preventDefault()
+    event.stopPropagation()
+    void rowActions.duplicateMany(openTicked)
+  }
+  const onViewKey = (event: HistoryKeyEvent) => {
+    duplicateTicked(event)
+    runHistoryKey(event)
+  }
+  const keys = useHistoryClaim(onViewKey)
+
+  // Copy and cut take the ticked rows while there are any, from the grid, the selection bar or the body.
+  const copyTicked = useRef<(event: ClipboardEvent) => void>(() => undefined)
+  copyTicked.current = (event) => {
+    const target = event.target
+    if (openTicked.length === 0 || event.defaultPrevented || !event.clipboardData || !keys.held() || isTextTarget(target)) return
+    // Text marked in the view, as in its title, is what was meant.
+    const marked = window.getSelection()
+    if (marked && !marked.isCollapsed && marked.anchorNode && viewRef.current?.contains(marked.anchorNode)) return
+    if (target !== document.body && !(target instanceof Node && viewRef.current?.contains(target))) return
+    const shown = schema && selected ? visiblePropertiesOf(selected, schema) : []
+    const byId = new Map((rows ?? []).map((row) => [row.noteId, row]))
+    const input: PlanInput = {
+      databaseId,
+      checkWords: { yes: t("NotesEditor", "DatabaseCheckYes"), no: t("NotesEditor", "DatabaseCheckNo") },
+      rowIds: openTicked,
+      columnIds: shown.map((property) => property.id),
+      rowOf: (id) => byId.get(id),
+      propertyOf: (id) => shown.find((property) => property.id === id),
+      locale: intlLocale(language),
+    }
+    const range = { rowFrom: 0, rowTo: openTicked.length - 1, columnFrom: 0, columnTo: shown.length - 1 }
+    event.preventDefault()
+    writeClipboard(event.clipboardData, rangeCopy(range, input))
+    if (event.type === "cut" && editable) void writes.applyPlan(planClear(range, input, shown.find((property) => property.type === "title")?.id ?? null), "cut")
+  }
+  useEffect(() => {
+    const onClipboard = (event: ClipboardEvent) => copyTicked.current(event)
+    document.addEventListener("copy", onClipboard)
+    document.addEventListener("cut", onClipboard)
+    return () => {
+      document.removeEventListener("copy", onClipboard)
+      document.removeEventListener("cut", onClipboard)
+    }
+  }, [])
+
   const ops = useMemo<RowOps | null>(
     () =>
       editable && rowActions
@@ -315,7 +378,7 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
   const title = database.data.placement === "page" ? null : database.data.title
 
   return (
-    <div data-database-state="ready" data-database-layout={layout} data-database-editable={editable ? "" : undefined} className="group/database" ref={viewRef} onKeyDown={runHistoryKey} onPointerDownCapture={claimKeys} onFocusCapture={claimKeys}>
+    <div data-database-state="ready" data-database-layout={layout} data-database-editable={editable ? "" : undefined} className="group/database" ref={viewRef} onKeyDown={onViewKey} onPointerDownCapture={keys.claim} onFocusCapture={keys.claim}>
       {title !== null || selected ? (
         <div data-database-band>
           <DatabaseHeader
@@ -399,6 +462,7 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
         {selected && result ? (
           <CellEditingContext value={cellEditing}>
             <TableGrid
+              databaseId={databaseId}
               schema={schema}
               view={selected}
               groups={result.groups}
