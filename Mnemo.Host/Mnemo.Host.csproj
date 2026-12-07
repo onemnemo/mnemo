@@ -36,7 +36,7 @@
   </ItemGroup>
 
   <ItemGroup>
-     <PackageReference Include="PhotinoX" Version="5.1.1" />
+     <PackageReference Include="PhotinoX" Version="5.5.2" />
     <!-- Main() calls VelopackApp directly; kept in step with Mnemo.Infrastructure's version. -->
     <PackageReference Include="Velopack" Version="0.0.1298" />
   </ItemGroup>
