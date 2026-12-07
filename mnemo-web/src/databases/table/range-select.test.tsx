@@ -1,0 +1,266 @@
+// @vitest-environment jsdom
+
+/** Ranges of cells in the table: Shift+click, Shift+arrows, drag, and how they trade places with ticked rows. */
+
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { act, StrictMode } from "react"
+import { createRoot, type Root } from "react-dom/client"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+
+import type { DatabaseDto, DatabaseRowDto } from "@/api/types"
+import { useI18nStore } from "@/i18n/store"
+
+import { databaseKey, databaseRowsKey, rowFromDto } from "../api"
+import { resetHistoryForTests } from "../history"
+import { resetRowsCacheForTests } from "../rows-cache"
+import { DatabaseView } from "./DatabaseView"
+import { ROW_HEIGHT } from "./use-window"
+
+;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+
+const STAMP = "2026-12-05T08:00:00.0000000+00:00"
+const database: DatabaseDto = {
+  id: "db",
+  title: "Reading list",
+  placement: "inline",
+  hostNoteId: "host",
+  isLive: true,
+  properties: [
+    { id: "title", name: "Name", type: "title" },
+    { id: "qty", name: "Pages", type: "number" },
+    { id: "st", name: "Shelf", type: "select", config: { options: [{ id: "o1", name: "A" }, { id: "o2", name: "B" }] } },
+    { id: "note", name: "Note", type: "text" },
+  ],
+  views: [{ id: "v1", name: "All", layout: "table", order: "a" }],
+  createdAt: STAMP,
+  updatedAt: STAMP,
+} as DatabaseDto
+
+const rows = (): DatabaseRowDto[] =>
+  [1, 2, 3, 4].map((n) => ({ noteId: `r${String(n)}`, title: `Row ${String(n)}`, emoji: null, createdAt: STAMP, modifiedAt: null, updatedAt: STAMP, sortKey: `00000${String(n)}`, values: {}, held: false }))
+
+let root: Root | null = null
+let client: QueryClient
+let host: HTMLElement
+let fetchMock: ReturnType<typeof vi.fn>
+
+beforeEach(() => {
+  useI18nStore.setState({ language: "en", bundle: { NotesEditor: { DatabaseViews: "Views", DatabaseViewTable: "Table", DatabaseRowsSelectAll: "Select all rows" }, Common: { Undo: "Undo" } } })
+  client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity, gcTime: Infinity } } })
+  host = document.createElement("div")
+  document.body.appendChild(host)
+  fetchMock = vi.fn(() => Promise.resolve(new Response(null, { status: 204 })))
+  vi.stubGlobal("fetch", fetchMock)
+})
+
+afterEach(() => {
+  act(() => root?.unmount())
+  root = null
+  host.remove()
+  client.clear()
+  resetRowsCacheForTests()
+  resetHistoryForTests()
+  vi.unstubAllGlobals()
+  useI18nStore.setState({ bundle: {} })
+  for (const child of [...document.body.children]) child.remove()
+})
+
+function mount(editable = true) {
+  client.setQueryData(databaseKey("db"), database)
+  client.setQueryData(databaseRowsKey("db"), rows().map(rowFromDto))
+  root = createRoot(host)
+  act(() =>
+    root!.render(
+      <StrictMode>
+        <QueryClientProvider client={client}>
+          <DatabaseView databaseId="db" editable={editable} />
+        </QueryClientProvider>
+      </StrictMode>,
+    ),
+  )
+}
+
+const grid = () => host.querySelector<HTMLElement>('[role="grid"]')!
+const cell = (rowId: string, columnId: string) => host.querySelector<HTMLElement>(`[data-row-id="${rowId}"] [data-column-id="${columnId}"]`)!
+const rects = () => host.querySelectorAll("[data-range-rect]")
+const activeAt = () =>
+  [...host.querySelectorAll<HTMLElement>("[data-active]")].map((el) => `${el.closest<HTMLElement>("[data-row-id]")?.dataset.rowId}/${el.dataset.columnId}`)
+
+function down(rowId: string, columnId: string, init: MouseEventInit = {}) {
+  act(() => {
+    cell(rowId, columnId).dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0, ...init }))
+    grid().focus()
+  })
+}
+
+function key(name: string, init: KeyboardEventInit = {}) {
+  act(() => {
+    grid().dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true, ...init }))
+  })
+}
+
+const pointer = (type: string, x: number, y: number, buttons: number) =>
+  act(() => {
+    window.dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, clientX: x, clientY: y, buttons }), {}))
+  })
+
+describe("selecting a range", () => {
+  it("draws one rectangle for Shift+arrows and drops it on a plain arrow", () => {
+    mount()
+    down("r1", "qty")
+    expect(rects()).toHaveLength(0)
+    key("ArrowDown", { shiftKey: true })
+    key("ArrowRight", { shiftKey: true })
+    expect(rects()).toHaveLength(1)
+    key("ArrowUp")
+    expect(rects()).toHaveLength(0)
+  })
+
+  it("makes a range from the active cell on Shift+click and swallows the click that follows", () => {
+    mount()
+    down("r1", "qty")
+    down("r3", "note", { shiftKey: true })
+    expect(rects()).toHaveLength(1)
+    expect(activeAt()).toEqual(["r3/note"])
+    // The click after the press is not a plain click: no menu opens on a select cell.
+    act(() => {
+      cell("r3", "st").dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, button: 0, detail: 1 }))
+    })
+    expect(document.querySelector('[role="menu"], [data-database-editor]')).toBeNull()
+  })
+
+  it("selects every cell on Ctrl+A and collapses on Escape", () => {
+    mount()
+    down("r2", "qty")
+    key("a", { ctrlKey: true })
+    expect(rects()).toHaveLength(1)
+    key("Escape")
+    expect(rects()).toHaveLength(0)
+    expect(activeAt()).toHaveLength(1)
+  })
+
+  it("drags a range from a select cell without opening its menu", () => {
+    mount()
+    const y = (row: number) => row * ROW_HEIGHT + ROW_HEIGHT / 2
+    down("r1", "st")
+    pointer("pointermove", 5, y(2), 1)
+    pointer("pointerup", 5, y(2), 0)
+    expect(rects()).toHaveLength(1)
+    act(() => {
+      cell("r1", "st").dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, button: 0, detail: 1 }))
+    })
+    expect(document.querySelector('[role="menu"], [data-database-editor]')).toBeNull()
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it("ends a range when a row is ticked, and a range ends the ticks", () => {
+    mount()
+    down("r1", "qty")
+    key("ArrowDown", { shiftKey: true })
+    expect(rects()).toHaveLength(1)
+    const tick = host.querySelector<HTMLElement>('[data-row-gutter="r4"] [role="checkbox"]')!
+    act(() => tick.click())
+    expect(rects()).toHaveLength(0)
+    expect(host.querySelector("[data-selection-bar]")).not.toBeNull()
+    down("r1", "qty")
+    down("r2", "note", { shiftKey: true })
+    expect(rects()).toHaveLength(1)
+    expect(host.querySelector("[data-selection-bar]")).toBeNull()
+  })
+
+  it("clears the ticked rows when the keyboard makes a range", () => {
+    mount()
+    act(() => host.querySelector<HTMLElement>('[data-row-gutter="r4"] [role="checkbox"]')!.click())
+    expect(host.querySelector("[data-selection-bar]")).not.toBeNull()
+    down("r1", "qty")
+    key("ArrowDown", { shiftKey: true })
+    expect(host.querySelector("[data-selection-bar]")).toBeNull()
+    expect(rects()).toHaveLength(1)
+  })
+
+  it("lets the next press click through after a drag that ended on another cell", () => {
+    mount()
+    const y = (row: number) => row * ROW_HEIGHT + ROW_HEIGHT / 2
+    down("r1", "st")
+    pointer("pointermove", 5, y(2), 1)
+    pointer("pointerup", 5, y(2), 0)
+    // The browser sends the click after a drag to an ancestor, not to a cell, so nothing resets the flag there.
+    down("r2", "st")
+    act(() => {
+      cell("r2", "st").dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, button: 0, detail: 1 }))
+    })
+    expect(host.querySelector("[data-database-editor], [data-active]")).not.toBeNull()
+    expect(rects()).toHaveLength(0)
+  })
+
+  it("draws a range in a read only table", () => {
+    mount(false)
+    down("r1", "qty")
+    down("r2", "note", { shiftKey: true })
+    expect(rects()).toHaveLength(1)
+  })
+})
+
+describe("selecting without moving the table", () => {
+  const header = (columnId: string) => host.querySelector<HTMLElement>(`[role="columnheader"][data-column-id="${columnId}"] button`)!
+  const shiftPress = (columnId: string) =>
+    act(() => {
+      header(columnId).dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, button: 0, shiftKey: true }))
+      header(columnId).dispatchEvent(new PointerEvent("pointerup", { bubbles: true, cancelable: true, button: 0, shiftKey: true }))
+    })
+  const tintedColumns = () => [...host.querySelectorAll<HTMLElement>('[role="columnheader"]')].filter((el) => el.className.includes("bg-accent/10")).map((el) => el.dataset.columnId)
+  const tintedRows = () => [...host.querySelectorAll<HTMLElement>("[data-row-gutter][data-in-range]")].map((el) => el.dataset.rowGutter)
+
+  it("keeps the active cell on Ctrl+A and leaves it there after Escape", () => {
+    mount()
+    down("r2", "qty")
+    key("a", { ctrlKey: true })
+    expect(rects()).toHaveLength(1)
+    expect(activeAt()).toEqual(["r2/qty"])
+    key("Escape")
+    expect(rects()).toHaveLength(0)
+    expect(activeAt()).toEqual(["r2/qty"])
+  })
+
+  it("selects columns on Shift+click of their headers, with no menu, and stretches on a second one", () => {
+    mount()
+    shiftPress("qty")
+    expect(document.querySelector('[role="menu"]')).toBeNull()
+    expect(rects()).toHaveLength(1)
+    expect(tintedColumns()).toEqual(["qty"])
+    expect(tintedRows()).toEqual(["r1", "r2", "r3", "r4"])
+    shiftPress("note")
+    expect(tintedColumns()).toEqual(["qty", "st", "note"])
+  })
+
+  it("tints the headers and row gutters a range runs through", () => {
+    mount()
+    down("r2", "st")
+    expect(tintedColumns()).toEqual([])
+    key("ArrowDown", { shiftKey: true })
+    expect(tintedColumns()).toEqual(["st"])
+    expect(tintedRows()).toEqual(["r2", "r3"])
+  })
+
+  it("scrolls while a drag is held at the bottom edge and stops on release", () => {
+    vi.useFakeTimers()
+    const scroller = document.createElement("div")
+    scroller.style.overflowY = "auto"
+    host.remove()
+    scroller.appendChild(host)
+    document.body.appendChild(scroller)
+    scroller.getBoundingClientRect = () => new DOMRect(0, 0, 400, 100)
+    mount()
+    down("r1", "qty")
+    const y = 2 * ROW_HEIGHT + ROW_HEIGHT / 2
+    pointer("pointermove", 5, y, 1)
+    pointer("pointermove", 5, 400, 1)
+    act(() => void vi.advanceTimersByTime(300))
+    const held = scroller.scrollTop
+    expect(held).toBeGreaterThan(100)
+    pointer("pointerup", 5, 400, 0)
+    act(() => void vi.advanceTimersByTime(300))
+    expect(scroller.scrollTop).toBe(held)
+    vi.useRealTimers()
+  })
+})

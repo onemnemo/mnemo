@@ -26,7 +26,7 @@ import { linkTarget } from "./link-target"
 import { optionOf } from "./option-tint"
 import { ADD_COLUMN_WIDTH, propertyLabel } from "./column-edits"
 import { columnWidth } from "./column-width"
-import { cellId, IDLE, indexOfActive, reduceGridKey, scrollToReveal, type GridEffect, type GridLayout, type GridPosition, type GridState } from "./grid-keys"
+import { cellId, collapsed as collapsedRange, IDLE, indexOfActive, isMultiCell, rangeBetween, rangeOf, reduceGridKey, scrollToReveal, type GridEffect, type GridLayout, type GridPosition, type GridState } from "./grid-keys"
 import { FooterRow } from "./FooterRow"
 import { HeaderStrip, type HeaderEditing } from "./HeaderStrip"
 import { NewRowLine } from "./NewRowLine"
@@ -37,9 +37,22 @@ import type { RowOps } from "./row-menu"
 import { extendRange, headerState, toggleAll, toggleId } from "./row-select"
 import { TitleEditor } from "./TitleEditor"
 import { useRowDrag } from "./use-row-drag"
+import { columnAtOffset, columnOffsets, rangeRects } from "./range-geometry"
 import { findVerticalScroller, ROW_HEIGHT, useWindowedRows } from "./use-window"
 
 const GROUP_ROW = ROW_HEIGHT
+
+const NO_COLUMNS: ReadonlySet<string> = new Set()
+/** How close to an edge a drag starts to scroll, the most it moves in one step, and how often. */
+const SCROLL_EDGE = 36
+const SCROLL_STEP = 24
+const AUTO_SCROLL_MS = 30
+
+/** How far to scroll for a pointer at `at` in a span: faster the nearer to or past the edge, 0 away from both. */
+function edgeStep(at: number, from: number, to: number): number {
+  const into = at < from + SCROLL_EDGE ? at - (from + SCROLL_EDGE) : at > to - SCROLL_EDGE ? at - (to - SCROLL_EDGE) : 0
+  return Math.sign(into) * Math.ceil((Math.min(Math.abs(into), SCROLL_EDGE) / SCROLL_EDGE) * SCROLL_STEP)
+}
 
 type Entry =
   | { readonly kind: "group"; readonly key: string; readonly group: ViewGroupResult; readonly collapsed: boolean }
@@ -88,7 +101,7 @@ interface RowProps {
   ops: RowOps | null
   onHover: (rowId: string) => void
   onLeave: (rowId: string) => void
-  onCellDown: (rowId: string, columnId: string) => void
+  onCellDown: (rowId: string, columnId: string, event: MouseEvent<HTMLDivElement>) => void
   onCellClick: (rowId: string, columnId: string, event: MouseEvent<HTMLDivElement>) => void
   onEditStart: (rowId: string, columnId: string, typed: string) => void
   onDraft: (value: string) => void
@@ -148,7 +161,7 @@ const Row = memo(function Row({
             data-active={active ? "" : undefined}
             data-column-id={property.id}
             style={{ width: widths[index] }}
-            onMouseDown={() => onCellDown(row.noteId, property.id)}
+            onMouseDown={(event) => onCellDown(row.noteId, property.id, event)}
             onClick={(event) => onCellClick(row.noteId, property.id, event)}
             onDoubleClick={() => onEditStart(row.noteId, property.id, "")}
             className={cn(
@@ -362,6 +375,7 @@ export function TableGrid({
     [columns, view, liveWidth],
   )
   const total = useMemo(() => widths.reduce((sum, width) => sum + width, 0), [widths])
+  const offsets = useMemo(() => columnOffsets(widths), [widths])
   // The header's add column is part of the table's width, so the rules under the rows run through it too.
   const tail = headerEditing ? ADD_COLUMN_WIDTH : 0
   const groupProperty = useMemo(() => groupPropertyOf(view, schema), [view, schema])
@@ -398,6 +412,8 @@ export function TableGrid({
     if (!next.editing) setFrozen(null)
   }, [])
 
+  const entriesRef = useRef(entries)
+  entriesRef.current = entries
   const layout = useMemo<GridLayout>(() => {
     const rowIds: string[] = []
     for (const entry of entries) if (entry.kind === "row") rowIds.push(entry.row.noteId)
@@ -657,17 +673,166 @@ export function TableGrid({
     event.preventDefault()
     event.stopPropagation()
     setGrid(result.state)
+    if ((result.state.anchor || result.state.all) && selectionRef.current.size > 0) selectionChangeRef.current(new Set())
     runEffects(result.effects, previous)
     if (previous.editing && !result.state.editing) gridRef.current?.focus({ preventScroll: true })
   }
 
-  const onCellDown = useCallback(
-    (rowId: string, columnId: string) => {
-      const current = stateRef.current
-      if (current.active?.rowId === rowId && current.active.columnId === columnId) return
-      finishEdit({ active: { rowId, columnId }, editing: false })
+  // A press that became a drag or a Shift+click leaves a click behind, which must not open a menu.
+  const swallowClick = useRef(false)
+  // A cell that became active without the table scrolling to it.
+  const quiet = useRef<GridPosition | null>(null)
+  const endDrag = useRef<(() => void) | null>(null)
+  useEffect(() => () => endDrag.current?.(), [])
+  const offsetsRef = useRef<number[]>([])
+  offsetsRef.current = offsets
+  const selectionChangeRef = useRef(onSelectionChange)
+  selectionChangeRef.current = onSelectionChange
+
+  /** Makes a range: the ticked rows go, since the two are exclusive. */
+  const setRange = useCallback(
+    (next: GridState) => {
+      finishEdit(next)
+      if ((next.anchor || next.all) && selectionRef.current.size > 0) selectionChangeRef.current(new Set())
     },
     [finishEdit],
+  )
+
+  /** The cell under a pointer, from index math over the body's box rather than the DOM, so it works over rows the window has not mounted. */
+  const cellAt = useCallback(
+    (clientX: number, clientY: number): GridPosition | null => {
+      const body = bodyRef.current
+      if (!body) return null
+      const box = body.getBoundingClientRect()
+      const entry = Math.min(Math.max(Math.floor((clientY - box.top) / ROW_HEIGHT), 0), entriesRef.current.length - 1)
+      // A header or footer under the pointer takes the nearest row above it, else below.
+      let at = entry
+      while (at >= 0 && entriesRef.current[at]?.kind !== "row") at--
+      if (at < 0) {
+        at = entry
+        while (at < entriesRef.current.length && entriesRef.current[at]?.kind !== "row") at++
+      }
+      const found = entriesRef.current[at]
+      const column = columnAtOffset(offsetsRef.current, clientX - box.left)
+      if (found?.kind !== "row" || column < 0) return null
+      return { rowId: found.row.noteId, columnId: layoutRef.current.columnIds[column] }
+    },
+    [],
+  )
+
+  /** The boxes a drag scrolls inside: the note below the sticky header, and the table's own width. Null where nothing has a size. */
+  const scrollEdges = useCallback(() => {
+    const outer = scrollerOf()?.getBoundingClientRect()
+    const header = headRef.current?.getBoundingClientRect()
+    const inner = sidewaysRef.current?.getBoundingClientRect()
+    return {
+      view: outer && outer.height > 0 ? { top: Math.max(outer.top, header?.bottom ?? outer.top), bottom: outer.bottom } : null,
+      sideways: inner && inner.width > 0 ? { left: inner.left, right: inner.right } : null,
+    }
+  }, [scrollerOf])
+
+  /** A pointer past an edge picks the last cell in view, not one out of sight. */
+  const clampToView = useCallback(
+    (x: number, y: number): [number, number] => {
+      const { view: shown, sideways } = scrollEdges()
+      return [
+        sideways ? Math.min(Math.max(x, sideways.left + 1), sideways.right - 1) : x,
+        shown ? Math.min(Math.max(y, shown.top + 1), shown.bottom - 1) : y,
+      ]
+    },
+    [scrollEdges],
+  )
+
+  /** Selects whole columns from a Shift+click on their headers; a second one stretches the first. */
+  const selectColumn = useCallback(
+    (columnId: string) => {
+      const rows = layoutRef.current.rowIds
+      if (rows.length === 0) return
+      const current = stateRef.current
+      const range = rangeOf(current, layoutRef.current)
+      const wholeColumns = current.anchor && range && range.rowFrom === 0 && range.rowTo === rows.length - 1
+      const active = { rowId: rows[0], columnId }
+      quiet.current = active
+      setRange({ active, anchor: { rowId: rows[rows.length - 1], columnId: wholeColumns ? current.anchor!.columnId : columnId }, editing: false })
+      gridRef.current?.focus({ preventScroll: true })
+    },
+    [setRange],
+  )
+
+  const onCellDown = useCallback(
+    (rowId: string, columnId: string, event: MouseEvent<HTMLDivElement>) => {
+      // Every press starts afresh: a click an earlier drag left unswallowed must not eat this one.
+      swallowClick.current = false
+      endDrag.current?.()
+      const current = stateRef.current
+      const pressed = { rowId, columnId }
+      const moves = current.active?.rowId !== rowId || current.active.columnId !== columnId
+      // A pressed cell stays where it is. Scrolling it into view here would move it from under the pointer and lose the click.
+      if (moves) quiet.current = pressed
+      if (event.button !== 0 || current.editing) {
+        if (moves) finishEdit({ active: pressed, editing: false })
+        return
+      }
+      if (event.shiftKey && current.active) {
+        const stretched = rangeBetween(current.anchor ?? current.active, pressed)
+        if (moves) quiet.current = stretched.active
+        setRange(stretched)
+        swallowClick.current = true
+        event.preventDefault()
+        return
+      }
+      if (!(current.active?.rowId === rowId && current.active.columnId === columnId && !current.anchor && !current.all)) finishEdit({ active: pressed, editing: false })
+      let dragged = false
+      let at = { x: event.clientX, y: event.clientY }
+      let scrolling: number | undefined
+      const follow = () => {
+        const over = cellAt(...clampToView(at.x, at.y))
+        if (!over) return
+        if (!dragged && over.rowId === rowId && over.columnId === columnId) return
+        if (!dragged) scrolling = window.setInterval(autoScroll, AUTO_SCROLL_MS)
+        dragged = true
+        window.getSelection()?.removeAllRanges()
+        const next = rangeBetween(pressed, over)
+        const now = stateRef.current
+        if (now.active?.rowId === next.active?.rowId && now.active?.columnId === next.active?.columnId) return
+        // The drag scrolls at the edges itself; revealing the cell as well would pull the table under the pointer.
+        quiet.current = next.active
+        setRange(next)
+      }
+      // A pointer held still at an edge sends no events, so the scroll runs on its own clock.
+      const autoScroll = () => {
+        const { view: shown, sideways } = scrollEdges()
+        const down = shown ? edgeStep(at.y, shown.top, shown.bottom) : 0
+        const right = sideways ? edgeStep(at.x, sideways.left, sideways.right) : 0
+        if (down === 0 && right === 0) return
+        const vertical = scrollerOf()
+        if (vertical) vertical.scrollTop += down
+        const wide = sidewaysRef.current
+        if (wide) {
+          wide.scrollLeft += right
+          if (headRef.current) headRef.current.scrollLeft = wide.scrollLeft
+        }
+        follow()
+      }
+      const move = (pointer: PointerEvent) => {
+        if ((pointer.buttons & 1) === 0) return up()
+        at = { x: pointer.clientX, y: pointer.clientY }
+        follow()
+      }
+      const up = () => {
+        window.clearInterval(scrolling)
+        endDrag.current = null
+        window.removeEventListener("pointermove", move)
+        window.removeEventListener("pointerup", up)
+        window.removeEventListener("pointercancel", up)
+        if (dragged) swallowClick.current = true
+      }
+      endDrag.current = up
+      window.addEventListener("pointermove", move)
+      window.addEventListener("pointerup", up)
+      window.addEventListener("pointercancel", up)
+    },
+    [finishEdit, setRange, cellAt, scrollEdges, clampToView, scrollerOf],
   )
 
   // `typed` replaces the stored value, as a key press on the cell does; an empty one starts from the value.
@@ -788,6 +953,10 @@ export function TableGrid({
 
   const onCellClick = useCallback(
     (rowId: string, columnId: string, event: MouseEvent<HTMLDivElement>) => {
+      if (swallowClick.current) {
+        swallowClick.current = false
+        return
+      }
       if (event.button !== 0 || event.detail > 1) return
       const target = event.target instanceof Element ? event.target : null
       if (target?.closest("button")) return
@@ -807,6 +976,12 @@ export function TableGrid({
     },
     [propertyOf, follow, onEditStart],
   )
+
+  // Ticking a row ends a range, as making a range ends the ticks.
+  useEffect(() => {
+    const current = stateRef.current
+    if (selection.size > 0 && (current.anchor || current.all)) setGrid(collapsedRange(current))
+  }, [selection, setGrid])
 
   const onDraft = useCallback((value: string) => {
     draft.current = value
@@ -873,6 +1048,11 @@ export function TableGrid({
   // The row may not be mounted, so its place comes from its index and the row height.
   useLayoutEffect(() => {
     if (activeEntry === undefined || position === null) return
+    if (stateRef.current.active === quiet.current) {
+      // Once only: the same object stays active, and a sort or a new row above it has to be followed.
+      quiet.current = null
+      return
+    }
     const body = bodyRef.current
     if (!body) return
     const scroller = provided?.current ?? findVerticalScroller(body)
@@ -906,6 +1086,19 @@ export function TableGrid({
 
   // The row being edited stays mounted wherever the window is, so its draft is not lost.
   const keepEntry = grid.editing && activeEntry !== undefined && (activeEntry < start || activeEntry >= end) ? activeEntry : null
+  const range = useMemo(() => rangeOf(grid, layout), [grid, layout])
+  const rects = useMemo(
+    () => (range && isMultiCell(range) ? rangeRects(range, layout.rowIds, entryIndexOf, offsets, ROW_HEIGHT) : []),
+    [range, layout, entryIndexOf, offsets],
+  )
+  const tinted = useMemo(
+    () => (range && isMultiCell(range) ? new Set(layout.columnIds.slice(range.columnFrom, range.columnTo + 1)) : NO_COLUMNS),
+    [range, layout],
+  )
+  const tintedRows = useMemo(
+    () => (range && isMultiCell(range) ? new Set(layout.rowIds.slice(range.rowFrom, range.rowTo + 1)) : NO_COLUMNS),
+    [range, layout],
+  )
   const spacer = (count: number): CSSProperties => ({ height: count * ROW_HEIGHT })
   const activeMounted = activeEntry !== undefined && ((activeEntry >= start && activeEntry < end) || activeEntry === keepEntry)
   const activeDescendant = activeMounted && activeRowId && activeColumnId ? cellId(gridId, activeRowId, activeColumnId) : undefined
@@ -1003,6 +1196,7 @@ export function TableGrid({
             style={{ top: index * ROW_HEIGHT, height: ROW_HEIGHT }}
             active={gutterOn === entry.row.noteId}
             selected={selection.has(entry.row.noteId)}
+            inRange={tintedRows.has(entry.row.noteId)}
             anySelected={selection.size > 0}
             narrow={narrow}
             menuOpen={menuRow === entry.row.noteId}
@@ -1040,7 +1234,7 @@ export function TableGrid({
     >
       <div className="sticky top-0 z-10 bg-canvas">
         <div ref={headRef} role="rowgroup" onScroll={onHeadScroll} className="overflow-hidden">
-          <HeaderStrip columns={columns} widths={widths} total={total} editing={headerEditing} onLiveWidth={setLiveWidth} />
+          <HeaderStrip columns={columns} widths={widths} total={total} editing={headerEditing} onLiveWidth={setLiveWidth} tinted={tinted} onSelectColumn={selectColumn} />
         </div>
         {canEdit && allRowIds.length > 0 ? (
           <div
@@ -1068,6 +1262,15 @@ export function TableGrid({
         <div ref={sidewaysRef} className="scroll-thin overflow-x-auto" onScroll={onSideways}>
           <div ref={bodyRef} role="rowgroup" data-database-body style={{ width: total + tail }} className="relative">
             {nodes}
+            {rects.map((rect) => (
+              <div
+                key={`${String(rect.top)}`}
+                aria-hidden
+                data-range-rect
+                style={{ top: rect.top, left: rect.left, width: rect.width, height: rect.height }}
+                className="pointer-events-none absolute z-[5] border border-accent bg-accent/10"
+              />
+            ))}
             {drag?.place ? (
               <div
                 aria-hidden

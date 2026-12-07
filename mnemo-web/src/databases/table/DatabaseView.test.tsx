@@ -228,6 +228,53 @@ describe("DatabaseView", () => {
       return { scroller, ref }
     }
 
+    it("does not scroll a pressed cell into view, and does when the keys move on from it", () => {
+      seed(
+        databaseDto([tableView]),
+        Array.from({ length: 100 }, (_, i) => rowDto(i)),
+      )
+      const { scroller, ref } = rig()
+      mount(ref)
+      // The tenth row starts below the bottom of the view.
+      const cell = host.querySelector('[data-row-id="r9"] [role="gridcell"]')!
+      act(() => {
+        cell.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }))
+        window.dispatchEvent(new MouseEvent("pointerup", { bubbles: true }))
+      })
+      expect(host.querySelector('[data-row-id="r9"] [data-active]')).not.toBeNull()
+      expect(scroller.scrollTop).toBe(0)
+
+      act(() => {
+        host.querySelector('[role="grid"]')!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }))
+      })
+      expect(host.querySelector('[data-row-id="r10"] [data-active]')).not.toBeNull()
+      expect(scroller.scrollTop).toBeGreaterThan(0)
+      scroller.remove()
+    })
+
+    it("follows a pressed cell when its row later moves out of view", async () => {
+      const rows = Array.from({ length: 100 }, (_, i) => rowDto(i))
+      seed(databaseDto([tableView]), rows)
+      const { scroller, ref } = rig()
+      mount(ref)
+      const cell = host.querySelector('[data-row-id="r2"] [role="gridcell"]')!
+      await act(async () => {
+        cell.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }))
+        window.dispatchEvent(new MouseEvent("pointerup", { bubbles: true }))
+      })
+      expect(scroller.scrollTop).toBe(0)
+
+      await act(async () => {
+        seed(
+          databaseDto([tableView]),
+          rows.map((row, i) => (i === 2 ? { ...row, sortKey: "999999" } : row)),
+        )
+        await new Promise((resolve) => setTimeout(resolve, 0))
+      })
+      expect(scroller.scrollTop).toBeGreaterThan(0)
+      scroller.remove()
+    })
+
     it("mounts the slice under the scroller's position", () => {
       seed(
         databaseDto([tableView]),

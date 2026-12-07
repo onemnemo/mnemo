@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { IDLE, indexOfActive, reduceGridKey, scrollToReveal, type GridKeyInput, type GridLayout, type GridState } from "./grid-keys"
+import { IDLE, indexOfActive, isMultiCell, rangeBetween, rangeOf, reduceGridKey, scrollToReveal, type GridKeyInput, type GridLayout, type GridState } from "./grid-keys"
 
 const layout: GridLayout = { rowIds: ["a", "b", "c"], columnIds: ["title", "qty", "st"], titleColumnId: "title", editable: true }
 const key = (name: string, extra: Partial<GridKeyInput> = {}): GridKeyInput => ({ key: name, shift: false, primary: false, other: false, ...extra })
@@ -157,5 +157,79 @@ describe("helpers", () => {
     expect(scrollToReveal(100, 34, 400, 340, 34)).toBe(66)
     expect(scrollToReveal(900, 34, 400, 340, 34)).toBe(594)
     expect(scrollToReveal(10, 34, 400, 340, 34)).toBe(0)
+  })
+})
+
+describe("ranges", () => {
+  const big: GridLayout = { rowIds: ["a", "b", "c", "d"], columnIds: ["title", "qty", "st"], titleColumnId: "title", editable: true }
+  const pos = (rowId: string, columnId: string) => ({ rowId, columnId })
+
+  it("extends with Shift+arrows from the cell that was active and keeps the anchor", () => {
+    const one = reduceGridKey(at("b", "qty"), key("ArrowDown", { shift: true }), big).state
+    expect(one).toMatchObject({ active: pos("c", "qty"), anchor: pos("b", "qty") })
+    const two = reduceGridKey(one, key("ArrowRight", { shift: true }), big).state
+    expect(two).toMatchObject({ active: pos("c", "st"), anchor: pos("b", "qty") })
+    expect(rangeOf(two, big)).toEqual({ rowFrom: 1, rowTo: 2, columnFrom: 1, columnTo: 2 })
+  })
+
+  it("jumps with Ctrl and extends to the edge with Ctrl+Shift", () => {
+    expect(reduceGridKey(at("b", "qty"), key("ArrowDown", { primary: true }), big).state).toEqual(at("d", "qty"))
+    expect(reduceGridKey(at("b", "qty"), key("ArrowLeft", { primary: true }), big).state).toEqual(at("b", "title"))
+    const edge = reduceGridKey(at("b", "qty"), key("ArrowDown", { primary: true, shift: true }), big).state
+    expect(rangeOf(edge, big)).toEqual({ rowFrom: 1, rowTo: 3, columnFrom: 1, columnTo: 1 })
+  })
+
+  it("extends to the ends of the row with Shift+Home and Shift+End", () => {
+    const state = reduceGridKey(at("b", "qty"), key("End", { shift: true }), big).state
+    expect(rangeOf(state, big)).toEqual({ rowFrom: 1, rowTo: 1, columnFrom: 1, columnTo: 2 })
+  })
+
+  it("selects every shown cell on Ctrl+A and collapses on Escape before leaving the cell", () => {
+    const all = reduceGridKey(at("b", "qty"), key("a", { primary: true }), big)
+    expect(all.handled).toBe(true)
+    expect(rangeOf(all.state, big)).toEqual({ rowFrom: 0, rowTo: 3, columnFrom: 0, columnTo: 2 })
+    const collapsed = reduceGridKey(all.state, key("Escape"), big)
+    expect(collapsed.state.active).toEqual(pos("b", "qty"))
+    expect(collapsed.state.anchor).toBeUndefined()
+    expect(collapsed.effects).toEqual([])
+    expect(reduceGridKey(collapsed.state, key("Escape"), big).effects).toEqual([{ kind: "select", rowId: "b" }])
+  })
+
+  it("collapses to the active cell when the anchor leaves the layout", () => {
+    const state: GridState = { active: pos("b", "qty"), anchor: pos("zz", "qty"), editing: false }
+    expect(rangeOf(state, big)).toEqual({ rowFrom: 1, rowTo: 1, columnFrom: 1, columnTo: 1 })
+    expect(rangeOf({ active: pos("zz", "qty"), editing: false }, big)).toBeNull()
+  })
+
+  it("moves one cell and drops the range on a plain arrow, Tab and Return", () => {
+    const range: GridState = { active: pos("c", "st"), anchor: pos("a", "title"), editing: false }
+    expect(reduceGridKey(range, key("ArrowUp"), big).state.anchor).toBeUndefined()
+    expect(reduceGridKey(range, key("Tab"), big).state.anchor).toBeUndefined()
+    expect(reduceGridKey(range, key("Enter"), big).state.anchor).toBeUndefined()
+  })
+
+  it("makes a range between two cells for Shift+click and drag, and none for one cell", () => {
+    expect(rangeBetween(pos("a", "title"), pos("c", "qty"))).toMatchObject({ anchor: pos("a", "title"), active: pos("c", "qty") })
+    expect(rangeBetween(pos("a", "title"), pos("a", "title")).anchor).toBeUndefined()
+    expect(isMultiCell(rangeOf(rangeBetween(pos("a", "title"), pos("c", "qty")), big))).toBe(true)
+  })
+
+  it("ends the range when a character opens the title editor", () => {
+    const range: GridState = { active: pos("c", "title"), anchor: pos("a", "title"), editing: false }
+    const result = reduceGridKey(range, key("x"), big)
+    expect(result.state).toMatchObject({ editing: true })
+    expect(result.state.anchor).toBeUndefined()
+  })
+
+  it("leaves a stale anchor alone on Escape so the first Escape still leaves the cell", () => {
+    const stale: GridState = { active: pos("b", "qty"), anchor: pos("zz", "qty"), editing: false }
+    expect(reduceGridKey(stale, key("Escape"), big).effects).toEqual([{ kind: "select", rowId: "b" }])
+  })
+
+  it("ranges over the rows and columns the layout holds, so rows and columns left out are never in it", () => {
+    const filtered: GridLayout = { rowIds: ["a", "c"], columnIds: ["title", "st"], titleColumnId: "title", editable: true }
+    const state: GridState = { active: pos("c", "st"), anchor: pos("a", "title"), editing: false }
+    expect(rangeOf(state, filtered)).toEqual({ rowFrom: 0, rowTo: 1, columnFrom: 0, columnTo: 1 })
+    expect(rangeOf({ active: pos("b", "title"), anchor: pos("a", "title"), editing: false }, filtered)).toBeNull()
   })
 })

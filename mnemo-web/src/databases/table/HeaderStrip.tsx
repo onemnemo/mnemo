@@ -81,7 +81,11 @@ function HeaderCell({
   drag,
   onDrag,
   onLiveWidth,
+  tinted,
+  onSelectColumn,
 }: {
+  tinted: boolean
+  onSelectColumn: ((columnId: string) => void) | undefined
   property: Property
   index: number
   columns: readonly Property[]
@@ -117,6 +121,7 @@ function HeaderCell({
     index < columns.length - 1 && "border-r",
     editing && "hover:bg-frame-hover hover:text-ink",
     dragging && "z-20 bg-canvas opacity-80",
+    tinted && "bg-accent/10 text-ink",
   )
   const label = (
     <>
@@ -127,7 +132,17 @@ function HeaderCell({
 
   if (!editing) {
     return (
-      <div role="columnheader" data-column-id={property.id} style={{ width }} className={cellClass}>
+      <div
+        role="columnheader"
+        data-column-id={property.id}
+        style={{ width }}
+        onMouseDown={(event) => {
+          if (!event.shiftKey || event.button !== 0 || !onSelectColumn) return
+          event.preventDefault()
+          onSelectColumn(property.id)
+        }}
+        className={cellClass}
+      >
         {label}
       </div>
     )
@@ -175,6 +190,11 @@ function HeaderCell({
     if (event.button !== 0) return
     // The menu opens on release, so a drag from the cell is not a click; the menu's own open-on-press is skipped.
     event.preventDefault()
+    // Shift+click selects the column's cells; a plain click is the menu's.
+    if (event.shiftKey && onSelectColumn) {
+      onSelectColumn(property.id)
+      return
+    }
     capture(event.currentTarget, event.pointerId)
     press.current = { startX: event.clientX, wasOpen: open, moved: false, target: index }
     escape.watch(cancelPress)
@@ -335,7 +355,12 @@ export function HeaderStrip({
   total,
   editing,
   onLiveWidth,
+  tinted,
+  onSelectColumn,
 }: {
+  /** The columns a range of cells runs through. */
+  tinted?: ReadonlySet<string>
+  onSelectColumn?: (columnId: string) => void
   columns: readonly Property[]
   widths: readonly number[]
   total: number
@@ -358,6 +383,8 @@ export function HeaderStrip({
           rowRef={rowRef}
           drag={drag}
           onDrag={setDrag}
+          tinted={tinted?.has(property.id) === true}
+          onSelectColumn={onSelectColumn}
           onLiveWidth={onLiveWidth}
         />
       ))}
