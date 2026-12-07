@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Mnemo.Infrastructure.Services.Databases.Model;
 
 namespace Mnemo.Host.Contracts.Databases;
@@ -42,7 +43,8 @@ public sealed record DatabaseDto(
 /// <summary>
 /// One row: the fields of its note a table shows, its place, and its cells as the stored JSON object
 /// keyed by property id. <c>UpdatedAt</c> is when the row's cells last changed; a note edit changes
-/// <c>ModifiedAt</c> instead. <c>Held</c> is true when the trash holds the row's note. Hand-mirrored in
+/// <c>ModifiedAt</c> instead. <c>Held</c> is true when the trash holds the row's note. <c>Previous</c> is set
+/// only by a cell write, and lists what the cells it changed held before. Hand-mirrored in
 /// <c>mnemo-web/src/api/types.ts</c>; the C# side is authoritative.
 /// </summary>
 public sealed record DatabaseRowDto(
@@ -54,7 +56,8 @@ public sealed record DatabaseRowDto(
     DateTimeOffset UpdatedAt,
     string SortKey,
     JsonElement Values,
-    bool Held)
+    bool Held,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<CellPreviousDto>? Previous = null)
 {
     /// <summary>The wire shape of a stored row.</summary>
     public static DatabaseRowDto FromModel(DatabaseRow row, bool held) => new(
@@ -144,3 +147,57 @@ public sealed record TrashDatabaseRowsDto(IReadOnlyList<string>? NoteIds);
 /// authoritative.
 /// </summary>
 public sealed record TrashDatabaseRowsResultDto(TrashActionDto Action, IReadOnlyList<string> Skipped);
+
+/// <summary>
+/// The value a cell or title held before a write replaced it. <c>PropertyId</c> is <c>title</c> for a
+/// title, whose <c>Value</c> is then a JSON string. <c>Value</c> is null when the cell was empty. Hand-mirrored in
+/// <c>mnemo-web/src/api/types.ts</c>; the C# side is authoritative.
+/// </summary>
+public sealed record CellPreviousDto(string NoteId, string PropertyId, JsonElement? Value);
+
+/// <summary>
+/// One item a batch left alone. <c>PropertyId</c> is empty when the whole row was skipped. <c>Reason</c> is
+/// <c>missing</c>, <c>held</c>, <c>readonly</c>, <c>changed</c>, <c>deleted</c> or <c>option</c>.
+/// </summary>
+public sealed record BatchSkipDto(string NoteId, string PropertyId, string Reason);
+
+/// <summary>
+/// The changes to one existing row. <c>Set</c> maps property id to a cell, which for a select, status or
+/// multi cell may carry <c>optionName</c> (select, status) or <c>optionNames</c> (multi) instead of or after
+/// its ids. <c>Expect</c> maps property id to the cell the caller believes is stored, or null for none, and
+/// its <c>title</c> key to the title it believes.
+/// </summary>
+public sealed record BatchWriteDto(
+    string? NoteId,
+    Dictionary<string, JsonElement>? Set,
+    IReadOnlyList<string>? Clear,
+    string? Title,
+    Dictionary<string, JsonElement>? Expect);
+
+/// <summary>One row a batch creates.</summary>
+public sealed record BatchNewRowDto(string? Title, Dictionary<string, JsonElement>? Set, IReadOnlyList<string>? Clear = null);
+
+/// <summary>New rows placed after <c>AfterRowId</c>, or at the end.</summary>
+public sealed record BatchNewRowsDto(string? AfterRowId, IReadOnlyList<BatchNewRowDto>? Rows);
+
+/// <summary>An option to mint on a select or multi property.</summary>
+public sealed record BatchNewOptionDto(string? Name, string? Color);
+
+/// <summary>Many cell, title and row changes of one database in one transaction. Hand-mirrored in <c>mnemo-web/src/api/types.ts</c>.</summary>
+public sealed record DatabaseBatchDto(
+    IReadOnlyList<BatchWriteDto>? Writes,
+    BatchNewRowsDto? NewRows,
+    Dictionary<string, List<BatchNewOptionDto>>? NewOptions,
+    bool? Guarded);
+
+/// <summary>
+/// What a batch did. <c>Rows</c> holds every changed or created row, or is empty with <c>Refetch</c> true
+/// when there are more than a thousand. <c>Database</c> is set when options were minted.
+/// </summary>
+public sealed record DatabaseBatchResultDto(
+    IReadOnlyList<DatabaseRowDto> Rows,
+    IReadOnlyList<string> Created,
+    IReadOnlyList<CellPreviousDto> Previous,
+    IReadOnlyList<BatchSkipDto> Skipped,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DatabaseDto? Database,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Refetch);

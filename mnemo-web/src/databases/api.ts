@@ -10,6 +10,8 @@ import type {
   CreateDatabaseDto,
   CreateDatabaseRowDto,
   DatabaseCreatedDto,
+  CellPreviousDto,
+  DatabaseBatchResultDto,
   DatabaseDto,
   DatabaseListItemDto,
   DatabaseRowDto,
@@ -29,8 +31,9 @@ import { invalidateLibrary } from "@/library/keys"
 import { invalidateNote, invalidateNoteLibrary } from "@/notes/api"
 
 import { decodeCell, encodeCell, type CellValue } from "./model/cell"
-import { fetchRowMerged, fetchRowsMerged, finishMove, isLaterStamp, startMove, writeRowToCaches } from "./rows-cache"
-import { addPending, nextMutationId, settlePending } from "./rows-overlay"
+import { fetchRowMerged, fetchRowsMerged, finishMove, isLaterStamp, startMove, writeRowToCaches, writeRowsToCaches } from "./rows-cache"
+import { assertForwardWithinLimits, assertUndoRowsFit, batchToWire, type BatchRequest } from "./batch"
+import { addPending, addPendingBatch, nextMutationId, settlePending } from "./rows-overlay"
 
 // Query keys for one database and what hangs off it. A schema or trash write invalidates the database's
 // whole key, so its record, its row list and every cached row refetch together. Creating, editing and
@@ -213,17 +216,74 @@ export async function duplicateDatabaseRow(id: string, noteId: string): Promise<
   return rowFromDto(await apiFetch<DatabaseRowDto>(`${rowPath(id, noteId)}/duplicate`, { method: "POST" }))
 }
 
+/** What a changed cell or title held before a write replaced it. `value` is null for an empty cell; a title is in `title`. */
+export interface CellPrevious {
+  noteId: string
+  /** `title` for a row's title. */
+  propertyId: string
+  value: CellValue | null
+  title?: string
+}
+
+export function previousFromDto(dto: CellPreviousDto): CellPrevious {
+  if (dto.propertyId === "title") return { noteId: dto.noteId, propertyId: "title", value: null, title: typeof dto.value === "string" ? dto.value : "" }
+  return { noteId: dto.noteId, propertyId: dto.propertyId, value: dto.value === null || dto.value === undefined ? null : decodeCell(dto.value) }
+}
+
+/** Sets and clears the cells named and leaves every other cell as stored. Also answers with what the changed cells held. */
+export async function setDatabaseCellsWithPrevious(
+  id: string,
+  noteId: string,
+  change: { set?: Readonly<Record<string, WritableCell>>; clear?: readonly string[] },
+): Promise<{ row: DatabaseRow; previous: CellPrevious[] }> {
+  const body: SetDatabaseCellsDto = {
+    set: change.set ? cellsToWire(change.set) : undefined,
+    clear: change.clear ? [...change.clear] : undefined,
+  }
+  const dto = await apiFetch<DatabaseRowDto>(`${rowPath(id, noteId)}/cells`, put(body))
+  return { row: rowFromDto(dto), previous: (dto.previous ?? []).map(previousFromDto) }
+}
+
 /** Sets and clears the cells named and leaves every other cell as stored. */
 export async function setDatabaseCells(
   id: string,
   noteId: string,
   change: { set?: Readonly<Record<string, WritableCell>>; clear?: readonly string[] },
 ): Promise<DatabaseRow> {
-  const body: SetDatabaseCellsDto = {
-    set: change.set ? cellsToWire(change.set) : undefined,
-    clear: change.clear ? [...change.clear] : undefined,
+  return (await setDatabaseCellsWithPrevious(id, noteId, change)).row
+}
+
+/** The body of a request that was already measured, so a write is serialised once. */
+const serialised = new WeakMap<BatchRequest, string>()
+
+/** The answer of the batch route. */
+export interface BatchOutcome {
+  /** Every changed or created row, or empty when `refetch` is set. */
+  rows: DatabaseRow[]
+  created: string[]
+  previous: CellPrevious[]
+  skipped: { noteId: string; propertyId: string; reason: DatabaseBatchResultDto["skipped"][number]["reason"] }[]
+  database?: DatabaseDto
+  /** More rows changed than the answer carries: read the rows list. */
+  refetch: boolean
+}
+
+/**
+ * Applies a batch in one transaction. A forward write over a limit is refused with a `BatchLimitError`
+ * before anything is sent; a guarded write (an undo or redo) is not held to the forward limits.
+ */
+export async function batchDatabaseCells(id: string, request: BatchRequest): Promise<BatchOutcome> {
+  const json = serialised.get(request) ?? JSON.stringify(batchToWire(request))
+  if (!request.guarded) assertForwardWithinLimits(request, json)
+  const dto = await apiFetch<DatabaseBatchResultDto>(`${path(id)}/cells/batch`, { method: "POST", headers: { "Content-Type": "application/json" }, body: json })
+  return {
+    rows: dto.rows.map(rowFromDto),
+    created: dto.created,
+    previous: dto.previous.map(previousFromDto),
+    skipped: dto.skipped,
+    database: dto.database,
+    refetch: dto.refetch === true,
   }
-  return rowFromDto(await apiFetch<DatabaseRowDto>(`${rowPath(id, noteId)}/cells`, put(body)))
 }
 
 /** Moves a row right after, right before or between the rows named, or to the end with neither. */
@@ -566,6 +626,74 @@ export function useSetDatabaseCells() {
         if (context) settlePending(args.databaseId, context.mutationId)
         void client.invalidateQueries({ queryKey: databaseRowsKey(args.databaseId) })
         void client.invalidateQueries({ queryKey: databaseRowKey(args.databaseId, args.noteId) })
+      })
+    },
+  })
+}
+
+/** The cells a batch shows at once: what it sets and clears on existing rows. A cell that names options by name shows when the answer lands. */
+function pendingOf(request: BatchRequest): Map<string, Map<string, WritableCell | null>> {
+  const cells = new Map<string, Map<string, WritableCell | null>>()
+  for (const write of request.writes) {
+    const row = new Map<string, WritableCell | null>()
+    for (const propertyId of write.clear ?? []) row.set(propertyId, null)
+    for (const [propertyId, cell] of Object.entries(write.set ?? {})) {
+      if ("kind" in cell && cell.kind === "named") row.delete(propertyId)
+      else row.set(propertyId, cell as WritableCell)
+    }
+    if (row.size > 0) cells.set(write.noteId, row)
+  }
+  return cells
+}
+
+/**
+ * Applies a batch of cell, title and row changes in one request. The cells show at once through one
+ * pending overlay entry. The answer goes into the caches in one pass and then the entry goes; when the
+ * answer says more rows changed than it carries, the entry stays until the rows list has been read
+ * again. A failed write drops its entry and reads the rows again. A forward write over a limit fails
+ * with a `BatchLimitError` before the overlay or the network is touched.
+ */
+export function useApplyDatabaseBatch() {
+  const client = useQueryClient()
+  return useMutation<BatchOutcome, ApiError, { databaseId: string; request: BatchRequest }, { mutationId: number }>({
+    mutationFn: ({ databaseId, request }) => batchDatabaseCells(databaseId, request),
+    onMutate: ({ databaseId, request }) => {
+      if (!request.guarded) {
+        const cached = new Map((client.getQueryData<DatabaseRow[]>(databaseRowsKey(databaseId)) ?? []).map((row) => [row.noteId, row]))
+        const json = JSON.stringify(batchToWire(request))
+        assertForwardWithinLimits(request, json)
+        serialised.set(request, json)
+        assertUndoRowsFit(request, cached)
+      }
+      const mutationId = nextMutationId()
+      addPendingBatch(databaseId, mutationId, pendingOf(request))
+      return { mutationId }
+    },
+    onSuccess: async (outcome, args, context) => {
+      const databaseId = args.databaseId
+      notifyManager.batch(() => {
+        if (outcome.database) writeDatabaseIfNewer(client, outcome.database)
+        writeRowsToCaches(
+          client,
+          databaseId,
+          outcome.rows,
+          { rows: databaseRowsKey(databaseId), row: (noteId) => databaseRowKey(databaseId, noteId) },
+          "cells",
+        )
+        if (outcome.created.length > 0 || outcome.previous.some((entry) => entry.propertyId === "title")) {
+          invalidateLibrary(client)
+          void invalidateNoteLibrary(client)
+        }
+        void client.invalidateQueries({ queryKey: [...databaseRowsKey(databaseId), "page"] })
+      })
+      if (outcome.refetch) await client.refetchQueries({ queryKey: databaseRowsKey(databaseId), exact: true })
+      settlePending(databaseId, context.mutationId)
+    },
+    onError: (_error, args, context) => {
+      if (!context) return
+      notifyManager.batch(() => {
+        settlePending(args.databaseId, context.mutationId)
+        void client.invalidateQueries({ queryKey: databaseRowsKey(args.databaseId) })
       })
     },
   })

@@ -282,3 +282,55 @@ export function writeRowToCaches(
   if (incoming.held) client.removeQueries({ queryKey: keys.row, exact: true })
   else client.setQueryData<DatabaseRow>(keys.row, mergeAnswer(single, incoming, takeSortKey))
 }
+
+/**
+ * Writes the rows a batch answered with into the cached list in one pass, and into the cached single
+ * rows that exist. Per row the rules of {@link writeRowToCaches} hold: the later `updatedAt` wins, a
+ * cells answer keeps the cached `sortKey`, a held row leaves, and every row is noted so a fetch in
+ * flight cannot put an older copy back. The list is rebuilt once through a map by note id, not once per row.
+ */
+export function writeRowsToCaches(
+  client: QueryClient,
+  databaseId: string,
+  rows: readonly DatabaseRow[],
+  keys: { rows: readonly unknown[]; row: (noteId: string) => readonly unknown[] },
+  kind: "create" | "cells",
+): void {
+  if (rows.length === 0) return
+  const list = client.getQueryData<DatabaseRow[]>(keys.rows)
+  const byId = list === undefined ? undefined : new Map(list.map((row) => [row.noteId, row]))
+  let reorder = false
+  const kept = new Map<string, DatabaseRow | null>()
+
+  for (const row of rows) {
+    const singleKey = keys.row(row.noteId)
+    const single = client.getQueryData<DatabaseRow>(singleKey)
+    const known = byId?.get(row.noteId) ?? single
+    const incoming = kind === "cells" && known ? { ...row, sortKey: known.sortKey } : row
+    noteWritten(databaseId, incoming)
+
+    if (byId) {
+      const existing = byId.get(row.noteId)
+      const merged = mergeAnswer(existing, incoming, false)
+      if (merged.held) {
+        if (existing) reorder = true
+        kept.set(row.noteId, null)
+      } else {
+        if (!existing) reorder = true
+        kept.set(row.noteId, merged)
+      }
+    }
+
+    if (single === undefined) continue
+    if (incoming.held) client.removeQueries({ queryKey: singleKey, exact: true })
+    else client.setQueryData<DatabaseRow>(singleKey, mergeAnswer(single, incoming, false))
+  }
+
+  if (!byId) return
+  for (const [noteId, row] of kept) {
+    if (row === null) byId.delete(noteId)
+    else byId.set(noteId, row)
+  }
+  const next = [...byId.values()]
+  client.setQueryData<DatabaseRow[]>(keys.rows, reorder ? next.sort(compareRows) : next)
+}

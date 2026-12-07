@@ -45,4 +45,24 @@ public static class PropertySettings
             return stored;
         return live.FirstOrDefault(o => o.Group == DatabaseNames.StatusGroups.Todo)?.Id;
     }
+
+    /// <summary>
+    /// Adds the starting option of every live status property that has no cell in <paramref name="cells"/>
+    /// and is not in <paramref name="clear"/>. See <see cref="StatusDefaultOptionId"/>.
+    /// </summary>
+    public static Dictionary<string, CellValue>? WithStatusDefaults(DatabaseRecord record, Dictionary<string, CellValue>? cells, IReadOnlySet<string>? clear)
+    {
+        foreach (var element in record.Properties)
+        {
+            if (element.Item is not { Type: DatabaseNames.PropertyTypes.Status, Deleted: not true } property || cells?.ContainsKey(property.Id) == true || clear?.Contains(property.Id) == true)
+                continue;
+            if (StatusDefaultOptionId(property) is not { } optionId)
+                continue;
+
+            cells ??= new Dictionary<string, CellValue>(StringComparer.Ordinal);
+            cells[property.Id] = new OptionCell(DatabaseNames.ValueTags.Status, optionId);
+        }
+
+        return cells;
+    }
 }

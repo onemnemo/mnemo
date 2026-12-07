@@ -882,6 +882,52 @@ export interface DatabaseRowDto {
   sortKey: string
   values: Record<string, unknown>
   held: boolean
+  /** Set by a cell write: what the cells it changed held before. */
+  previous?: CellPreviousDto[]
+}
+
+/**
+ * Mirrors Mnemo.Host/Contracts/Databases/DatabaseDto.cs CellPreviousDto. `propertyId` is `title` for a
+ * title, whose `value` is then a string. `value` is null when the cell was empty.
+ */
+export interface CellPreviousDto {
+  noteId: string
+  propertyId: string
+  value: unknown
+}
+
+/** Mirrors Mnemo.Host/Contracts/Databases/DatabaseDto.cs BatchSkipDto. `propertyId` is empty when the whole row was skipped. */
+export interface BatchSkipDto {
+  noteId: string
+  propertyId: string
+  reason: "missing" | "held" | "readonly" | "changed" | "deleted" | "option"
+}
+
+/** Mirrors Mnemo.Host/Contracts/Databases/DatabaseDto.cs BatchWriteDto. */
+export interface BatchWriteDto {
+  noteId: string
+  set?: Record<string, unknown>
+  clear?: string[]
+  title?: string
+  expect?: Record<string, unknown>
+}
+
+/** Mirrors Mnemo.Host/Contracts/Databases/DatabaseDto.cs DatabaseBatchDto. */
+export interface DatabaseBatchDto {
+  writes?: BatchWriteDto[]
+  newRows?: { afterRowId?: string | null; rows: { title?: string; set?: Record<string, unknown>; clear?: string[] }[] }
+  newOptions?: Record<string, { name: string; color?: string | null }[]>
+  guarded?: boolean
+}
+
+/** Mirrors Mnemo.Host/Contracts/Databases/DatabaseDto.cs DatabaseBatchResultDto. */
+export interface DatabaseBatchResultDto {
+  rows: DatabaseRowDto[]
+  created: string[]
+  previous: CellPreviousDto[]
+  skipped: BatchSkipDto[]
+  database?: DatabaseDto
+  refetch?: boolean
 }
 
 /**

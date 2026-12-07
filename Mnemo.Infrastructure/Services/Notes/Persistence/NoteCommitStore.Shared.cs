@@ -37,6 +37,14 @@ public sealed partial class NoteCommitStore
 
         if (shared is { CreatedCount: > 0 })
             Raise(NoteChangeKind.Library, null, 0);
+        if (shared is not null)
+        {
+            foreach (var (noteId, ver) in shared.Renamed)
+            {
+                NotesChanged?.Invoke(noteId);
+                Raise(NoteChangeKind.Metadata, noteId, ver);
+            }
+        }
 
         return result;
     }
@@ -75,6 +83,9 @@ public sealed partial class NoteCommitStore
 
         internal int CreatedCount { get; private set; }
 
+        /// <summary>The notes <see cref="RenameNotesAsync"/> retitled, with their versions, announced after the commit.</summary>
+        internal List<(string NoteId, long Ver)> Renamed { get; } = [];
+
         /// <summary>The stored note with its blocks, or null when there is none. A held note is returned too.</summary>
         public async Task<Note?> GetNoteAsync(string noteId)
         {
@@ -84,6 +95,10 @@ public sealed partial class NoteCommitStore
             await FillBlocksAsync(Connection, Transaction, noteId, stored, CancellationToken).ConfigureAwait(false);
             return stored.Note;
         }
+
+        /// <summary>The stored note for what is beside its body. The blocks of a note with block rows are not read. A held note is returned too.</summary>
+        public async Task<Note?> GetHeadAsync(string noteId) =>
+            (await ReadStoredAsync(Connection, Transaction, noteId, CancellationToken).ConfigureAwait(false))?.Note;
 
         /// <summary>Whether the trash is holding the note.</summary>
         public Task<bool> IsNoteHeldAsync(string noteId) =>
@@ -179,6 +194,45 @@ public sealed partial class NoteCommitStore
 
             CreatedCount += notes.Count;
             return Result.Success();
+        }
+
+        /// <summary>
+        /// Gives each stored, not held note its new title, as a rename does: the note row, the participant's
+        /// projection and the sync hint. Each retitled note is announced as a metadata
+        /// change after the commit. A note that is missing or held is skipped, and so is one that already
+        /// has the title. Returns the ids it retitled.
+        /// </summary>
+        public async Task<IReadOnlyList<string>> RenameNotesAsync(IReadOnlyList<(string NoteId, string Title)> renames)
+        {
+            ArgumentNullException.ThrowIfNull(renames);
+            var done = new List<string>();
+            if (renames.Count == 0)
+                return done;
+
+            var ct = CancellationToken;
+            var held = await ReadMapAsync(Connection, Transaction, NoteTrashKey, ct).ConfigureAwait(false);
+            var now = DateTime.UtcNow;
+            foreach (var (noteId, title) in renames)
+            {
+                ct.ThrowIfCancellationRequested();
+                if (held.ContainsKey(noteId))
+                    continue;
+                // The note keeps the format it has, so its blocks are not read.
+                if (await ReadStoredAsync(Connection, Transaction, noteId, ct).ConfigureAwait(false) is not { } stored)
+                    continue;
+                if (stored.Note.Title == title)
+                    continue;
+
+                stored.Note.Title = title;
+                stored.Note.ModifiedAt = now;
+                await WriteStoredAsync(Connection, Transaction, noteId, stored, ct).ConfigureAwait(false);
+                await _store.NotifyNoteWrittenAsync(Connection, Transaction, stored, null, ct).ConfigureAwait(false);
+                _store.HintNote(noteId);
+                Renamed.Add((noteId, stored.Note.Ver));
+                done.Add(noteId);
+            }
+
+            return done;
         }
 
         /// <summary>One of the ids a note row already exists for, or null when none does.</summary>

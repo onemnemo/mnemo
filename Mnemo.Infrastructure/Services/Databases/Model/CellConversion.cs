@@ -23,7 +23,7 @@ public static partial class CellConversion
     public static CellValue? Convert(CellValue cell, string toType, IReadOnlyList<Element<SelectOption>>? options)
     {
         var target = PropertyTypes.ValueTagOf(toType);
-        var from = TagOf(cell);
+        var from = CellValueCodec.TagOf(cell);
         if (target is null || from is null)
             return null;
         if (from == target)
@@ -40,18 +40,6 @@ public static partial class CellConversion
             _ => null,
         };
     }
-
-    private static string? TagOf(CellValue cell) => cell switch
-    {
-        TextCell text => text.Tag,
-        NumberCell => ValueTags.Number,
-        OptionCell option => option.Tag,
-        MultiCell => ValueTags.Multi,
-        DateCell => ValueTags.Date,
-        CheckCell => ValueTags.Check,
-        RefCell => ValueTags.Ref,
-        _ => null,
-    };
 
     private static List<SelectOption> LiveOptions(IReadOnlyList<Element<SelectOption>>? options) =>
         (options ?? []).Select(e => e.Item).OfType<SelectOption>().Where(o => o.Deleted != true).ToList();

@@ -176,6 +176,17 @@ public interface IDatabaseStore
     Task<DatabaseRow?> UpdateRowAsync(string noteId, Func<DatabaseRow, DatabaseRow?> change, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Applies many cell, title and row changes of one database in one transaction and raises
+    /// <see cref="Committed"/> once. Cell writes touch only the cells column and the edit time of rows
+    /// whose cells changed. An unguarded batch is refused whole, with nothing written, when it names an
+    /// unknown or read-only property, a cell of the wrong kind, an option that is not in the property's
+    /// list or a status name with no option. A guarded batch skips each such item and applies the rest.
+    /// A row that is not in the database, or whose note the trash holds, is skipped in both modes. The
+    /// result lists what each changed cell and title held before and what was skipped.
+    /// </summary>
+    Task<DatabaseResult<DatabaseBatchResult>> ApplyBatchAsync(string databaseId, DatabaseBatch batch, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Brings <c>InHostBody</c> and every row's projection back in step with the stored notes, in batches
     /// of 500, writing only what differs. A database whose host is gone is left as it is. When it finishes
     /// the repair flag is cleared. A failure is logged and ends the pass, to be tried again at the next

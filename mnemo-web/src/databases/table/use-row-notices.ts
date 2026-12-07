@@ -12,7 +12,7 @@ import { ApiError } from "@/api/client"
 import { EventType, type NoteChangedEventData } from "@/events/types"
 import { onAppEvent } from "@/events/subscribers"
 
-import { databaseRowKey, databaseRowQueryOptions, databaseRowsKey, type DatabaseRow } from "../api"
+import { databaseKey, databaseRowKey, databaseRowQueryOptions, databaseRowsKey, type DatabaseRow } from "../api"
 import { writeRowToCaches } from "../rows-cache"
 
 async function refreshRow(client: QueryClient, databaseId: string, noteId: string): Promise<void> {
@@ -27,6 +27,13 @@ async function refreshRow(client: QueryClient, databaseId: string, noteId: strin
     if (known) writeRowToCaches(client, databaseId, { ...known, held: true }, keys, "cells")
   }
 }
+
+/** More notices than this in a row, with no pause between them, read the rows list instead of one row each. */
+export const NOTICE_BURST = 20
+/** A pause this long ends a run of notices. */
+export const NOTICE_QUIET_MS = 200
+/** How often the list is read during a run that goes on. */
+export const NOTICE_LIST_MS = 3000
 
 export function useRowNotices(databaseId: string, rows: readonly DatabaseRow[] | undefined): void {
   const client = useQueryClient()
@@ -56,13 +63,53 @@ export function useRowNotices(databaseId: string, rows: readonly DatabaseRow[] |
       }
     }
 
+    // Notices of one frame are read together. A long run, as from trashing many rows, would read and sort
+    // the list again for each of them and slow the writes down, so it reads the whole list now and then.
+    const waiting = new Set<string>()
+    let frame: number | undefined
+    let run = 0
+    let quiet: number | undefined
+    let listTimer: number | undefined
+    const flush = () => {
+      frame = undefined
+      const noteIds = [...waiting]
+      waiting.clear()
+      if (!live) return
+      // Frames stop while the window is minimised, so many can be waiting.
+      if (noteIds.length > NOTICE_BURST) readList()
+      else for (const noteId of noteIds) void refresh(noteId)
+    }
+    const readList = () => {
+      window.clearTimeout(listTimer)
+      listTimer = undefined
+      void client.invalidateQueries({ queryKey: databaseRowsKey(databaseId), exact: true })
+      void client.invalidateQueries({ queryKey: [...databaseKey(databaseId), "row"] })
+    }
+    const endRun = () => {
+      run = 0
+      if (listTimer !== undefined) readList()
+    }
+
     const offNote = onAppEvent(EventType.NoteChanged, (event) => {
       const { noteId } = event.data as NoteChangedEventData
-      if (shown.current.has(noteId)) void refresh(noteId)
+      if (!shown.current.has(noteId)) return
+      run += 1
+      window.clearTimeout(quiet)
+      quiet = window.setTimeout(endRun, NOTICE_QUIET_MS)
+      if (run > NOTICE_BURST) {
+        waiting.clear()
+        listTimer ??= window.setTimeout(readList, NOTICE_LIST_MS)
+        return
+      }
+      waiting.add(noteId)
+      frame ??= requestAnimationFrame(flush)
     })
     return () => {
       live = false
       offNote()
+      if (frame !== undefined) cancelAnimationFrame(frame)
+      window.clearTimeout(quiet)
+      window.clearTimeout(listTimer)
     }
   }, [client, databaseId])
 }

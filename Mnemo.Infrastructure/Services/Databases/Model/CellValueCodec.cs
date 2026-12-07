@@ -53,6 +53,13 @@ public static class CellValueCodec
         return cell with { Extra = DatabaseJson.FreezeExtra(extra) };
     }
 
+    /// <summary>
+    /// A cell as stores compare it: its encoded text without anything a newer build kept beside <c>t</c>
+    /// and <c>v</c>, and null for no cell or an empty one, which is stored as no cell.
+    /// </summary>
+    public static string? Normalize(CellValue? cell) =>
+        cell is null || cell.IsEmpty ? null : Encode(cell with { Extra = null });
+
     private static bool TryDecodeValue(string tag, JsonElement v, out CellValue cell)
     {
         cell = null!;
@@ -127,7 +134,7 @@ public static class CellValueCodec
         }
 
         writer.WriteStartObject();
-        writer.WriteString("t", TagOf(cell));
+        writer.WriteString("t", TagOf(cell) ?? throw new ArgumentException($"Unknown cell type {cell.GetType().Name}.", nameof(cell)));
         writer.WritePropertyName("v");
         switch (cell)
         {
@@ -168,7 +175,8 @@ public static class CellValueCodec
         writer.WriteEndArray();
     }
 
-    private static string TagOf(CellValue cell) => cell switch
+    /// <summary>The value tag a cell is stored under. Null for a <see cref="RawCell"/>.</summary>
+    public static string? TagOf(CellValue cell) => cell switch
     {
         TextCell text => text.Tag,
         NumberCell => ValueTags.Number,
@@ -177,7 +185,7 @@ public static class CellValueCodec
         DateCell => ValueTags.Date,
         CheckCell => ValueTags.Check,
         RefCell => ValueTags.Ref,
-        _ => throw new ArgumentException($"Unknown cell type {cell.GetType().Name}.", nameof(cell)),
+        _ => null,
     };
 
     /// <summary>The compact JSON text of one cell.</summary>
