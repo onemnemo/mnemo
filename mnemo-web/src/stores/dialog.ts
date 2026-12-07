@@ -14,7 +14,9 @@ export interface ConfirmRequest extends BaseRequest {
   kind: "confirm"
   destructive: boolean
   initialFocus?: "confirm" | "cancel"
-  resolve: (value: boolean) => void
+  /** Whether closing the dialog without a button answers null instead of false. */
+  nullOnDismiss?: boolean
+  resolve: (value: boolean | null) => void
 }
 
 export interface InputRequest extends BaseRequest {
@@ -47,27 +49,34 @@ export interface InputOptions {
 interface DialogState {
   queue: DialogRequest[]
   confirm: (options: ConfirmOptions) => Promise<boolean>
+  /** True for the confirm button, false for the cancel button, null when the dialog is closed without either. */
+  choose: (options: ConfirmOptions) => Promise<boolean | null>
   prompt: (options: InputOptions) => Promise<string | null>
   settle: (id: string, value: boolean | string | null) => void
 }
 
+function ask(set: (change: (state: DialogState) => Partial<DialogState>) => void, options: ConfirmOptions, nullOnDismiss: boolean): Promise<boolean | null> {
+  return new Promise<boolean | null>((resolve) => {
+    const request: ConfirmRequest = {
+      kind: "confirm",
+      id: crypto.randomUUID(),
+      title: options.title,
+      message: options.message,
+      confirmLabel: options.confirmLabel ?? "Confirm",
+      cancelLabel: options.cancelLabel ?? "Cancel",
+      destructive: options.destructive ?? false,
+      initialFocus: options.initialFocus,
+      nullOnDismiss,
+      resolve,
+    }
+    set((state) => ({ queue: [...state.queue, request] }))
+  })
+}
+
 export const useDialogStore = create<DialogState>((set, get) => ({
   queue: [],
-  confirm: (options) =>
-    new Promise<boolean>((resolve) => {
-      const request: ConfirmRequest = {
-        kind: "confirm",
-        id: crypto.randomUUID(),
-        title: options.title,
-        message: options.message,
-        confirmLabel: options.confirmLabel ?? "Confirm",
-        cancelLabel: options.cancelLabel ?? "Cancel",
-        destructive: options.destructive ?? false,
-        initialFocus: options.initialFocus,
-        resolve,
-      }
-      set((state) => ({ queue: [...state.queue, request] }))
-    }),
+  confirm: async (options) => (await ask(set, options, false)) === true,
+  choose: (options) => ask(set, options, true),
   prompt: (options) =>
     new Promise<string | null>((resolve) => {
       const request: InputRequest = {
@@ -86,7 +95,7 @@ export const useDialogStore = create<DialogState>((set, get) => ({
   settle: (id, value) => {
     const request = get().queue.find((r) => r.id === id)
     if (!request) return
-    if (request.kind === "confirm") request.resolve(value === true)
+    if (request.kind === "confirm") request.resolve(value === null && request.nullOnDismiss ? null : value === true)
     else request.resolve(typeof value === "string" ? value : null)
     set((state) => ({ queue: state.queue.filter((r) => r.id !== id) }))
   },
@@ -94,5 +103,6 @@ export const useDialogStore = create<DialogState>((set, get) => ({
 
 export const dialog = {
   confirm: (options: ConfirmOptions) => useDialogStore.getState().confirm(options),
+  choose: (options: ConfirmOptions) => useDialogStore.getState().choose(options),
   prompt: (options: InputOptions) => useDialogStore.getState().prompt(options),
 }

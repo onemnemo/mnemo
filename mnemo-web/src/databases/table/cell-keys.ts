@@ -29,7 +29,6 @@ export type CellKeyAction =
   | { readonly kind: "toggle" }
   | { readonly kind: "clear" }
   | { readonly kind: "follow" }
-  | { readonly kind: "undo" }
 
 export interface CellKeyInput {
   readonly key: string
@@ -42,14 +41,14 @@ export interface CellKeyInput {
 
 /**
  * The action for a key on an active, idle cell, or null when the key is not this file's (arrows, Tab,
- * Escape, Ctrl+Return and the title column stay with the grid's own keys). Ctrl+Z undoes on any cell.
+ * Escape, Ctrl+Return and the title column stay with the grid's own keys).
  */
 export function cellKeyAction(property: Property | undefined, input: CellKeyInput, editable: boolean): CellKeyAction | null {
   if (input.other) return null
   // Following a link reads the cell, so it works where the table is read only.
   if (input.key === "Enter" && input.shift && !input.primary && property?.type !== undefined && LINK_TYPES.has(property.type)) return { kind: "follow" }
   if (!editable) return null
-  if (input.primary) return input.key.toLowerCase() === "z" && !input.shift ? { kind: "undo" } : null
+  if (input.primary) return null
   const kind = editKindOf(property)
   const { key } = input
   // F2 opens a cell as Return does, the title too, as in a spreadsheet.

@@ -1,0 +1,73 @@
+/**
+ * Which database view keys belong to once focus has fallen to the page body, as it does when a menu,
+ * a dialog or a hidden column takes the focused element away. A view holds the claim from the last
+ * press or focus inside it (its portals too) until one lands somewhere else.
+ */
+
+import { useCallback, useEffect, useRef } from "react"
+
+type Holder = object
+
+let holder: Holder | null = null
+
+/**
+ * Menus, popovers, toasts and a confirm dialog are drawn outside the view's DOM and say nothing about
+ * where the person went. Other dialogs, as settings and the command palette, are somewhere else.
+ */
+const OVERLAY = '[data-radix-popper-content-wrapper], [role="menu"], [data-app-dialog], [data-toast-region]'
+
+function onOutside(event: Event): void {
+  const target = event.target
+  if (!holder || (target instanceof Element && target.closest(OVERLAY))) return
+  holder = null
+}
+
+/**
+ * The browser keeps one undo stack for the whole page, so a field here with nothing left to undo would
+ * undo typing in the note. Only the focused element's own history runs while a view holds the keys.
+ */
+function onBrowserHistory(event: Event): void {
+  const { inputType } = event as InputEvent
+  if (!holder || (inputType !== "historyUndo" && inputType !== "historyRedo") || event.target === document.activeElement) return
+  event.preventDefault()
+  event.stopPropagation()
+}
+
+let watching = 0
+
+/**
+ * `claim` goes on the view's capture handlers: they run after the document's, so a press inside takes
+ * the claim back at once. `onKey` gets the keys pressed while focus is on the body.
+ */
+export function useHistoryClaim(onKey: (event: KeyboardEvent) => void): () => void {
+  const self = useRef<Holder>({})
+  const keyRef = useRef(onKey)
+  keyRef.current = onKey
+
+  useEffect(() => {
+    const mine = self.current
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (holder !== mine || (event.target !== document.body && event.target !== document.documentElement)) return
+      keyRef.current(event)
+    }
+    if (watching++ === 0) {
+      document.addEventListener("pointerdown", onOutside, true)
+      document.addEventListener("focusin", onOutside, true)
+      document.addEventListener("beforeinput", onBrowserHistory, true)
+    }
+    window.addEventListener("keydown", onKeyDown)
+    return () => {
+      window.removeEventListener("keydown", onKeyDown)
+      if (--watching === 0) {
+        document.removeEventListener("pointerdown", onOutside, true)
+        document.removeEventListener("focusin", onOutside, true)
+        document.removeEventListener("beforeinput", onBrowserHistory, true)
+      }
+      if (holder === mine) holder = null
+    }
+  }, [])
+
+  return useCallback(() => {
+    holder = self.current
+  }, [])
+}

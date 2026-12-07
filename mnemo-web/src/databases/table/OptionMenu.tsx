@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils"
 import { toast } from "@/stores/toast"
 
 import { useAddDatabaseOption, useEditDatabaseOption, useEditDatabaseProperty, useMoveDatabaseOption } from "../api"
+import { attachToast, newestEntryId, undo } from "../history"
 import { read } from "../model/registry"
 import { decodeSchema, propertyById, type Property, type SelectOption } from "../model/schema"
 import { EditorPanel } from "./EditorPanel"
@@ -345,13 +346,21 @@ function OptionSettings({
 
   const remove = () => {
     // The menu closes as Delete is chosen, so the toast hangs on the promise.
+    const newestBefore = newestEntryId(databaseId)
     editOption
       .mutateAsync({ ...ids, set: { deleted: true } })
-      .then(() =>
-        toast.action(t("NotesEditor", "DatabaseOptionDeleted"), {
-          primary: { label: t("Common", "Undo"), onClick: () => editOption.mutate({ ...ids, set: { deleted: false } }) },
-        }),
-      )
+      .then(() => {
+        // An answer that recorded nothing leaves an unrelated entry on top, which the toast must not undo.
+        const newest = newestEntryId(databaseId)
+        const entryId = newest === newestBefore ? null : newest
+        const toastId = toast.action(t("NotesEditor", "DatabaseOptionDeleted"), {
+          primary: {
+            label: t("Common", "Undo"),
+            onClick: () => (entryId === null ? editOption.mutate({ ...ids, set: { deleted: false } }) : void undo(databaseId, entryId)),
+          },
+        })
+        if (entryId !== null) attachToast(databaseId, entryId, toastId)
+      })
       .catch(() => undefined)
   }
 

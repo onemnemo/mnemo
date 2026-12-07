@@ -314,7 +314,6 @@ export function TableGrid({
   pendingEdit,
   awaitingRow,
   onEditStarted,
-  onUndoTrash,
 }: {
   schema: DatabaseSchema
   view: View
@@ -344,8 +343,6 @@ export function TableGrid({
   /** A row was asked for and has not come back yet: the grid takes focus and keeps what is typed meanwhile. */
   awaitingRow: boolean
   onEditStarted: () => void
-  /** Ctrl+Z: puts back the rows the last delete took. False when there is nothing to put back. */
-  onUndoTrash?: () => boolean
 }) {
   const t = useT()
   const gridId = useId()
@@ -637,27 +634,11 @@ export function TableGrid({
         return
       }
       const action = cellKeyAction(property, keyInputOf(event), layoutRef.current.editable && cellEditingRef.current !== null)
-      // Ctrl+Z with nothing to undo here goes on to the note.
       if (action && runCellAction(action, idle.active.rowId, idle.active.columnId)) {
         event.preventDefault()
         event.stopPropagation()
         return
       }
-    }
-    // Ctrl+Z puts back the rows the last delete took, the way the toast's Undo does.
-    if (
-      onUndoTrash &&
-      event.target === event.currentTarget &&
-      !stateRef.current.editing &&
-      !event.shiftKey &&
-      !event.altKey &&
-      event.key.toLowerCase() === "z" &&
-      (isMac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey) &&
-      onUndoTrash()
-    ) {
-      event.preventDefault()
-      event.stopPropagation()
-      return
     }
     // A button inside the grid, the group toggle say, keeps its own keys.
     if (event.target !== event.currentTarget && !(event.target instanceof HTMLInputElement)) return
@@ -800,7 +781,6 @@ export function TableGrid({
       else if (action.kind === "follow") follow(rowId, columnId)
       else if (action.kind === "toggle") writes?.toggle(rowId, columnId)
       else if (action.kind === "clear") writes?.clear(rowId, columnId)
-      else if (action.kind === "undo") return writes?.undo() ?? false
       return true
     },
     [onEditStart, follow],

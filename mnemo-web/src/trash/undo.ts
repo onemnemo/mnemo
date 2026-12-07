@@ -14,12 +14,12 @@ export function useUndoDelete() {
   const invalidate = useTrashInvalidator()
 
   return useCallback(
-    (deleted: TrashActionDto | readonly TrashActionDto[]) => {
+    (deleted: TrashActionDto | readonly TrashActionDto[], onUndo?: () => void): string | undefined => {
       const actions = "batchId" in deleted ? [deleted] : deleted
       const entries = actions.flatMap((action) => action.entries)
       const first = entries[0]
       // Nothing was taken so there is nothing to undo.
-      if (!first) return
+      if (!first) return undefined
 
       invalidate()
 
@@ -40,7 +40,7 @@ export function useUndoDelete() {
       }
 
       const days = retentionDays(first)
-      toast.action(
+      return toast.action(
         entries.length === 1
           ? t("Trash", "DeletedOneFormat", { 0: first.title })
           : t("Trash", "DeletedManyFormat", { 0: entries.length }),
@@ -48,7 +48,7 @@ export function useUndoDelete() {
           description: tPlural(t, "Trash", "KeptForDays", days),
           // Longer than the default so a mistake can be noticed.
           durationMs: 9000,
-          primary: { label: t("Trash", "Undo"), onClick: () => void undo() },
+          primary: { label: t("Trash", "Undo"), onClick: () => (onUndo ? onUndo() : void undo()) },
         },
       )
     },
