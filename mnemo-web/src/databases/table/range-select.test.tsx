@@ -31,6 +31,7 @@ const database: DatabaseDto = {
     { id: "qty", name: "Pages", type: "number" },
     { id: "st", name: "Shelf", type: "select", config: { options: [{ id: "o1", name: "A" }, { id: "o2", name: "B" }] } },
     { id: "note", name: "Note", type: "text" },
+    { id: "done", name: "Done", type: "check" },
   ],
   views: [{ id: "v1", name: "All", layout: "table", order: "a" }],
   createdAt: STAMP,
@@ -46,7 +47,7 @@ let host: HTMLElement
 let fetchMock: ReturnType<typeof vi.fn>
 
 beforeEach(() => {
-  useI18nStore.setState({ language: "en", bundle: { NotesEditor: { DatabaseViews: "Views", DatabaseViewTable: "Table", DatabaseRowsSelectAll: "Select all rows" }, Common: { Undo: "Undo" } } })
+  useI18nStore.setState({ language: "en", bundle: { NotesEditor: { DatabaseBulkEdit: "Edit property", DatabaseViews: "Views", DatabaseViewTable: "Table", DatabaseRowsSelectAll: "Select all rows" }, Common: { Undo: "Undo" } } })
   client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity, gcTime: Infinity } } })
   host = document.createElement("div")
   document.body.appendChild(host)
@@ -309,6 +310,25 @@ describe("selecting a range", () => {
     await settle()
     expect(event.defaultPrevented).toBe(false)
     expect(batches()).toHaveLength(0)
+  })
+
+  it("ticks a checkbox property on every ticked row in one request from the selection bar", async () => {
+    mount()
+    for (const id of ["r1", "r2"]) act(() => host.querySelector<HTMLElement>(`[data-row-gutter="${id}"] [role="checkbox"]`)!.click())
+    const trigger = [...host.querySelectorAll<HTMLButtonElement>("[data-selection-bar] button")].find((b) => b.textContent === "Edit property")!
+    act(() => {
+      trigger.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, button: 0, ctrlKey: false }))
+    })
+    const item = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((el) => el.textContent === "Done")!
+    act(() => {
+      item.click()
+    })
+    await settle()
+    expect(batches()).toHaveLength(1)
+    expect(batches()[0].writes).toEqual([
+      { noteId: "r1", set: { done: { t: "check", v: true } } },
+      { noteId: "r2", set: { done: { t: "check", v: true } } },
+    ])
   })
 })
 

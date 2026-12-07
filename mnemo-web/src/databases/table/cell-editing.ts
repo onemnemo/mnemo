@@ -11,6 +11,19 @@ export interface CellEditing {
   readonly writes: CellWrites
   /** Every row of the database, including rows the view does not show. */
   readonly rows: readonly DatabaseRow[]
+  /** Set while one editor writes to every ticked row. */
+  readonly bulk?: {
+    /** The rows do not hold the same value. */
+    readonly mixed: boolean
+    /** A multi-select, where each option is added to or taken off every row on its own. */
+    readonly multi?: {
+      /** The options every row holds. */
+      readonly chosen: readonly string[]
+      /** The options only some rows hold. */
+      readonly some: ReadonlySet<string>
+      readonly toggle: (optionId: string, add: boolean) => void
+    }
+  }
 }
 
 /** Null where cells are read only. */
@@ -29,6 +42,8 @@ export interface CellEditorProps {
   row: DatabaseRow
   property: Property
   locale: string
+  /** The editor opens under the element rather than over a cell, and stays put if the element goes. */
+  beside?: boolean
   /** The character that opened the editor, which replaces the value, or null to start from the value. Empty when an input method opened it: the value shows selected. */
   seed: string | null
   /** Filled with the editor's pending write, which the grid runs once when the editor closes. */

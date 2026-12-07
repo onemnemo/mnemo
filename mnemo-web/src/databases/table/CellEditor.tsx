@@ -58,19 +58,25 @@ function FieldEditor({ gridId, cellDomId, row, property, locale, seed, commit, o
 }
 
 /** The field itself. Its own effects run once the panel's portal has put it in the page, a commit after the editor. */
-function FieldInput({
+export function FieldInput({
   value,
   multiline,
   selectAll,
   label,
+  placeholder,
+  invalid,
   onChange,
+  onKeyDown,
   onClose,
 }: {
   value: string
   multiline: boolean
   selectAll: boolean
   label: string
+  placeholder?: string
+  invalid?: boolean
   onChange: (value: string) => void
+  onKeyDown?: (event: React.KeyboardEvent<HTMLTextAreaElement>) => void
   onClose: (how: EditorClose) => void
 }) {
   const field = useRef<HTMLTextAreaElement>(null)
@@ -97,9 +103,13 @@ function FieldInput({
       rows={1}
       spellCheck={multiline}
       aria-label={label}
+      aria-invalid={invalid || undefined}
+      placeholder={placeholder}
       onChange={(event) => onChange(event.target.value)}
       onKeyDown={(event) => {
         if (event.nativeEvent.isComposing || event.keyCode === 229) return
+        onKeyDown?.(event)
+        if (event.defaultPrevented) return
         if (event.key === "Enter") {
           // Shift+Return breaks the line in a text cell; Return closes every field.
           if (event.shiftKey && multiline) return
@@ -112,7 +122,7 @@ function FieldInput({
           onClose(event.shiftKey ? "shift-tab" : "tab")
         }
       }}
-      className="block w-full resize-none overflow-hidden bg-transparent px-2 py-[7px] text-[15px] leading-5 text-ink outline-none [overflow-wrap:anywhere]"
+      className="block w-full resize-none overflow-hidden bg-transparent px-2 py-[7px] text-[15px] leading-5 text-ink outline-none placeholder:text-ink-3 [overflow-wrap:anywhere]"
     />
   )
 }

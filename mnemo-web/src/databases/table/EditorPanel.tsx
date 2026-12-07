@@ -16,19 +16,22 @@ interface Measurable {
 }
 
 /** The cell's live place, read on each layout pass, so the panel follows it as the note scrolls. */
-function useCellAnchor(cellDomId: string) {
+function useCellAnchor(cellDomId: string, keepPlace: boolean) {
   return useMemo(() => {
+    let last = new DOMRect(-10000, -10000, 0, 0)
     const anchor: Measurable = {
       getBoundingClientRect: () => {
         const element = document.getElementById(cellDomId)
-        return element ? element.getBoundingClientRect() : new DOMRect(-10000, -10000, 0, 0)
+        if (!element) return keepPlace ? last : new DOMRect(-10000, -10000, 0, 0)
+        last = element.getBoundingClientRect()
+        return last
       },
       get contextElement() {
         return document.getElementById(cellDomId) ?? undefined
       },
     }
     return { current: anchor }
-  }, [cellDomId])
+  }, [cellDomId, keepPlace])
 }
 
 /** A panel anchored to the cell that closes the editor on a press or focus outside, and on Escape. */
@@ -37,6 +40,7 @@ export function EditorPanel({
   cellDomId,
   onClose,
   cover,
+  keepPlace = false,
   label,
   className,
   children,
@@ -46,11 +50,13 @@ export function EditorPanel({
   onClose: (how: EditorClose) => void
   /** Laid over the cell rather than below it. */
   cover: boolean
+  /** Stays where the anchor last was when the anchor leaves the page. */
+  keepPlace?: boolean
   label: string
   className?: string
   children: ReactNode
 }) {
-  const anchor = useCellAnchor(cellDomId)
+  const anchor = useCellAnchor(cellDomId, keepPlace)
   const outside = (target: EventTarget | null): EditorClose =>
     target instanceof Element && target.closest("[data-grid-id]")?.getAttribute("data-grid-id") === gridId ? "outside-cell" : "outside-grid"
   return (

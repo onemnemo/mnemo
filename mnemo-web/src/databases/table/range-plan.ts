@@ -23,6 +23,8 @@ export interface PlanInput {
 }
 
 export interface PlanCounts {
+  /** Ticked rows left out because their group is collapsed. */
+  collapsed?: number
   /** Cells the plan writes or clears, new rows' cells included. */
   written: number
   /** Cells whose text is not a value of their column's type. */
@@ -50,11 +52,22 @@ interface Collected {
   title?: string
 }
 
-function emptyCounts(): PlanCounts {
+export function emptyCounts(): PlanCounts {
   return { written: 0, misfit: 0, readOnly: 0, columnsDropped: 0, tooManyRows: false }
 }
 
-/** Where a block of `height` by `width` values lands in a range, by Sheets' rules: one value fills it, an exact multiple tiles, anything else goes in once at the top left. */
+/** The writes collected per row, without the rows nothing was collected for. */
+function writesOf(collected: ReadonlyMap<string, Collected>): BatchWrite[] {
+  const writes: BatchWrite[] = []
+  for (const [noteId, { set, clear, title }] of collected) {
+    const sets = Object.keys(set).length > 0
+    if (!sets && clear.length === 0 && title === undefined) continue
+    writes.push({ noteId, ...(sets ? { set } : {}), ...(clear.length > 0 ? { clear } : {}), ...(title !== undefined ? { title } : {}) })
+  }
+  return writes
+}
+
+/** Where a block of `height` by `width` values lands in a range: one value fills it, an exact multiple tiles, anything else goes in once at the top left. */
 function tiles(range: GridRange, height: number, width: number): { rows: number; columns: number } {
   const rangeHeight = range.rowTo - range.rowFrom + 1
   const rangeWidth = range.columnTo - range.columnFrom + 1
@@ -118,11 +131,6 @@ export function planPaste(values: readonly (readonly string[])[], range: GridRan
       else target.set[columnId] = parsed.cell
     }
   }
-  const writes: BatchWrite[] = []
-  for (const [noteId, one] of collected) {
-    if (Object.keys(one.set).length === 0 && one.clear.length === 0 && one.title === undefined) continue
-    writes.push({ noteId, ...(Object.keys(one.set).length > 0 ? { set: one.set } : {}), ...(one.clear.length > 0 ? { clear: one.clear } : {}), ...(one.title !== undefined ? { title: one.title } : {}) })
-  }
   // A new row that holds nothing, because every value for it was left out, is not made.
   const newRows: BatchNewRow[] = fresh.filter((one) => one.title !== undefined || Object.keys(one.set).length > 0).map((one) => {
     // A pasted value wins over what the view gives a new row.
@@ -130,7 +138,7 @@ export function planPaste(values: readonly (readonly string[])[], range: GridRan
     const clear = (input.newRow?.clear ?? []).filter((id) => !(id in set))
     return { ...(one.title !== undefined ? { title: one.title } : {}), ...(Object.keys(set).length > 0 ? { set } : {}), ...(clear.length > 0 ? { clear } : {}) }
   })
-  return { writes, newRows, afterRowId: input.rowIds.at(-1), counts, extent: { rows: extent.rows, columns } }
+  return { writes: writesOf(collected), newRows, afterRowId: input.rowIds.at(-1), counts, extent: { rows: extent.rows, columns } }
 }
 
 /** Clears every writable cell of a range. A title is cleared only when the range is the title column alone. */
@@ -213,12 +221,7 @@ export function planFill(range: GridRange, input: PlanInput): Plan {
       counts.written++
     }
   }
-  return {
-    writes: [...writes].map(([noteId, one]) => ({ noteId, ...(Object.keys(one.set).length > 0 ? { set: one.set } : {}), ...(one.clear.length > 0 ? { clear: one.clear } : {}), ...(one.title !== undefined ? { title: one.title } : {}) })),
-    newRows: [],
-    afterRowId: undefined,
-    counts,
-  }
+  return { writes: writesOf(writes), newRows: [], afterRowId: undefined, counts }
 }
 
 /** A range as a copy writes it. */
