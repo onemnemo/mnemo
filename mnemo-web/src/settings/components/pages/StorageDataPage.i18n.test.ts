@@ -51,7 +51,7 @@ describe("Storage and data translations", () => {
   })
 
   it("describes the full data surface without calling it a profile", () => {
-    expect(bundle.Settings?.RestoreConfirmTitle).toBe("Replace everything in Mnemo?")
+    expect(bundle.Settings?.RestoreConfirmTitle).toBe("Replace everything here?")
     expect(bundle.Settings?.RestoreConfirmTitle).not.toContain("profile")
   })
 })

@@ -48,7 +48,7 @@ public static class UpdateEndpoints
 
             if (status.AvailableVersion is null)
                 return Results.Json(
-                    new ErrorDto("nothing_to_download", "No update has been found to download."),
+                    new ErrorDto("nothing_to_download", "There is no update to download."),
                     statusCode: StatusCodes.Status409Conflict);
 
             var started = await coordinator.BeginDownloadAsync(ct).ConfigureAwait(false);
@@ -59,7 +59,7 @@ public static class UpdateEndpoints
         {
             if (!coordinator.CanApply)
                 return Results.Json(
-                    new ErrorDto("not_ready", "No downloaded update is waiting to be applied."),
+                    new ErrorDto("not_ready", "There is no downloaded update to install."),
                     statusCode: StatusCodes.Status409Conflict);
 
             // Answered before the apply because applying replaces this process. The short delay lets the response leave first.

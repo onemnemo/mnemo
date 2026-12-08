@@ -464,7 +464,7 @@ export const SETTINGS_SCHEMA: SettingsCategory[] = [
             kind: "notice",
             id: "developer-notice",
             titleText: "Reserved for developers",
-            descriptionText: "These settings are diagnostic tools, not product features.",
+            descriptionText: "Tools for testing and troubleshooting.",
           },
           {
             kind: "toggle",
