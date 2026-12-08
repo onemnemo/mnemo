@@ -641,11 +641,18 @@
   border: none;
   border-radius: 999px;
 }
+/* Blocks clip what they draw outside their box, so a long number widens the indent instead of growing leftward. */
+.notes-doc li[data-numbered] {
+  /* Reset here so a nested list does not inherit its parent's width. The decoration's inline style wins. */
+  --list-label-chars: 1;
+  --list-indent: max(1.5em, calc((var(--list-label-chars) + 1) * 1ch + 0.3em));
+  padding-left: var(--list-indent);
+}
 .notes-doc li[data-numbered]::before {
   content: attr(data-list-number) ".";
   position: absolute;
-  /* Anchored by its right edge so a wide label grows leftward. */
-  right: calc(100% - 1.2em);
+  /* A nested letter label wider than the indent grows leftward, which stays inside the block. */
+  right: calc(100% - var(--list-indent) + 0.3em);
   white-space: nowrap;
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;

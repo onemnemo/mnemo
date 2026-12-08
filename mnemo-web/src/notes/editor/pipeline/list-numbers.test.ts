@@ -37,6 +37,12 @@ function numbers(document: PMNode): string[] {
   );
 }
 
+function widths(document: PMNode): (string | undefined)[] {
+  return listNumberDecorations(document).map(
+    (d) => (d as unknown as { type: { attrs: Record<string, string | undefined> } }).type.attrs.style,
+  );
+}
+
 
 describe('numbered-list numbering', () => {
   it('counts a consecutive run 1, 2, 3', () => {
@@ -53,6 +59,24 @@ describe('numbered-list numbering', () => {
 
   it('starts a run at 1 when its first item stores no start', () => {
     expect(numbers(doc(num(), para(), num(), num()))).toEqual(['1', '1', '2']);
+  });
+
+  it('gives every item in a run the width of its widest label', () => {
+    const items = Array.from({ length: 10 }, () => num('a'));
+    expect(widths(doc(...items, para('x'), num('b')))).toEqual([...Array<string>(10).fill('--list-label-chars: 2'), '--list-label-chars: 1']);
+  });
+
+  it('sizes a run by the labels its stored start gives it', () => {
+    expect(widths(doc(numFrom(99), num()))).toEqual(['--list-label-chars: 3', '--list-label-chars: 3']);
+  });
+
+  it('gives a run that flows through a two-column one width', () => {
+    const left = column(...Array.from({ length: 9 }, () => num('l')));
+    expect(new Set(widths(doc(twoColumn(left, column(num('r'))))))).toEqual(new Set(['--list-label-chars: 2']));
+  });
+
+  it('leaves letter labels unsized', () => {
+    expect(widths(doc(numWith('one', num('x'), num('y'))))).toEqual(['--list-label-chars: 1', undefined, undefined]);
   });
 
   it('produces nothing when there are no numbered items', () => {

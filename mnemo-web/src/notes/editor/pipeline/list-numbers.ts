@@ -115,11 +115,22 @@ export function listNumberDecorations(doc: PMNode): Decoration[] {
 }
 
 function collect(doc: PMNode): { decorations: Decoration[]; anyStart: boolean } {
-  const decorations: Decoration[] = [];
+  const items: { from: number; to: number; label: string; run: number }[] = [];
+  const widest = new Map<number, number>();
   let anyStart = false;
-  forEachNumbered(doc, (node, pos, _index, number, depth) => {
+  forEachNumbered(doc, (node, pos, _index, number, depth, run) => {
     if (!anyStart && storedListStart(node.attrs.meta) !== null) anyStart = true;
-    decorations.push(Decoration.node(pos, pos + node.nodeSize, { 'data-list-number': listLabel(number, depth) }));
+    const label = listLabel(number, depth);
+    items.push({ from: pos, to: pos + node.nodeSize, label, run });
+    if (depth % 3 === 0) widest.set(run, Math.max(widest.get(run) ?? 0, label.length));
+  });
+  // Digits share one width, so a decimal run is sized by its widest label and the text of 9 and 10 lines up.
+  // Letter labels vary in width and only appear nested, where growing leftward stays inside the block.
+  const decorations = items.map(({ from, to, label, run }) => {
+    const chars = widest.get(run);
+    return Decoration.node(from, to, chars === undefined
+      ? { 'data-list-number': label }
+      : { 'data-list-number': label, style: `--list-label-chars: ${String(chars)}` });
   });
   return { decorations, anyStart };
 }
