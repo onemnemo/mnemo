@@ -147,6 +147,51 @@ describe("the engine's find bar and downloads panel", () => {
     expect(isNativeKeyRefusal(event)).toBe(false)
   })
 
+  it("stay with an app binding on window that was installed after the guard", () => {
+    dispose = installNativeKeyGuard()
+    let answered = 0
+    const binding = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return
+      answered += 1
+      event.preventDefault()
+    }
+    window.addEventListener("keydown", binding)
+
+    try {
+      document.body.innerHTML = "<div>note</div>"
+      expect(press({ code: "KeyG", key: "g", ctrlKey: true }, document.body.firstElementChild!).defaultPrevented).toBe(true)
+      expect(press({ code: "KeyG", key: "g", ctrlKey: true }).defaultPrevented).toBe(true)
+      expect(answered).toBe(2)
+    } finally {
+      window.removeEventListener("keydown", binding)
+    }
+  })
+
+  it("still refuse a later press after one was stopped before reaching window", () => {
+    dispose = installNativeKeyGuard()
+    document.body.innerHTML = "<div>note</div>"
+    const target = document.body.firstElementChild!
+    target.addEventListener("keydown", (event) => event.stopPropagation(), { once: true })
+
+    press({ code: "KeyG", key: "g", ctrlKey: true }, target)
+    let answered = 0
+    const binding = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return
+      answered += 1
+      event.preventDefault()
+    }
+    window.addEventListener("keydown", binding)
+
+    try {
+      expect(prevented({ code: "KeyG", key: "g", ctrlKey: true })).toBe(true)
+      expect(answered).toBe(1)
+    } finally {
+      window.removeEventListener("keydown", binding)
+    }
+    expect(prevented({ code: "KeyK", key: "k", ctrlKey: true })).toBe(false)
+    expect(prevented({ code: "KeyF", key: "f", ctrlKey: true })).toBe(true)
+  })
+
   it("leave other presses alone", () => {
     dispose = installNativeKeyGuard()
 

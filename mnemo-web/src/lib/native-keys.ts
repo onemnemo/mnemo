@@ -28,20 +28,25 @@ export function isNativeKeyRefusal(event: KeyboardEvent): boolean {
 
 // An app binding on the same chord must check isNativeKeyRefusal first.
 export function installNativeKeyGuard(): () => void {
-  const onKeyDown = (event: KeyboardEvent) => {
-    if (!isEngineAccelerator(event)) return
-    refused.add(event)
-    event.preventDefault()
-  }
-
-  // Runs after every app handler so a binding on the same chord still runs.
   const onUnclaimed = (event: KeyboardEvent) => {
     if (!event.defaultPrevented && isUnclaimedEngineShortcut(event)) event.preventDefault()
   }
 
-  // Capture runs before any descendant can stop propagation.
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (isEngineAccelerator(event)) {
+      refused.add(event)
+      event.preventDefault()
+      return
+    }
+    // Added again during this press so it runs after every app handler on window, including ones installed later.
+    if (isUnclaimedEngineShortcut(event)) {
+      window.removeEventListener("keydown", onUnclaimed)
+      window.addEventListener("keydown", onUnclaimed, { once: true })
+    }
+  }
+
+  // Capture runs before any descendant can stop the refusal.
   window.addEventListener("keydown", onKeyDown, true)
-  window.addEventListener("keydown", onUnclaimed)
   return () => {
     window.removeEventListener("keydown", onKeyDown, true)
     window.removeEventListener("keydown", onUnclaimed)
