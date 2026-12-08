@@ -215,7 +215,7 @@ describe("a reason code from the host", () => {
       "Could not read the Anki package",
     )
     expect(transferWarningText(real, { key: "MindmapImportFailed", params: { mapTitle: "A", error: "Unknown" } })).toBe(
-      "Could not import mind map 'A'",
+      "Could not import mindmap 'A'",
     )
   })
 

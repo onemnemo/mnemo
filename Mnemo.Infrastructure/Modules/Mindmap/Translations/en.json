@@ -96,7 +96,7 @@
     "ImageChoose": "Choose image",
     "ImagePlaceholder": "Click to import image",
     "ImageUploading": "Importing image...",
-    "ImageUploadFailed": "Could not import the image. Please try again.",
+    "ImageUploadFailed": "Could not import the image. Try again.",
     "ImageDropFromPage": "That picture could not be taken from the page. Save it to your computer, then drop the file here.",
     "ImageOptions": "Image options",
     "ImageReplace": "Replace image",
