@@ -1,7 +1,7 @@
 {
   "StudyGoals": {
     "Title": "学習目標",
-    "Description": "1日の学習目標と進捗を追跡します",
+    "Description": "1日または1週間の学習目標の進捗",
     "CardsReviewed": "復習したカード",
     "SessionsCompleted": "完了したセッション",
     "MinutesStudied": "学習時間（分）",

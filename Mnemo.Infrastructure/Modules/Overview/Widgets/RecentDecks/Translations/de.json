@@ -1,7 +1,7 @@
 {
   "RecentDecks": {
     "Title": "Letzte Kartenstapel",
-    "Description": "Anzeigen der zuletzt geübten Flashcard-Stapel",
+    "Description": "Stapel, die du zuletzt gelernt hast",
     "EmptyWindow": "Keine Stapel in diesem Zeitraum geübt",
     "SettingDaysToShow": "Angezeigte Tage",
     "SettingSortBy": "Sortieren nach",

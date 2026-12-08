@@ -1,7 +1,7 @@
 {
   "UsageSummary": {
     "Title": "Usage",
-    "Description": "Launches, notes created, and screen time",
+    "Description": "Launches, notes created and screen time",
     "Launches": "App launches (lifetime)",
     "NotesCreated": "Notes created (lifetime)",
     "CardsReviewedMetric": "Cards reviewed",
