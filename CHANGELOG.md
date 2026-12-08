@@ -16,6 +16,18 @@ release takes in the sections of its own betas and release candidates.
 
 ## Unreleased
 
+## 0.9.4
+
+Version 0.9.4 fixes five bugs. The data format is unchanged. A profile opened in 0.9.4 still opens in 0.9.3.
+
+### Fixed
+
+- **Notes.** Importing a folder of Markdown notes left its images behind. An Obsidian vault is one example. The images now come with the notes. A link that can't be imported stays as text and the import summary counts it. `[[note]]` links show as plain text.
+- **Notes.** A note failed to open if a number or object was stored where text belongs. It now opens and that value takes its default.
+- **Notes.** A numbered list cut off the first digit of numbers from 10 up. Numbers now show in full and the item text lines up.
+- **Shortcuts.** A shortcut set to Ctrl+F, Ctrl+G or Ctrl+J did nothing. Find in a mind map with Ctrl+F did nothing as well. These shortcuts work again.
+- **Flashcards.** A grade given after an hour without activity closed the study page without a message. The grade was lost. A new session now starts and tells you the grade was not saved.
+
 ## 0.9.3
 
 Version 0.9.3 fixes four bugs. The data format is unchanged. A profile opened in 0.9.3 still opens in 0.9.2.
