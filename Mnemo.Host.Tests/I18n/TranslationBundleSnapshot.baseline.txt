@@ -3,7 +3,7 @@
 # The hash covers every namespace, key and value, so a changed string moves it too.
 
 culture en
-sha256 8782243fe1c03b78ca06e720cb26b63d6fafa17f04baf38a66cd2f1e653d1f22
+sha256 404334049f0d78fd1d0a848201e285e04d9e3a002d43da14d78f93b879e43691
 namespaces 37
 keys 2939
   App 78
@@ -45,7 +45,7 @@ keys 2939
   WidgetToday 13
 
 culture de
-sha256 05c99fd31e3db9a8b73fa5fe7f0543da33bc8b98096194d486a7b576218b01a7
+sha256 2a32696d72d3d48227df5a64176661cb3cc1118fd9cdb825ebe20975a689e6cf
 namespaces 37
 keys 2939
   App 78
@@ -87,7 +87,7 @@ keys 2939
   WidgetToday 13
 
 culture es
-sha256 92fa2031e458a12f9cbf3c16d034a6cd4c26e72d267d1d61f9c4ca10b0784957
+sha256 3154f4b950bab7ff3f8afda0b5d5cdd800fbd5b3875b117fb5028b3a52b7ba32
 namespaces 37
 keys 2939
   App 78
@@ -129,7 +129,7 @@ keys 2939
   WidgetToday 13
 
 culture ja
-sha256 c9fc3b46493261c0cdcfe3e812dfa730a9b5fcd2d65518dcdfb748a2f40eed2d
+sha256 92101e11c8fa302c38391119c52778d6b75a1386a8fba61e5797b3b21a6d826b
 namespaces 37
 keys 2939
   App 78
@@ -171,7 +171,7 @@ keys 2939
   WidgetToday 13
 
 culture nb
-sha256 12d774f410a2f4626958e440ce469ed67c709d1563fc95a364bbda283e694f1a
+sha256 c2889af892904bedb0c4f80c36f5646ca72c8f52d4be2cf6e21b0db5afd110ba
 namespaces 37
 keys 2939
   App 78

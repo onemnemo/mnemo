@@ -137,7 +137,7 @@ describe("groupedWarningLines", () => {
 
     const lines = groupedWarningLines(real, warnings)
 
-    expect(lines).toEqual(["2 referenced media files were not found in the package. For example: 'missing-0.png', 'missing-1.png'."])
+    expect(lines).toEqual(["2 media files are missing from the package. For example: 'missing-0.png', 'missing-1.png'."])
   })
 
   it("keeps two interleaved groups in first-seen order", () => {
@@ -212,7 +212,7 @@ describe("transferWarningText", () => {
 describe("a reason code from the host", () => {
   it("drops the reason clause when the reason is unknown", () => {
     expect(transferWarningText(real, { key: "AnkiPackageUnreadable", params: { error: "Unknown" } })).toBe(
-      "Unable to read the Anki package",
+      "Could not read the Anki package",
     )
     expect(transferWarningText(real, { key: "MindmapImportFailed", params: { mapTitle: "A", error: "Unknown" } })).toBe(
       "Could not import mind map 'A'",
@@ -221,7 +221,7 @@ describe("a reason code from the host", () => {
 
   it("is worded in the app language inside the warning", () => {
     expect(transferWarningText(real, { key: "AnkiPackageUnreadable", params: { error: "Damaged" } })).toBe(
-      "Unable to read the Anki package: the data is damaged or in an unexpected format",
+      "Could not read the Anki package: the data is damaged or in an unexpected format",
     )
   })
 
