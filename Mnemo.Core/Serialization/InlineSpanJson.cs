@@ -27,12 +27,17 @@ public static class InlineSpanJson
         return false;
     }
 
+    /// <summary>A missing or mistyped field gives the fallback so it cannot make its note unreadable.</summary>
+    internal static string ReadString(JsonElement element, string propertyName, string fallback = "") =>
+        TryGetPropertyCaseInsensitive(element, propertyName, out var value) && value.ValueKind == JsonValueKind.String
+            ? value.GetString() ?? fallback
+            : fallback;
+
     public static InlineSpan? ReadSpan(JsonElement el)
     {
         if (el.ValueKind != JsonValueKind.Object)
             return null;
-        var kind = TryGetPropertyCaseInsensitive(el, "kind", out var kEl) ? kEl.GetString() : null;
-        kind = kind?.ToLowerInvariant();
+        var kind = ReadString(el, "kind").ToLowerInvariant();
         if (kind == "fraction")
         {
             var num = ReadInt32(el, "numerator", 0);
@@ -43,12 +48,10 @@ public static class InlineSpanJson
             || (kind != "text" && TryGetPropertyCaseInsensitive(el, "latex", out _) && !TryGetPropertyCaseInsensitive(el, "text", out _));
         if (isEquation)
         {
-            var latex = TryGetPropertyCaseInsensitive(el, "latex", out var lx) ? lx.GetString() ?? string.Empty : string.Empty;
-            return new EquationSpan(latex, ReadStyle(el));
+            return new EquationSpan(ReadString(el, "latex"), ReadStyle(el));
         }
 
-        var text = TryGetPropertyCaseInsensitive(el, "text", out var t) ? t.GetString() ?? string.Empty : string.Empty;
-        return new TextSpan(text, ReadStyle(el));
+        return new TextSpan(ReadString(el, "text"), ReadStyle(el));
     }
 
     public static List<InlineSpan> ReadSpans(JsonElement arr)

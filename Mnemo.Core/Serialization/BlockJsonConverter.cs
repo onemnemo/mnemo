@@ -38,10 +38,8 @@ public sealed class BlockJsonConverter : JsonConverter<Block>
         var root = doc.RootElement;
         var block = new Block();
 
-        if (TryGetPropertyCaseInsensitive(root, "id", out var idEl))
-            block.Id = idEl.GetString() ?? block.Id;
-        if (TryGetPropertyCaseInsensitive(root, "sid", out var sidEl) && sidEl.ValueKind == JsonValueKind.String)
-            block.Sid = sidEl.GetString() ?? string.Empty;
+        block.Id = ReadString(root, "id", block.Id);
+        block.Sid = ReadString(root, "sid", block.Sid);
         if (TryGetPropertyCaseInsensitive(root, "type", out var typeEl))
         {
             if (TryReadBlockType(typeEl, out BlockType bt))
@@ -57,7 +55,10 @@ public sealed class BlockJsonConverter : JsonConverter<Block>
             block.Meta = JsonSerializer.Deserialize<Dictionary<string, object>>(metaEl.GetRawText(), options) ?? new();
 
         if (TryGetPropertyCaseInsensitive(root, "children", out var chEl) && chEl.ValueKind == JsonValueKind.Array)
-            block.Children = JsonSerializer.Deserialize<List<Block>>(chEl.GetRawText(), options);
+            block.Children = chEl.EnumerateArray()
+                .Where(child => child.ValueKind == JsonValueKind.Object)
+                .Select(child => child.Deserialize<Block>(options)!)
+                .ToList();
 
         string? legacyContent = TryGetPropertyCaseInsensitive(root, "content", out var contentProp) && contentProp.ValueKind == JsonValueKind.String
             ? contentProp.GetString()
@@ -96,14 +97,8 @@ public sealed class BlockJsonConverter : JsonConverter<Block>
         return block;
     }
 
-    private static string ReadPageReferenceNoteId(JsonElement el)
-    {
-        if (TryGetPropertyCaseInsensitive(el, "referenceNoteId", out var rn) && rn.ValueKind == JsonValueKind.String)
-            return rn.GetString() ?? string.Empty;
-        if (TryGetPropertyCaseInsensitive(el, "reference_note_id", out var rn2) && rn2.ValueKind == JsonValueKind.String)
-            return rn2.GetString() ?? string.Empty;
-        return string.Empty;
-    }
+    private static string ReadPageReferenceNoteId(JsonElement el) =>
+        ReadString(el, "referenceNoteId", ReadString(el, "reference_note_id"));
 
     /// <summary>An unknown kind is kept as raw JSON so a newer block does not make its note unreadable.</summary>
     private static BlockPayload ReadPayload(JsonElement el, out string? unknownJson)
@@ -112,8 +107,10 @@ public sealed class BlockJsonConverter : JsonConverter<Block>
         if (el.ValueKind != JsonValueKind.Object)
             return new EmptyPayload();
 
-        var kind = TryGetPropertyCaseInsensitive(el, "kind", out var k) ? k.GetString() : null;
-        var known = ReadKnownPayload(el, kind?.ToLowerInvariant());
+        // A kind that is not a string is unknown rather than empty or the next save would drop the payload.
+        var mistyped = TryGetPropertyCaseInsensitive(el, "kind", out var k)
+            && k.ValueKind is not (JsonValueKind.String or JsonValueKind.Null);
+        var known = mistyped ? null : ReadKnownPayload(el, ReadString(el, "kind").ToLowerInvariant());
         if (known is not null)
             return known;
 
@@ -121,25 +118,23 @@ public sealed class BlockJsonConverter : JsonConverter<Block>
         return new EmptyPayload();
     }
 
-    private static BlockPayload? ReadKnownPayload(JsonElement el, string? kind)
+    private static BlockPayload? ReadKnownPayload(JsonElement el, string kind)
     {
         return kind switch
         {
-            "equation" => new EquationPayload(TryGetPropertyCaseInsensitive(el, "latex", out var lx) ? lx.GetString() ?? string.Empty : string.Empty),
+            "equation" => new EquationPayload(ReadString(el, "latex")),
             "image" => new ImagePayload(
-                TryGetPropertyCaseInsensitive(el, "path", out var p) ? p.GetString() ?? string.Empty : string.Empty,
-                TryGetPropertyCaseInsensitive(el, "alt", out var a) ? a.GetString() ?? string.Empty : string.Empty,
+                ReadString(el, "path"),
+                ReadString(el, "alt"),
                 ReadDouble(el, "width", 0),
-                TryGetPropertyCaseInsensitive(el, "align", out var al) ? al.GetString() ?? "left" : "left",
+                ReadString(el, "align", "left"),
                 ReadCrop(el)),
             "code" => new CodePayload(
-                TryGetPropertyCaseInsensitive(el, "language", out var lang) ? lang.GetString() ?? "csharp" : "csharp",
-                TryGetPropertyCaseInsensitive(el, "source", out var src) ? src.GetString() ?? string.Empty : string.Empty,
+                ReadString(el, "language", "csharp"),
+                ReadString(el, "source"),
                 TryGetPropertyCaseInsensitive(el, "wrap", out var wrp) && wrp.ValueKind == JsonValueKind.True,
                 TryGetPropertyCaseInsensitive(el, "numbers", out var nums) && nums.ValueKind == JsonValueKind.True,
-                TryGetPropertyCaseInsensitive(el, "caption", out var cap) && cap.ValueKind == JsonValueKind.String
-                    ? cap.GetString() ?? string.Empty
-                    : string.Empty),
+                ReadString(el, "caption")),
             "checklist" => new ChecklistPayload(
                 TryGetPropertyCaseInsensitive(el, "checked", out var ch) && ch.ValueKind == JsonValueKind.True),
             "twocolumn" => new TwoColumnPayload(
@@ -147,27 +142,27 @@ public sealed class BlockJsonConverter : JsonConverter<Block>
             "page" => new PagePayload(ReadPageReferenceNoteId(el)),
             "sketch" => new SketchPayload(
                 ReadDouble(el, "width", 0),
-                TryGetPropertyCaseInsensitive(el, "align", out var sal) ? sal.GetString() ?? "left" : "left"),
+                ReadString(el, "align", "left")),
             "table" => new TablePayload(
                 ReadDoubleArray(el, "columnWidths"),
                 ReadHeaderFlags(el, "headerRows", "headerRow"),
                 ReadHeaderFlags(el, "headerColumns", "headerCol"),
                 TryGetPropertyCaseInsensitive(el, "fullWidth", out var tfw) && tfw.ValueKind == JsonValueKind.True),
-            "tablecell" => new TableCellPayload(
-                TryGetPropertyCaseInsensitive(el, "fill", out var fill) && fill.ValueKind == JsonValueKind.String
-                    ? fill.GetString() ?? string.Empty
-                    : string.Empty),
+            "tablecell" => new TableCellPayload(ReadString(el, "fill")),
             "callout" => new CalloutPayload(
-                TryGetPropertyCaseInsensitive(el, "emoji", out var em) ? em.GetString() ?? string.Empty : string.Empty,
-                TryGetPropertyCaseInsensitive(el, "tone", out var tn) ? tn.GetString() ?? "note" : "note"),
+                ReadString(el, "emoji"),
+                ReadString(el, "tone", "note")),
             "empty" => new EmptyPayload(),
-            null or "" => new EmptyPayload(),
+            "" => new EmptyPayload(),
             _ => null
         };
     }
 
     private static ImageCrop? ReadCrop(JsonElement el) =>
         TryGetPropertyCaseInsensitive(el, "crop", out var crop) ? ImageCropJson.Read(crop) : null;
+
+    private static string ReadString(JsonElement el, string propertyName, string fallback = "") =>
+        InlineSpanJson.ReadString(el, propertyName, fallback);
 
     private static double ReadDouble(JsonElement el, string propertyName, double fallback)
     {
@@ -387,7 +382,7 @@ public sealed class BlockJsonConverter : JsonConverter<Block>
         {
             if (el.ValueKind != JsonValueKind.Object)
                 continue;
-            var text = TryGetPropertyCaseInsensitive(el, "text", out var t) ? t.GetString() ?? string.Empty : string.Empty;
+            var text = ReadString(el, "text");
             TextStyle style = default;
             string? eq = null;
             if (TryGetPropertyCaseInsensitive(el, "style", out var st) && st.ValueKind == JsonValueKind.Object)
