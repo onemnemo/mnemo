@@ -38,7 +38,9 @@ vi.mock("@/components/icon/AppIcon", () => ({ AppIcon: ({ name }: { name: string
 vi.mock("../deck/api", () => ({ useFlagCards: () => ({ mutateAsync: vi.fn() }) }))
 vi.mock("@/app/router", () => ({ navigate: vi.fn() }))
 vi.mock("@/lib/modal", () => ({ isModalOpen: () => false }))
-vi.mock("./components/EndPanel", () => ({ EndPanel: () => null }))
+vi.mock("./components/EndPanel", () => ({
+  EndPanel: ({ completed }: { completed: number }) => <p data-completed={completed} />,
+}))
 vi.mock("./components/SessionTopbar", () => ({ SessionTopbar: () => null }))
 vi.mock("@/keybinds/local", () => ({
   useLocalActions: () => (event: KeyboardEvent) =>
@@ -136,6 +138,31 @@ const space = () =>
   act(() => {
     window.dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true, cancelable: true }))
   })
+
+describe("the end of a restarted session", () => {
+  it("counts the cards graded before the restart", async () => {
+    const server = fakeHost()
+    await act(async () => {
+      root.render(<SessionPage deckId="d1" mode="review" scope="due" />)
+    })
+    await vi.waitFor(() => expect(server.pending).toHaveLength(1))
+    await act(async () => {
+      server.pending.pop()!.handle()
+    })
+
+    await act(async () => {
+      useSession.setState({
+        session: sessionOf("s1", null, 1),
+        log: [
+          { cardId: "c0", grade: "good" },
+          { cardId: "c1", grade: "good" },
+        ],
+      })
+    })
+
+    expect(host.querySelector("[data-completed]")?.getAttribute("data-completed")).toBe("2")
+  })
+})
 
 describe("a study session mounted under StrictMode", () => {
   it("keeps the session it holds through reveal and grade whichever order the host handles starts in", async () => {

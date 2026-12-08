@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   startSession: vi.fn(),
   endSession: vi.fn(),
   warning: vi.fn(),
+  info: vi.fn(),
 }))
 
 vi.mock("./api", () => ({
@@ -19,7 +20,7 @@ vi.mock("./api", () => ({
 }))
 
 vi.mock("@/stores/toast", () => ({
-  toast: { warning: mocks.warning },
+  toast: { warning: mocks.warning, info: mocks.info },
 }))
 
 import { shownCard, useSession } from "./store"
@@ -103,13 +104,33 @@ describe("useSession grade failure", () => {
     expect(useSession.getState().session).toEqual(next)
   })
 
-  it("marks the session gone on a 404 instead of toasting", async () => {
+  it("starts a fresh session and says so when the host no longer knows this one", async () => {
+    mocks.startSession.mockResolvedValue(session())
+    await useSession.getState().start("d1", "cram", "all")
+    useSession.setState({ revealed: true, log: [{ cardId: "c0", grade: "good" }] })
+    mocks.startSession.mockResolvedValue(session({ sessionId: "s2" }))
+    mocks.gradeCard.mockRejectedValue(new ApiError("not found", 404))
+
+    await useSession.getState().grade("good")
+
+    expect(mocks.startSession).toHaveBeenLastCalledWith({ deckId: "d1", mode: "cram", scope: "all" })
+    expect(useSession.getState().status).toBe("ready")
+    expect(useSession.getState().session?.sessionId).toBe("s2")
+    expect(useSession.getState().log).toEqual([{ cardId: "c0", grade: "good" }])
+    expect(mocks.info).toHaveBeenCalledTimes(1)
+  })
+
+  it("says the session ended when no new one can be started", async () => {
+    mocks.startSession.mockResolvedValue(session())
+    await useSession.getState().start("d1", "review", "due")
+    useSession.setState({ revealed: true })
+    mocks.startSession.mockRejectedValue(new ApiError("not found", 404))
     mocks.gradeCard.mockRejectedValue(new ApiError("not found", 404))
 
     await useSession.getState().grade("good")
 
     expect(useSession.getState().status).toBe("gone")
-    expect(mocks.warning).not.toHaveBeenCalled()
+    expect(mocks.warning).toHaveBeenCalledTimes(1)
   })
 })
 

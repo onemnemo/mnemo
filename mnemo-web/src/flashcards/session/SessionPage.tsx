@@ -22,7 +22,7 @@ import { SessionTopbar } from "./components/SessionTopbar"
 import { StudyFrame } from "./components/StudyFrame"
 import { BetweenDecks } from "./components/between/BetweenDecks"
 import { BetweenFooter } from "./components/between/BetweenFooter"
-import type { RunControls } from "./run"
+import { tallyLog, type RunControls } from "./run"
 import { aheadDaysOf, isActive, isAllCaughtUp } from "./session"
 import { shownCard, useSession, type SessionState } from "./store"
 import { useSessionKeys } from "./useSessionKeys"
@@ -64,6 +64,8 @@ export function SessionPage({
   const card = useSession(shownCard)
   const overlays = useSession((s) => s.overlays)
   const busy = useSession((s) => s.busy)
+  // The log outlives a restarted session so it can know more cards than the session does.
+  const studied = useSession((s) => tallyLog(s.log).cards)
 
   const editorTarget = useCardEditor((s) => s.target)
   const openEdit = useCardEditor((s) => s.openEdit)
@@ -285,7 +287,7 @@ export function SessionPage({
       {session && !active && !run?.between && (
         <EndPanel
           caughtUp={isAllCaughtUp(session)}
-          completed={session.progress.completed}
+          completed={Math.max(session.progress.completed, studied)}
           onBackToDeck={() => leave()}
         />
       )}

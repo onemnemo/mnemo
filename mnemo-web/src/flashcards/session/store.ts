@@ -46,6 +46,8 @@ let generation = 0
 /** The host may answer concurrent starts out of order. A new start waits for this one. */
 let startInFlight: Promise<void> = Promise.resolve()
 
+let lastStart: Parameters<SessionState["start"]> | null = null
+
 export const useSession = create<SessionState>((set, get) => ({
   status: "idle",
   session: null,
@@ -59,6 +61,7 @@ export const useSession = create<SessionState>((set, get) => ({
 
   start: (deckId, mode, scope, aheadDays = null) => {
     const mine = ++generation
+    lastStart = [deckId, mode, scope, aheadDays]
     set({ status: "loading", session: null, busy: false, revealed: false, overlays: {}, log: [], activeMs: 0, mark: null, releasedId: null })
     const run = startInFlight.then(async () => {
       // Checked after the wait so a start cancelled in the same tick never reaches the host.
@@ -108,7 +111,8 @@ export const useSession = create<SessionState>((set, get) => ({
     } catch (error) {
       // The server may save the grade before an error. The card stays revealed.
       set({ busy: false })
-      failed(error, "StudyGradeErrorTitle", () => void get().grade(grade), set)
+      if (isLost(error)) await restart(session.sessionId, "StudyRestartedGradeMessage")
+      else failed(error, "StudyGradeErrorTitle", () => void get().grade(grade))
     }
   },
 
@@ -122,7 +126,8 @@ export const useSession = create<SessionState>((set, get) => ({
       set({ session: next, busy: false, revealed: false, log: get().log.slice(0, -1), mark: Date.now() })
     } catch (error) {
       set({ busy: false })
-      failed(error, "StudyUndoErrorTitle", () => void get().undo(), set)
+      if (isLost(error)) await restart(session.sessionId, "StudyRestartedUndoMessage")
+      else failed(error, "StudyUndoErrorTitle", () => void get().undo())
     }
   },
 
@@ -167,17 +172,32 @@ export function shownCard(state: Pick<SessionState, "overlays" | "session">): Ca
   return state.overlays[current.id] ?? current
 }
 
-/** A retry is safe because a stale-card 409 returns the live state. */
-function failed(
-  error: unknown,
-  titleKey: string,
-  retry: () => void,
-  set: (partial: Partial<SessionState>) => void,
-) {
-  if (error instanceof ApiError && error.status === 404) {
-    set({ status: "gone", session: null })
-    return
+function isLost(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 404
+}
+
+/** The host drops a session left idle for an hour. A fresh one is started in its place and the reader is told. */
+async function restart(lost: string, messageKey: string): Promise<void> {
+  const { session, log, activeMs, start } = useSession.getState()
+  if (session?.sessionId !== lost || !lastStart) return
+
+  const run = start(...lastStart)
+  const mine = generation
+  // What was already studied still belongs to this sitting.
+  useSession.setState({ log, activeMs })
+  await run
+  if (mine !== generation) return
+
+  const t = createTranslate(useI18nStore.getState().bundle)
+  if (useSession.getState().status === "ready") {
+    toast.info(t("Flashcards", "StudySessionRestartedTitle"), { description: t("Flashcards", messageKey) })
+  } else {
+    toast.warning(t("Flashcards", "StudySessionEndedTitle"), { description: t("Flashcards", "StudySessionEndedMessage") })
   }
+}
+
+/** A retry is safe because a stale-card 409 returns the live state. */
+function failed(error: unknown, titleKey: string, retry: () => void) {
   const t = createTranslate(useI18nStore.getState().bundle)
   toast.warning(t("Flashcards", titleKey), {
     description: describeError(t, error),
