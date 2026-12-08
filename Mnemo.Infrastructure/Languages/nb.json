@@ -1633,6 +1633,8 @@
     "ProofingPayloadMissingFile": "Filen har ingen stavedata.",
     "ProofingWordsSkipped_one": "{count} ord kunne ikke legges til i ordlisten din.",
     "ProofingWordsSkipped_other": "{count} ord kunne ikke legges til i ordlisten din.",
+    "MarkdownImagesMissing_one": "{count} bilde kunne ikke importeres.",
+    "MarkdownImagesMissing_other": "{count} bilder kunne ikke importeres.",
     "AnkiPackageUnreadable": "Kunne ikke lese Anki-pakken: {error}",
     "AnkiDeckImportFailed": "Kunne ikke importere bunken «{deckName}»: {error}",
     "AnkiDeckImportFailedCount": "{count} bunker kunne ikke importeres: {reason}. For eksempel: {examples}.",

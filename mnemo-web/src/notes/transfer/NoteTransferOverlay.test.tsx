@@ -31,6 +31,8 @@ const api = vi.hoisted(() => {
   return {
     runNoteExport: vi.fn(),
     runNoteImport: vi.fn(),
+    discardNoteUpload: vi.fn(),
+    uploadNoteImage: vi.fn((file: File) => Promise.resolve({ uploadId: `image-${file.name}` })),
     uploadNoteTransferFile: vi.fn((file: File) => Promise.resolve(markdownUpload(file.name))),
   }
 })
@@ -69,7 +71,8 @@ vi.mock("./api", () => ({
     isSuccess: true,
     isError: false,
   }),
-  discardNoteUpload: vi.fn(),
+  discardNoteUpload: api.discardNoteUpload,
+  uploadNoteImage: api.uploadNoteImage,
   runNoteExport: api.runNoteExport,
   runNoteImport: api.runNoteImport,
   uploadNoteTransferFile: api.uploadNoteTransferFile,
@@ -209,6 +212,32 @@ describe("the note transfer overlay's folder import", () => {
       targetFolderId: null,
       folderPaths: { "upload-Cells.md": "Vault/Biology" },
     })
+  })
+})
+
+describe("the note transfer overlay's vault images", () => {
+  it("uploads a folder's images with the notes and discards them afterwards", async () => {
+    openImportDialog()
+    const input = document.querySelector<HTMLInputElement>("input[webkitdirectory]")
+    const files = ["Vault/Cells.md", "Vault/attachments/cell.png"].map((path) => {
+      const file = new File(["![[cell.png]]"], path.split("/").pop()!)
+      Object.defineProperty(file, "webkitRelativePath", { value: path })
+      return file
+    })
+    Object.defineProperty(input, "files", { value: files, configurable: true })
+    input!.dispatchEvent(new Event("change", { bubbles: true }))
+    await flush()
+    await flush()
+
+    act(() => confirmButton().click())
+    await flush()
+    await flush()
+
+    expect(api.uploadNoteTransferFile).toHaveBeenCalledTimes(1)
+    expect(api.runNoteImport).toHaveBeenCalledWith(
+      expect.objectContaining({ images: { "image-cell.png": "Vault/attachments/cell.png" } }),
+    )
+    expect(api.discardNoteUpload).toHaveBeenCalledWith("image-cell.png")
   })
 })
 

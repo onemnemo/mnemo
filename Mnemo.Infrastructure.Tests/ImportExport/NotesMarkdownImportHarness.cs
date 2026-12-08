@@ -32,6 +32,7 @@ internal sealed class NotesMarkdownImportHarness : IAsyncDisposable
         Store = new NoteCommitStore(logger, databasePath);
         Notes = new NoteService(Storage, Store, Store, Store);
         Folders = new NoteFolderService(new LibraryStore(logger, databasePath));
+        Images = new SharedImageStore(new ImageFileLocks(), logger, Path.Combine(_directory, "image-assets"));
 
         TrashDatabase = new TrashDatabase(logger, databasePath);
         Trash = new TrashService(
@@ -50,10 +51,12 @@ internal sealed class NotesMarkdownImportHarness : IAsyncDisposable
 
     public TrashDatabase TrashDatabase { get; }
 
+    public SharedImageStore Images { get; }
+
     public TrashService Trash { get; }
 
     public NotesMarkdownFormatAdapter Adapter(INoteService? notes = null, ITrashService? trash = null) =>
-        new(notes ?? Notes, trash ?? Trash);
+        new(notes ?? Notes, trash ?? Trash, Images);
 
     public async Task<Note> SeedAsync(Note note)
     {

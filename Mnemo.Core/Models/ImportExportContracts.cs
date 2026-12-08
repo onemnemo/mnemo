@@ -9,6 +9,12 @@ public static class ImportExportOptionKeys
 
     public const string TargetFolderId = "TargetFolderId";
 
+    /// <summary>Where a file sat inside a picked folder, separated by <c>/</c>. Unset for a file picked on its own.</summary>
+    public const string SourceFolder = "SourceFolder";
+
+    /// <summary>The images uploaded with a picked folder.</summary>
+    public const string VaultImages = "VaultImages";
+
     /// <summary>The adapter infers it from the selection when unset.</summary>
     public const string PackageKind = "PackageKind";
 

@@ -15,17 +15,24 @@ export function dropRoots(data: DataTransfer): Root[] {
   return roots
 }
 
-/** Stops one past the queue limit so the queue can tell it is full. */
-export async function walkDrop(roots: readonly Root[], accepts: (name: string) => boolean): Promise<PickedFile[]> {
+const VAULT_IMAGE = /\.(png|jpe?g|gif|webp|bmp|svg)$/i
+
+/** Stops one past the queue limit so the queue can tell it is full. Images found in a folder go to `images`. */
+export async function walkDrop(
+  roots: readonly Root[],
+  accepts: (name: string) => boolean,
+  images?: PickedFile[],
+): Promise<PickedFile[]> {
   const found: PickedFile[] = []
   const visit = async (entry: FileSystemEntry, path: string): Promise<void> => {
     if (found.length > MAX_QUEUED || entry.name.startsWith(".")) return
     if (entry.isFile) {
-      if (!accepts(entry.name)) return
+      const into = accepts(entry.name) ? found : VAULT_IMAGE.test(entry.name) ? images : undefined
+      if (!into) return
       const file = await new Promise<File>((resolve, reject) => (entry as FileSystemFileEntry).file(resolve, reject)).catch(
         () => null,
       )
-      if (file) found.push({ file, path })
+      if (file) into.push({ file, path })
       return
     }
     const folder = path ? `${path}/${entry.name}` : entry.name
@@ -39,13 +46,21 @@ export async function walkDrop(roots: readonly Root[], accepts: (name: string) =
   return found
 }
 
-export function pickedFolder(files: readonly File[], accepts: (name: string) => boolean): PickedFile[] {
+export function pickedFolder(
+  files: readonly File[],
+  accepts: (name: string) => boolean,
+  images?: PickedFile[],
+): PickedFile[] {
   const found: PickedFile[] = []
   for (const file of files) {
     const segments = (file.webkitRelativePath || file.name).split("/")
-    if (segments.some((segment) => segment.startsWith(".")) || !accepts(file.name)) continue
-    found.push({ file, path: segments.slice(0, -1).join("/") })
-    if (found.length > MAX_QUEUED) break
+    if (segments.some((segment) => segment.startsWith("."))) continue
+    const path = segments.slice(0, -1).join("/")
+    if (accepts(file.name)) {
+      if (found.length <= MAX_QUEUED) found.push({ file, path })
+    } else if (VAULT_IMAGE.test(file.name)) {
+      images?.push({ file, path })
+    }
   }
   return found
 }

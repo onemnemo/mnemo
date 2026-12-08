@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import { pickedFolder, walkDrop } from "./folder-walk"
+import type { PickedFile } from "./import-queue"
 
 const accepts = (name: string) => name.endsWith(".md")
 
@@ -67,5 +68,31 @@ describe("pickedFolder", () => {
     )
 
     expect(found.map(({ file, path }) => `${path}|${file.name}`)).toEqual(["Vault/Biology|Cells.md", "Vault|a.md"])
+  })
+})
+
+describe("images in a folder", () => {
+  it("are collected beside the files and kept out of the queue", async () => {
+    const vault = folder("Vault", [
+      file("a.md"),
+      folder("attachments", [file("cell.PNG"), file("paper.pdf")]),
+      folder(".trash", [file("old.png")]),
+    ])
+    const dropped: PickedFile[] = []
+
+    const found = await walkDrop([vault], accepts, dropped)
+
+    expect(found.map(({ file }) => file.name)).toEqual(["a.md"])
+    expect(dropped.map(({ file, path }) => `${path}|${file.name}`)).toEqual(["Vault/attachments|cell.PNG"])
+
+    const picked: PickedFile[] = []
+    const named = (path: string) => {
+      const out = new File(["x"], path.split("/").pop()!)
+      Object.defineProperty(out, "webkitRelativePath", { value: path })
+      return out
+    }
+    pickedFolder([named("Vault/a.md"), named("Vault/img/b.jpg"), named("Vault/.obsidian/c.png")], accepts, picked)
+
+    expect(picked.map(({ file, path }) => `${path}|${file.name}`)).toEqual(["Vault/img|b.jpg"])
   })
 })

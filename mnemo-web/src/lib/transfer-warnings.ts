@@ -48,6 +48,23 @@ const GROUPABLE: Readonly<Record<string, GroupSpec>> = {
   SettingsKeyNotAllowed: { groupedKey: "SettingsKeyNotAllowedCount", identityParam: "settingKey" },
 }
 
+// Reported once per file and added up into one line.
+const SUMMED = new Set(["MarkdownImagesMissing"])
+
+function summed(warnings: readonly TransferWarningDto[]): TransferWarningDto[] {
+  const totals = new Map<string, TransferWarningDto>()
+  const rest: TransferWarningDto[] = []
+  for (const warning of warnings) {
+    if (!SUMMED.has(warning.key)) {
+      rest.push(warning)
+      continue
+    }
+    const count = (totals.get(warning.key)?.count ?? 0) + (warning.count ?? 0)
+    totals.set(warning.key, { ...warning, count, params: { count: String(count) } })
+  }
+  return [...rest, ...totals.values()]
+}
+
 const MAX_EXAMPLES = 3
 
 const REASON_CODES = new Set(["Missing", "Damaged", "Unreadable", "Unsupported"])
@@ -157,7 +174,7 @@ export function groupedWarningLines(t: TranslateFn, warnings: readonly TransferW
   const members = new Map<string, TransferWarningDto[]>()
   const slots: (TransferWarningDto | string)[] = []
 
-  for (const warning of warnings) {
+  for (const warning of summed(warnings)) {
     const key = groupKeyOf(warning)
     if (key === null) {
       slots.push(warning)

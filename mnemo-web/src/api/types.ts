@@ -594,6 +594,8 @@ export interface NoteTransferImportDto {
   // A package restores its own structure and ignores this.
   targetFolderId?: string | null
   folderPaths?: Record<string, string>
+  // Staged image id to its path inside a picked folder.
+  images?: Record<string, string>
 }
 
 export interface NoteTransferImportResultDto {

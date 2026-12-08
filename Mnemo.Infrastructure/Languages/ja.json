@@ -1615,6 +1615,7 @@
     "GroupedExamplesMoreFormat": "{examples}、ほか{count}件",
     "ProofingPayloadMissingFile": "ファイルにスペルチェックのデータがありません。",
     "ProofingWordsSkipped_other": "{count} 語を辞書に追加できませんでした。",
+    "MarkdownImagesMissing_other": "{count} 件の画像を読み込めませんでした。",
     "AnkiPackageUnreadable": "Ankiパッケージを読み込めませんでした: {error}",
     "AnkiDeckImportFailed": "デッキ「{deckName}」をインポートできませんでした: {error}",
     "AnkiDeckImportFailedCount": "{count}個のデッキをインポートできませんでした: {reason}。例: {examples}。",

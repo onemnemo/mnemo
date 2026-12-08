@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react"
+import { useMemo, useRef, useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 
 import { describeError } from "@/api/error-copy"
@@ -38,11 +38,13 @@ import {
   discardNoteUpload,
   runNoteExport,
   runNoteImport,
+  uploadNoteImage,
   uploadNoteTransferFile,
   useNoteTransferFormatsQuery,
 } from "./api"
 import { useNoteTransfer, type NoteTransferTarget } from "./store"
 import { exportFormats, markdownCollisions, queuedFromUpload, readyNoteCount, type QueuedFile } from "./transfer"
+import { addVaultImages, stageVaultImages } from "./vault-images"
 
 const NOTE_FORMAT_CAPTIONS: Record<string, string> = {
   "notes.markdown": "TransferFormatCaptionMarkdown",
@@ -105,18 +107,29 @@ function NoteTransfer({ target, onClose }: { target: NoteTransferTarget; onClose
   const locked = busy || walking || !formatsReady
   const accepts = (name: string) => isImportable(name, formatList)
 
-  const addWalked = (walk: Promise<PickedFile[]>) => {
+  const vaultImages = useRef(new Map<string, File>())
+  // Kept so only the images a note names are uploaded.
+  const vaultNotes = useRef(new Map<string, File>())
+  const addWalked = (walk: (images: PickedFile[]) => Promise<PickedFile[]>) => {
     setWalking(true)
     const hint = window.setTimeout(() => setReading(true), 300)
-    void walk.then(imports.add).finally(() => {
+    const images: PickedFile[] = []
+    const add = (picked: PickedFile[]) => {
+      addVaultImages(vaultImages.current, images)
+      for (const { file, path } of picked) vaultNotes.current.set(`${path}/${file.name}`, file)
+      imports.add(picked)
+    }
+    void walk(images).then(add).finally(() => {
       window.clearTimeout(hint)
       setWalking(false)
       setReading(false)
     })
   }
-  const dropCount = useFileDropCount(direction === "import", locked, (data) =>
-    addWalked(walkDrop(dropRoots(data), accepts)),
-  )
+  const dropCount = useFileDropCount(direction === "import", locked, (data) => {
+    // The entries are only handed out while the drop event is live.
+    const roots = dropRoots(data)
+    addWalked((images) => walkDrop(roots, accepts, images))
+  })
 
   const count = readyNoteCount(queue)
   const itemPhrase = useItemPhrase("Notes")
@@ -134,15 +147,26 @@ function NoteTransfer({ target, onClose }: { target: NoteTransferTarget; onClose
     if (busy) return
     setBusy(true)
     const targetFolderId = destination?.folderId ?? null
-    const outcome = await imports.importReady((rows) => {
+    const folderNotes = queue.flatMap((row) =>
+      row.status === "ready" && row.path
+        ? [{ path: row.path, file: vaultNotes.current.get(`${row.path}/${row.name}`) }]
+        : [],
+    )
+    // Staged once and shared by every batch.
+    let staging: Promise<Record<string, string>> | undefined
+    const outcome = await imports.importReady(async (rows) => {
       const paths = rows.flatMap((row) => (row.path ? [[row.uploadId!, row.path] as const] : []))
+      staging ??= stageVaultImages(vaultImages.current, folderNotes, uploadNoteImage)
+      const images = await staging
       return runNoteImport({
         uploadIds: rows.map((row) => row.uploadId!),
         conflictPolicy: policy,
         targetFolderId,
         folderPaths: paths.length > 0 ? Object.fromEntries(paths) : undefined,
+        images: Object.keys(images).length > 0 ? images : undefined,
       })
     })
+    if (staging) void staging.then((images) => Object.keys(images).forEach((id) => void discardNoteUpload(id)))
     await refreshNotesAfterImport(client)
     invalidateLibrary(client)
     setBusy(false)
@@ -206,7 +230,7 @@ function NoteTransfer({ target, onClose }: { target: NoteTransferTarget; onClose
   const picker = useImportPicker({
     extensions: importExtensions(formatList),
     onAdd: imports.add,
-    onPickFolder: (files) => addWalked(Promise.resolve(pickedFolder(files, accepts))),
+    onPickFolder: (files) => addWalked((images) => Promise.resolve(pickedFolder(files, accepts, images))),
   })
   const options = available.map((format) => ({
     formatId: format.formatId,

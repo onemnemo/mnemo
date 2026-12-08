@@ -14,10 +14,13 @@ public sealed class NotesMarkdownFormatAdapter : IContentFormatAdapter
     private readonly INoteService _noteService;
     private readonly ITrashService _trash;
 
-    public NotesMarkdownFormatAdapter(INoteService noteService, ITrashService trash)
+    private readonly IImageAssetService _images;
+
+    public NotesMarkdownFormatAdapter(INoteService noteService, ITrashService trash, IImageAssetService images)
     {
         _noteService = noteService;
         _trash = trash;
+        _images = images;
     }
 
     public string ContentType => "notes";
@@ -83,12 +86,15 @@ public sealed class NotesMarkdownFormatAdapter : IContentFormatAdapter
                 return CouldNotCapture();
         }
 
+        var missingImages = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var blocks = await ReadBlocksAsync(markdown, request.Options, missingImages, cancellationToken).ConfigureAwait(false);
+
         Note note;
         if (victim != null)
         {
             // Content stays empty because a raw copy would bring the file back if the blocks were emptied.
             victim.Content = string.Empty;
-            victim.Blocks = NoteBlockMarkdownConverter.Deserialize(markdown);
+            victim.Blocks = blocks;
             note = victim;
         }
         else
@@ -105,12 +111,12 @@ public sealed class NotesMarkdownFormatAdapter : IContentFormatAdapter
                 Title = title,
                 FolderId = targetFolderId,
                 Content = string.Empty,
-                Blocks = NoteBlockMarkdownConverter.Deserialize(markdown)
+                Blocks = blocks
             };
         }
 
         var save = await _noteService.SaveNoteAsync(note).ConfigureAwait(false);
-        return new ImportExportResult
+        var result = new ImportExportResult
         {
             Success = save.IsSuccess,
             ContentType = ContentType,
@@ -118,7 +124,52 @@ public sealed class NotesMarkdownFormatAdapter : IContentFormatAdapter
             ProcessedCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase) { ["notes"] = save.IsSuccess ? 1 : 0 },
             ErrorMessage = save.IsSuccess ? null : save.ErrorMessage
         };
+        if (save.IsSuccess && missingImages.Count > 0)
+            result.Warnings.Add(TransferWarning.Plural("MarkdownImagesMissing", missingImages.Count));
+        return result;
     }
+
+    private Task<List<Block>> ReadBlocksAsync(
+        string markdown,
+        IReadOnlyDictionary<string, object?> options,
+        HashSet<string> missing,
+        CancellationToken cancellationToken)
+    {
+        var folder = ImportExportOptionKeys.GetStringOption(options, ImportExportOptionKeys.SourceFolder);
+        var index = options.TryGetValue(ImportExportOptionKeys.VaultImages, out var value) ? value as VaultImageIndex : null;
+
+        return NoteBlockMarkdownConverter.DeserializeWithEmbedsAsync(
+            markdown,
+            async embed =>
+            {
+                if (folder is not null && index?.Find(folder, embed.Target) is { } file)
+                {
+                    if (index.Stored.TryGetValue(file, out var known))
+                        return known;
+
+                    var stored = await _images.ImportAndCopyAsync(file, cancellationToken).ConfigureAwait(false);
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (stored.IsSuccess && stored.Value is not null)
+                        return index.Stored[file] = Path.GetFileName(stored.Value);
+                }
+                else if (IsAlreadyStored(embed.Target))
+                {
+                    // An export from this app names its own stored images so the line is read as written.
+                    return string.Empty;
+                }
+
+                missing.Add(embed.Target);
+                return null;
+            },
+            flattenWikiLinks: folder is not null);
+    }
+
+    private static bool IsAlreadyStored(string target) =>
+        MnemoAppPaths.IsStoredAbsolutePath(target)
+            ? MnemoAppPaths.ResolveStoredImagePath(target) is not null
+            : SharedImageStore.IsContentName(target)
+                ? File.Exists(Path.Combine(MnemoAppPaths.GetImageAssetsDirectory(), target))
+                : target == Path.GetFileName(target) && MnemoAppPaths.ResolveStoredImagePath(target) is not null;
 
     public async Task<ImportExportResult> ExportAsync(ImportExportRequest request, CancellationToken cancellationToken = default)
     {

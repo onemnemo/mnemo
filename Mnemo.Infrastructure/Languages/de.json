@@ -1633,6 +1633,8 @@
     "ProofingPayloadMissingFile": "Die Datei enthält keine Rechtschreibdaten.",
     "ProofingWordsSkipped_one": "{count} Wort konnte deinem Wörterbuch nicht hinzugefügt werden.",
     "ProofingWordsSkipped_other": "{count} Wörter konnten deinem Wörterbuch nicht hinzugefügt werden.",
+    "MarkdownImagesMissing_one": "{count} Bild konnte nicht importiert werden.",
+    "MarkdownImagesMissing_other": "{count} Bilder konnten nicht importiert werden.",
     "AnkiPackageUnreadable": "Das Anki-Paket konnte nicht gelesen werden: {error}",
     "AnkiDeckImportFailed": "Der Stapel „{deckName}“ konnte nicht importiert werden: {error}",
     "AnkiDeckImportFailedCount": "{count} Stapel konnten nicht importiert werden: {reason}. Beispiele: {examples}.",

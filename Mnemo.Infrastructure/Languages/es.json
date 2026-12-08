@@ -1633,6 +1633,8 @@
     "ProofingPayloadMissingFile": "El archivo no contiene datos de ortografía.",
     "ProofingWordsSkipped_one": "No se pudo añadir {count} palabra a tu diccionario.",
     "ProofingWordsSkipped_other": "No se pudieron añadir {count} palabras a tu diccionario.",
+    "MarkdownImagesMissing_one": "No se pudo importar {count} imagen.",
+    "MarkdownImagesMissing_other": "No se pudieron importar {count} imágenes.",
     "AnkiPackageUnreadable": "No se pudo leer el paquete de Anki: {error}",
     "AnkiDeckImportFailed": "No se pudo importar el mazo «{deckName}»: {error}",
     "AnkiDeckImportFailedCount": "No se pudieron importar {count} mazos: {reason}. Por ejemplo: {examples}.",

@@ -160,6 +160,20 @@ describe("groupedWarningLines", () => {
   })
 })
 
+describe("missing images", () => {
+  const missing = (fileName: string, count: number): TransferWarningDto => ({
+    key: "MarkdownImagesMissing",
+    count,
+    params: { count: String(count), fileName },
+  })
+
+  it("adds up the files into one line", () => {
+    const lines = groupedWarningLines(real, [missing("a.md", 1), missing("b.md", 2)])
+
+    expect(lines).toEqual(["3 images could not be imported."])
+  })
+})
+
 describe("transferWarningText", () => {
   const counted = (count: number): TransferWarningDto => ({
     key: "CardsAddedMany",

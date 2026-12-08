@@ -29,6 +29,12 @@ export function uploadNoteTransferFile(file: File): Promise<NoteTransferUploadDt
   return apiFetch<NoteTransferUploadDto>("/notes/transfer/uploads", { method: "POST", body: form })
 }
 
+export function uploadNoteImage(file: File): Promise<{ uploadId: string }> {
+  const form = new FormData()
+  form.append("file", file)
+  return apiFetch<{ uploadId: string }>("/notes/transfer/images", { method: "POST", body: form })
+}
+
 /** Failures are ignored because the server also cleans up on a timer. */
 export function discardNoteUpload(uploadId: string): Promise<void> {
   return apiSend(`/notes/transfer/uploads/${encodeURIComponent(uploadId)}`, { method: "DELETE" }).catch(() => {})

@@ -1633,6 +1633,8 @@
     "ProofingPayloadMissingFile": "The file has no spelling data.",
     "ProofingWordsSkipped_one": "{count} word could not be added to your dictionary.",
     "ProofingWordsSkipped_other": "{count} words could not be added to your dictionary.",
+    "MarkdownImagesMissing_one": "{count} image could not be imported.",
+    "MarkdownImagesMissing_other": "{count} images could not be imported.",
     "AnkiPackageUnreadable": "Unable to read the Anki package: {error}",
     "AnkiDeckImportFailed": "Deck '{deckName}' could not be imported: {error}",
     "AnkiDeckImportFailedCount": "{count} decks could not be imported: {reason}. For example: {examples}.",

@@ -13,6 +13,10 @@ using Mnemo.Host.Lifecycle;
 using Mnemo.Host.Transfer;
 using Mnemo.Host.Flashcards;
 using Mnemo.Host.Trash;
+using Mnemo.Host.Assets;
+using Mnemo.Infrastructure.Common;
+using Mnemo.Infrastructure.Services;
+using Mnemo.Infrastructure.Services.ImportExport;
 
 namespace Mnemo.Host.Notes;
 
@@ -125,6 +129,39 @@ public static class NoteTransferEndpoints
             })
             .RequireNotesMigrated();
 
+        // Staged apart from the notes since only the images a note links to are stored.
+        endpoints.MapPost("/api/notes/transfer/images", async (HttpRequest request, CancellationToken cancellationToken) =>
+            {
+                if (!request.HasFormContentType)
+                    return Results.BadRequest(new ErrorDto("invalid_upload", "Expected a multipart form upload."));
+
+                var form = await request.ReadFormAsync(cancellationToken).ConfigureAwait(false);
+                var file = form.Files.GetFile("file") ?? form.Files.FirstOrDefault();
+                if (file is null || file.Length == 0)
+                    return Results.BadRequest(new ErrorDto("empty_upload", "No file was uploaded."));
+                if (file.Length > ImageContentType.MaxImageBytes)
+                    return Results.BadRequest(new ErrorDto("file_too_large", "The image exceeds the 20 MB limit."));
+
+                var extension = Path.GetExtension(file.FileName);
+                if (!ManagedAssetStore.ImageExtensions.Contains(extension) && !string.Equals(extension, ".svg", StringComparison.OrdinalIgnoreCase))
+                    return Results.BadRequest(new ErrorDto("unsupported_image", $"'{extension}' files cannot be imported."));
+
+                var (uploadId, path) = TransferStagingStore.CreateUpload(file.FileName);
+                try
+                {
+                    await using var stream = File.Create(path);
+                    await file.CopyToAsync(stream, cancellationToken).ConfigureAwait(false);
+                }
+                catch (Exception)
+                {
+                    TransferStagingStore.DeleteUpload(uploadId);
+                    throw;
+                }
+
+                return Results.Ok(new NoteTransferImageDto(uploadId));
+            })
+            .RequireNotesMigrated();
+
         // Frees the staged bytes now rather than at the next sweep.
         endpoints.MapDelete("/api/notes/transfer/uploads/{uploadId}", (string uploadId) =>
             {
@@ -172,6 +209,10 @@ public static class NoteTransferEndpoints
                 }
 
                 var paths = new NoteFolderPathResolver(folders, targetFolderId);
+                var images = new VaultImageIndex((body.Images ?? new Dictionary<string, string>())
+                    .Select(image => (RelativePath: image.Value, FilePath: TransferStagingStore.ResolveUpload(image.Key)))
+                    .Where(image => image.RelativePath is not null && image.FilePath is not null)
+                    .Select(image => (image.RelativePath, image.FilePath!)));
                 // Adapters do not name notes so a one-file import finds its note by its new id.
                 var notesBefore = uploadIds.Count == 1
                     ? (await noteService.GetAllNoteSummariesAsync().ConfigureAwait(false))
@@ -211,7 +252,8 @@ public static class NoteTransferEndpoints
                         try
                         {
                             var fileFolderId = targetFolderId;
-                            if (body.FolderPaths?.TryGetValue(uploadId, out var folderPath) == true)
+                            string? folderPath = null;
+                            if (body.FolderPaths?.TryGetValue(uploadId, out folderPath) == true)
                             {
                                 var (resolved, folderError) = await paths.ResolveAsync(folderPath).ConfigureAwait(false);
                                 if (folderError is not null)
@@ -231,6 +273,9 @@ public static class NoteTransferEndpoints
                             request.Options[ImportExportOptionKeys.ConflictPolicy] = policy;
                             if (fileFolderId is not null)
                                 request.Options[ImportExportOptionKeys.TargetFolderId] = fileFolderId;
+                            if (!string.IsNullOrWhiteSpace(folderPath))
+                                request.Options[ImportExportOptionKeys.SourceFolder] = folderPath;
+                            request.Options[ImportExportOptionKeys.VaultImages] = images;
 
                             // Not the request token since a cancel would leave the corpus with part of a file.
                             var result = await transfer.ImportAsync(request, CancellationToken.None).ConfigureAwait(false);

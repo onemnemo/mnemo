@@ -13,14 +13,18 @@ public sealed record NoteTransferUploadDto(
     IReadOnlyList<TransferWarningDto> Warnings,
     PackageEvidenceDto? Evidence = null);
 
+public sealed record NoteTransferImageDto(string UploadId);
+
 /// <summary>Several uploads run as one batch with one outcome.</summary>
 /// <param name="ConflictPolicy">A package collides by note id and a markdown file by title. Default is <c>KeepBoth</c>.</param>
 /// <param name="FolderPaths">Path of each upload inside a picked folder. Created under the target.</param>
+/// <param name="Images">Staged image id to its path inside a picked folder. The client discards them after the last batch.</param>
 public sealed record NoteTransferImportDto(
     IReadOnlyList<string> UploadIds,
     string? ConflictPolicy,
     string? TargetFolderId,
-    IReadOnlyDictionary<string, string>? FolderPaths = null);
+    IReadOnlyDictionary<string, string>? FolderPaths = null,
+    IReadOnlyDictionary<string, string>? Images = null);
 
 /// <summary>
 /// Per-file errors are collected so one unreadable file does not discard the rest.
