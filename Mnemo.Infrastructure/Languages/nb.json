@@ -814,7 +814,7 @@
     "ImageAlignLeftTooltip": "Venstrejuster",
     "ImageAlignCenterTooltip": "Midtstill",
     "ImageAlignRightTooltip": "Høyrejuster",
-    "ImageImportFailed": "Kunne ikke importere bildet. Vennligst prøv igjen.",
+    "ImageImportFailed": "Kunne ikke importere bildet. Prøv igjen.",
     "ImageImporting": "Importerer bilde...",
     "ImageMissing": "Fant ikke bildet",
     "ImageMissingRelink": "Fant ikke bildet. Klikk for å koble det til på nytt.",

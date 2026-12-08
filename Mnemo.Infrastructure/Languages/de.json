@@ -814,7 +814,7 @@
     "ImageAlignLeftTooltip": "Links ausrichten",
     "ImageAlignCenterTooltip": "Zentrieren",
     "ImageAlignRightTooltip": "Rechts ausrichten",
-    "ImageImportFailed": "Bild konnte nicht importiert werden. Bitte erneut versuchen.",
+    "ImageImportFailed": "Das Bild konnte nicht importiert werden. Versuche es noch einmal.",
     "ImageImporting": "Bild wird importiert...",
     "ImageMissing": "Bild nicht gefunden",
     "ImageMissingRelink": "Bild nicht gefunden. Klicken, um es neu zu verknüpfen.",
