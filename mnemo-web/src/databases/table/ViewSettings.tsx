@@ -18,6 +18,7 @@ import { propertyLabel, visibleIdsOf } from "./column-edits"
 import { EditProperties } from "./EditProperties"
 import { pickableProperties } from "./filter-model"
 import { groupPropertyOf } from "../view/engine"
+import { DRAWN, LAYOUTS, layoutInfo } from "../layout/layouts"
 import type { ColumnActions } from "./use-column-actions"
 import type { ViewActions } from "./use-view-actions"
 
@@ -117,6 +118,30 @@ function GroupPanel({ schema, view, viewActions }: { schema: DatabaseSchema; vie
   )
 }
 
+/** The view's name, written when the field loses focus or on Return. */
+function NameField({ name, placeholder, onRename }: { name: string; placeholder: string; onRename: (name: string) => void }) {
+  const t = useT()
+  const [value, setValue] = useState(name)
+  return (
+    <label className="mx-0.5 mb-1 flex h-8 items-center rounded-md border border-line px-2 focus-within:border-accent">
+      <input
+        value={value}
+        aria-label={t("NotesEditor", "DatabaseViewName")}
+        placeholder={placeholder}
+        onChange={(event) => setValue(event.target.value)}
+        onBlur={() => onRename(value)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+            event.preventDefault()
+            onRename(value)
+          }
+        }}
+        className="min-w-0 flex-1 bg-transparent text-[13.5px] text-ink outline-none placeholder:text-ink-3"
+      />
+    </label>
+  )
+}
+
 export function ViewSettings({
   schema,
   view,
@@ -168,12 +193,13 @@ export function ViewSettings({
 
   const grouped = groupPropertyOf(view, schema)
   const openInPage = view.openIn === "page"
+  const layout = layoutInfo(view.layout)
   const rows: SettingsRow[] = [
     {
       id: "layout",
-      icon: "table",
+      icon: layout?.icon ?? "table",
       label: t("NotesEditor", "DatabaseSettingsLayout"),
-      hint: t("NotesEditor", "DatabaseLayoutTable"),
+      ...(layout ? { hint: t("NotesEditor", layout.layoutKey) } : {}),
       panel: "layout",
     },
     {
@@ -220,6 +246,7 @@ export function ViewSettings({
         <PopoverContent align="end" label={t("NotesEditor", "DatabaseViewSettings")} className="w-[264px]">
           {panel === "root" ? (
             <div>
+              <NameField key={view.id} name={view.name ?? ""} placeholder={t("NotesEditor", layout?.viewKey ?? "DatabaseViewUntitled")} onRename={viewActions.rename} />
               {rows.map((row) =>
                 row.toggle ? (
                   <label key={row.id} className={itemClass()}>
@@ -263,9 +290,17 @@ export function ViewSettings({
               {panel === "group" ? <GroupPanel schema={schema} view={view} viewActions={viewActions} /> : null}
               {panel === "layout" ? (
                 <div role="group" aria-label={t("NotesEditor", "DatabaseSettingsLayout")}>
-                  <ChoiceRow icon="table" label={t("NotesEditor", "DatabaseLayoutTable")} checked onSelect={() => setPanel("root")} />
-                  <ChoiceRow icon="square-kanban" label={t("NotesEditor", "DatabaseLayoutBoard")} checked={false} disabled hint={t("NotesEditor", "DatabaseLayoutSoon")} onSelect={() => undefined} />
-                  <ChoiceRow icon="list" label={t("NotesEditor", "DatabaseLayoutList")} checked={false} disabled hint={t("NotesEditor", "DatabaseLayoutSoon")} onSelect={() => undefined} />
+                  {LAYOUTS.map((info) => (
+                    <ChoiceRow
+                      key={info.id}
+                      icon={info.icon}
+                      label={t("NotesEditor", info.layoutKey)}
+                      checked={view.layout === info.id}
+                      disabled={!DRAWN.has(info.id)}
+                      hint={DRAWN.has(info.id) ? undefined : t("NotesEditor", "DatabaseLayoutSoon")}
+                      onSelect={() => viewActions.setLayout(info.id)}
+                    />
+                  ))}
                 </div>
               ) : null}
               {panel === "openIn" ? (

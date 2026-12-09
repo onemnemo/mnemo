@@ -471,8 +471,8 @@ export function deleteViewSort(id: string, viewId: string, sortId: string): Prom
 
 // ---- Queries --------------------------------------------------------------------------------------
 
-// A database or row that is gone will not come back on a retry.
-const retryUnlessMissing = (_count: number, error: ApiError) => error.status !== 404
+// A database or row that is gone will not come back on a retry. Any other read stops after three, so the screen can say it failed.
+const retryUnlessMissing = (count: number, error: ApiError) => error.status !== 404 && count < 3
 
 export function databaseQueryOptions(id: string | undefined) {
   return queryOptions<DatabaseDto, ApiError>({

@@ -6,6 +6,7 @@
 
 import { read, type ReadableRow, specOf } from '../model/registry';
 import type { Property } from '../model/schema';
+import { isLiveOption } from '../table/option-list';
 import { isEmptyFor } from './values';
 
 function numbersOf(rows: readonly ReadableRow[], property: Property): number[] {
@@ -67,7 +68,7 @@ function countValues(rows: readonly ReadableRow[], property: Property): number {
       continue;
     }
     const cell = read(row, property);
-    count += cell?.kind === 'multi' ? cell.optionIds.length : 1;
+    count += cell?.kind === 'multi' ? cell.optionIds.filter((id) => isLiveOption(property, id)).length : 1;
   }
   return count;
 }

@@ -19,6 +19,7 @@ import {
   createDatabaseRow,
   databaseKey,
   databaseListKey,
+  databaseQueryOptions,
   databaseRowKey,
   databaseRowsKey,
   deleteDatabaseProperty,
@@ -95,6 +96,15 @@ describe("keys", () => {
     expect(databaseRowsKey("d1").slice(0, databaseKey("d1").length)).toEqual(databaseKey("d1"))
     expect(databaseRowKey("d1", "n1").slice(0, databaseKey("d1").length)).toEqual(databaseKey("d1"))
     expect(databaseKey("d1")).not.toEqual(databaseKey("d2"))
+  })
+})
+
+describe("a failed read", () => {
+  it("is tried three more times, and not at all when the database is gone", () => {
+    const retry = databaseQueryOptions("db").retry as (count: number, error: ApiError) => boolean
+    expect(retry(2, new ApiError("x", 500))).toBe(true)
+    expect(retry(3, new ApiError("x", 500))).toBe(false)
+    expect(retry(0, new ApiError("x", 404))).toBe(false)
   })
 })
 

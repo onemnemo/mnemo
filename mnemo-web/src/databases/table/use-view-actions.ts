@@ -5,6 +5,7 @@ import { useMemo } from "react"
 
 import {
   invalidateDatabase,
+  useAddDatabaseView,
   useAddViewFilter,
   useAddViewSort,
   useDeleteDatabaseView,
@@ -17,6 +18,7 @@ import {
   useMoveViewSort,
 } from "../api"
 import { decodeSchema, orderedViews, viewById, type DatabaseSchema, type Property, type View } from "../model/schema"
+import type { Layout } from "../layout/layouts"
 import { itemsOf, newFilterOf } from "./filter-model"
 import { isRecord, patchCachedView } from "./view-cache"
 
@@ -44,6 +46,9 @@ export interface ViewActions {
   setGroup: (propertyId: string | null) => void
   setHideEmpty: (on: boolean) => void
   setOpenIn: (openIn: "peek" | "page") => void
+  /** A blank name is not stored. */
+  rename: (name: string) => void
+  setLayout: (layout: Layout) => void
   /** The id of the copy the host made, or null when it did not. */
   duplicate: () => Promise<string | null>
   remove: () => void
@@ -177,6 +182,17 @@ export function useViewActions(
         patch((json) => ({ ...json, openIn }))
         editView({ databaseId, viewId, set: { openIn } }, { onError })
       },
+      rename: (name) => {
+        const next = name.trim()
+        if (next === "" || next === (view.name ?? "")) return
+        patch((json) => ({ ...json, name: next }))
+        editView({ databaseId, viewId, set: { name: next } }, { onError })
+      },
+      setLayout: (layout) => {
+        if (layout === view.layout) return
+        patch((json) => ({ ...json, layout }))
+        editView({ databaseId, viewId, set: { layout } }, { onError })
+      },
       duplicate: async () => {
         const before = new Set(orderedViews(schema).map((existing) => existing.id))
         try {
@@ -190,4 +206,23 @@ export function useViewActions(
       remove: () => remove({ databaseId, viewId }, { onError }),
     }
   }, [editable, client, databaseId, schema, view, addFilter, editFilter, deleteFilter, addSort, editSort, moveSort, deleteSort, editView, duplicate, remove])
+}
+
+/** Adds a view after the others and answers with its id, or null when the host did not add it. */
+export function useAddView(databaseId: string, schema: DatabaseSchema | undefined): ((layout: Layout, name: string) => Promise<string | null>) | null {
+  const client = useQueryClient()
+  const add = useAddDatabaseView().mutateAsync
+  return useMemo(() => {
+    if (!schema) return null
+    return async (layout: Layout, name: string) => {
+      const before = new Set(orderedViews(schema).map((view) => view.id))
+      try {
+        const database = await add({ databaseId, name, layout })
+        return orderedViews(decodeSchema(database)).find((view) => !before.has(view.id))?.id ?? null
+      } catch {
+        void invalidateDatabase(client, databaseId)
+        return null
+      }
+    }
+  }, [client, databaseId, schema, add])
 }

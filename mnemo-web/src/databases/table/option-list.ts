@@ -39,6 +39,11 @@ export function liveOptions(property: Property): SelectOption[] {
   return allOptions(property).filter((option) => option.deleted !== true)
 }
 
+/** Whether the property has the option and it is not deleted. A cell keeps the id of an option that was deleted. */
+export function isLiveOption(property: Property, optionId: string): boolean {
+  return (property.config?.options ?? []).some((element) => element.kind === "item" && element.item.id === optionId && element.item.deleted !== true)
+}
+
 /** A status option's group, or to-do for one stored without a group this build knows. */
 export function statusGroupOf(option: SelectOption): StatusGroup {
   return (STATUS_GROUP_NAMES as readonly string[]).includes(option.group ?? "") ? (option.group as StatusGroup) : "todo"

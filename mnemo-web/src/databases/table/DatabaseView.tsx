@@ -6,6 +6,8 @@ import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } 
 import { ApiError } from "@/api/client"
 import { navigateTo } from "@/app/router"
 import { Button } from "@/components/ui/button"
+import { IconButton } from "@/components/ui/icon-button"
+import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu"
 import { EmptyState } from "@/components/ui/empty-state"
 import { Skeleton } from "@/components/ui/skeleton"
 import { SplitButton } from "@/components/ui/split-button"
@@ -22,7 +24,9 @@ import { openNoteInPeek } from "@/peek/store"
 
 import { invalidateDatabase, useDatabaseQuery, useRenameDatabase, useSetRowTitle } from "../api"
 import { useDatabaseRows, useDatabaseSchema, useDatabaseView } from "../hooks"
-import { orderedViews, visiblePropertiesOf, type Property, type View } from "../model/schema"
+import { DRAWN, isDrawn, LAYOUTS, layoutInfo } from "../layout/layouts"
+import { ListView } from "../list/ListView"
+import { liveProperties, orderedViews, visiblePropertiesOf, type Property, type View } from "../model/schema"
 import { CellEditingContext, type CellEditing } from "./cell-editing"
 import { readCollapsed, writeCollapsed } from "./collapsed-groups"
 import { FilterBar, type OpenPill } from "./FilterBar"
@@ -44,12 +48,12 @@ import { useCellWrites } from "./use-cell-writes"
 import { useColumnActions } from "./use-column-actions"
 import { useRowActions } from "./use-row-actions"
 import { useRowNotices } from "./use-row-notices"
-import { useViewActions } from "./use-view-actions"
+import { useAddView, useViewActions } from "./use-view-actions"
 import { ViewSettings } from "./ViewSettings"
 import { ViewToolbar } from "./ViewToolbar"
 
 const TABLE_LAYOUT = "table"
-const BOARD_LAYOUT = "board"
+const LIST_LAYOUT = "list"
 
 const OPEN_AS_PAGE = "page"
 
@@ -115,6 +119,7 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
 
   const actions = useColumnActions(databaseId, schema, selected)
   const viewActions = useViewActions(databaseId, schema, selected, editable)
+  const addView = useAddView(databaseId, schema)
   const filterCount = itemsOf(selected?.filters).length
   const sortCount = itemsOf(selected?.sorts).length
   const hasBarContent = filterCount > 0 || sortCount > 0
@@ -358,13 +363,21 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
   )
 
   // A layout this build does not draw shows the Name column and a note.
+  const known = isDrawn(selected?.layout)
   const columns = useMemo(() => {
     if (!schema || !selected) return []
     const shown = visiblePropertiesOf(selected, schema)
-    return selected.layout === TABLE_LAYOUT ? shown : shown.filter((property) => property.type === "title")
-  }, [schema, selected])
+    return known ? shown : shown.filter((property) => property.type === "title")
+  }, [schema, selected, known])
+  // A table edits the columns it shows; a list or a board can edit any property, shown or not.
+  const editableColumns = useMemo(
+    () => (!schema || !selected ? [] : selected.layout === TABLE_LAYOUT || !known ? columns : liveProperties(schema)),
+    [schema, selected, known, columns],
+  )
 
-  const bulkProperty = bulk ? columns.find((property) => property.id === bulk.propertyId) : undefined
+  const lineProperties = useMemo(() => columns.filter((property) => property.type !== "title"), [columns])
+
+  const bulkProperty = bulk ? editableColumns.find((property) => property.id === bulk.propertyId) : undefined
   const bulkRows = bulk ? rowsOf(bulk.rowIds) : []
 
   if (isMissing(database.error) || isMissing(schemaQuery.error)) {
@@ -398,10 +411,7 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
 
   const viewLabel = (view: View): string => {
     if ((view.name ?? "").trim() !== "") return view.name ?? ""
-    return t(
-      "NotesEditor",
-      view.layout === TABLE_LAYOUT ? "DatabaseViewTable" : view.layout === BOARD_LAYOUT ? "DatabaseViewBoard" : "DatabaseViewUntitled",
-    )
+    return t("NotesEditor", layoutInfo(view.layout)?.viewKey ?? "DatabaseViewUntitled")
   }
   const layout = selected?.layout ?? ""
   const selectedLabel = selected ? viewLabel(selected) : ""
@@ -411,7 +421,7 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
       <SelectionBar count={rowSelection.size} announce={announce} onDelete={() => ops.trash([...rowSelection])} onClear={() => setRowSelection(NO_ROWS)}>
         <BulkEditMenu
           id={buttonId}
-          properties={columns.filter((property) => property.type !== "title")}
+          properties={editableColumns.filter((property) => property.type !== "title")}
           disabled={openTicked.length === 0}
           onPick={pickBulk}
         />
@@ -470,18 +480,44 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
             }
             viewTabs={
               selected && (
-                <Tabs
-                  className="min-w-0 flex-1"
-                  label={t("NotesEditor", "DatabaseViews")}
-                  value={selected.id}
-                  onChange={switchView}
-                  panelId={panelId}
-                  items={views.map((view) => ({
-                    value: view.id,
-                    label: viewLabel(view),
-                    icon: view.layout === TABLE_LAYOUT ? "notes/table" : view.layout === BOARD_LAYOUT ? "notes/database-board" : undefined,
-                  }))}
-                />
+                <div className="relative flex min-w-0 flex-1 items-center gap-0.5">
+                  {/* The tabs take only their own width, so the rule runs on under the add button. */}
+                  <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-line" />
+                  <Tabs
+                    className="min-w-0 shrink"
+                    label={t("NotesEditor", "DatabaseViews")}
+                    value={selected.id}
+                    onChange={switchView}
+                    panelId={panelId}
+                    items={views.map((view) => ({
+                      value: view.id,
+                      label: viewLabel(view),
+                      icon: layoutInfo(view.layout)?.icon,
+                    }))}
+                  />
+                  {editable && addView ? (
+                    <Menu>
+                      <MenuTrigger asChild>
+                        <IconButton icon="plus" iconSize={14} label={t("NotesEditor", "DatabaseAddView")} className="shrink-0" />
+                      </MenuTrigger>
+                      <MenuContent align="start">
+                        {LAYOUTS.filter((info) => DRAWN.has(info.id)).map((info) => (
+                          <MenuItem
+                            key={info.id}
+                            icon={info.icon}
+                            onSelect={() => {
+                              void addView(info.id, t("NotesEditor", info.viewKey)).then((id) => {
+                                if (id !== null) switchView(id)
+                              })
+                            }}
+                          >
+                            {t("NotesEditor", info.layoutKey)}
+                          </MenuItem>
+                        ))}
+                      </MenuContent>
+                    </Menu>
+                  ) : null}
+                </div>
               )
             }
           />
@@ -500,7 +536,33 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
         />
       ) : null}
       <div {...(selected ? { role: "tabpanel", id: panelId, "aria-label": selectedLabel } : {})}>
-        {selected && result ? (
+        {selected && result && layout === LIST_LAYOUT ? (
+          <CellEditingContext value={cellEditing}>
+            <ListView
+              schema={schema}
+              view={selected}
+              groups={result.groups}
+              label={selectedLabel}
+              properties={lineProperties}
+              allProperties={editableColumns}
+              collapsed={collapsedHere}
+              onToggleGroup={toggleGroup}
+              onSetAllGroups={setAllGroups}
+              locale={intlLocale(language)}
+              editable={editable}
+              onSetTitle={setRowTitle}
+              onOpenRow={openRow}
+              ops={ops}
+              selection={rowSelection}
+              onSelectionChange={setRowSelection}
+              onMoveRow={(move) => void rowActions?.move(move)}
+              onCreateRow={createAndEdit}
+              pendingEdit={pendingEdit}
+              onEditStarted={editStarted}
+            />
+          </CellEditingContext>
+        ) : null}
+        {selected && result && layout !== LIST_LAYOUT ? (
           <CellEditingContext value={cellEditing}>
             <TableGrid
               databaseId={databaseId}
@@ -568,7 +630,7 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
             className="gap-1.5 py-4 [&_h2]:text-[15px] [&_h2]:font-semibold"
           />
         ) : null}
-        {layout !== TABLE_LAYOUT && selected ? (
+        {!known && selected ? (
           <p data-database-layout-note className="pt-1.5 text-[13px] text-ink-3">
             {t("NotesEditor", "DatabaseLayoutNote")}
           </p>

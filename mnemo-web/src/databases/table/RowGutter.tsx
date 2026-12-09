@@ -1,6 +1,6 @@
 /** The controls left of a row: add below, the drag handle with its menu, and the checkbox. */
 
-import { memo, useRef, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react"
+import { memo, useRef, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react"
 
 import { Checkbox } from "@/components/ui/checkbox"
 import { IconButton } from "@/components/ui/icon-button"
@@ -29,6 +29,8 @@ export interface RowGutterProps {
   narrow: boolean
   menuOpen: boolean
   ops: RowOps
+  /** The handle's menu, when it is not the table's row menu. */
+  menuItems?: ReactNode
   onHover: (rowId: string) => void
   onLeave: (rowId: string) => void
   onSelect: (rowId: string, shift: boolean) => void
@@ -47,6 +49,7 @@ export const RowGutter = memo(function RowGutter({
   narrow,
   menuOpen,
   ops,
+  menuItems,
   onHover,
   onLeave,
   onSelect,
@@ -86,7 +89,7 @@ export const RowGutter = memo(function RowGutter({
                 <span aria-hidden className="pointer-events-none absolute inset-0" />
               </MenuTrigger>
               <MenuContent onCloseAutoFocus={(event) => event.preventDefault()}>
-                <RowMenuItems rowId={rowId} ops={ops} variant="menu" />
+                {menuItems ?? <RowMenuItems rowId={rowId} ops={ops} variant="menu" />}
               </MenuContent>
             </Menu>
           ) : null}
