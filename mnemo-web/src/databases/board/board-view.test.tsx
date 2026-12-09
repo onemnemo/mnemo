@@ -258,3 +258,77 @@ describe("the group a board needs", () => {
     expect(startsWith("button", "Ungroup")).toBeUndefined()
   })
 })
+
+describe("hidden columns", () => {
+  const hiddenView = { ...boardView, group: { propertyId: "s", hideEmpty: false, hidden: ["opt:todo"] } }
+
+  it("hides a column from its menu as one view entry", async () => {
+    harness.mount([boardView], { rows, props: properties })
+    const trigger = harness.host.querySelector<HTMLElement>(`[data-column-key="opt:doing"] button[aria-label="Column options"]`)!
+    pointer(trigger, "pointerdown")
+    pointer(trigger, "pointerup")
+    act(() => menuItem("Hide column")!.click())
+    await settle()
+    expect(harness.writesTo(/\/views\/v1$/).map((call) => call.body)).toEqual([{ set: { group: { propertyId: "s", hidden: ["opt:doing"] } } }])
+    expect(columnKeys()).toEqual(["opt:todo", "opt:done"])
+    expect(harness.host.querySelector("[data-hidden-column='opt:doing']")).not.toBeNull()
+    expect(labels()).toEqual(["View"])
+  })
+
+  it("unticks the cards of a column it hides", async () => {
+    harness.mount([boardView], { rows, props: properties })
+    click(card("r1"), { ctrlKey: true })
+    click(card("r3"), { ctrlKey: true })
+    const trigger = harness.host.querySelector<HTMLElement>(`[data-column-key="opt:todo"] button[aria-label="Column options"]`)!
+    pointer(trigger, "pointerdown")
+    pointer(trigger, "pointerup")
+    act(() => menuItem("Hide column")!.click())
+    await settle()
+    act(() => board().focus())
+    key(board(), "Delete")
+    await settle()
+    expect(harness.writesTo(/\/rows\/trash$/).map((call) => call.body)).toEqual([expect.objectContaining({ noteIds: ["r3"] })])
+  })
+
+  it("lists hidden columns at the end and shows one again", async () => {
+    harness.mount([hiddenView], { rows, props: properties })
+    expect(columnKeys()).toEqual(["opt:doing", "opt:done"])
+    const hidden = harness.host.querySelector<HTMLElement>("[data-hidden-column='opt:todo']")!
+    expect(hidden.textContent).toContain("Not started")
+    expect(hidden.textContent).toContain("2")
+    act(() => hidden.querySelector<HTMLElement>('button[aria-label="Show column"]')!.click())
+    await settle()
+    expect(harness.writesTo(/\/views\/v1$/).map((call) => call.body)).toEqual([{ set: { group: { propertyId: "s", hideEmpty: false } } }])
+  })
+
+  it("keeps hidden columns when empty groups are toggled", async () => {
+    harness.mount([hiddenView], { rows, props: properties })
+    act(() => button("View settings")!.click())
+    act(() => startsWith("button", "Group")!.click())
+    act(() => document.querySelector<HTMLElement>('[role="switch"][aria-label="Hide empty groups"], button[aria-label="Hide empty groups"]')!.click())
+    await settle()
+    expect(harness.writesTo(/\/views\/v1$/).map((call) => call.body)).toEqual([{ set: { group: { propertyId: "s", hideEmpty: true, hidden: ["opt:todo"] } } }])
+  })
+
+  it("keeps hidden columns when the same property is picked to group by", async () => {
+    harness.mount([hiddenView], { rows, props: properties })
+    act(() => button("View settings")!.click())
+    act(() => startsWith("button", "Group")!.click())
+    act(() => document.querySelector<HTMLElement>("button[aria-pressed='true']")!.click())
+    await settle()
+    for (const call of harness.writesTo(/\/views\/v1$/)) expect(call.body).toMatchObject({ set: { group: { hidden: ["opt:todo"] } } })
+  })
+
+  it("adds New to the first column that shows", async () => {
+    harness.mount([hiddenView], { rows, props: properties })
+    act(() => startsWith("button", "New")!.click())
+    await settle()
+    expect(harness.writesTo(/\/rows$/)[0]?.body).toMatchObject({ cells: { s: { t: "status", v: "doing" } } })
+  })
+
+  it("has no column menu in a read-only board", () => {
+    harness.mount([hiddenView], { rows, props: properties, editable: false })
+    expect(button("Column options")).toBeUndefined()
+    expect(button("Show column")).toBeUndefined()
+  })
+})

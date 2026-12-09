@@ -5,6 +5,7 @@ import { createPortal } from "react-dom"
 
 import { Button } from "@/components/ui/button"
 import { IconButton } from "@/components/ui/icon-button"
+import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu"
 import { useT } from "@/i18n/useT"
 import { NoteScrollerContext } from "@/lib/scroller-context"
 import { cn } from "@/lib/utils"
@@ -48,6 +49,7 @@ export function BoardView({
   onCreateRow,
   onMoveRow,
   onAddStatus,
+  onSetColumnHidden,
   pendingEdit,
   onEditStarted,
 }: {
@@ -70,6 +72,8 @@ export function BoardView({
   onMoveRow: (move: RowMove) => void
   /** Adds a Status property and groups by it; null when the board cannot be edited. */
   onAddStatus: (() => Promise<void>) | null
+  /** Hides or shows a column; null when the board cannot be edited. */
+  onSetColumnHidden: ((groupKey: string, hidden: boolean) => void) | null
   pendingEdit: string | null
   onEditStarted: () => void
 }) {
@@ -84,7 +88,10 @@ export function BoardView({
   const showIcon = view.showIcon !== false
   const canEdit = ops !== null
 
-  const columns = useMemo(() => (groupProperty ? boardColumns(groups, groupProperty) : []), [groups, groupProperty])
+  const hiddenKeys = useMemo(() => new Set(view.group?.hidden ?? []), [view.group?.hidden])
+  const columns = useMemo(() => (groupProperty ? boardColumns(groups, groupProperty, hiddenKeys) : []), [groups, groupProperty, hiddenKeys])
+  // Hidden columns are listed at the end of the board, in the engine's order, so they can be shown again.
+  const hiddenColumns = useMemo(() => groups.filter((group) => hiddenKeys.has(group.key)), [groups, hiddenKeys])
   // How many cards each column shows; a column starts with one page of them.
   const [limits, setLimits] = useState<ReadonlyMap<string, number>>(new Map())
   const limitOf = useCallback((key: string) => limits.get(key) ?? COLUMN_PAGE, [limits])
@@ -225,15 +232,29 @@ export function BoardView({
                 <div data-column-header className="group/column flex h-8 items-center gap-1.5 px-0.5">
                   <GroupLabel group={column.group} property={groupProperty} />
                   <span className="text-[13px] tabular-nums text-ink-3">{rows.length}</span>
-                  {adds ? (
-                    <IconButton
-                      icon="plus"
-                      iconSize={14}
-                      label={t("NotesEditor", "DatabaseBoardAddCard")}
-                      className="ml-auto p-1 opacity-0 group-hover/column:opacity-100 focus-visible:opacity-100"
-                      onClick={() => onCreateRow(column.key, undefined, rows[0]?.noteId)}
-                    />
-                  ) : null}
+                  <span className="ml-auto flex items-center opacity-0 group-hover/column:opacity-100 focus-within:opacity-100 has-[[data-state=open]]:opacity-100">
+                    {onSetColumnHidden ? (
+                      <Menu>
+                        <MenuTrigger asChild>
+                          <IconButton icon="ellipsis" iconSize={14} label={t("NotesEditor", "DatabaseBoardColumnMenu")} className="p-1" />
+                        </MenuTrigger>
+                        <MenuContent align="end">
+                          <MenuItem icon="eye-off" onSelect={() => onSetColumnHidden(column.key, true)}>
+                            {t("NotesEditor", "DatabaseBoardHideColumn")}
+                          </MenuItem>
+                        </MenuContent>
+                      </Menu>
+                    ) : null}
+                    {adds ? (
+                      <IconButton
+                        icon="plus"
+                        iconSize={14}
+                        label={t("NotesEditor", "DatabaseBoardAddCard")}
+                        className="p-1"
+                        onClick={() => onCreateRow(column.key, undefined, rows[0]?.noteId)}
+                      />
+                    ) : null}
+                  </span>
                 </div>
                 {shown.map((id) => {
                   const row = rowOf.get(id)
@@ -284,6 +305,26 @@ export function BoardView({
               </div>
             )
           })}
+          {hiddenColumns.length > 0 ? (
+            <div data-hidden-columns className="flex w-[220px] shrink-0 flex-col gap-0.5">
+              <div className="flex h-8 items-center px-1 text-[13.5px] text-ink-3">{t("NotesEditor", "DatabaseBoardHiddenColumns")}</div>
+              {hiddenColumns.map((group) => (
+                <div key={group.key} data-hidden-column={group.key} className="group/hidden flex h-8 items-center gap-1.5 rounded-md px-1 hover:bg-frame-hover">
+                  <GroupLabel group={group} property={groupProperty} />
+                  <span className="text-[13px] tabular-nums text-ink-3">{group.rows.length}</span>
+                  {onSetColumnHidden ? (
+                    <IconButton
+                      icon="eye"
+                      iconSize={14}
+                      label={t("NotesEditor", "DatabaseBoardShowColumn")}
+                      className="ml-auto p-1 opacity-0 group-hover/hidden:opacity-100 focus-visible:opacity-100"
+                      onClick={() => onSetColumnHidden(group.key, false)}
+                    />
+                  ) : null}
+                </div>
+              ))}
+            </div>
+          ) : null}
         </div>
       </div>
       {drag && rowOf.get(drag.id)

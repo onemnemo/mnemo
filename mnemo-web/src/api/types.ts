@@ -1104,7 +1104,7 @@ export interface EditDatabaseViewDto {
     widths?: Record<string, number>
     calcs?: Record<string, string>
     showIcon?: boolean
-    group?: { propertyId: string; hideEmpty?: boolean }
+    group?: { propertyId: string; hideEmpty?: boolean; hidden?: string[] }
   }
   clear?: ("visible" | "widths" | "calcs" | "showIcon" | "group" | "sorts" | "filters")[]
 }

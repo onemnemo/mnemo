@@ -347,6 +347,9 @@ public sealed class DatabaseViewEndpointTests
     [InlineData("""{"set":{"order":"a"}}""")]
     [InlineData("""{"set":{"group":{"propertyId":"txt11111","extra":1}}}""")]
     [InlineData("""{"set":{"group":{"hideEmpty":true}}}""")]
+    [InlineData("""{"set":{"group":{"propertyId":"txt11111","hidden":"none"}}}""")]
+    [InlineData("""{"set":{"group":{"propertyId":"txt11111","hidden":["none","none"]}}}""")]
+    [InlineData("""{"set":{"group":{"propertyId":"txt11111","hidden":[""]}}}""")]
     [InlineData("""{"set":{"group":null}}""")]
     [InlineData("""{"clear":["name"]}""")]
     public async Task Editing_a_view_refuses_a_bad_body_and_changes_nothing(string json)
@@ -396,6 +399,10 @@ public sealed class DatabaseViewEndpointTests
 
         var hidden = await ReadAsync(await PutAsync(h, "/views/vw111111", """{"set":{"group":{"propertyId":"title","hideEmpty":false}}}"""));
         Assert.True(SameJson(View(hidden, "vw111111").GetProperty("group"), """{"propertyId":"title","hideEmpty":false}"""));
+
+        var columns = await ReadAsync(await PutAsync(h, "/views/vw111111", """{"set":{"group":{"propertyId":"title","hidden":["none","opt:o1"]}}}"""));
+        Assert.True(SameJson(View(columns, "vw111111").GetProperty("group"), """{"propertyId":"title","hidden":["none","opt:o1"]}"""));
+        await AssertStoredAsync(h, columns);
 
         var cleared = await ReadAsync(await PutAsync(h, "/views/vw111111", """{"clear":["group","visible"]}"""));
         Assert.Equal(JsonValueKind.Null, View(cleared, "vw111111").GetProperty("group").ValueKind);

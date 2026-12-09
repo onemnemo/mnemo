@@ -252,6 +252,7 @@ public static partial class DatabaseSchemaEndpoints
 
         string? propertyId = null;
         bool? hideEmpty = null;
+        List<string>? hidden = null;
         foreach (var field in element.EnumerateObject())
         {
             switch (field.Name)
@@ -266,6 +267,10 @@ public static partial class DatabaseSchemaEndpoints
                         return Invalid("A group's 'hideEmpty' must be true or false.");
                     hideEmpty = field.Value.GetBoolean();
                     break;
+                case "hidden":
+                    if (ReadGroupKeys(field.Value, out hidden) is { } hiddenRefusal)
+                        return hiddenRefusal;
+                    break;
                 default:
                     return Invalid($"A group has no '{field.Name}'.");
             }
@@ -274,7 +279,34 @@ public static partial class DatabaseSchemaEndpoints
         if (propertyId is null)
             return Invalid("A group needs a propertyId.");
 
-        group = new ViewGroup(propertyId) { HideEmpty = hideEmpty };
+        group = new ViewGroup(propertyId) { HideEmpty = hideEmpty, Hidden = hidden };
+        return null;
+    }
+
+    /// <summary>The group keys of hidden board columns: distinct, non-empty text.</summary>
+    private static IResult? ReadGroupKeys(JsonElement element, out List<string>? keys)
+    {
+        keys = null;
+        if (element.ValueKind != JsonValueKind.Array)
+            return Invalid("A group's 'hidden' must be a list.");
+        if (element.GetArrayLength() > MaxEntries)
+            return Invalid($"A group's 'hidden' holds more than {MaxEntries} entries.");
+
+        var read = new List<string>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var entry in element.EnumerateArray())
+        {
+            if (entry.ValueKind != JsonValueKind.String)
+                return Invalid("A group's 'hidden' holds group keys as text.");
+            var key = entry.GetString()!;
+            if (key.Length == 0 || key.Length > MaxName)
+                return Invalid($"A group key in 'hidden' is empty or longer than {MaxName} characters.");
+            if (!seen.Add(key))
+                return Invalid("A group's 'hidden' names a group twice.");
+            read.Add(key);
+        }
+
+        keys = read;
         return null;
     }
 

@@ -602,6 +602,7 @@ public static class DatabaseSchemaCodec
 
         string? propertyId = null;
         bool? hideEmpty = null;
+        IReadOnlyList<string>? hidden = null;
         Dictionary<string, JsonElement>? extra = null;
         foreach (var entry in element.EnumerateObject())
         {
@@ -617,6 +618,11 @@ public static class DatabaseSchemaCodec
                         return false;
                     hideEmpty = h;
                     break;
+                case "hidden":
+                    if (!TryStringList(entry.Value, out var keys))
+                        return false;
+                    hidden = keys;
+                    break;
                 default:
                     (extra ??= new(StringComparer.Ordinal))[entry.Name] = entry.Value.Clone();
                     break;
@@ -626,7 +632,7 @@ public static class DatabaseSchemaCodec
         if (propertyId is null)
             return false;
 
-        group = new ViewGroup(propertyId) { HideEmpty = hideEmpty, Extra = DatabaseJson.FreezeExtra(extra) };
+        group = new ViewGroup(propertyId) { HideEmpty = hideEmpty, Hidden = hidden, Extra = DatabaseJson.FreezeExtra(extra) };
         return true;
     }
 
@@ -818,6 +824,8 @@ public static class DatabaseSchemaCodec
             writer.WriteString("propertyId", group.PropertyId);
             if (group.HideEmpty is { } hideEmpty)
                 writer.WriteBoolean("hideEmpty", hideEmpty);
+            if (group.Hidden is { } hidden)
+                WriteStringList(writer, "hidden", hidden);
             DatabaseJson.WriteExtra(writer, group.Extra);
             writer.WriteEndObject();
         }

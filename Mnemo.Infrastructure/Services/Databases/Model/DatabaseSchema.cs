@@ -116,6 +116,9 @@ public sealed record ViewGroup(string PropertyId)
 {
     public bool? HideEmpty { get; init; }
 
+    /// <summary>The board columns not shown, by group key: <c>none</c>, <c>opt:&lt;id&gt;</c>, <c>check:true</c> or <c>check:false</c>.</summary>
+    public IReadOnlyList<string>? Hidden { get; init; }
+
     public IReadOnlyDictionary<string, JsonElement>? Extra { get; init; }
 }
 

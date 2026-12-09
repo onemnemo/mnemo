@@ -54,6 +54,8 @@ export interface ViewSort {
 export interface ViewGroup {
   readonly propertyId: string;
   readonly hideEmpty?: boolean;
+  /** Board columns not shown, by group key. */
+  readonly hidden?: readonly string[];
 }
 
 export interface View {
@@ -234,10 +236,11 @@ function decodeGroup(json: unknown): ViewGroup | undefined | null {
   }
   const propertyId = field(json, 'propertyId', isString);
   const hideEmpty = field(json, 'hideEmpty', isBool);
-  if (propertyId === undefined || propertyId === BAD || hideEmpty === BAD) {
+  const hidden = field(json, 'hidden', isStringList);
+  if (propertyId === undefined || propertyId === BAD || hideEmpty === BAD || hidden === BAD) {
     return null;
   }
-  return { propertyId, hideEmpty };
+  return { propertyId, hideEmpty, ...(hidden === undefined ? {} : { hidden }) };
 }
 
 function isWidths(value: unknown): value is Readonly<Record<string, number>> {

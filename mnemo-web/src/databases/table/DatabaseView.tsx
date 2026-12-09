@@ -240,8 +240,12 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
     [selected?.id, result],
   )
 
-  // Rows that left the view (filtered out, trashed, gone) are no longer ticked.
-  const shownIds = useMemo(() => new Set(result?.groups.flatMap((group) => group.rows.map((row) => row.noteId))), [result])
+  // Rows that left the view (filtered out, trashed, gone, in a hidden board column) are no longer ticked.
+  const hiddenColumns = useMemo(() => new Set(isBoard ? (selected?.group?.hidden ?? []) : []), [isBoard, selected?.group?.hidden])
+  const shownIds = useMemo(
+    () => new Set(result?.groups.flatMap((group) => (hiddenColumns.has(group.key) ? [] : group.rows.map((row) => row.noteId)))),
+    [result, hiddenColumns],
+  )
   useEffect(() => {
     setRowSelection((current) => pruneSelection(current, shownIds))
   }, [shownIds])
@@ -415,7 +419,7 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
   const newRowGroup = (): string | null => {
     if (!result) return null
     if (!isBoard) return result.groups[0]?.key ?? "all"
-    return boardProperty ? (boardColumns(result.groups, boardProperty).find((column) => column.takesCards)?.key ?? null) : null
+    return boardProperty ? (boardColumns(result.groups, boardProperty, new Set(selected?.group?.hidden)).find((column) => column.takesCards)?.key ?? null) : null
   }
 
   const bulkProperty = bulk ? editableColumns.find((property) => property.id === bulk.propertyId) : undefined
@@ -625,6 +629,7 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
               onCreateRow={createAndEdit}
               onMoveRow={moveRow}
               onAddStatus={viewActions ? viewActions.addStatusGroup : null}
+              onSetColumnHidden={viewActions ? viewActions.setColumnHidden : null}
               pendingEdit={pendingEdit}
               onEditStarted={editStarted}
             />
