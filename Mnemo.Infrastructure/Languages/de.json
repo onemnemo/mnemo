@@ -838,6 +838,7 @@
     "DatabaseBoardAddStatus": "Status-Eigenschaft hinzufügen",
     "DatabaseBoardAddCard": "Seite zu dieser Spalte hinzufügen",
     "DatabaseLoadMore": "Mehr laden",
+    "DatabaseCardMovedHidden": "Nach {column} verschoben. Ein Filter blendet die Karte aus.",
     "DatabaseMoreRows_one": "{count} weitere Zeile",
     "DatabaseMoreRows_other": "{count} weitere Zeilen",
     "DatabaseGroupCollapse": "Gruppe einklappen",

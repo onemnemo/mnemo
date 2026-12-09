@@ -838,6 +838,7 @@
     "DatabaseBoardAddStatus": "Add a Status property",
     "DatabaseBoardAddCard": "Add a page to this column",
     "DatabaseLoadMore": "Load more",
+    "DatabaseCardMovedHidden": "Moved to {column}. The card is hidden by a filter.",
     "DatabaseMoreRows_one": "{count} more row",
     "DatabaseMoreRows_other": "{count} more rows",
     "DatabaseGroupCollapse": "Collapse group",

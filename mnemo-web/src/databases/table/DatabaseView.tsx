@@ -25,6 +25,8 @@ import { openNoteInPeek } from "@/peek/store"
 import { invalidateDatabase, useDatabaseQuery, useRenameDatabase, useSetRowTitle } from "../api"
 import { useDatabaseRows, useDatabaseSchema, useDatabaseView } from "../hooks"
 import { boardColumns, boardGroupProperty } from "../board/board-layout"
+import type { RowMove } from "./row-drag"
+import { groupPropertyOf } from "../view/engine"
 import { BoardView } from "../board/BoardView"
 import { isDrawn, LAYOUTS, layoutInfo } from "../layout/layouts"
 import { ListView } from "../list/ListView"
@@ -40,7 +42,8 @@ import { BulkEditMenu } from "./BulkEditMenu"
 import { BulkEditor } from "./BulkEditor"
 import { SelectionBar } from "./SelectionBar"
 import { TableGrid } from "./TableGrid"
-import { beginEntry } from "../history"
+import { attachToast, beginEntry, undo } from "../history"
+import { groupLabelText } from "../layout/group-name"
 import { useDatabaseHistory } from "../use-history"
 import { useHistoryClaim } from "./history-claim"
 import { historyKey, isTextTarget, type HistoryKeyEvent } from "./history-keys"
@@ -242,6 +245,27 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
   useEffect(() => {
     setRowSelection((current) => pruneSelection(current, shownIds))
   }, [shownIds])
+  // A card dropped in a column the filter then hides leaves the board; a toast says where it went.
+  const [movedAway, setMovedAway] = useState<{ rowId: string; entryId: number; groupKey: string } | null>(null)
+  const moveRow = useCallback(
+    (move: RowMove) => {
+      void rowActions?.move(move).then((entryId) => {
+        if (isBoard && entryId !== null && move.place.groupKey !== move.sourceGroupKey) setMovedAway({ rowId: move.rowId, entryId, groupKey: move.place.groupKey })
+      })
+    },
+    [rowActions, isBoard],
+  )
+  useEffect(() => {
+    if (movedAway === null) return
+    setMovedAway(null)
+    if (shownIds.has(movedAway.rowId) || !rows?.some((row) => row.noteId === movedAway.rowId) || !schema || !selected) return
+    const property = groupPropertyOf(selected, schema)
+    const group = { key: movedAway.groupKey, value: null, rows: [], calcs: {} }
+    const text = t("NotesEditor", "DatabaseCardMovedHidden", { column: groupLabelText(group, property, t) })
+    const toastId = toast.action(text, { primary: { label: t("Common", "Undo"), onClick: () => void undo(databaseId, movedAway.entryId) } })
+    attachToast(databaseId, movedAway.entryId, toastId)
+  }, [movedAway, shownIds, rows, schema, selected, t, databaseId])
+
   // A new row that the view does not show has nothing to start editing.
   useEffect(() => {
     if (pendingEdit !== null && rows?.some((row) => row.noteId === pendingEdit) && !shownIds.has(pendingEdit)) setPendingEdit(null)
@@ -575,7 +599,7 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
               ops={ops}
               selection={rowSelection}
               onSelectionChange={setRowSelection}
-              onMoveRow={(move) => void rowActions?.move(move)}
+              onMoveRow={moveRow}
               onCreateRow={createAndEdit}
               pendingEdit={pendingEdit}
               onEditStarted={editStarted}
@@ -599,6 +623,7 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
               selection={rowSelection}
               onSelectionChange={setRowSelection}
               onCreateRow={createAndEdit}
+              onMoveRow={moveRow}
               onAddStatus={viewActions ? viewActions.addStatusGroup : null}
               pendingEdit={pendingEdit}
               onEditStarted={editStarted}
@@ -625,7 +650,7 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
               ops={ops}
               selection={rowSelection}
               onSelectionChange={setRowSelection}
-              onMoveRow={(move) => void rowActions?.move(move)}
+              onMoveRow={moveRow}
               onCreateRow={createAndEdit}
               pendingEdit={pendingEdit}
               awaitingRow={awaitingRow}

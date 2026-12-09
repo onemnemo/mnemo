@@ -838,6 +838,7 @@
     "DatabaseBoardAddStatus": "Legg til en Status-egenskap",
     "DatabaseBoardAddCard": "Legg til en side i denne kolonnen",
     "DatabaseLoadMore": "Last inn flere",
+    "DatabaseCardMovedHidden": "Flyttet til {column}. Et filter skjuler kortet.",
     "DatabaseMoreRows_one": "{count} rad til",
     "DatabaseMoreRows_other": "{count} rader til",
     "DatabaseGroupCollapse": "Skjul gruppe",
