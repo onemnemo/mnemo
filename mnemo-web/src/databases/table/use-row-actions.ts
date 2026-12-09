@@ -31,8 +31,8 @@ import { groupCellChange, type RowMove } from "./row-drag"
 const TRASH_CHUNK = 1000
 
 export interface RowActions {
-  /** Adds a row with the cells the view and group give it, after the row named or at the end. The id of the new row, or null when the host refused. */
-  create: (groupKey: string, afterRowId?: string) => Promise<string | null>
+  /** Adds a row to the group with the cells the view and group give it, after `afterRowId`, before `beforeRowId`, or at the end. The id of the new row, or null when the host refused. */
+  create: (groupKey: string, afterRowId?: string, beforeRowId?: string) => Promise<string | null>
   duplicate: (rowId: string) => void
   /** Copies each row after itself, as one history entry. */
   duplicateMany: (rowIds: readonly string[]) => Promise<void>
@@ -67,7 +67,7 @@ export function useRowActions(
   return useMemo<RowActions | null>(() => {
     if (!schema || !view) return null
     return {
-      create: async (groupKey, afterRowId) => {
+      create: async (groupKey, afterRowId, beforeRowId) => {
         const cells = newRowCells(view, schema, groupKey)
         const clear = newRowClear(view, schema, groupKey, cells)
         const recorder = beginEntry(databaseId, "Rows")
@@ -75,6 +75,7 @@ export function useRowActions(
           const row = await createRow({
             databaseId,
             ...(afterRowId === undefined ? {} : { afterRowId }),
+            ...(beforeRowId === undefined || afterRowId !== undefined ? {} : { beforeRowId }),
             ...(Object.keys(cells).length === 0 ? {} : { cells }),
             ...(clear.length === 0 ? {} : { clear }),
           })
@@ -151,6 +152,7 @@ export function useRowActions(
       move: async ({ rowId, sourceGroupKey, place }) => {
         // Another group's value goes in with the move, for the group types a drop can set.
         const change = place.groupKey === sourceGroupKey ? null : groupCellChange(groupPropertyOf(view, schema), place.groupKey)
+        if (place.groupKey !== sourceGroupKey && change === null) return null
         // Keeping the sort still changes the group of a row dropped in another one; within its group there is nothing to do.
         let unsort = false
         if (sorted) {

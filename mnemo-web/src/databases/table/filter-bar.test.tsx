@@ -669,16 +669,15 @@ describe("the settings list", () => {
   const row = (prefix: string) => [...document.querySelectorAll<HTMLButtonElement>("button")].find((el) => el.textContent?.trim().startsWith(prefix))!
   const radio = (label: string) => [...document.querySelectorAll<HTMLButtonElement>("button[aria-pressed]")].find((el) => el.textContent?.trim().startsWith(label))!
 
-  it("shows the table as the layout and the board as not in this version", () => {
+  it("shows the table as the layout and offers the board and the list", () => {
     mount([plainView])
     openSettings()
     click(row("Layout"))
 
     expect(radio("Table").getAttribute("aria-pressed")).toBe("true")
-    expect(radio("Board").disabled).toBe(true)
-    expect(radio("Board").textContent).toContain("Not in this version")
+    expect(radio("Board").disabled).toBe(false)
     expect(radio("List").disabled).toBe(false)
-    click(radio("Board"))
+    click(radio("Table"))
     expect(writes()).toHaveLength(0)
   })
 

@@ -146,6 +146,12 @@ export class ViewHarness {
       this.dto = { ...dto, views: views.map((each) => (each === view ? next : each)), updatedAt: LATER, previous: { views: [{ id: viewPath[1], fields }] } } as DatabaseDto
       return json(this.dto)
     }
+    if (/\/properties$/.test(url) && method === "POST") {
+      const options = ((body.options as Json[] | undefined) ?? []).map((option, at) => ({ id: `pnew-o${String(at)}`, ...option }))
+      const added = { id: "pnew", name: body.name, type: body.type, ...(options.length > 0 ? { config: { options } } : {}) }
+      this.dto = { ...dto, properties: [...(dto.properties as Json[]), added], updatedAt: LATER, previous: { addedProperties: ["pnew"] } } as DatabaseDto
+      return json(this.dto)
+    }
     if (/\/views$/.test(url) && method === "POST") {
       const added = { id: "vnew", name: body.name, layout: body.layout, order: "z" }
       this.dto = { ...dto, views: [...(dto.views as Json[]), added], updatedAt: LATER, previous: { addedViews: ["vnew"] } } as DatabaseDto

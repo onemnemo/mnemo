@@ -2,7 +2,7 @@
  * One entry per property type: what it stores, how it looks in a menu, what a filter, a sort, a
  * group and a total can do with it, and how a cell left by another type reads. Pure: no React, no
  * HTTP client. `DatabaseNames.cs` holds the same names, and both read `fixtures/value-vectors.json`
- * (`types`, `layouts`, `statusGroups`, `conversions`).
+ * (`types`, `statusGroups`, `conversions`).
  *
  * A type change only changes the property's `type`; the cells and options of the earlier type stay
  * stored. `convert` is how a cell reads under the new type, and `null` means it shows empty.
@@ -30,7 +30,6 @@ export const PROPERTY_TYPE_NAMES = [
 
 export type PropertyTypeName = (typeof PROPERTY_TYPE_NAMES)[number];
 
-export const LAYOUT_NAMES = ['table', 'board', 'list'] as const;
 export const STATUS_GROUP_NAMES = ['todo', 'doing', 'done'] as const;
 
 export interface PropertyTypeSpec {
@@ -128,14 +127,6 @@ function isTypeName(type: string): type is PropertyTypeName {
 /** The spec of a type name, or null for one this build does not know (shown read only). */
 export function specOf(type: string | undefined): PropertyTypeSpec | null {
   return type !== undefined && isTypeName(type) ? PROPERTY_TYPES[type] : null;
-}
-
-export function isKnownLayout(layout: string | undefined): boolean {
-  return layout !== undefined && (LAYOUT_NAMES as readonly string[]).includes(layout);
-}
-
-export function isKnownStatusGroup(group: string | undefined): boolean {
-  return group !== undefined && (STATUS_GROUP_NAMES as readonly string[]).includes(group);
 }
 
 // ---- Conversion ------------------------------------------------------------------------------

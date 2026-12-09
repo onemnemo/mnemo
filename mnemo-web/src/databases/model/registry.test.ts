@@ -3,17 +3,17 @@ import { describe, expect, it } from 'vitest';
 import { hasIcon } from '@/components/icon/icon-registry';
 
 import { type CellValue, decodeCell, encodeCell } from './cell';
+import { isDrawn } from '../layout/layouts';
 import vectors from './fixtures/value-vectors.json';
 import {
   convert,
-  isKnownLayout,
-  isKnownStatusGroup,
   PROPERTY_TYPE_NAMES,
   PROPERTY_TYPES,
   read,
   readInstant,
   type ReadableRow,
   specOf,
+  STATUS_GROUP_NAMES,
 } from './registry';
 import { decodePropertyElement, type Property } from './schema';
 
@@ -31,11 +31,11 @@ describe('type vectors', () => {
 
 describe('layout and status group vectors', () => {
   it.each(vectors.layouts)('layout $name', ({ name, known }) => {
-    expect(isKnownLayout(name)).toBe(known);
+    expect(isDrawn(name)).toBe(known);
   });
 
   it.each(vectors.statusGroups)('status group $name', ({ name, known }) => {
-    expect(isKnownStatusGroup(name)).toBe(known);
+    expect((STATUS_GROUP_NAMES as readonly string[]).includes(name)).toBe(known);
   });
 });
 

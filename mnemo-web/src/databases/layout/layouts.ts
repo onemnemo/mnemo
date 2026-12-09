@@ -19,12 +19,10 @@ export const LAYOUTS: readonly LayoutInfo[] = [
   { id: "list", icon: "list", viewKey: "DatabaseViewList", layoutKey: "DatabaseLayoutList" },
 ]
 
-/** The layouts this build draws. A view of any other layout shows its Name column with a note. */
-export const DRAWN: ReadonlySet<Layout> = new Set(["table", "list"])
-
-export const isDrawn = (layout: string | undefined): layout is Layout => DRAWN.has(layout as Layout)
-
 /** The layout's details, or undefined for one a newer build added. */
 export function layoutInfo(layout: string | undefined): LayoutInfo | undefined {
   return LAYOUTS.find((info) => info.id === layout)
 }
+
+/** Whether this build draws the layout. A view of any other one shows its Name column with a note. */
+export const isDrawn = (layout: string | undefined): layout is Layout => layoutInfo(layout) !== undefined

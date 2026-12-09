@@ -1,0 +1,275 @@
+/** A board view: one column per value of the group property, a card per row. */
+
+import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react"
+
+import { Button } from "@/components/ui/button"
+import { IconButton } from "@/components/ui/icon-button"
+import { useT } from "@/i18n/useT"
+import { cn } from "@/lib/utils"
+
+import type { DatabaseRow } from "../api"
+import { GroupLabel } from "../layout/GroupHeader"
+import { editableProperties } from "../layout/item-values"
+import { RowPropertyEditor } from "../layout/RowPropertyEditor"
+import { useItemView } from "../layout/use-item-view"
+import type { DatabaseSchema, Property, View } from "../model/schema"
+import { CellEditingContext } from "../table/cell-editing"
+import { editKindOf } from "../table/cell-keys"
+import { NewRowLine } from "../table/NewRowLine"
+import type { RowOps } from "../table/row-menu"
+import type { ViewGroupResult } from "../view/engine"
+import { BoardCard } from "./BoardCard"
+import { boardColumns, boardGroupProperty, COLUMN_PAGE, type BoardColumn } from "./board-layout"
+
+/** The DOM id of a card, which a value editor opens under. */
+const cardId = (boardId: string, rowId: string) => `${boardId}-card-${rowId}`
+
+export const COLUMN_WIDTH = 272
+
+export function BoardView({
+  schema,
+  view,
+  groups,
+  label,
+  properties,
+  allProperties,
+  locale,
+  editable,
+  onSetTitle,
+  onOpenRow,
+  ops,
+  selection,
+  onSelectionChange,
+  onCreateRow,
+  onAddStatus,
+  pendingEdit,
+  onEditStarted,
+}: {
+  schema: DatabaseSchema
+  view: View
+  groups: readonly ViewGroupResult[]
+  label: string
+  /** The properties a card shows under its title, in view order: the title and the group property left out. */
+  properties: readonly Property[]
+  /** Every live property, for Edit property in a card's menu. */
+  allProperties: readonly Property[]
+  locale: string
+  editable: boolean
+  onSetTitle: (noteId: string, title: string) => void
+  onOpenRow: (noteId: string) => void
+  ops: RowOps | null
+  selection: ReadonlySet<string>
+  onSelectionChange: (next: ReadonlySet<string>) => void
+  onCreateRow: (groupKey: string, afterRowId?: string, beforeRowId?: string) => void
+  /** Adds a Status property and groups by it; null when the board cannot be edited. */
+  onAddStatus: (() => Promise<void>) | null
+  pendingEdit: string | null
+  onEditStarted: () => void
+}) {
+  const t = useT()
+  const boardId = useId()
+  const cellEditing = useContext(CellEditingContext)
+  const boardRef = useRef<HTMLDivElement>(null)
+  const groupProperty = useMemo(() => boardGroupProperty(view, schema), [view, schema])
+  const showIcon = view.showIcon !== false
+  const canEdit = ops !== null
+
+  const columns = useMemo(() => (groupProperty ? boardColumns(groups, groupProperty) : []), [groups, groupProperty])
+  // How many cards each column shows; a column starts with one page of them.
+  const [limits, setLimits] = useState<ReadonlyMap<string, number>>(new Map())
+  const limitOf = useCallback((key: string) => limits.get(key) ?? COLUMN_PAGE, [limits])
+  const shownColumns = useMemo(() => columns.map((column) => column.group.rows.slice(0, limitOf(column.key)).map((row) => row.noteId)), [columns, limitOf])
+  const rowOf = useMemo(() => {
+    const rows = new Map<string, DatabaseRow>()
+    for (const column of columns) for (const row of column.group.rows) rows.set(row.noteId, row)
+    return rows
+  }, [columns])
+  const columnOf = useMemo(() => {
+    const keys = new Map<string, BoardColumn>()
+    for (const column of columns) for (const row of column.group.rows) if (!keys.has(row.noteId)) keys.set(row.noteId, column)
+    return keys
+  }, [columns])
+
+  const reveal = useCallback(
+    (rowId: string) => {
+      const column = columnOf.get(rowId)
+      if (!column) return
+      const index = column.group.rows.findIndex((row) => row.noteId === rowId)
+      // A card past the Load more line brings the pages up to it into the column.
+      if (index >= limitOf(column.key)) {
+        setLimits((current) => new Map(current).set(column.key, Math.ceil((index + 1) / COLUMN_PAGE) * COLUMN_PAGE))
+      }
+      requestAnimationFrame(() => document.getElementById(cardId(boardId, rowId))?.scrollIntoView?.({ block: "nearest", inline: "nearest" }))
+    },
+    [columnOf, limitOf, boardId],
+  )
+
+  // A card made past the Load more line shows, so its title can be typed.
+  useEffect(() => {
+    if (pendingEdit !== null && columnOf.has(pendingEdit) && !shownColumns.some((column) => column.includes(pendingEdit))) reveal(pendingEdit)
+  }, [pendingEdit, columnOf, shownColumns, reveal])
+
+  const items = useItemView({
+    containerRef: boardRef,
+    columns: shownColumns,
+    topOf: (rowId) => document.getElementById(cardId(boardId, rowId))?.offsetTop ?? 0,
+    editable,
+    ops,
+    selection,
+    onSelectionChange,
+    onOpenRow,
+    onSetTitle,
+    titleOf: (rowId) => rowOf.get(rowId)?.title,
+    reveal,
+    pendingEdit,
+    onEditStarted,
+  })
+
+  const editingProperties = useMemo(() => editableProperties(cellEditing ? allProperties : []), [allProperties, cellEditing])
+  const { startEdit } = items
+  const editProperty = useCallback(
+    (rowId: string, propertyId: string) => {
+      const property = allProperties.find((each) => each.id === propertyId)
+      if (!property || !cellEditing) return
+      if (editKindOf(property) === "toggle") cellEditing.writes.toggle(rowId, propertyId)
+      else startEdit(rowId, propertyId)
+    },
+    [allProperties, cellEditing, startEdit],
+  )
+  const [menuRow, setMenuRow] = useState<string | null>(null)
+  const [addingStatus, setAddingStatus] = useState(false)
+  // Two presses in one task both run before the button is drawn disabled.
+  const addingRef = useRef(false)
+  const onMenuOpenChange = useCallback((rowId: string, open: boolean) => setMenuRow(open ? rowId : (current) => (current === rowId ? null : current)), [])
+
+  if (!groupProperty) {
+    return (
+      <div data-board-empty className="flex flex-col items-center gap-2.5 py-8 text-center">
+        <p className="text-[14px] text-ink-2">{t("NotesEditor", "DatabaseBoardNeedsGroup")}</p>
+        {onAddStatus ? (
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={addingStatus}
+            onClick={() => {
+              if (addingRef.current) return
+              addingRef.current = true
+              setAddingStatus(true)
+              void onAddStatus().finally(() => {
+                addingRef.current = false
+                setAddingStatus(false)
+              })
+            }}
+          >
+            {t("NotesEditor", "DatabaseBoardAddStatus")}
+          </Button>
+        ) : null}
+      </div>
+    )
+  }
+
+  const editingRow = items.editing ? rowOf.get(items.editing.rowId) : undefined
+  const editingProperty = items.editing ? allProperties.find((property) => property.id === items.editing?.propertyId) : undefined
+  const activeMounted = items.active !== null && shownColumns.some((column) => column.includes(items.active ?? ""))
+
+  return (
+    <div
+      ref={boardRef}
+      role="grid"
+      tabIndex={0}
+      aria-label={label}
+      aria-multiselectable={canEdit || undefined}
+      aria-activedescendant={activeMounted && items.active !== null ? cardId(boardId, items.active) : undefined}
+      data-database-board
+      data-grid-id={boardId}
+      onKeyDown={items.onKeyDown}
+      onFocus={items.onFocus}
+      onPointerDown={(event) => {
+        // The keys belong to the board after a press anywhere in it, as they do to a table's grid.
+        if (event.target instanceof Element && !event.target.closest("input, [role='menu']")) items.focusFromPress()
+      }}
+      className="relative outline-none"
+    >
+      <div className="overflow-x-auto pb-2">
+        <div className="flex w-max items-start gap-3">
+          {columns.map((column, at) => {
+            const rows = column.group.rows
+            const shown = shownColumns[at]
+            const more = rows.length - shown.length
+            const adds = canEdit && column.takesCards
+            return (
+              <div key={column.key} role="row" data-column-key={column.key} style={{ width: COLUMN_WIDTH }} className="flex shrink-0 flex-col gap-1.5">
+                <div className="group/column flex h-8 items-center gap-1.5 px-0.5">
+                  <GroupLabel group={column.group} property={groupProperty} />
+                  <span className="text-[13px] tabular-nums text-ink-3">{rows.length}</span>
+                  {adds ? (
+                    <IconButton
+                      icon="plus"
+                      iconSize={14}
+                      label={t("NotesEditor", "DatabaseBoardAddCard")}
+                      className="ml-auto p-1 opacity-0 group-hover/column:opacity-100 focus-visible:opacity-100"
+                      onClick={() => onCreateRow(column.key, undefined, rows[0]?.noteId)}
+                    />
+                  ) : null}
+                </div>
+                {shown.map((id) => {
+                  const row = rowOf.get(id)
+                  if (!row) return null
+                  return (
+                    <BoardCard
+                      key={id}
+                      row={row}
+                      domId={cardId(boardId, id)}
+                      columnKey={column.key}
+                      properties={properties}
+                      locale={locale}
+                      showIcon={showIcon}
+                      active={items.active === id}
+                      selected={selection.has(id)}
+                      dragging={false}
+                      renaming={items.renaming === id}
+                      ops={ops}
+                      editProperties={editingProperties}
+                      onEditProperty={editProperty}
+                      menuOpen={menuRow === id}
+                      onMenuOpenChange={onMenuOpenChange}
+                      onPress={items.pressItem}
+                      onRename={items.startRename}
+                      onRenamed={items.finishRename}
+                    />
+                  )
+                })}
+                {more > 0 ? (
+                  <button
+                    type="button"
+                    data-load-more={column.key}
+                    onClick={() => setLimits((current) => new Map(current).set(column.key, shown.length + COLUMN_PAGE))}
+                    className={cn("flex h-8 items-center rounded-md px-2 text-left text-[13.5px] text-ink-3 hover:bg-frame-hover")}
+                  >
+                    {t("NotesEditor", "DatabaseLoadMore")}
+                  </button>
+                ) : null}
+                {adds ? (
+                  <div className="h-8 overflow-hidden rounded-md">
+                    <NewRowLine bordered={false} label={t("NotesEditor", "DatabaseNewPage")} onCreate={() => onCreateRow(column.key)} />
+                  </div>
+                ) : null}
+              </div>
+            )
+          })}
+        </div>
+      </div>
+      {cellEditing && editingRow && editingProperty && items.editing ? (
+        <RowPropertyEditor
+          key={`${items.editing.rowId}:${items.editing.propertyId}`}
+          gridId={boardId}
+          anchorId={cardId(boardId, items.editing.rowId)}
+          row={editingRow}
+          property={editingProperty}
+          locale={locale}
+          onClose={(how) => items.finishEdit(how !== "outside-grid" && how !== "outside-cell")}
+        />
+      ) : null}
+    </div>
+  )
+}
