@@ -38,6 +38,19 @@ function ends(fragment: Fragment): Float64Array {
   return cached;
 }
 
+/** Where child `index` of a long fragment starts, read from the kept end offsets. */
+export function childStart(fragment: Fragment, index: number): number {
+  return index === 0 ? 0 : ends(fragment)[index - 1];
+}
+
+/** The child of a long fragment that starts exactly at offset, or -1. */
+export function childAtStart(fragment: Fragment, offset: number): number {
+  if (offset === 0) return fragment.childCount > 0 ? 0 : -1;
+  const table = ends(fragment);
+  const i = firstEndingAfter(table, offset, true);
+  return i < table.length - 1 && table[i] === offset ? i + 1 : -1;
+}
+
 // The first child whose end is at or past pos (inclusive) or strictly past it.
 function firstEndingAfter(table: Float64Array, pos: number, inclusive: boolean): number {
   let lo = 0;
