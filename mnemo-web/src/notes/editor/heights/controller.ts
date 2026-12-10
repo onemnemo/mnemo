@@ -88,7 +88,6 @@ export function attachHeightCache(options: HeightCacheOptions): HeightCache {
   let widthTimer: ReturnType<typeof setTimeout> | undefined;
   let editTimer: ReturnType<typeof setTimeout> | undefined;
   let lastDoc = view.state.doc;
-  let indexOf: Map<Element, number> | null = null;
   let flushing: Promise<void> | null = null;
   let flushTimer: ReturnType<typeof setTimeout> | undefined;
   let cancelFill: (() => void) | null = null;
@@ -195,12 +194,14 @@ export function attachHeightCache(options: HeightCacheOptions): HeightCache {
     return true;
   }
 
-  function buildIndex(): Map<Element, number> {
-    if (indexOf) return indexOf;
-    const map = new Map<Element, number>();
-    for (let i = 0; i < root.children.length; i += 1) map.set(root.children[i], i);
-    indexOf = map;
-    return map;
+  // Reads the view's own child list, since reading every child back from the DOM is slow in a long note.
+  function indicesOf(elements: ReadonlySet<Element>): Map<Element, number> {
+    const found = new Map<Element, number>();
+    const { children } = (view as unknown as { docView: { children: readonly { dom: Element }[] } }).docView;
+    for (let i = 0; i < children.length && found.size < elements.size; i += 1) {
+      if (elements.has(children[i].dom)) found.set(children[i].dom, i);
+    }
+    return found;
   }
 
   function imageUnloaded(element: Element): boolean {
@@ -210,7 +211,7 @@ export function attachHeightCache(options: HeightCacheOptions): HeightCache {
 
   const blockObserver = new ResizeObserver((entries) => {
     if (destroyed || !started || !aligned()) return;
-    const index = buildIndex();
+    const index = indicesOf(new Set(entries.map((entry) => entry.target)));
     const area = scrollerRect();
     const touched: number[] = [];
     for (const entry of entries) {
@@ -246,7 +247,6 @@ export function attachHeightCache(options: HeightCacheOptions): HeightCache {
   }
 
   const structure = new MutationObserver((mutations) => {
-    indexOf = null;
     if (started) {
       for (const mutation of mutations) {
         for (const node of mutation.removedNodes) if (node instanceof Element) blockObserver.unobserve(node);
