@@ -1,6 +1,7 @@
 using Mnemo.Core.Identity;
 using Mnemo.Core.Models;
 using Mnemo.Core.Services;
+using Mnemo.Infrastructure.Tests.Services;
 
 namespace Mnemo.Infrastructure.Tests.Notes;
 
@@ -31,6 +32,21 @@ public class NoteCommitStoreTests
         var stored = (await h.Notes.GetNoteAsync(note.NoteId))!;
         Assert.Equal(note.Ver + 1, stored.Ver);
         Assert.Equal("written", stored.Blocks![0].Content);
+    }
+
+    [Fact]
+    public async Task A_commit_updates_the_stored_row_in_place()
+    {
+        var (h, note) = await MigratedNoteAsync();
+        await using var _ = h;
+        var key = $"note_{note.NoteId}";
+        var first = await h.Store.CommitAsync(note.NoteId, Body("first"), note.Ver, "req-1");
+        var before = await StorageUpdateProbe.ReadValueAsync(h.DatabasePath, key);
+        await StorageUpdateProbe.InstallAsync(h.DatabasePath);
+
+        await h.Store.CommitAsync(note.NoteId, Body("second"), first.Ver, "req-2");
+
+        Assert.Equal([before], await StorageUpdateProbe.OldValuesAsync(h.DatabasePath, key));
     }
 
     [Fact]

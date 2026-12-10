@@ -48,6 +48,27 @@ public sealed class SqliteStorageProviderContractTests
         }
     }
 
+    [Fact]
+    public async Task Saving_an_existing_key_updates_the_row_in_place()
+    {
+        var path = TempDatabasePath();
+        try
+        {
+            var provider = new SqliteStorageProvider(new TestLogger(), path);
+            Assert.True((await provider.SaveAsync("App.Theme", "dark")).IsSuccess);
+            await StorageUpdateProbe.InstallAsync(path);
+
+            Assert.True((await provider.SaveAsync("App.Theme", "light")).IsSuccess);
+
+            Assert.Equal(["\"dark\""], await StorageUpdateProbe.OldValuesAsync(path, "App.Theme"));
+            Assert.Equal("light", (await provider.LoadAsync<string>("App.Theme")).Value);
+        }
+        finally
+        {
+            Delete(path);
+        }
+    }
+
     private static string TempDatabasePath() =>
         Path.Combine(Path.GetTempPath(), $"mnemo_storage_{Guid.NewGuid():N}.db");
 

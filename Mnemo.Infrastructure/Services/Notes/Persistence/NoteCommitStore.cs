@@ -315,23 +315,12 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
 
     private static async Task<T?> ReadValueAsync<T>(SqliteConnection conn, SqliteTransaction? tx, string key, CancellationToken ct)
     {
-        await using var cmd = conn.CreateCommand();
-        cmd.Transaction = tx;
-        cmd.CommandText = "SELECT Value FROM Storage WHERE Key = $key";
-        cmd.Parameters.AddWithValue("$key", key);
-        var value = await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false) as string;
-        return value is null ? default : JsonSerializer.Deserialize<T>(value);
+        var (_, value) = await StorageJson.ReadAsync<T>(conn, tx, key, ct).ConfigureAwait(false);
+        return value;
     }
 
-    private static async Task WriteValueAsync<T>(SqliteConnection conn, SqliteTransaction tx, string key, T value, CancellationToken ct)
-    {
-        await using var cmd = conn.CreateCommand();
-        cmd.Transaction = tx;
-        cmd.CommandText = "INSERT OR REPLACE INTO Storage (Key, Value) VALUES ($key, $value)";
-        cmd.Parameters.AddWithValue("$key", key);
-        cmd.Parameters.AddWithValue("$value", JsonSerializer.Serialize(value));
-        await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
-    }
+    private static Task WriteValueAsync<T>(SqliteConnection conn, SqliteTransaction tx, string key, T value, CancellationToken ct) =>
+        StorageJson.WriteAsync(conn, tx, key, StorageJson.ToBytes(value), ct);
 
     private static async Task DeleteValueAsync(SqliteConnection conn, SqliteTransaction tx, string key, CancellationToken ct)
     {
