@@ -1,6 +1,6 @@
 import type { Node as PMNode } from 'prosemirror-model';
 import { DecorationSet, type Decoration, type EditorView } from 'prosemirror-view';
-import { childAtStart, childStart } from './fragment-index';
+import { childAtStart, childEndingAfter, childStart } from './fragment-index';
 
 // ProseMirror redraws the document by visiting every top-level block on each update, comparing it
 // with the block drawn before and asking its decorations for each one. In a long note that visit is
@@ -12,6 +12,20 @@ import { childAtStart, childStart } from './fragment-index';
 const MIN_CHILDREN = 256;
 const NOT_DIRTY = 0;
 const CHILD_DIRTY = 1;
+const CONTENT_DIRTY = 2;
+const NODE_DIRTY = 3;
+
+// What the fast path knows about the drawn blocks since the last redraw, so it does not visit
+// every block to find out. Each is dropped when something it cannot follow touches the blocks.
+interface Drawn {
+  /** The document the blocks were drawn from, one block per child. */
+  doc: PMNode;
+  /** Blocks that carried decorations after the last redraw. */
+  decorated: readonly number[];
+  /** Blocks marked dirty since, or null when that is not known. */
+  dirty: Set<number> | null;
+}
+const drawn = new WeakMap<Desc, Drawn>();
 const PATCHED = Symbol.for('mnemo.topLevelUpdate');
 
 interface Desc {
@@ -26,6 +40,11 @@ interface Desc {
   update(node: PMNode, outer: readonly Decoration[], inner: DecorationSet, view: EditorView): boolean;
   updateChildren(view: EditorView, pos: number): void;
   posBeforeChild(child: Desc): number;
+  markDirty(from: number, to: number): void;
+  markParentsDirty(): void;
+  readonly size: number;
+  readonly border: number;
+  readonly contentLost: boolean;
   destroy(): void;
 }
 
@@ -85,19 +104,23 @@ function updateTop(top: Desc, view: EditorView): boolean {
     if (kind.inline || kind.widget) return false;
   }
 
-  // The run of blocks that changed, found by matching the drawn blocks from both ends.
+  // The run of blocks that changed, found by matching from both ends. The child arrays of the
+  // drawn and the new document are compared when the drawn one is known, which reads no block.
   const content = (doc.content as unknown as { content: readonly PMNode[] }).content;
+  const known = drawn.get(top);
+  const before = known && known.doc.childCount === oldCount ? (known.doc.content as unknown as { content: readonly PMNode[] }).content : null;
+  const nodeAt = before ? (i: number) => before[i] : (i: number) => kids[i].node;
   const shared = Math.min(count, oldCount);
   let head = 0;
   while (head < shared) {
-    const node = kids[head].node;
+    const node = nodeAt(head);
     if (node === undefined) return false;
     if (node !== content[head]) break;
     head++;
   }
   let tail = 0;
   while (tail < shared - head) {
-    const node = kids[oldCount - 1 - tail].node;
+    const node = nodeAt(oldCount - 1 - tail);
     if (node === undefined) return false;
     if (node !== content[count - 1 - tail]) break;
     tail++;
@@ -178,15 +201,26 @@ function updateTop(top: Desc, view: EditorView): boolean {
 
   // Outside the run: blocks marked dirty, and blocks with decorations now or before.
   const candidates = new Set<number>();
-  for (let i = 0; i < count; i++) {
-    if (i === head && newRun > 0) {
-      i += newRun - 1;
-      continue;
+  const outside = (index: number) => index < head || index >= head + newRun;
+  const shift = (old: number) => (old < head ? old : old >= oldCount - tail ? old + count - oldCount : -1);
+  const dirtyKnown = top.dirty === NOT_DIRTY ? new Set<number>() : (known && before ? known.dirty : null);
+  if (known && before && dirtyKnown) {
+    for (const old of known.decorated) {
+      const index = shift(old);
+      if (index >= 0) candidates.add(index);
     }
-    const kid = kids[i];
-    if (kid.dirty !== NOT_DIRTY || kid.outerDeco.length > 0 || kid.innerDeco !== DecorationSet.empty) candidates.add(i);
+    for (const old of dirtyKnown) {
+      const index = shift(old);
+      if (index >= 0) candidates.add(index);
+    }
+  } else {
+    for (let i = 0; i < count; i++) {
+      if (!outside(i)) continue;
+      const kid = kids[i];
+      if (kid.dirty !== NOT_DIRTY || kid.outerDeco.length > 0 || kid.innerDeco !== DecorationSet.empty) candidates.add(i);
+    }
   }
-  for (const index of decorated) if (index < head || index >= head + newRun) candidates.add(index);
+  for (const index of decorated) if (outside(index)) candidates.add(index);
 
   for (const index of candidates) {
     const { child, offset, outer, inner } = decoFor(index);
@@ -208,7 +242,35 @@ function updateTop(top: Desc, view: EditorView): boolean {
   // place by bringing the whole child list in order.
   if (detached) syncChildren(contentDOM, kids);
   if (wrote && internals.trackWrites === contentDOM) internals.trackWrites = null;
+  drawn.set(top, { doc, decorated, dirty: new Set() });
   return true;
+}
+
+// The stock markDirty walks every block before the range. This starts at the first block the
+// range touches and notes which blocks it marked.
+function markTopDirty(top: Desc, record: Set<number>, from: number, to: number): void {
+  const doc = top.node as PMNode;
+  const kids = top.children;
+  let i = childEndingAfter(doc.content, from);
+  let offset = childStart(doc.content, Math.min(i, kids.length));
+  for (; i < kids.length && offset < to; i++) {
+    const child = kids[i];
+    const end = offset + child.size;
+    if (from < end && to > offset) {
+      const startInside = offset + child.border;
+      const endInside = end - child.border;
+      record.add(i);
+      if (from >= startInside && to <= endInside) {
+        top.dirty = from === offset || to === end ? CONTENT_DIRTY : CHILD_DIRTY;
+        if (from === startInside && to === endInside && (child.contentLost || child.dom.parentNode !== top.contentDOM)) child.dirty = NODE_DIRTY;
+        else child.markDirty(from - startInside, to - startInside);
+        return;
+      }
+      child.dirty = child.dom === child.contentDOM && child.dom.parentNode === top.contentDOM && !child.children.length ? CONTENT_DIRTY : NODE_DIRTY;
+    }
+    offset = end;
+  }
+  top.dirty = CONTENT_DIRTY;
 }
 
 function syncChildren(parent: HTMLElement, kids: readonly Desc[]): void {
@@ -246,12 +308,35 @@ export function installTopLevelUpdate(view: EditorView): void {
       return;
     }
     if (updateTop(this, editorView)) return;
+    drawn.delete(this);
     rebuilding.add(this);
     try {
       stock.call(this, editorView, pos);
     } finally {
       rebuilding.delete(this);
     }
+  };
+  const stockMarkDirty = proto.markDirty;
+  proto.markDirty = function (this: Desc, from: number, to: number): void {
+    const known = this.parent === undefined ? drawn.get(this) : undefined;
+    const node = this.node;
+    if (known?.dirty && node && known.doc === node && this.children.length === node.childCount) {
+      markTopDirty(this, known.dirty, from, to);
+      return;
+    }
+    if (known) known.dirty = null;
+    stockMarkDirty.call(this, from, to);
+  };
+  // A block deep in the tree can mark its parents dirty without going through the top, so the
+  // record of dirty blocks is no longer complete.
+  const base = Object.getPrototypeOf(proto) as Desc;
+  const stockParents = base.markParentsDirty;
+  base.markParentsDirty = function (this: Desc): void {
+    stockParents.call(this);
+    let root: Desc = this;
+    while (root.parent) root = root.parent;
+    const known = drawn.get(root);
+    if (known) known.dirty = null;
   };
   // The stock version sums the sizes of every block before the child, which each block that updates asks for.
   proto.posBeforeChild = function (this: Desc, child: Desc): number {

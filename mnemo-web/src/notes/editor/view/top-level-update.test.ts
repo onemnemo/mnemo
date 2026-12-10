@@ -63,14 +63,14 @@ describe('top-level update', () => {
 
     let seed = 11;
     const rand = (n: number) => (seed = (seed * 1103515245 + 12345) % 2147483648) % n;
-    for (let step = 0; step < 120; step++) {
+    for (let step = 0; step < 200; step++) {
       state = view.state;
       const index = rand(state.doc.childCount);
       let offset = 0;
       for (let i = 0; i < index; i++) offset += state.doc.child(i).nodeSize;
       const node = state.doc.child(index);
       const tr = state.tr;
-      switch (rand(6)) {
+      switch (rand(8)) {
         case 0:
           if (node.isTextblock) tr.insertText('x', offset + 1);
           break;
@@ -86,6 +86,24 @@ describe('top-level update', () => {
         case 4:
           tr.insert(offset, schema.nodes.paragraph.create(null, schema.text('new')));
           break;
+        case 5:
+          // Moves a block below its neighbour, the way a drag does.
+          if (index + 1 < state.doc.childCount) {
+            const next = state.doc.child(index + 1);
+            tr.replaceWith(offset, offset + node.nodeSize + next.nodeSize, [next, node]);
+          }
+          break;
+        case 6:
+          // Replaces two blocks with three of other types, the way an undo across a type change can.
+          if (index + 1 < state.doc.childCount) {
+            const end = offset + node.nodeSize + state.doc.child(index + 1).nodeSize;
+            tr.replaceWith(offset, end, [
+              schema.nodes.paragraph.create(null, schema.text('one')),
+              schema.nodes.rule.create(),
+              schema.nodes.heading.create(null, schema.text('three')),
+            ]);
+          }
+          break;
         default:
           if (state.doc.childCount > 300) tr.delete(offset, offset + node.nodeSize);
       }
@@ -93,6 +111,35 @@ describe('top-level update', () => {
       view.dispatch(tr);
       expect(view.dom.innerHTML).toBe(render(view.state));
     }
+    view.destroy();
+    host.remove();
+  }, 60_000);
+
+  it('follows text the browser changed and blocks it removed', async () => {
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const view = new EditorView(host, { state: EditorState.create({ schema, doc: doc(400), plugins: [decoKey] }) });
+    installTopLevelUpdate(view);
+    const observer = (view as unknown as { domObserver: { flush(): void } }).domObserver;
+    const blocks = () => Array.from(view.dom.children);
+
+    for (const index of [10, 200, 389]) {
+      const text = blocks()[index].firstChild as Text;
+      text.data = `${text.data} typed`;
+      observer.flush();
+      expect(view.state.doc.child(index).textContent).toBe(`block ${index} typed`);
+      view.dispatch(view.state.tr.insertText('!', 1));
+      expect(view.dom.innerHTML).toBe(render(view.state));
+    }
+
+    const removed = blocks()[50];
+    removed.remove();
+    observer.flush();
+    view.dispatch(view.state.tr.setMeta('window', 40));
+    expect(view.dom.innerHTML).toBe(render(view.state));
+
+    view.dispatch(view.state.tr.insertText('?', view.state.doc.content.size - 1));
+    expect(view.dom.innerHTML).toBe(render(view.state));
     view.destroy();
     host.remove();
   });
