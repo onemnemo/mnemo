@@ -203,6 +203,14 @@ public static class ProfileRestoreStartup
         }
         catch (Exception ex) when (ex is JsonException or InvalidDataException or IOException or UnauthorizedAccessException)
         {
+            // Without the journal nobody knows which files moved, so a profile that was already being swapped stays as it is.
+            if (MovedRecoveryFor(root, staging) is { } moved)
+            {
+                logger.Critical(LogCategory, $"The restore journal is unreadable and the restore had moved files. Recovery directory: {moved}", ex);
+                throw new InvalidOperationException(
+                    $"Mnemo could not read the record of an interrupted profile restore. The files from before the restore are in {moved}. Mnemo will not start until {journalPath} is removed.", ex);
+            }
+
             QuarantineJournal(journalPath, logger);
             ProfileBackupService.TryDeleteFile(
                 Path.Combine(staging, ProfileBackupService.PendingRestoreFileName), logger);
@@ -255,6 +263,48 @@ public static class ProfileRestoreStartup
         if (status.Success)
             PruneRecoveries(root, journal.RecoveryDirectoryName, logger);
         return status;
+    }
+
+    /// <summary>The pending request names the running operation. Without it, a staged archive or apply folder names one that may not have committed.</summary>
+    private static string? MovedRecoveryFor(string root, string staging)
+    {
+        var recoveries = Path.Combine(root, RecoveryDirectoryName);
+        if (!Directory.Exists(staging) || !Directory.Exists(recoveries))
+            return null;
+
+        IEnumerable<string> operations = PendingOperationId(staging) is { } pending
+            ? [pending]
+            : Directory.EnumerateFiles(staging, "*.mnemo-backup")
+                .Select(path => Path.GetFileNameWithoutExtension(path))
+                .Concat(Directory.EnumerateDirectories(staging, "apply-*")
+                    .Select(path => Path.GetFileName(path)["apply-".Length..]))
+                .Where(ProfileBackupService.IsOperationId)
+                .Distinct(StringComparer.Ordinal);
+        foreach (var operationId in operations)
+        {
+            foreach (var recovery in Directory.EnumerateDirectories(recoveries, "*-" + operationId))
+            {
+                if (Directory.EnumerateFileSystemEntries(recovery).Any())
+                    return recovery;
+            }
+        }
+
+        return null;
+    }
+
+    private static string? PendingOperationId(string staging)
+    {
+        try
+        {
+            var pending = JsonSerializer.Deserialize<ProfileBackupService.PendingRestore>(
+                File.ReadAllText(Path.Combine(staging, ProfileBackupService.PendingRestoreFileName)),
+                ProfileBackupArchive.SerializerOptions);
+            return ProfileBackupService.IsOperationId(pending?.OperationId) ? pending!.OperationId : null;
+        }
+        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
     }
 
     private static IEnumerable<string> ExistingTargets(string root)

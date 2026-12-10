@@ -777,6 +777,103 @@ public sealed class ProfileBackupServiceTests
     }
 
     [Fact]
+    public async Task ApplyPendingAsync_StopsOnAnUnreadableJournalWhenTheRestoreHadMovedFiles()
+    {
+        using var target = await TestProfile.CreateAsync("target");
+        var originalDatabase = await File.ReadAllBytesAsync(target.DatabasePath);
+        var operationId = Guid.NewGuid().ToString("N");
+        var staging = Path.Combine(target.Root, ProfileBackupService.RestoreStagingDirectoryName);
+        var recovery = Path.Combine(
+            target.Root, ProfileRestoreStartup.RecoveryDirectoryName, "20260911-120000-" + operationId);
+        Directory.CreateDirectory(staging);
+        Directory.CreateDirectory(recovery);
+        await File.WriteAllTextAsync(Path.Combine(staging, operationId + ".mnemo-backup"), "staged archive");
+        var journalPath = Path.Combine(staging, ProfileBackupService.RestoreJournalFileName);
+        await File.WriteAllTextAsync(journalPath, "{ not json");
+        File.Move(target.DatabasePath, Path.Combine(recovery, "mnemo.db"));
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => ProfileRestoreStartup.ApplyPendingAsync(target.Root, "0.8.0-beta"));
+
+        Assert.Contains(recovery, error.Message, StringComparison.Ordinal);
+        Assert.False(File.Exists(target.DatabasePath));
+        Assert.Equal(originalDatabase, await File.ReadAllBytesAsync(Path.Combine(recovery, "mnemo.db")));
+        Assert.True(File.Exists(journalPath));
+        Assert.True(File.Exists(Path.Combine(staging, operationId + ".mnemo-backup")));
+        Assert.Null(ProfileRestoreStartup.ReadStatus(target.Root));
+    }
+
+    [Fact]
+    public async Task ApplyPendingAsync_StopsOnAnUnreadableJournalWhenOnlyTheApplyFolderNamesTheRestore()
+    {
+        using var target = await TestProfile.CreateAsync("target");
+        var operationId = Guid.NewGuid().ToString("N");
+        var staging = Path.Combine(target.Root, ProfileBackupService.RestoreStagingDirectoryName);
+        var recovery = Path.Combine(
+            target.Root, ProfileRestoreStartup.RecoveryDirectoryName, "20260911-120000-" + operationId);
+        Directory.CreateDirectory(Path.Combine(staging, "apply-" + operationId));
+        Directory.CreateDirectory(recovery);
+        await File.WriteAllTextAsync(Path.Combine(staging, ProfileBackupService.RestoreJournalFileName), "{ not json");
+        File.Move(target.DatabasePath, Path.Combine(recovery, "mnemo.db"));
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => ProfileRestoreStartup.ApplyPendingAsync(target.Root, "0.8.0-beta"));
+
+        Assert.Contains(recovery, error.Message, StringComparison.Ordinal);
+        Assert.True(File.Exists(Path.Combine(recovery, "mnemo.db")));
+    }
+
+    [Fact]
+    public async Task ApplyPendingAsync_IgnoresAnOlderRestoresLeftoversWhenThePendingRequestNamesTheCurrentOne()
+    {
+        using var target = await TestProfile.CreateAsync("target");
+        var originalDatabase = await File.ReadAllBytesAsync(target.DatabasePath);
+        var olderId = Guid.NewGuid().ToString("N");
+        var currentId = Guid.NewGuid().ToString("N");
+        var staging = Path.Combine(target.Root, ProfileBackupService.RestoreStagingDirectoryName);
+        var recoveries = Path.Combine(target.Root, ProfileRestoreStartup.RecoveryDirectoryName);
+        Directory.CreateDirectory(staging);
+        Directory.CreateDirectory(Path.Combine(recoveries, "20260901-120000-" + olderId));
+        await File.WriteAllTextAsync(Path.Combine(recoveries, "20260901-120000-" + olderId, "mnemo.db"), "older profile");
+        Directory.CreateDirectory(Path.Combine(recoveries, "20260911-120000-" + currentId));
+        await File.WriteAllTextAsync(Path.Combine(staging, olderId + ".mnemo-backup"), "leftover archive");
+        await File.WriteAllTextAsync(Path.Combine(staging, currentId + ".mnemo-backup"), "staged archive");
+        await File.WriteAllTextAsync(
+            Path.Combine(staging, ProfileBackupService.PendingRestoreFileName),
+            JsonSerializer.Serialize(
+                new { operationId = currentId, archiveFileName = currentId + ".mnemo-backup", stagedAtUtc = DateTimeOffset.UtcNow },
+                ProfileBackupArchive.SerializerOptions));
+        await File.WriteAllTextAsync(Path.Combine(staging, ProfileBackupService.RestoreJournalFileName), "{ not json");
+
+        var status = await ProfileRestoreStartup.ApplyPendingAsync(target.Root, "0.8.0-beta");
+
+        Assert.NotNull(status);
+        Assert.Equal("restore_journal_invalid", status.Code);
+        Assert.Equal(originalDatabase, await File.ReadAllBytesAsync(target.DatabasePath));
+    }
+
+    [Fact]
+    public async Task ApplyPendingAsync_QuarantinesAnUnreadableJournalWhenNothingWasMovedYet()
+    {
+        using var target = await TestProfile.CreateAsync("target");
+        var originalDatabase = await File.ReadAllBytesAsync(target.DatabasePath);
+        var operationId = Guid.NewGuid().ToString("N");
+        var staging = Path.Combine(target.Root, ProfileBackupService.RestoreStagingDirectoryName);
+        Directory.CreateDirectory(staging);
+        Directory.CreateDirectory(Path.Combine(
+            target.Root, ProfileRestoreStartup.RecoveryDirectoryName, "20260911-120000-" + operationId));
+        await File.WriteAllTextAsync(Path.Combine(staging, operationId + ".mnemo-backup"), "staged archive");
+        await File.WriteAllTextAsync(Path.Combine(staging, ProfileBackupService.RestoreJournalFileName), "{ not json");
+
+        var status = await ProfileRestoreStartup.ApplyPendingAsync(target.Root, "0.8.0-beta");
+
+        Assert.NotNull(status);
+        Assert.Equal("restore_journal_invalid", status.Code);
+        Assert.Equal(originalDatabase, await File.ReadAllBytesAsync(target.DatabasePath));
+        Assert.Single(Directory.EnumerateFiles(staging, "operation.invalid-*.json"));
+    }
+
+    [Fact]
     public async Task ApplyPendingAsync_CompletesJournalCleanupAfterTheInstallWasCommitted()
     {
         using var target = await TestProfile.CreateAsync("target");
