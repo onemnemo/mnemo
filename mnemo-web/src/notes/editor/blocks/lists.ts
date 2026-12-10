@@ -5,6 +5,7 @@ import type { AnyBlockModule, MdContext } from '../registry/types';
 import type { BlockType } from '../../model/types';
 import { defineBlock, type BlockDeps } from './shared';
 import { convertHere } from './slash-insert';
+import { listItemClass } from './list-start';
 import { checklistView } from './checklist-view';
 
 /** CommonMark readers need the sub-list indented to the content column to nest it. */
@@ -47,7 +48,10 @@ export function numberedItemBlock(deps: BlockDeps): AnyBlockModule {
       wireTypes: ['NumberedList'],
       nodeOptions: {
         parseDOM: [{ tag: 'li[data-numbered]' }],
-        toDOM: () => ['li', { 'data-numbered': '' }, 0],
+        toDOM: (node) => {
+          const sid = String(node.attrs.sid ?? '');
+          return ['li', sid === '' ? { 'data-numbered': '' } : { 'data-numbered': '', class: listItemClass(sid) }, 0];
+        },
       },
       attrsFrom: () => ({}),
       wireFrom: () => ({ type: 'NumberedList' as BlockType, payload: { kind: 'empty' as const } }),

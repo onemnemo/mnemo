@@ -41,6 +41,7 @@ import {
 } from './block-menu-items';
 import { calloutIconRequest } from './callout-icon-request';
 import {
+  CHROME_HEIGHT,
   chromeMinLeft,
   chromeRowGeometry,
   chromeRowTop,
@@ -75,6 +76,49 @@ interface ActiveBlock {
   hasNestedBlocks: boolean;
   /** A pos is only valid against the document it was read from. */
   doc: PMNode;
+}
+
+type Clip = { top: number; bottom: number } | null;
+
+// A block outside the note draws no row. Its position does not matter.
+function outside(rect: DOMRect, clip: Clip): boolean {
+  return clip !== null && clip.bottom - clip.top >= CHROME_HEIGHT && (rect.bottom <= clip.top || rect.top >= clip.bottom);
+}
+
+function sameClip(a: Clip, b: Clip): boolean {
+  return a === b || (a !== null && b !== null && a.top === b.top && a.bottom === b.bottom);
+}
+
+// Typing in a block gives it a new node with the same type and attributes. The row reads nothing else from the
+// node. An open menu keeps the exact node in case it ever reads more.
+function sameBlock(a: ActiveBlock, b: ActiveBlock, menuOpen: boolean): boolean {
+  if (a.node === b.node) return true;
+  return !menuOpen && a.node.type === b.node.type && a.node.attrs === b.node.attrs;
+}
+
+function sameActive(a: ActiveBlock | null, b: ActiveBlock | null, clip: Clip, menuOpen: boolean): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  if (
+    !sameBlock(a, b, menuOpen) ||
+    a.dom !== b.dom ||
+    a.pos !== b.pos ||
+    a.depth !== b.depth ||
+    a.topIndex !== b.topIndex ||
+    a.hasNestedBlocks !== b.hasNestedBlocks
+  ) {
+    return false;
+  }
+  if (outside(a.rect, clip) && outside(b.rect, clip)) return true;
+  return (
+    a.rootLeft === b.rootLeft &&
+    a.line.top === b.line.top &&
+    a.line.height === b.line.height &&
+    a.rect.left === b.rect.left &&
+    a.rect.top === b.rect.top &&
+    a.rect.width === b.rect.width &&
+    a.rect.height === b.rect.height
+  );
 }
 
 function topLevelElement(root: HTMLElement, target: EventTarget | null): HTMLElement | null {
@@ -201,6 +245,9 @@ export function BlockGutter({
 
   const [active, setActive] = useState<ActiveBlock | null>(null);
   const [clip, setClip] = useState<{ top: number; bottom: number } | null>(null);
+  // Set only on a change. A scroll frame that moves nothing then commits nothing.
+  const shownRef = useRef<ActiveBlock | null>(null);
+  const clipRef = useRef<{ top: number; bottom: number } | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const { message: announcement, announce } = useAnnouncer();
   useEffect(
@@ -237,11 +284,20 @@ export function BlockGutter({
     if (!el) overChromeRef.current = false;
   }, []);
 
+  const show = useCallback(
+    (next: ActiveBlock | null, bounds: Clip) => {
+      if (sameActive(shownRef.current, next, bounds, pinned)) return;
+      shownRef.current = next;
+      setActive(next);
+    },
+    [pinned],
+  );
+
   const refresh = useCallback(() => {
     if (dragging) return;
     if (onSplitterRef.current) {
       activeRef.current = null;
-      setActive(null);
+      show(null, null);
       return;
     }
     // Hover takes priority over the caret unless a menu pins the handle to its block.
@@ -254,7 +310,7 @@ export function BlockGutter({
     }
     if (!chosen || !chosen.dom.isConnected) {
       activeRef.current = null;
-      setActive(null);
+      show(null, null);
       return;
     }
     const rootLeft = view.dom.getBoundingClientRect().left;
@@ -265,10 +321,14 @@ export function BlockGutter({
       line: firstLineBox(chosen.dom),
     };
     activeRef.current = next;
-    setActive(next);
     const bounds = scrollRef.current?.getBoundingClientRect();
-    setClip(bounds ? { top: bounds.top, bottom: bounds.bottom } : null);
-  }, [dragging, pinned, view, registry, scrollRef]);
+    const nextClip = bounds ? { top: bounds.top, bottom: bounds.bottom } : null;
+    if (!sameClip(clipRef.current, nextClip)) {
+      clipRef.current = nextClip;
+      setClip(nextClip);
+    }
+    show(next, clipRef.current);
+  }, [dragging, pinned, view, registry, scrollRef, show]);
 
   useEffect(() => {
     if (dragging) return;
@@ -404,10 +464,17 @@ export function BlockGutter({
   }, [dragging, refresh]);
 
   useEffect(() => {
-    const onGeometry = () => refresh();
+    let frame: number | null = null;
+    const onGeometry = () => {
+      frame ??= requestAnimationFrame(() => {
+        frame = null;
+        refresh();
+      });
+    };
     window.addEventListener('scroll', onGeometry, true);
     window.addEventListener('resize', onGeometry);
     return () => {
+      if (frame !== null) cancelAnimationFrame(frame);
       window.removeEventListener('scroll', onGeometry, true);
       window.removeEventListener('resize', onGeometry);
     };

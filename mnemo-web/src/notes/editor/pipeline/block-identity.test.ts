@@ -110,7 +110,7 @@ describe('minting', () => {
     let seen: ReadonlySet<string> | null = null;
     const deps: BlockIdentityDeps = {
       mintBlockSid: (taken) => {
-        seen = new Set(taken);
+        seen = new Set(['s0000', 's0001', 's0002', 'other'].filter((sid) => taken.has(sid)));
         return 'fresh';
       },
       newBlockId: () => 'uuid',
@@ -309,5 +309,51 @@ describe('two blocks answering to one name', () => {
       'mint2',
       'mint3',
     ]);
+  });
+});
+
+describe('names after many edits', () => {
+  it('stay unique, keep the first use and leave every other block alone', () => {
+    let seed = 11;
+    const next = (): number => {
+      seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+      return seed / 0x7fffffff;
+    };
+    let state = stateOf(Array.from({ length: 160 }, (_, i) => `block ${String(i)}`));
+    const startOf = (doc: PMNode, i: number): number => {
+      let pos = 0;
+      for (let k = 0; k < i; k++) pos += doc.child(k).nodeSize;
+      return pos;
+    };
+    for (let step = 0; step < 200; step++) {
+      const { doc } = state;
+      const from = Math.floor(next() * doc.childCount);
+      const copied = doc.child(from);
+      const to = startOf(doc, Math.floor(next() * doc.childCount));
+      const tr = state.tr;
+      const kind = next();
+      if (kind < 0.3) tr.split(startOf(doc, from) + 2, 2);
+      else if (kind < 0.6) tr.insert(to, copied);
+      else if (kind < 0.8) tr.insert(to, schema.nodes.paragraph.create(null, schema.nodes.line.create()));
+      else if (kind < 0.9) tr.delete(startOf(doc, from), startOf(doc, from) + copied.nodeSize);
+      else tr.insert(to, copied).insert(0, copied);
+
+      const wanted: { sid: string | null; id: string | null }[] = [];
+      const sids = new Set(['']);
+      const ids = new Set(['']);
+      for (const { sid, id } of identities(tr.doc)) {
+        wanted.push({ sid: sids.has(sid) ? null : sid, id: ids.has(id) ? null : id });
+        sids.add(sid);
+        ids.add(id);
+      }
+      state = state.apply(tr);
+      const got = identities(state.doc);
+      expect(new Set(got.map((name) => name.sid)).size, `step ${String(step)}`).toBe(got.length);
+      expect(new Set(got.map((name) => name.id)).size, `step ${String(step)}`).toBe(got.length);
+      wanted.forEach((want, i) => {
+        if (want.sid !== null) expect(got[i].sid, `step ${String(step)} block ${String(i)}`).toBe(want.sid);
+        if (want.id !== null) expect(got[i].id, `step ${String(step)} block ${String(i)}`).toBe(want.id);
+      });
+    }
   });
 });

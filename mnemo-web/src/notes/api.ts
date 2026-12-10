@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react"
 
-import { queryOptions, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query"
+import { queryOptions, replaceEqualDeep, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query"
 
 import { apiFetch, apiFetchExpecting, apiSend, ApiError } from "@/api/client"
 import { queryClient } from "@/app/query-client"
@@ -15,6 +15,7 @@ import type {
 } from "@/api/types"
 import { invalidateLibrary } from "@/library/keys"
 import { movesNote, syncNoteMetadata } from "@/notes/metadata-cache"
+import { blocksJsonText } from "@/notes/model/wire"
 import type { TrashActionDto } from "@/trash/types"
 
 // A move changes the order and breadcrumbs below it, so most writes invalidate the whole tree.
@@ -80,10 +81,20 @@ export function useNoteFoldersQuery() {
   })
 }
 
+// Every content save raises the version and the blocks of two versions are not compared. On a long note that
+// comparison stalls typing.
+export function shareNote(before: unknown, after: unknown): unknown {
+  const old = before as NoteDto | undefined
+  const next = after as NoteDto
+  if (!old || old.ver === next.ver) return replaceEqualDeep(before, after)
+  return { ...replaceEqualDeep({ ...old, blocks: null }, { ...next, blocks: null }), blocks: next.blocks }
+}
+
 // Kept under its own key because the list has no bodies.
 export function noteQueryOptions(id: string | undefined) {
   return queryOptions<NoteDto, ApiError>({
     queryKey: noteKey(id ?? ""),
+    structuralSharing: shareNote,
     queryFn: () => apiFetch<NoteDto>(`/notes/${id!}`),
     enabled: Boolean(id),
     staleTime: NOTE_STALE_MS,
@@ -201,9 +212,15 @@ export function useCommitNoteContent() {
 // A 409 is an answer. apiFetchExpecting returns it instead of throwing.
 export function commitNoteContent(id: string, body: CommitNoteContentDto): Promise<NoteCommitResultDto> {
   return apiFetchExpecting<NoteCommitResultDto>(`/notes/${id}/content`, [409], {
-    ...json(body),
     method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: commitBodyText(body),
   }).then((response) => response.data)
+}
+
+// The blocks come from serializeBlocks. The text of each unchanged block is reused.
+function commitBodyText(body: CommitNoteContentDto): string {
+  return `{"baseVer":${JSON.stringify(body.baseVer)},"requestId":${JSON.stringify(body.requestId)},"blocks":${blocksJsonText(body.blocks)}}`
 }
 
 const savingNotes = new Set<string>()

@@ -95,7 +95,7 @@ export function listStartPlugin(): Plugin {
       if (onlyEditsText(transactions)) return null;
       const old = listNumberKey.getState(oldState);
       const now = listNumberKey.getState(newState);
-      if (!old || !now || (!old.anyStart && !now.anyStart)) return null;
+      if (!old || !now || (old.starts === 0 && now.starts === 0)) return null;
 
       const mapping = new Mapping();
       for (const tr of transactions) mapping.appendMapping(tr.mapping);

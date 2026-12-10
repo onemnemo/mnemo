@@ -44,7 +44,7 @@ function randomSid(length: number, random: RandomSource): string {
 }
 
 export function mintSid(
-  taken: ReadonlySet<string>,
+  taken: Pick<ReadonlySet<string>, 'has'>,
   length: number = blockSidLength,
   random: RandomSource = cryptoRandom,
 ): string {

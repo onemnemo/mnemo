@@ -2,7 +2,7 @@
 
 // jsdom reports zero rects so placement is tested as a pure function.
 
-import { act, StrictMode } from 'react';
+import { act, Profiler, StrictMode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { EditorView } from 'prosemirror-view';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
@@ -85,6 +85,7 @@ interface Mounted {
 
 let root: Root | null = null;
 let mounted: Mounted | null = null;
+let commits = 0;
 
 function mount(blocks: Blocks): Mounted {
   const built = buildNoteEditState(blocks);
@@ -102,7 +103,9 @@ function mount(blocks: Blocks): Mounted {
   act(() =>
     root?.render(
       <StrictMode>
-        <BlockGutter view={view} registry={built.registry} scrollRef={{ current: host }} />
+        <Profiler id="gutter" onRender={() => (commits += 1)}>
+          <BlockGutter view={view} registry={built.registry} scrollRef={{ current: host }} />
+        </Profiler>
       </StrictMode>,
     ),
   );
@@ -145,6 +148,7 @@ function leave(): void {
 function remeasure(): void {
   act(() => {
     window.dispatchEvent(new Event('scroll'));
+    vi.advanceTimersByTime(20);
   });
 }
 
@@ -667,5 +671,101 @@ describe('BlockGutter', () => {
 
     hover(blockElement(0));
     expect(buttons()).toEqual(['InsertBlockBelow', 'BlockActionsFormat']);
+  });
+
+  it('does not commit when keyup and scroll leave the block and its box unchanged', () => {
+    const { view } = mount(textNote);
+    hover(blockElement(0));
+    act(() => {
+      view.focus();
+      view.dom.dispatchEvent(new Event('keyup'));
+    });
+    const before = commits;
+
+    for (let i = 0; i < 5; i++) {
+      act(() => {
+        view.dom.dispatchEvent(new Event('keyup'));
+      });
+      remeasure();
+    }
+    expect(commits).toBe(before);
+  });
+
+  it('commits when a scroll moves the block', () => {
+    mount(textNote);
+    const el = blockElement(0);
+    hover(el);
+    const before = commits;
+    fakeRect(el, 100, 40, 300, 20);
+    remeasure();
+    expect(commits).toBeGreaterThan(before);
+  });
+
+  it('measures once per frame however many scroll events arrive', () => {
+    mount(textNote);
+    const el = blockElement(0);
+    hover(el);
+    const measure = vi.spyOn(el, 'getBoundingClientRect');
+    act(() => {
+      for (let i = 0; i < 10; i++) window.dispatchEvent(new Event('scroll'));
+      vi.advanceTimersByTime(20);
+    });
+    const perFrame = measure.mock.calls.length;
+    expect(perFrame).toBeGreaterThan(0);
+    act(() => {
+      window.dispatchEvent(new Event('scroll'));
+      vi.advanceTimersByTime(20);
+    });
+    expect(measure.mock.calls.length - perFrame).toBe(perFrame);
+  });
+
+  it('does not commit while a block scrolls past outside the note', () => {
+    const { view } = mount(textNote);
+    const host = view.dom.parentElement!;
+    fakeRect(host, 0, 100, 600, 500);
+    const el = blockElement(0);
+    fakeRect(el, 100, -300, 300, 20);
+    hover(el);
+    remeasure();
+    const before = commits;
+    for (const top of [-340, -380, -420]) {
+      fakeRect(el, 100, top, 300, 20);
+      remeasure();
+    }
+    expect(commits).toBe(before);
+    fakeRect(el, 100, 200, 300, 20);
+    remeasure();
+    expect(commits).toBeGreaterThan(before);
+  });
+
+  it('does not commit when typing changes the block text but not its box', () => {
+    const { view } = mount(textNote);
+    act(() => {
+      view.focus();
+      view.dom.dispatchEvent(new Event('keyup'));
+    });
+    const before = commits;
+    for (const ch of 'abc') {
+      act(() => {
+        view.dispatch(view.state.tr.insertText(ch, 2));
+        view.dom.dispatchEvent(new Event('keyup'));
+      });
+    }
+    expect(commits).toBe(before);
+  });
+
+  it('commits when the block keeps its type but gets new attributes', () => {
+    const { view } = mount(textNote);
+    act(() => {
+      view.focus();
+      view.dom.dispatchEvent(new Event('keyup'));
+    });
+    const before = commits;
+    const node = view.state.doc.child(0);
+    act(() => {
+      view.dispatch(view.state.tr.setNodeMarkup(0, undefined, { ...node.attrs }));
+      view.dom.dispatchEvent(new Event('keyup'));
+    });
+    expect(commits).toBeGreaterThan(before);
   });
 });

@@ -4,7 +4,7 @@ import { EditorState } from 'prosemirror-state';
 import type { Node as PMNode } from 'prosemirror-model';
 
 import { createEditorSchema } from '../schema';
-import { listLabel, listNumberDecorations, numberedListPlugin } from './list-numbers';
+import { listItemLabels, listLabel, listNumberLabels, numberedListPlugin } from './list-numbers';
 
 const { schema } = createEditorSchema();
 
@@ -12,8 +12,8 @@ const { schema } = createEditorSchema();
 function line(text?: string): PMNode {
   return schema.nodes.line.create(null, text ? schema.text(text) : null);
 }
-function num(text?: string): PMNode {
-  return schema.nodes.numberedItem.create(null, line(text));
+function num(text?: string, sid?: string): PMNode {
+  return schema.nodes.numberedItem.create(sid ? { sid } : null, line(text));
 }
 function para(text?: string): PMNode {
   return schema.nodes.paragraph.create(null, line(text));
@@ -32,17 +32,12 @@ function doc(...blocks: PMNode[]): PMNode {
 }
 
 function numbers(document: PMNode): string[] {
-  return listNumberDecorations(document).map(
-    (d) => (d as unknown as { type: { attrs: Record<string, string> } }).type.attrs['data-list-number'],
-  );
+  return listNumberLabels(document);
 }
 
-function widths(document: PMNode): (string | undefined)[] {
-  return listNumberDecorations(document).map(
-    (d) => (d as unknown as { type: { attrs: Record<string, string | undefined> } }).type.attrs.style,
-  );
+function widths(document: PMNode): number[] {
+  return listItemLabels(document).map((item) => item.chars);
 }
-
 
 describe('numbered-list numbering', () => {
   it('counts a consecutive run 1, 2, 3', () => {
@@ -63,30 +58,24 @@ describe('numbered-list numbering', () => {
 
   it('gives every item in a run the width of its widest label', () => {
     const items = Array.from({ length: 10 }, () => num('a'));
-    expect(widths(doc(...items, para('x'), num('b')))).toEqual([...Array<string>(10).fill('--list-label-chars: 2'), '--list-label-chars: 1']);
+    expect(widths(doc(...items, para('x'), num('b')))).toEqual([...Array<number>(10).fill(2), 1]);
   });
 
   it('sizes a run by the labels its stored start gives it', () => {
-    expect(widths(doc(numFrom(99), num()))).toEqual(['--list-label-chars: 3', '--list-label-chars: 3']);
+    expect(widths(doc(numFrom(99), num()))).toEqual([3, 3]);
   });
 
   it('gives a run that flows through a two-column one width', () => {
     const left = column(...Array.from({ length: 9 }, () => num('l')));
-    expect(new Set(widths(doc(twoColumn(left, column(num('r'))))))).toEqual(new Set(['--list-label-chars: 2']));
+    expect(new Set(widths(doc(twoColumn(left, column(num('r'))))))).toEqual(new Set([2]));
   });
 
-  it('leaves letter labels unsized', () => {
-    expect(widths(doc(numWith('one', num('x'), num('y'))))).toEqual(['--list-label-chars: 1', undefined, undefined]);
+  it('keeps letter labels at the default width', () => {
+    expect(widths(doc(numWith('one', num('x'), num('y'))))).toEqual([1, 1, 1]);
   });
 
   it('produces nothing when there are no numbered items', () => {
     expect(numbers(doc(para('a'), bullet('b')))).toEqual([]);
-  });
-
-  it('emits decorations in increasing document position', () => {
-    const decos = listNumberDecorations(doc(num('a'), para('x'), num('b')));
-    expect(decos).toHaveLength(2);
-    expect(decos[0].from).toBeLessThan(decos[1].from);
   });
 });
 
@@ -120,27 +109,23 @@ describe('numbered-list numbering across two columns', () => {
 
 
 describe('numberedListPlugin', () => {
-  it('exposes a decoration set and recomputes it on document change', () => {
+  it('renews its state when the structure changes', () => {
     const plugin = numberedListPlugin();
-    let state = EditorState.create({ schema, doc: doc(num('a'), num('b')), plugins: [plugin] });
-    expect(plugin.getState(state)!.decorations.find()).toHaveLength(2);
+    let state = EditorState.create({ schema, doc: doc(num('a', 's1'), num('b', 's2')), plugins: [plugin] });
+    const before = plugin.getState(state);
 
     const between = doc(num('a')).firstChild!.nodeSize;
     state = state.apply(state.tr.insert(between, para('x')));
-    const after = numbers(state.doc);
-    expect(after).toEqual(['1', '1']);
+    const after = plugin.getState(state);
+    expect(after).not.toBe(before);
+    expect(numbers(state.doc)).toEqual(['1', '1']);
   });
 
-  it('maps the set through typing instead of rebuilding it', () => {
+  it('keeps the same state object through typing', () => {
     const plugin = numberedListPlugin();
     const state = EditorState.create({ schema, doc: doc(num('a'), num('b')), plugins: [plugin] });
     const typed = state.apply(state.tr.insertText('z', 2));
-    const set = plugin.getState(typed)!.decorations;
-    expect(set.find().map((d) => [d.from, d.to])).toEqual([
-      [0, typed.doc.child(0).nodeSize],
-      [typed.doc.child(0).nodeSize, typed.doc.content.size],
-    ]);
-    expect(plugin.getState(typed)!.decorations).not.toBe(plugin.getState(state)!.decorations);
+    expect(plugin.getState(typed)).toBe(plugin.getState(state));
   });
 });
 

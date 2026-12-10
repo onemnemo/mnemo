@@ -11,7 +11,7 @@ import { stashSlice } from '../../clipboard/internal-buffer';
 import { MNEMO_CLIPBOARD_MIME } from '../../clipboard/write-clipboard';
 import { blockSelectionKey } from '../../selection/block-selection-plugin';
 import { storedListStart } from '../blocks/list-start';
-import { listNumberDecorations } from './list-numbers';
+import { listNumberLabels } from './list-numbers';
 import type { Block } from '../../model/types';
 
 export function numbered(text: string, start?: number, children: Block[] | null = null): Block {
@@ -36,9 +36,7 @@ export function mount(blocks: Block[]): ReturnType<typeof buildNoteEditState> & 
 }
 
 export function labels(state: EditorState): string[] {
-  return listNumberDecorations(state.doc).map(
-    (d) => (d as unknown as { type: { attrs: Record<string, string> } }).type.attrs['data-list-number'],
-  );
+  return listNumberLabels(state.doc);
 }
 
 export function starts(state: EditorState): Record<string, number> {
