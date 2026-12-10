@@ -1,6 +1,6 @@
 /** The controls left of a row: add below, the drag handle with its menu, and the checkbox. */
 
-import { memo, useRef, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react"
+import { memo, useRef, type PointerEvent as ReactPointerEvent, type ReactNode } from "react"
 
 import { Checkbox } from "@/components/ui/checkbox"
 import { IconButton } from "@/components/ui/icon-button"
@@ -17,7 +17,9 @@ export const GUTTER_WIDTH = 72
 export interface RowGutterProps {
   rowId: string
   groupKey: string
-  style: CSSProperties
+  /** Where the row starts in the gutter, and how tall it is. */
+  top: number
+  height: number
   /** The pointer is on this row, or its menu is open, or it is being dragged. */
   active: boolean
   selected: boolean
@@ -41,7 +43,8 @@ export interface RowGutterProps {
 export const RowGutter = memo(function RowGutter({
   rowId,
   groupKey,
-  style,
+  top,
+  height,
   active,
   selected,
   inRange,
@@ -65,7 +68,7 @@ export const RowGutter = memo(function RowGutter({
       role="presentation"
       data-row-gutter={rowId}
       data-in-range={inRange ? "" : undefined}
-      style={style}
+      style={{ top, height }}
       onPointerEnter={() => onHover(rowId)}
       onPointerLeave={() => onLeave(rowId)}
       className={cn("absolute inset-x-0 flex items-center justify-end gap-0.5 pr-1.5", inRange && "bg-accent/10")}

@@ -50,6 +50,19 @@ export function formatNumberCell(value: number, config: PropertyConfig | undefin
   return text + percent
 }
 
+const dateFormatters = new Map<string, Intl.DateTimeFormat>()
+
+/** Building a formatter costs far more than using one, and every date cell asks for one as it mounts. */
+function dateFormatter(locale: string, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  const key = `${locale} ${JSON.stringify(options)}`
+  let made = dateFormatters.get(key)
+  if (!made) {
+    made = new Intl.DateTimeFormat(locale, options)
+    dateFormatters.set(key, made)
+  }
+  return made
+}
+
 function wallDate(text: string): { date: Date; hasTime: boolean } | null {
   const match = WALL.exec(text)
   if (!match) return null
@@ -64,10 +77,10 @@ function formatWall(text: string, locale: string, hour12: boolean | undefined, f
   if (!wall) return text
   if (format === "iso") {
     if (!wall.hasTime) return text.slice(0, 10)
-    const time = new Intl.DateTimeFormat(locale, { timeStyle: "short", hour12, timeZone: "UTC" }).format(wall.date)
+    const time = dateFormatter(locale, { timeStyle: "short", hour12, timeZone: "UTC" }).format(wall.date)
     return `${text.slice(0, 10)} ${time}`
   }
-  return new Intl.DateTimeFormat(locale, {
+  return dateFormatter(locale, {
     dateStyle: "medium",
     ...(wall.hasTime ? { timeStyle: "short", hour12 } : {}),
     // The stored text is a wall time, so it is written back in the zone it was read in.
@@ -83,5 +96,5 @@ export function formatDateCell(value: DateValue, locale: string, hour12?: boolea
 
 /** A moment, in the viewer's own zone. */
 export function formatInstantCell(instant: number, locale: string, hour12?: boolean): string {
-  return new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", hour12 }).format(new Date(instant))
+  return dateFormatter(locale, { dateStyle: "medium", timeStyle: "short", hour12 }).format(new Date(instant))
 }

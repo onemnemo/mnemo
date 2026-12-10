@@ -42,6 +42,9 @@ import { toast } from "@/stores/toast"
 import { CELLS_FORMAT, parseTsv, readCells, writeClipboard } from "./clipboard"
 import { planClear, planFill, planPaste, rangeCopy, type PlanInput } from "./range-plan"
 import { columnAtOffset, columnOffsets, rangeRects } from "./range-geometry"
+import { RowMenuBody } from "./row-menu-body"
+import { useRowHover } from "./use-row-hover"
+import { useSidewaysSync } from "./use-sideways-sync"
 import { findVerticalScroller, ROW_HEIGHT, useWindowedRows } from "./use-window"
 
 const NO_COLUMNS: ReadonlySet<string> = new Set()
@@ -99,8 +102,6 @@ interface RowProps {
   hovered: boolean
   selected: boolean
   dragging: boolean
-  /** Null when the table is read only: no row menu. */
-  ops: RowOps | null
   onHover: (rowId: string) => void
   onLeave: (rowId: string) => void
   onCellDown: (rowId: string, columnId: string, event: MouseEvent<HTMLDivElement>) => void
@@ -126,7 +127,6 @@ const Row = memo(function Row({
   hovered,
   selected,
   dragging,
-  ops,
   onHover,
   onLeave,
   onCellDown,
@@ -200,15 +200,7 @@ const Row = memo(function Row({
       {tail > 0 ? <div aria-hidden style={{ width: tail }} className="shrink-0 border-b border-line" /> : null}
     </div>
   )
-  if (ops === null) return line
-  return (
-    <ContextMenu>
-      <ContextMenuTrigger asChild>{line}</ContextMenuTrigger>
-      <ContextMenuContent>
-        <RowMenuItems rowId={row.noteId} ops={ops} variant="context" />
-      </ContextMenuContent>
-    </ContextMenu>
-  )
+  return line
 })
 
 /**
@@ -291,6 +283,7 @@ export function TableGrid({
   const bodyRef = useRef<HTMLDivElement>(null)
   const headRef = useRef<HTMLDivElement>(null)
   const sidewaysRef = useRef<HTMLDivElement>(null)
+  const { follow: followBody, onBodyScroll: onSideways, onHeadScroll } = useSidewaysSync(headRef, sidewaysRef)
   const provided = useContext(NoteScrollerContext)
 
   // The width a column has while its edge is dragged, until the host has stored it.
@@ -390,7 +383,6 @@ export function TableGrid({
   // The stored title of the row being edited, to tell an edit from none.
   const original = useRef("")
 
-  const [hover, setHover] = useState<string | null>(null)
   const [menuRow, setMenuRow] = useState<string | null>(null)
   // The gutter hangs left of the table; where the note has less room than it needs, the add button gives way and the handle and box stay whole.
   const [narrow, setNarrow] = useState(false)
@@ -439,6 +431,8 @@ export function TableGrid({
   const crossGroups = groupAcceptsDrops(groupProperty)
   const dropOptions = useMemo(() => ({ collapsed, crossGroups }), [collapsed, crossGroups])
   const scrollerOf = useCallback(() => provided?.current ?? findVerticalScroller(bodyRef.current), [provided])
+  const { hover, onEnter: onHover, onLeave: leaveHover, onMove: onPointerMove, clear: clearHover } = useRowHover(scrollerOf)
+  const [menuTarget, setMenuTarget] = useState<string | null>(null)
   const { drag, begin } = useRowDrag({
     bodyRef,
     items: dragItems,
@@ -871,7 +865,7 @@ export function TableGrid({
         const wide = sidewaysRef.current
         if (wide) {
           wide.scrollLeft += right
-          if (headRef.current) headRef.current.scrollLeft = wide.scrollLeft
+          followBody(wide.scrollLeft)
         }
         follow()
       }
@@ -893,7 +887,7 @@ export function TableGrid({
       window.addEventListener("pointerup", up)
       window.addEventListener("pointercancel", up)
     },
-    [finishEdit, setRange, cellAt, scrollEdges, clampToView, scrollerOf],
+    [finishEdit, setRange, cellAt, scrollEdges, clampToView, scrollerOf, followBody],
   )
 
   // `typed` replaces the stored value, as a key press on the cell does; an empty one starts from the value.
@@ -1128,22 +1122,13 @@ export function TableGrid({
       const next = scrollToReveal(left, widths[position.column], sideways.scrollLeft, sideways.clientWidth)
       if (next !== sideways.scrollLeft) {
         sideways.scrollLeft = next
-        if (headRef.current) headRef.current.scrollLeft = next
+        followBody(sideways.scrollLeft)
       }
     }
     // The grid scrolls for a new active cell only, not for a window or width change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeRowId, activeColumnId, activeEntry])
 
-  // Either strip can be the one the browser scrolls (focus scrolls the header to its "+"), so each follows the other.
-  const onSideways = useCallback((event: { currentTarget: HTMLElement }) => {
-    const head = headRef.current
-    if (head && head.scrollLeft !== event.currentTarget.scrollLeft) head.scrollLeft = event.currentTarget.scrollLeft
-  }, [])
-  const onHeadScroll = useCallback((event: { currentTarget: HTMLElement }) => {
-    const sideways = sidewaysRef.current
-    if (sideways && sideways.scrollLeft !== event.currentTarget.scrollLeft) sideways.scrollLeft = event.currentTarget.scrollLeft
-  }, [])
 
   // The row being edited stays mounted wherever the window is, so its draft is not lost.
   const keepEntry = grid.editing && activeEntry !== undefined && (activeEntry < start || activeEntry >= end) ? activeEntry : null
@@ -1166,9 +1151,6 @@ export function TableGrid({
 
   const segments: [number, number][] = keepEntry === null ? [[start, end]] : keepEntry < start ? [[keepEntry, keepEntry + 1], [start, end]] : [[start, end], [keepEntry, keepEntry + 1]]
   const gutterOn = drag?.id ?? menuRow ?? hover
-  const clearHover = () => setHover(null)
-  // A row the pointer left stops showing its controls even when the next thing it enters is not a row.
-  const leaveHover = useCallback((rowId: string) => setHover((current) => (current === rowId ? null : current)), [])
   const renderEntry = (entry: Entry) => {
     if (entry.kind === "group") {
       return (
@@ -1226,8 +1208,7 @@ export function TableGrid({
         hovered={gutterOn === id}
         selected={selection.has(id)}
         dragging={drag?.id === id}
-        ops={ops}
-        onHover={setHover}
+        onHover={onHover}
         onLeave={leaveHover}
         onCellDown={onCellDown}
         onCellClick={onCellClick}
@@ -1254,7 +1235,8 @@ export function TableGrid({
             key={entry.key}
             rowId={entry.row.noteId}
             groupKey={entry.groupKey}
-            style={{ top: index * ROW_HEIGHT, height: ROW_HEIGHT }}
+            top={index * ROW_HEIGHT}
+            height={ROW_HEIGHT}
             active={gutterOn === entry.row.noteId}
             selected={selection.has(entry.row.noteId)}
             inRange={tintedRows.has(entry.row.noteId)}
@@ -1262,7 +1244,7 @@ export function TableGrid({
             narrow={narrow}
             menuOpen={menuRow === entry.row.noteId}
             ops={ops}
-            onHover={setHover}
+            onHover={onHover}
             onLeave={leaveHover}
             onSelect={selectRow}
             onMenu={onGutterMenu}
@@ -1293,7 +1275,8 @@ export function TableGrid({
       onPaste={onPaste}
       onFocus={onFocus}
       onBlur={onBlur}
-      onPointerLeave={() => setHover(null)}
+      onPointerMove={onPointerMove}
+      onPointerLeave={clearHover}
       className="group/grid relative outline-none"
     >
       <div className="sticky top-0 z-10 bg-canvas">
@@ -1324,28 +1307,37 @@ export function TableGrid({
             {gutters}
           </div>
         ) : null}
-        <div ref={sidewaysRef} className="scroll-thin overflow-x-auto" onScroll={onSideways}>
-          <div ref={bodyRef} role="rowgroup" data-database-body style={{ width: total + tail }} className="relative">
-            {nodes}
-            {rects.map((rect) => (
-              <div
-                key={`${String(rect.top)}`}
-                aria-hidden
-                data-range-rect
-                style={{ top: rect.top, left: rect.left, width: rect.width, height: rect.height }}
-                className="pointer-events-none absolute z-[5] border border-accent bg-accent/10"
-              />
-            ))}
-            {drag?.place ? (
-              <div
-                aria-hidden
-                data-drop-line={drag.place.groupKey}
-                style={{ top: drag.place.slot * ROW_HEIGHT - 1, width: total + tail }}
-                className="pointer-events-none absolute left-0 z-10 h-0.5 bg-accent"
-              />
-            ) : null}
+        <ContextMenu>
+          <div ref={sidewaysRef} className="scroll-thin overflow-x-auto" onScroll={onSideways}>
+            <ContextMenuTrigger asChild disabled={ops === null}>
+              <RowMenuBody ref={bodyRef} role="rowgroup" data-database-body style={{ width: total + tail }} className="relative" onRow={setMenuTarget}>
+                {nodes}
+                {rects.map((rect) => (
+                  <div
+                    key={`${String(rect.top)}`}
+                    aria-hidden
+                    data-range-rect
+                    style={{ top: rect.top, left: rect.left, width: rect.width, height: rect.height }}
+                    className="pointer-events-none absolute z-[5] border border-accent bg-accent/10"
+                  />
+                ))}
+                {drag?.place ? (
+                  <div
+                    aria-hidden
+                    data-drop-line={drag.place.groupKey}
+                    style={{ top: drag.place.slot * ROW_HEIGHT - 1, width: total + tail }}
+                    className="pointer-events-none absolute left-0 z-10 h-0.5 bg-accent"
+                  />
+                ) : null}
+              </RowMenuBody>
+            </ContextMenuTrigger>
           </div>
-        </div>
+          {ops && menuTarget !== null && entryIndexOf.has(menuTarget) ? (
+            <ContextMenuContent>
+              <RowMenuItems rowId={menuTarget} ops={ops} variant="context" />
+            </ContextMenuContent>
+          ) : null}
+        </ContextMenu>
       </div>
       {editorRow && editorProperty && activeRowId && activeColumnId ? (
         <CellEditor

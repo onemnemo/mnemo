@@ -27,6 +27,8 @@ import { groupAcceptsDrops, type DragItem, type RowMove } from "../table/row-dra
 import type { RowOps } from "../table/row-menu"
 import { extendRange, toggleId } from "../table/row-select"
 import { useRowDrag } from "../table/use-row-drag"
+import { RowMenuBody } from "../table/row-menu-body"
+import { useRowHover } from "../table/use-row-hover"
 import { findVerticalScroller, ROW_HEIGHT, useWindowedRows } from "../table/use-window"
 import { groupPropertyOf, type ViewGroupResult } from "../view/engine"
 
@@ -66,11 +68,6 @@ interface ListRowProps {
   hovered: boolean
   dragging: boolean
   renaming: boolean
-  ops: RowOps | null
-  /** The properties Edit property lists. */
-  editProperties: readonly Property[]
-  onEditProperty: (rowId: string, propertyId: string) => void
-  onRename: (rowId: string) => void
   onPress: (rowId: string, event: React.MouseEvent) => void
   onOpen: (rowId: string) => void
   onHover: (rowId: string) => void
@@ -89,10 +86,6 @@ const ListRow = memo(function ListRow({
   hovered,
   dragging,
   renaming,
-  ops,
-  editProperties,
-  onEditProperty,
-  onRename,
   onPress,
   onOpen,
   onHover,
@@ -153,15 +146,7 @@ const ListRow = memo(function ListRow({
       ) : null}
     </div>
   )
-  if (ops === null) return line
-  return (
-    <ContextMenu>
-      <ContextMenuTrigger asChild>{line}</ContextMenuTrigger>
-      <ContextMenuContent>
-        <ItemMenuItems rowId={row.noteId} ops={ops} properties={editProperties} onRename={onRename} onEditProperty={onEditProperty} variant="context" />
-      </ContextMenuContent>
-    </ContextMenu>
-  )
+  return line
 })
 
 const TITLE: Property = { id: "title", type: "title" }
@@ -281,11 +266,11 @@ export function ListView({
     [allProperties, cellEditing, startEdit],
   )
 
-  const [hover, setHover] = useState<string | null>(null)
+  const { hover, onEnter: onHover, onLeave: leaveHover, onMove: onPointerMove, clear: clearHover } = useRowHover(scrollerOf)
   const [menuRow, setMenuRow] = useState<string | null>(null)
+  const [menuTarget, setMenuTarget] = useState<string | null>(null)
   const [narrow, setNarrow] = useState(false)
   const anchor = useRef<string | null>(null)
-  const leaveHover = useCallback((rowId: string) => setHover((current) => (current === rowId ? null : current)), [])
 
   useLayoutEffect(() => {
     const measure = () => {
@@ -326,6 +311,8 @@ export function ListView({
     [selection, order, onSelectionChange],
   )
 
+  const onGutterMenu = useCallback((rowId: string | null) => (rowId === null ? setMenuRow(null) : openMenu(rowId)), [openMenu])
+
   const menuOf = (rowId: string) =>
     ops ? <ItemMenuItems rowId={rowId} ops={ops} properties={editingProperties} onRename={items.startRename} onEditProperty={editProperty} variant="menu" /> : null
 
@@ -357,14 +344,14 @@ export function ListView({
           onToggle={onToggleGroup}
           onCreate={onCreateRow}
           onSetAll={onSetAllGroups}
-          onEnter={() => setHover(null)}
+          onEnter={clearHover}
         />,
       )
     } else if (entry.kind === "gap") {
       nodes.push(<div key={entry.key} aria-hidden style={{ height: ROW_HEIGHT }} />)
     } else if (entry.kind === "new") {
       nodes.push(
-        <div key={entry.key} style={{ height: ROW_HEIGHT }} onPointerEnter={() => setHover(null)}>
+        <div key={entry.key} style={{ height: ROW_HEIGHT }} onPointerEnter={clearHover}>
           <NewRowLine bordered={false} label={t("NotesEditor", "DatabaseNewPage")} onCreate={() => onCreateRow(entry.groupKey)} />
         </div>,
       )
@@ -383,13 +370,9 @@ export function ListView({
           hovered={gutterOn === id}
           dragging={drag?.id === id}
           renaming={items.renaming === id}
-          ops={ops}
-          editProperties={editingProperties}
-          onEditProperty={editProperty}
-          onRename={items.startRename}
           onPress={items.pressItem}
           onOpen={onOpenRow}
-          onHover={setHover}
+          onHover={onHover}
           onLeave={leaveHover}
           onRenamed={items.finishRename}
         />,
@@ -400,18 +383,19 @@ export function ListView({
             key={entry.key}
             rowId={id}
             groupKey={entry.groupKey}
-            style={{ top: index * ROW_HEIGHT, height: ROW_HEIGHT }}
+            top={index * ROW_HEIGHT}
+            height={ROW_HEIGHT}
             active={gutterOn === id}
             selected={selection.has(id)}
             anySelected={selection.size > 0}
             narrow={narrow}
             menuOpen={menuRow === id}
             ops={ops}
-            menuItems={menuOf(id)}
-            onHover={setHover}
+            menuItems={menuRow === id ? menuOf(id) : undefined}
+            onHover={onHover}
             onLeave={leaveHover}
             onSelect={selectRow}
-            onMenu={(rowId) => (rowId === null ? setMenuRow(null) : openMenu(rowId))}
+            onMenu={onGutterMenu}
             onDragStart={begin}
           />,
         )
@@ -437,7 +421,8 @@ export function ListView({
         // The keys belong to the list after a press anywhere in it, as they do to a table's grid.
         if (event.target instanceof Element && !event.target.closest("input, [role='menu']")) items.focusFromPress()
       }}
-      onPointerLeave={() => setHover(null)}
+      onPointerMove={onPointerMove}
+      onPointerLeave={clearHover}
       className="relative outline-none"
     >
       {ops ? (
@@ -445,12 +430,21 @@ export function ListView({
           {gutters}
         </div>
       ) : null}
-      <div ref={bodyRef} role="rowgroup" data-database-body className="relative">
-        {nodes}
-        {drag?.place ? (
-          <div aria-hidden data-drop-line={drag.place.groupKey} style={{ top: drag.place.slot * ROW_HEIGHT - 1 }} className="pointer-events-none absolute inset-x-0 z-10 h-0.5 bg-accent" />
+      <ContextMenu>
+        <ContextMenuTrigger asChild disabled={ops === null}>
+          <RowMenuBody ref={bodyRef} role="rowgroup" data-database-body className="relative" onRow={setMenuTarget}>
+            {nodes}
+            {drag?.place ? (
+              <div aria-hidden data-drop-line={drag.place.groupKey} style={{ top: drag.place.slot * ROW_HEIGHT - 1 }} className="pointer-events-none absolute inset-x-0 z-10 h-0.5 bg-accent" />
+            ) : null}
+          </RowMenuBody>
+        </ContextMenuTrigger>
+        {ops && menuTarget !== null && entryIndexOf.has(menuTarget) ? (
+          <ContextMenuContent>
+            <ItemMenuItems rowId={menuTarget} ops={ops} properties={editingProperties} onRename={items.startRename} onEditProperty={editProperty} variant="context" />
+          </ContextMenuContent>
         ) : null}
-      </div>
+      </ContextMenu>
       {cellEditing && editingRow && editingProperty && items.editing ? (
         <RowPropertyEditor
           key={`${items.editing.rowId}:${items.editing.propertyId}`}

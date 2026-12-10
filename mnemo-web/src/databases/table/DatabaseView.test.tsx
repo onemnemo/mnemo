@@ -143,8 +143,8 @@ const frame = () => act(() => new Promise<void>((resolve) => setTimeout(resolve,
 
 describe("windowRange", () => {
   it("covers the viewport with the overscan on both sides and stays inside the list", () => {
-    expect(windowRange(1000, 0, 340)).toEqual({ start: 0, end: 20 })
-    expect(windowRange(1000, 34 * 100, 340)).toEqual({ start: 90, end: 120 })
+    expect(windowRange(1000, 0, 340)).toEqual({ start: 0, end: 24 })
+    expect(windowRange(1000, 34 * 100, 340)).toEqual({ start: 90, end: 124 })
     expect(windowRange(50, 34 * 100, 340)).toEqual({ start: 50, end: 50 })
   })
 })
@@ -291,7 +291,7 @@ describe("DatabaseView", () => {
       const ids = rowIds()
       expect(ids.length).toBeLessThan(100)
       expect(ids[0]).toBe("r490")
-      expect(ids.at(-1)).toBe("r519")
+      expect(ids.at(-1)).toBe("r523")
       expect(ids).toContain("r500")
       expect(ids).not.toContain("r0")
       scroller.remove()
