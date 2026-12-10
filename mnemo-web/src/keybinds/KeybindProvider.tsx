@@ -4,6 +4,7 @@ import { isModalOpen } from "@/lib/modal"
 
 import { isEditableTarget, matchesEvent, parseChord } from "./chord"
 import { fetchKeybinds } from "./api"
+import { loadKeybinds } from "./load"
 import { getKeybindHandler } from "./registry"
 import { useKeybindStore } from "./store"
 
@@ -11,14 +12,9 @@ import { useKeybindStore } from "./store"
 // allowedDuringTextCapture actions still fire while a text field has focus.
 export function KeybindProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
-    let cancelled = false
-    fetchKeybinds()
-      .then((keybinds) => {
-        if (!cancelled) useKeybindStore.getState().setKeybinds(keybinds)
-      })
-      .catch(() => {
-        // Shortcuts stay inactive without a catalog.
-      })
+    const stopLoading = loadKeybinds(fetchKeybinds, (keybinds) =>
+      useKeybindStore.getState().setKeybinds(keybinds),
+    )
 
     function onKeyDown(event: KeyboardEvent): void {
       if (event.defaultPrevented || event.repeat) return
@@ -45,7 +41,7 @@ export function KeybindProvider({ children }: { children: ReactNode }) {
 
     window.addEventListener("keydown", onKeyDown)
     return () => {
-      cancelled = true
+      stopLoading()
       window.removeEventListener("keydown", onKeyDown)
     }
   }, [])
