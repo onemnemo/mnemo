@@ -2,6 +2,7 @@ import type { Node as PMNode } from 'prosemirror-model';
 import { Plugin, PluginKey, type EditorState, type Transaction } from 'prosemirror-state';
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
 import type { WindowingContext } from './context';
+import { childStart } from '../view/fragment-index';
 import { liveIndices, sameIndices, type LiveRange, type SidHint } from './live-set';
 
 // Blocks kept live because something pointed at them. The oldest are let go first.
@@ -38,18 +39,7 @@ export function liveTransaction(state: EditorState, meta: LiveMeta): Transaction
 }
 
 function startsOf(doc: PMNode, indices: readonly number[]): number[] {
-  const starts: number[] = [];
-  let pos = 0;
-  let next = 0;
-  const last = indices.length === 0 ? -1 : indices[indices.length - 1];
-  for (let i = 0; i <= last; i += 1) {
-    if (indices[next] === i) {
-      starts.push(pos);
-      next += 1;
-    }
-    pos += doc.child(i).nodeSize;
-  }
-  return starts;
+  return indices.map((index) => childStart(doc.content, index));
 }
 
 function decorate(doc: PMNode, indices: readonly number[]): DecorationSet {

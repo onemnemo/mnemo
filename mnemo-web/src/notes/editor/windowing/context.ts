@@ -60,9 +60,8 @@ export class WindowingContext {
   syncDoc(doc: PMNode): void {
     if (this.synced === doc) return;
     this.synced = doc;
-    const nodes: PMNode[] = [];
-    doc.forEach((child) => nodes.push(child));
-    this.model.setNodes(nodes);
+    // The fragment's own child array. Neither side changes it, and copying it costs a pass per update.
+    this.model.setNodes(doc.content.content);
   }
 
   // A block with open chrome or view-local state stays live until every reason is released.

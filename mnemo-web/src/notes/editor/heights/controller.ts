@@ -7,6 +7,7 @@ import { fetchHeights, MAX_BATCH, putHeights } from './api';
 import type { Margins } from './gaps';
 import { withObserverPaused } from '../windowing/dom-observer';
 import type { WindowingContext } from '../windowing/context';
+import { scrollParentOf } from '../windowing/scroll-parent';
 import { SHELL_ATTRIBUTE } from '../windowing/shell-views';
 import { effectiveMargins, verticalChrome } from './margins';
 import { HeightModel } from './model';
@@ -111,9 +112,7 @@ export function attachHeightCache(options: HeightCacheOptions): HeightCache {
 
   // Chromium does not settle which blocks are skipped until a later frame, so only a block inside the scroller's visible area is trusted.
   function scrollerRect(): DOMRect {
-    let node: HTMLElement | null = root.parentElement;
-    while (node && !/auto|scroll|hidden/.test(getComputedStyle(node).overflowY)) node = node.parentElement;
-    return node ? node.getBoundingClientRect() : new DOMRect(0, 0, window.innerWidth, window.innerHeight);
+    return scrollParentOf(root)?.getBoundingClientRect() ?? new DOMRect(0, 0, window.innerWidth, window.innerHeight);
   }
 
   function isMeasurable(element: Element, area: DOMRect): boolean {
@@ -165,11 +164,14 @@ export function attachHeightCache(options: HeightCacheOptions): HeightCache {
   }
 
   // Margins and padding are read from one block per layout class. Skipped blocks still have computed styles.
-  function sampleClasses(): boolean {
+  // After an edit only the changed blocks can bring a new class, so only they are looked at.
+  function sampleClasses(only?: readonly number[]): boolean {
     if (!aligned()) return false;
     const samples = new Map<string, number>();
     const inner = (i: number): boolean => i > 0 && i < model.count - 1;
-    for (let i = 0; i < model.count; i += 1) {
+    const count = only ? only.length : model.count;
+    for (let k = 0; k < count; k += 1) {
+      const i = only ? only[k] : k;
       const name = model.classOf(i);
       if (model.hasMargins(name)) continue;
       const known = samples.get(name);
@@ -281,10 +283,8 @@ export function attachHeightCache(options: HeightCacheOptions): HeightCache {
     return send;
   }
 
-  function nodesOfDoc(): PMNode[] {
-    const nodes: PMNode[] = [];
-    view.state.doc.forEach((child) => nodes.push(child));
-    return nodes;
+  function nodesOfDoc(): readonly PMNode[] {
+    return view.state.doc.content.content;
   }
 
   function docChanged(): void {
@@ -302,15 +302,12 @@ export function attachHeightCache(options: HeightCacheOptions): HeightCache {
     const changed = model.takeChanged();
     if (changed.length === 0) return;
     retries = 0;
-    if (started) {
-      if (sampleClasses()) writeAll();
-      else writeIndices(changed);
-      // Measuring a block makes the browser lay the page out, so an edited block waits until typing pauses.
-      filled = false;
-      clearTimeout(editTimer);
-      editTimer = setTimeout(scheduleFill, EDIT_SETTLE_MS);
-    }
-    maybeStart();
+    if (sampleClasses(changed)) writeAll();
+    else writeIndices(changed);
+    // Measuring a block makes the browser lay the page out, so an edited block waits until typing pauses.
+    filled = false;
+    clearTimeout(editTimer);
+    editTimer = setTimeout(scheduleFill, EDIT_SETTLE_MS);
   }
 
   async function changeWidth(next: number): Promise<void> {
