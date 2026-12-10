@@ -1,5 +1,6 @@
 // Built once and shared since PM compares node types by identity so a second schema breaks documents.
 import { Schema } from 'prosemirror-model';
+import '../speedups';
 import { buildBlockRegistry, type BlockRegistry } from '../registry/build';
 import type { BlockSchema } from '../registry/types';
 import { createInlineMapper, type InlineMapper } from '../mapper/inline';
