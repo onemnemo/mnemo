@@ -219,11 +219,17 @@ export class HeightModel {
     return out;
   }
 
+  /** The margins the model assumes at the edges of a block. */
+  marginsAt(index: number): Margins {
+    return this.marginsOf(index);
+  }
+
   private marginsOf(index: number): Margins {
     return this.margins.get(this.classes[index]) ?? DEFAULT_MARGINS;
   }
 
-  private gapAfter(index: number): number {
+  /** The space between a block and the next one once their margins collapse. */
+  gapAfter(index: number): number {
     if (index < 0 || index >= this.nodes.length - 1) return 0;
     return gapBetween(this.marginsOf(index), this.marginsOf(index + 1));
   }

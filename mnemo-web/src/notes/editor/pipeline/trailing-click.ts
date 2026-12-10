@@ -5,6 +5,7 @@ import type { EditorView } from 'prosemirror-view';
 import { lineOf } from '../blocks/shared';
 import { isContentVisuallyEmpty } from '../commands/structure';
 import { asOwnUndoStep } from '../history';
+import { rowRects } from '../windowing/row-rects';
 
 function isSpareTextBlock(node: PMNode): boolean {
   if (node.type.name !== 'paragraph') return false;
@@ -14,9 +15,8 @@ function isSpareTextBlock(node: PMNode): boolean {
 
 function pressedBelowEverything(view: EditorView, event: MouseEvent): boolean {
   if (event.target !== view.dom) return false;
-  const last = view.dom.lastElementChild;
-  if (!last) return false;
-  return event.clientY > last.getBoundingClientRect().bottom;
+  const count = view.dom.children.length;
+  return count > 0 && event.clientY > rowRects(view)(count - 1).bottom;
 }
 
 function appendAndFocus(view: EditorView): void {

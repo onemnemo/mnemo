@@ -9,6 +9,7 @@ import { withObserverPaused } from '../windowing/dom-observer';
 import type { WindowingContext } from '../windowing/context';
 import { scrollParentOf } from '../windowing/scroll-parent';
 import { SHELL_ATTRIBUTE } from '../windowing/shell-views';
+import { SPACER_ATTRIBUTE } from '../windowing/shell-runs';
 import { effectiveMargins, verticalChrome } from './margins';
 import { HeightModel } from './model';
 import { heightProfile } from './profile';
@@ -136,6 +137,7 @@ export function attachHeightCache(options: HeightCacheOptions): HeightCache {
       const height = `${String(onLayoutGrid(model.height(i)))}px`;
       if (element.style.height !== height) element.style.height = height;
     }
+    windowing?.shellRuns?.update();
     windowing?.actions?.correctAnchor();
   }
 
@@ -182,8 +184,12 @@ export function attachHeightCache(options: HeightCacheOptions): HeightCache {
     const entries: [string, Margins][] = [];
     for (const [name, i] of samples) {
       const element = root.children[i];
+      // A shell drawn for a whole run has its margins and padding taken away, so it is read as a plain shell.
+      const spacer = element.hasAttribute(SPACER_ATTRIBUTE);
+      if (spacer) paused(() => element.removeAttribute(SPACER_ATTRIBUTE));
       entries.push([name, effectiveMargins(element)]);
       chrome.set(name, verticalChrome(element));
+      if (spacer) paused(() => element.setAttribute(SPACER_ATTRIBUTE, ''));
     }
     model.setMargins(entries);
     return true;

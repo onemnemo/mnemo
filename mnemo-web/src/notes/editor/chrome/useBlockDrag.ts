@@ -8,6 +8,7 @@ import { usePointerDrag, type DragPress, type Point, type PointerDrag } from '@/
 
 import { getBlockSelection, keepBlockSelection } from '../../selection/block-selection-plugin';
 import { ensureRealized } from '../pipeline/ensure-realized';
+import { isFolded } from '../windowing/row-rects';
 import { measureColumnRows } from '../pipeline/measure-column-rows';
 import { DROP_LINE_HEIGHT, resolveBlockReorder, type BlockRow } from '../pipeline/resolve-block-reorder';
 import { isListItem } from '../blocks/shared';
@@ -99,7 +100,7 @@ export function measure(view: EditorView, pointerY: number): Measurement {
   // Blocks are laid out in document order so the run is contiguous.
   for (let i = anchor; i >= 0; i--) {
     const el = root.children[i];
-    if (!(el instanceof HTMLElement)) break;
+    if (!(el instanceof HTMLElement) || isFolded(view, el)) break;
     const rect = el.getBoundingClientRect();
     if (!nearViewport(rect, viewportHeight)) break;
     collected.push({ index: i, top: rect.top, bottom: rect.bottom, left: rect.left, width: rect.width });
@@ -107,7 +108,7 @@ export function measure(view: EditorView, pointerY: number): Measurement {
   collected.reverse();
   for (let i = anchor + 1; i < count; i++) {
     const el = root.children[i];
-    if (!(el instanceof HTMLElement)) break;
+    if (!(el instanceof HTMLElement) || isFolded(view, el)) break;
     const rect = el.getBoundingClientRect();
     if (!nearViewport(rect, viewportHeight)) break;
     collected.push({ index: i, top: rect.top, bottom: rect.bottom, left: rect.left, width: rect.width });

@@ -29,6 +29,8 @@ export interface WindowingActions {
 export class WindowingContext {
   readonly model: HeightModel;
   actions: WindowingActions | null = null;
+  /** Sizes the shell runs again after the model changed outside a transaction. */
+  shellRuns: { update(): void } | null = null;
   /** How many blocks the window edges move by. Tests use 1 so a small note still has shells. */
   windowStep: number | undefined;
   private held = false;

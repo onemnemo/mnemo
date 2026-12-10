@@ -4,7 +4,7 @@ import { TextSelection } from 'prosemirror-state';
 import { buildNoteEditState } from '../../edit/build-edit-state';
 import { block, resetFixtureIds, span } from '../mapper/fixtures';
 import { HeightModel } from '../heights/model';
-import { liveIndices, windowIndices, WINDOW_STEP } from './live-set';
+import { liveIndices, MIN_RUN_BLOCKS, windowIndices, WINDOW_STEP } from './live-set';
 
 function docOf(count: number) {
   resetFixtureIds();
@@ -49,6 +49,17 @@ describe('windowIndices', () => {
 });
 
 describe('liveIndices', () => {
+  it('keeps the first and the last block live once hidden blocks are folded away', () => {
+    const ends = (count: number): boolean[] => {
+      const state = docOf(count);
+      const middle = TextSelection.near(state.doc.resolve(Math.floor(state.doc.content.size / 2)));
+      const live = liveIndices({ doc: state.doc, selection: middle, model: modelOf(state), range: { top: 300 * PITCH, bottom: 320 * PITCH }, held: [], pinned: [] });
+      return [live.includes(0), live.includes(count - 1)];
+    };
+    expect(ends(MIN_RUN_BLOCKS - 1)).toEqual([false, false]);
+    expect(ends(MIN_RUN_BLOCKS)).toEqual([true, true]);
+  });
+
   it('adds the selection ends with two neighbours each', () => {
     const state = docOf(200);
     let pos = 0;

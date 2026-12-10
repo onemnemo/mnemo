@@ -9,6 +9,9 @@ export const WINDOW_STEP = 8;
 // A selection end keeps this many neighbours on each side live, so the arrow keys never leave the live blocks.
 export const SELECTION_NEIGHBOURS = 2;
 
+// From this many blocks the ones that are not live are hidden instead of drawn as empty boxes.
+export const MIN_RUN_BLOCKS = 1000;
+
 export interface LiveRange {
   readonly top: number;
   readonly bottom: number;
@@ -50,6 +53,10 @@ export function liveIndices(input: LiveInputs): number[] {
   const live = new Set<number>();
   const [from, to] = windowIndices(model, range, input.step);
   for (let i = from; i <= to; i += 1) live.add(i);
+
+  // The browser looks for a caret position from the ends of the editor when it takes focus or a selection leaves it.
+  // It steps through hidden blocks in quadratic time, which froze a note of 50,000 blocks.
+  if (count >= MIN_RUN_BLOCKS) live.add(0).add(count - 1);
 
   for (const end of [selection.$anchor, selection.$head]) {
     const at = Math.min(count - 1, end.index(0));

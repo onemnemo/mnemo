@@ -27,6 +27,9 @@ interface Drawn {
   dirty: Set<number> | null;
 }
 const drawn = new WeakMap<Desc, Drawn>();
+
+/** Runs after the blocks are drawn and before ProseMirror reads the layout to place the selection. Its own observer is off then. */
+export const afterBlocksDrawn = new WeakMap<EditorView, () => void>();
 const PATCHED = Symbol.for('mnemo.topLevelUpdate');
 
 interface Desc {
@@ -308,14 +311,16 @@ export function installTopLevelUpdate(view: EditorView): void {
       stock.call(this, editorView, pos);
       return;
     }
-    if (updateTop(this, editorView)) return;
-    drawn.delete(this);
-    rebuilding.add(this);
-    try {
-      stock.call(this, editorView, pos);
-    } finally {
-      rebuilding.delete(this);
+    if (!updateTop(this, editorView)) {
+      drawn.delete(this);
+      rebuilding.add(this);
+      try {
+        stock.call(this, editorView, pos);
+      } finally {
+        rebuilding.delete(this);
+      }
     }
+    afterBlocksDrawn.get(editorView)?.();
   };
   const stockMarkDirty = proto.markDirty;
   proto.markDirty = function (this: Desc, from: number, to: number): void {

@@ -6,6 +6,7 @@ import { attachThumbDrag, type ThumbDrag } from './drag';
 import { flushDomObserver } from './dom-observer';
 import { windowIndices, type LiveRange, type SidHint } from './live-set';
 import { liveStateOf, liveTransaction, type LiveMeta } from './live-plugin';
+import { rowRects } from './row-rects';
 import { SHELL_ATTRIBUTE } from './shell-views';
 import { scrollParentOf } from './scroll-parent';
 import { indexOfSid } from './sid-index';
@@ -240,7 +241,7 @@ export function attachWindowing(view: EditorView, ctx: WindowingContext): Window
 
   ctx.actions = {
     realize,
-    blockTop: (index) => root.getBoundingClientRect().top + ctx.model.offsetOf(index),
+    blockTop: (index) => rowRects(view)(index).top,
     captureAnchor() {
       if (!scroller || ctx.model.count === 0) return null;
       const offset = scroller.getBoundingClientRect().top - root.getBoundingClientRect().top;
