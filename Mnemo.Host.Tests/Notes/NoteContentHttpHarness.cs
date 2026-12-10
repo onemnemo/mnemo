@@ -3,6 +3,7 @@ using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -23,7 +24,7 @@ internal sealed class NoteContentHttpHarness : IAsyncDisposable
     private bool _started;
     private HttpClient? _client;
 
-    public NoteContentHttpHarness()
+    public NoteContentHttpHarness(IHttpMaxRequestBodySizeFeature? bodySizeFeature = null)
     {
         _directory = Path.Combine(Path.GetTempPath(), "mnemo-host-notes", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(_directory);
@@ -47,6 +48,19 @@ internal sealed class NoteContentHttpHarness : IAsyncDisposable
         builder.Services.AddSingleton<ITrashService>(new UnreachableTrashService());
 
         _app = builder.Build();
+
+        // The test server has no body limit of its own, so a stand-in shows what the endpoint sets on it.
+        // Routing applies the endpoint's limit, so the stand-in goes in ahead of it.
+        if (bodySizeFeature is not null)
+        {
+            _app.Use(async (context, next) =>
+            {
+                context.Features.Set(bodySizeFeature);
+                await next().ConfigureAwait(false);
+            });
+            _app.UseRouting();
+        }
+
         _app.MapNotes();
     }
 

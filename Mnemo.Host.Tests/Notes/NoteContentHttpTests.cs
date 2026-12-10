@@ -3,6 +3,7 @@ using System.Net.Http;
 using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.Http.Features;
 using Mnemo.Core.Models;
 using Mnemo.Host.Contracts;
 using Xunit;
@@ -173,9 +174,49 @@ public sealed class NoteContentHttpTests
         Assert.Equal(HttpStatusCode.OK, (await h.Client.GetAsync("/api/notes")).StatusCode);
     }
 
+    [Fact]
+    public async Task ACommitOfMoreThan30MegabytesIsStored()
+    {
+        await using var h = new NoteContentHttpHarness();
+        await h.StartAsync();
+        var note = await CreateNoteAsync(h);
+
+        const int blockCount = 32_000;
+        var text = new string('x', 1000);
+        var blocks = Enumerable.Range(0, blockCount).Select(_ => TextBlock(text, sid: null)).ToArray();
+        var content = JsonBody(new { baseVer = note.Ver, requestId = "req-big", blocks });
+        Assert.True(content.Headers.ContentLength > 30_000_000);
+
+        var response = await h.Client.PutAsync($"/api/notes/{note.Id}/content", content);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(blockCount, (await ReadNoteAsync(h, note.Id)).Blocks!.Count);
+    }
+
+    [Fact]
+    public async Task TheContentRouteRaisesTheBodyLimitBeforeTheBodyIsBound()
+    {
+        var feature = new RecordingBodySizeFeature();
+        await using var h = new NoteContentHttpHarness(feature);
+        await h.StartAsync();
+        var note = await CreateNoteAsync(h);
+        Assert.Equal(30_000_000, feature.MaxRequestBodySize);
+
+        (await CommitAsync(h, note.Id, note.Ver, "req-1", Body("small"))).EnsureSuccessStatusCode();
+
+        Assert.Equal(512L * 1024 * 1024, feature.MaxRequestBodySize);
+    }
+
+    private sealed class RecordingBodySizeFeature : IHttpMaxRequestBodySizeFeature
+    {
+        public bool IsReadOnly => false;
+
+        public long? MaxRequestBodySize { get; set; } = 30_000_000;
+    }
+
     private static object[] Body(string text, string sid = "abcde") => [TextBlock(text, sid)];
 
-    private static object TextBlock(string text, string sid) => new
+    private static object TextBlock(string text, string? sid) => new
     {
         type = "Text",
         sid,

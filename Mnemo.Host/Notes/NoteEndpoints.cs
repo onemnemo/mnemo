@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using Mnemo.Core.Identity;
 using Mnemo.Core.Models;
@@ -16,6 +17,9 @@ namespace Mnemo.Host.Notes;
 public static class NoteEndpoints
 {
     private const string DefaultTitle = "Untitled";
+
+    // The commit binds every block as one JSON body, so a long note can pass Kestrel's 30 MB default.
+    internal const long MaxContentBytes = 512L * 1024 * 1024;
 
     public static void MapNotes(this IEndpointRouteBuilder endpoints)
     {
@@ -173,7 +177,7 @@ public static class NoteEndpoints
                 NoteCommitOutcome.Stale => Results.Conflict(payload),
                 _ => Results.NotFound(new ErrorDto("unknown_note", $"No note '{id}'.")),
             };
-        }).RequireNotesMigrated();
+        }).RequireNotesMigrated().WithMetadata(new RequestSizeLimitAttribute(MaxContentBytes));
     }
 
     // Walks up the parent chain so a move cannot form a ring that no root walk reaches.

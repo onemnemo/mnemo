@@ -16,6 +16,10 @@ release takes in the sections of its own betas and release candidates.
 
 ## Unreleased
 
+### Fixed
+
+- **Notes.** A note larger than 30 MB could not be saved. Every save of it failed. Such a note now saves.
+
 ## 0.9.5
 
 Version 0.9.5 fixes four bugs and revises text throughout the app. The data format is unchanged, so a profile opened in 0.9.5 still opens in 0.9.4.
