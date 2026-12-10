@@ -378,6 +378,36 @@ export function serializeBlock(block: Block): Json {
   return out;
 }
 
+// A block is immutable once built, and autosave sends the whole note, so each block is serialized once.
+const serialized = new WeakMap<Block, Json>();
+const serializedText = new WeakMap<object, string>();
+
 export function serializeBlocks(blocks: readonly Block[]): Json[] {
-  return blocks.map(serializeBlock);
+  return blocks.map((block) => {
+    let json = serialized.get(block);
+    if (json === undefined) {
+      json = serializeBlock(block);
+      serialized.set(block, json);
+    }
+    return json;
+  });
+}
+
+/** JSON text of an array that serializeBlocks returned, reusing the text of blocks seen before. */
+export function blocksJsonText(blocks: readonly unknown[]): string {
+  const parts = new Array<string>(blocks.length);
+  for (let i = 0; i < blocks.length; i++) {
+    const json = blocks[i];
+    if (typeof json !== 'object' || json === null) {
+      parts[i] = JSON.stringify(json);
+      continue;
+    }
+    let text = serializedText.get(json);
+    if (text === undefined) {
+      text = JSON.stringify(json);
+      serializedText.set(json, text);
+    }
+    parts[i] = text;
+  }
+  return `[${parts.join(',')}]`;
 }

@@ -15,6 +15,7 @@ import type {
 } from "@/api/types"
 import { invalidateLibrary } from "@/library/keys"
 import { movesNote, syncNoteMetadata } from "@/notes/metadata-cache"
+import { blocksJsonText } from "@/notes/model/wire"
 import type { TrashActionDto } from "@/trash/types"
 
 // A move changes the order and breadcrumbs below it, so most writes invalidate the whole tree.
@@ -201,9 +202,15 @@ export function useCommitNoteContent() {
 // A 409 is an answer. apiFetchExpecting returns it instead of throwing.
 export function commitNoteContent(id: string, body: CommitNoteContentDto): Promise<NoteCommitResultDto> {
   return apiFetchExpecting<NoteCommitResultDto>(`/notes/${id}/content`, [409], {
-    ...json(body),
     method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: commitBodyText(body),
   }).then((response) => response.data)
+}
+
+// The blocks come from serializeBlocks, so the text of each unchanged block is reused.
+function commitBodyText(body: CommitNoteContentDto): string {
+  return `{"baseVer":${JSON.stringify(body.baseVer)},"requestId":${JSON.stringify(body.requestId)},"blocks":${blocksJsonText(body.blocks)}}`
 }
 
 const savingNotes = new Set<string>()
