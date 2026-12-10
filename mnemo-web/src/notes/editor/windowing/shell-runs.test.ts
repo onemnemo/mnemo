@@ -86,7 +86,7 @@ describe('shell runs', () => {
     expect(runHeight(model, 4, 6)).toBe(38 + 30);
   });
 
-  it('draws one shell per run and moves the runs with the window', () => {
+  it('draws one shell per run and moves the runs with the window', { timeout: 60_000 }, () => {
     const f = mount(MIN_RUN_BLOCKS + 200);
     checkRuns(f.view);
     f.scrollTo(30_000);

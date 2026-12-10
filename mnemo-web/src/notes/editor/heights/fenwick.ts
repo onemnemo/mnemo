@@ -16,6 +16,16 @@ export class Fenwick {
     this.top = n === 0 ? 0 : 1 << (31 - Math.clz32(n));
   }
 
+  /** A tree whose values are these with `removed` values at `start` replaced by `inserted`. */
+  spliced(start: number, removed: number, inserted: ArrayLike<number>): Fenwick {
+    const old = this.values;
+    const next = new Float64Array(old.length - removed + inserted.length);
+    next.set(old.subarray(0, start));
+    next.set(inserted, start);
+    next.set(old.subarray(start + removed), start + inserted.length);
+    return new Fenwick(next);
+  }
+
   get length(): number {
     return this.values.length;
   }

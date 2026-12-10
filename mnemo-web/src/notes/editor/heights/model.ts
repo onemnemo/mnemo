@@ -111,8 +111,10 @@ export class HeightModel {
 
   // What a block of this node is expected to measure, without a position in the document.
   heightOfNode(node: PMNode): number {
-    const stored = this.stored(node);
-    if (stored !== undefined) return stored;
+    return this.stored(node) ?? this.estimateOf(node);
+  }
+
+  private estimateOf(node: PMNode): number {
     let estimated = this.estimates.get(node);
     if (estimated === undefined) {
       estimated = this.estimate(node);
@@ -141,24 +143,20 @@ export class HeightModel {
     const shared = Math.min(previous.length, next.length);
     while (head < shared && previous[head] === next[head]) head += 1;
     if (head === previous.length && head === next.length) return [];
-
-    if (previous.length !== next.length) {
-      this.rebuild(next);
-      const changed: number[] = [];
-      let tail = 0;
-      while (tail < shared - head && previous[previous.length - 1 - tail] === next[next.length - 1 - tail]) tail += 1;
-      for (let i = head; i < next.length - tail; i += 1) changed.push(i);
-      return changed;
-    }
-
     let tail = 0;
     while (tail < shared - head && previous[previous.length - 1 - tail] === next[next.length - 1 - tail]) tail += 1;
     const changed: number[] = [];
-    const nodes = next;
-    this.nodes = nodes;
-    for (let i = head; i < next.length - tail; i += 1) {
-      changed.push(i);
-      this.classes[i] = layoutClass(nodes[i]);
+    for (let i = head; i < next.length - tail; i += 1) changed.push(i);
+
+    if (previous.length !== next.length) {
+      if (previous.length === 0) this.rebuild(next);
+      else this.splice(next, head, previous.length - head - tail, next.length - head - tail);
+      return changed;
+    }
+
+    this.nodes = next;
+    for (const i of changed) {
+      this.classes[i] = layoutClass(next[i]);
       this.resolve(i);
     }
     for (const i of changed) this.refreshPitch(i - 1);
@@ -237,23 +235,35 @@ export class HeightModel {
   private resolve(index: number): void {
     const node = this.nodes[index];
     const stored = this.stored(node);
-    if (stored !== undefined) {
-      this.heights[index] = stored;
-      this.exact[index] = 1;
-      return;
-    }
-    let estimated = this.estimates.get(node);
-    if (estimated === undefined) {
-      estimated = this.estimate(node);
-      this.estimates.set(node, estimated);
-    }
-    this.heights[index] = estimated;
-    this.exact[index] = 0;
+    this.heights[index] = stored ?? this.estimateOf(node);
+    this.exact[index] = stored === undefined ? 0 : 1;
   }
 
   private refreshPitch(index: number): void {
     if (index < 0 || index >= this.nodes.length) return;
     this.tree.set(index, this.heights[index] + this.gapAfter(index));
+  }
+
+  // Blocks inserted or removed in one place keep every other block's height and class, so only the new ones are resolved.
+  private splice(next: readonly PMNode[], start: number, removed: number, added: number): void {
+    const keep = (from: Float64Array | Uint8Array, into: Float64Array | Uint8Array) => {
+      into.set(from.subarray(0, start));
+      into.set(from.subarray(start + removed), start + added);
+    };
+    const heights = new Float64Array(next.length);
+    const exact = new Uint8Array(next.length);
+    keep(this.heights, heights);
+    keep(this.exact, exact);
+    this.heights = heights;
+    this.exact = exact;
+    this.classes = this.classes.slice(0, start).concat(new Array<string>(added).fill(''), this.classes.slice(start + removed));
+    this.nodes = next;
+    for (let i = start; i < start + added; i += 1) {
+      this.classes[i] = layoutClass(next[i]);
+      this.resolve(i);
+    }
+    this.tree = this.tree.spliced(start, removed, new Float64Array(added));
+    for (let i = start - 1; i < start + added; i += 1) this.refreshPitch(i);
   }
 
   private rebuild(next: readonly PMNode[]): void {

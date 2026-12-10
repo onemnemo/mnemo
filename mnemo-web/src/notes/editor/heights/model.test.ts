@@ -145,3 +145,41 @@ describe('HeightModel change log', () => {
     expect(model.heightOfNode(nodes[1])).toBe(44.5);
   });
 });
+
+describe('height model after blocks are inserted and removed', () => {
+  it('matches a model built from the new block list', () => {
+    const pool = nodesOf(60).concat(nodesOf(20, 'Heading2'));
+    const margins = [
+      ['p', { topPositive: 0, topNegative: 0, bottomPositive: 8, bottomNegative: 0 }],
+      ['h2', { topPositive: 24, topNegative: 0, bottomPositive: 4, bottomNegative: 0 }],
+    ] as const;
+    let seed = 7;
+    const rand = (n: number) => (seed = (seed * 1103515245 + 12345) % 2147483648) % n;
+    const model = new HeightModel({ estimate: (node) => 20 + node.textContent.length });
+    model.setMargins(margins);
+    let current = pool.slice(0, 40);
+    model.setNodes(current);
+    model.record(3, 77);
+    for (let step = 0; step < 60; step++) {
+      const next = current.slice();
+      const at = rand(next.length + 1);
+      if (rand(2) === 0 || next.length < 5) next.splice(at, 0, ...pool.slice(rand(70), rand(70) + 1 + rand(3)));
+      else next.splice(at, 1 + rand(3));
+      model.setNodes(next);
+      current = next;
+      const fresh = new HeightModel({ estimate: (node) => 20 + node.textContent.length });
+      fresh.setMargins(margins);
+      fresh.setNodes(current);
+      for (let i = 0; i < current.length; i++) {
+        expect(model.classOf(i)).toBe(fresh.classOf(i));
+        if (model.isExact(i)) continue;
+        expect(model.height(i)).toBe(fresh.height(i));
+      }
+      let offset = 0;
+      for (let i = 0; i < current.length; i++) {
+        expect(model.offsetOf(i)).toBeCloseTo(offset, 6);
+        offset += model.height(i) + model.gapAfter(i);
+      }
+    }
+  });
+});
