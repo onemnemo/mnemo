@@ -51,6 +51,11 @@ export function childAtStart(fragment: Fragment, offset: number): number {
   return i < table.length - 1 && table[i] === offset ? i + 1 : -1;
 }
 
+/** The first child of a long fragment that ends after pos. */
+export function childEndingAfter(fragment: Fragment, pos: number): number {
+  return firstEndingAfter(ends(fragment), pos, false);
+}
+
 // The first child whose end is at or past pos (inclusive) or strictly past it.
 function firstEndingAfter(table: Float64Array, pos: number, inclusive: boolean): number {
   let lo = 0;
@@ -67,11 +72,34 @@ export function installFragmentIndex(): void {
   const proto = Fragment.prototype as unknown as {
     findIndex: (pos: number) => { index: number; offset: number };
     nodesBetween: NodesBetween;
+    replaceChild: (index: number, node: PMNode) => Fragment;
+    eq: (other: Fragment) => boolean;
     [PATCHED]?: true;
   };
   if (proto[PATCHED]) return;
   const findIndex = proto.findIndex;
   const nodesBetween = proto.nodesBetween;
+  const replaceChild = proto.replaceChild;
+  const eq = proto.eq;
+
+  // Typing replaces one child, so the new fragment's offsets are the old ones shifted after it.
+  proto.replaceChild = function (this: Fragment, index: number, node: PMNode) {
+    const next = replaceChild.call(this, index, node);
+    const table = next === this ? undefined : endsOf.get(this);
+    if (table) {
+      const delta = (next as unknown as FragmentInternals).size - (this as unknown as FragmentInternals).size;
+      const shifted = table.slice();
+      if (delta !== 0) for (let i = index; i < shifted.length; i++) shifted[i] += delta;
+      endsOf.set(next, shifted);
+    }
+    return next;
+  };
+
+  // Fragments of different sizes are never equal, which saves comparing every child of a long note.
+  proto.eq = function (this: Fragment, other: Fragment) {
+    if ((this as unknown as FragmentInternals).size !== (other as unknown as FragmentInternals).size) return false;
+    return eq.call(this, other);
+  };
 
   // Returns the same shared object the stock version does, so callers that read it at once still work.
   const found = { index: 0, offset: 0 };

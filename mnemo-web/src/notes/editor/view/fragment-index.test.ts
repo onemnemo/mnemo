@@ -46,4 +46,24 @@ describe('fragment index', () => {
     installFragmentIndex();
     expect(probe(d)).toEqual(before);
   });
+
+  it('keeps the offsets right after a child is replaced', () => {
+    installFragmentIndex();
+    let d = doc(400);
+    probe(d);
+    for (let step = 0; step < 20; step++) {
+      const index = (step * 37) % d.childCount;
+      const child = d.child(index);
+      const grown = child.type.name === 'paragraph' ? child.copy(child.content.addToEnd(schema.text('yz'))) : child;
+      d = d.copy(d.content.replaceChild(index, grown));
+      let pos = 0;
+      for (let i = 0; i < d.childCount; i++) {
+        const found = (d.content as unknown as { findIndex(p: number): { index: number; offset: number } }).findIndex(pos);
+        expect([found.index, found.offset]).toEqual([i, pos]);
+        pos += d.child(i).nodeSize;
+      }
+    }
+    expect(d.content.eq(doc(400).content)).toBe(false);
+    expect(d.content.eq(d.copy(d.content).content)).toBe(true);
+  });
 });
