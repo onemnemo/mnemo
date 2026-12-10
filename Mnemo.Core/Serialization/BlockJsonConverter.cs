@@ -35,7 +35,11 @@ public sealed class BlockJsonConverter : JsonConverter<Block>
     public override Block? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
         using var doc = JsonDocument.ParseValue(ref reader);
-        var root = doc.RootElement;
+        return ReadBlock(doc.RootElement, options);
+    }
+
+    private static Block ReadBlock(JsonElement root, JsonSerializerOptions options)
+    {
         var block = new Block();
 
         block.Id = ReadString(root, "id", block.Id);
@@ -51,13 +55,13 @@ public sealed class BlockJsonConverter : JsonConverter<Block>
             && orderEl.ValueKind == JsonValueKind.Number && orderEl.TryGetInt32(out var order))
             block.Order = order;
 
-        if (TryGetPropertyCaseInsensitive(root, "meta", out var metaEl) && metaEl.ValueKind == JsonValueKind.Object)
+        if (TryGetPropertyCaseInsensitive(root, "meta", out var metaEl) && metaEl.ValueKind == JsonValueKind.Object && metaEl.GetPropertyCount() > 0)
             block.Meta = JsonSerializer.Deserialize<Dictionary<string, object>>(metaEl.GetRawText(), options) ?? new();
 
         if (TryGetPropertyCaseInsensitive(root, "children", out var chEl) && chEl.ValueKind == JsonValueKind.Array)
             block.Children = chEl.EnumerateArray()
                 .Where(child => child.ValueKind == JsonValueKind.Object)
-                .Select(child => child.Deserialize<Block>(options)!)
+                .Select(child => ReadBlock(child, options))
                 .ToList();
 
         string? legacyContent = TryGetPropertyCaseInsensitive(root, "content", out var contentProp) && contentProp.ValueKind == JsonValueKind.String

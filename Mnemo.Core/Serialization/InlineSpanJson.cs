@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Mnemo.Core.Models;
@@ -16,7 +18,7 @@ public static class InlineSpanJson
 
         foreach (var candidate in element.EnumerateObject())
         {
-            if (string.Equals(candidate.Name, propertyName, StringComparison.OrdinalIgnoreCase))
+            if (NameMatches(candidate, propertyName))
             {
                 value = candidate.Value;
                 return true;
@@ -25,6 +27,15 @@ public static class InlineSpanJson
 
         value = default;
         return false;
+    }
+
+    // Every optional field a block or a run leaves out ends up here, so the name is compared without making a string of it.
+    private static bool NameMatches(JsonProperty candidate, string propertyName)
+    {
+        var name = JsonMarshal.GetRawUtf8PropertyName(candidate);
+        return Ascii.IsValid(name) && !name.Contains((byte)'\\')
+            ? Ascii.EqualsIgnoreCase(name, propertyName)
+            : string.Equals(candidate.Name, propertyName, StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>A missing or mistyped field gives the fallback so it cannot make its note unreadable.</summary>
@@ -117,6 +128,9 @@ public static class InlineSpanJson
     public static TextStyle ReadStyleObject(JsonElement st, out string? equationLatex)
     {
         equationLatex = null;
+        if (JsonMarshal.GetRawUtf8Value(st).SequenceEqual(PlainStyle))
+            return TextStyle.Default;
+
         if (TryGetPropertyCaseInsensitive(st, "equationLatex", out var eqEl))
         {
             if (eqEl.ValueKind == JsonValueKind.String)
@@ -163,8 +177,18 @@ public static class InlineSpanJson
             Superscript: B("superscript"));
     }
 
+    // Unformatted text. Most runs hold exactly this, so it is read and written in one piece.
+    private static ReadOnlySpan<byte> PlainStyle =>
+        """{"bold":false,"italic":false,"underline":false,"strikethrough":false,"code":false,"highlight":false,"suppressAutoLink":false}"""u8;
+
     public static void WriteStyle(Utf8JsonWriter writer, TextStyle st)
     {
+        if (st == TextStyle.Default && !writer.Options.Indented)
+        {
+            writer.WriteRawValue(PlainStyle, skipInputValidation: true);
+            return;
+        }
+
         writer.WriteStartObject();
         writer.WriteBoolean("bold", st.Bold);
         writer.WriteBoolean("italic", st.Italic);
