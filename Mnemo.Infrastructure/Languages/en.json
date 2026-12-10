@@ -1646,6 +1646,8 @@
     "AnkiAudioNotImportedMany": "{count} cards have audio, which can't be imported yet, so the sound was left out.",
     "AnkiClozeNotReadOne": "{count} card has a cloze deletion that could not be read. It was imported as a plain card with the markers in its text.",
     "AnkiClozeNotReadMany": "{count} cards have a cloze deletion that could not be read. They were imported as plain cards with the markers in their text.",
+    "AnkiClozeCardsWithoutDeletionOne": "{count} cloze card was left out because its deletion is no longer in the note.",
+    "AnkiClozeCardsWithoutDeletionMany": "{count} cloze cards were left out because their deletions are no longer in the note.",
     "AnkiTemplateDrawsContent": "The note type '{noteType}' in {deckName} builds part of its cards with a script or an SVG in the template. Those parts could not be imported.",
     "AnkiFieldBlocksDroppedOne": "{count} script or style block in a card field was left out.",
     "AnkiFieldBlocksDroppedMany": "{count} script or style blocks in card fields were left out.",

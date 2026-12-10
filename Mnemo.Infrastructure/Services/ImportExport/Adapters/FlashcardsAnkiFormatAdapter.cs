@@ -332,6 +332,12 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
             if (tally.ClozeCardsNotRead > 0)
                 warnings.Add(TransferWarning.Counted("AnkiClozeNotReadOne", "AnkiClozeNotReadMany", tally.ClozeCardsNotRead));
 
+            if (tally.ClozeCardsWithoutDeletion > 0)
+            {
+                warnings.Add(TransferWarning.Counted(
+                    "AnkiClozeCardsWithoutDeletionOne", "AnkiClozeCardsWithoutDeletionMany", tally.ClozeCardsWithoutDeletion));
+            }
+
             if (tally.CardsWithAudio > 0)
             {
                 warnings.Add(TransferWarning.Counted("AnkiAudioNotImportedOne", "AnkiAudioNotImportedMany", tally.CardsWithAudio));
@@ -904,12 +910,19 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
     {
         if (note.IsReverse)
             return ReverseMaterialFor(note, sides, collectionInfo, revlog, weights, now, tally);
-        if (FlashcardGeneration.ClozeOrdinals(sides.Front.Text).Count == 0)
+        var ordinals = FlashcardGeneration.ClozeOrdinals(sides.Front.Text);
+        if (ordinals.Count == 0)
             return null;
 
         var carried = new Dictionary<string, FlashcardImportedCard>(StringComparer.Ordinal);
         foreach (var (ordinal, row) in note.Rows)
         {
+            if (!ordinals.Contains(ordinal))
+            {
+                tally.ClozeCardsWithoutDeletion++;
+                continue;
+            }
+
             carried[FlashcardGeneration.ClozeKey(ordinal)] = new FlashcardImportedCard(
                 BuildImportedSchedule(row, collectionInfo.CollectionCreatedAt, revlog, weights, now, tally),
                 row.Queue == AnkiQueueSuspended ? FlashcardCardState.Suspended : FlashcardCardState.Active);
@@ -2590,6 +2603,8 @@ public sealed partial class FlashcardsAnkiFormatAdapter : IContentFormatAdapter
         public int FieldBlocksDropped { get; set; }
 
         public int ClozeCardsNotRead { get; set; }
+
+        public int ClozeCardsWithoutDeletion { get; set; }
 
         public int CardsWithMemory { get; set; }
 

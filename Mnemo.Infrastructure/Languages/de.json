@@ -1646,6 +1646,8 @@
     "AnkiAudioNotImportedMany": "{count} Karten enthalten Audio, das noch nicht importiert werden kann, daher wurde der Ton ausgelassen.",
     "AnkiClozeNotReadOne": "{count} Karte hat eine Lückentext-Auslassung, die nicht gelesen werden konnte. Sie wurde als einfache Karte mit den Markierungen im Text importiert.",
     "AnkiClozeNotReadMany": "{count} Karten haben eine Lückentext-Auslassung, die nicht gelesen werden konnte. Sie wurden als einfache Karten mit den Markierungen im Text importiert.",
+    "AnkiClozeCardsWithoutDeletionOne": "{count} Lückentextkarte wurde ausgelassen, weil ihre Lücke nicht mehr in der Notiz steht.",
+    "AnkiClozeCardsWithoutDeletionMany": "{count} Lückentextkarten wurden ausgelassen, weil ihre Lücken nicht mehr in der Notiz stehen.",
     "AnkiTemplateDrawsContent": "Der Notiztyp '{noteType}' in {deckName} baut einen Teil seiner Karten mit einem Skript oder einer SVG-Grafik in der Vorlage auf. Diese Teile konnten nicht importiert werden.",
     "AnkiFieldBlocksDroppedOne": "{count} Skript- oder Stilblock in einem Kartenfeld wurde ausgelassen.",
     "AnkiFieldBlocksDroppedMany": "{count} Skript- oder Stilblöcke in Kartenfeldern wurden ausgelassen.",

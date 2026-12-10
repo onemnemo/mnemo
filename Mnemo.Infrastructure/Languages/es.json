@@ -1646,6 +1646,8 @@
     "AnkiAudioNotImportedMany": "{count} tarjetas tienen audio, que todavía no se puede importar, así que se omitió el sonido.",
     "AnkiClozeNotReadOne": "{count} tarjeta tiene un hueco que no se pudo leer. Se importó como tarjeta simple con los marcadores en el texto.",
     "AnkiClozeNotReadMany": "{count} tarjetas tienen un hueco que no se pudo leer. Se importaron como tarjetas simples con los marcadores en el texto.",
+    "AnkiClozeCardsWithoutDeletionOne": "Se omitió {count} tarjeta de huecos porque su hueco ya no está en la nota.",
+    "AnkiClozeCardsWithoutDeletionMany": "Se omitieron {count} tarjetas de huecos porque sus huecos ya no están en la nota.",
     "AnkiTemplateDrawsContent": "El tipo de nota '{noteType}' en {deckName} construye parte de sus tarjetas con un script o un SVG en la plantilla. Esas partes no se pudieron importar.",
     "AnkiFieldBlocksDroppedOne": "Se omitió {count} bloque de script o de estilo en un campo de tarjeta.",
     "AnkiFieldBlocksDroppedMany": "Se omitieron {count} bloques de script o de estilo en campos de tarjeta.",

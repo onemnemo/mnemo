@@ -131,6 +131,33 @@ public sealed class FlashcardAnkiClozeImportTests
     }
 
     [Fact]
+    public async Task Import_RowWhoseDeletionWasRemoved_IsCountedAndTheOthersKeepTheirSchedules()
+    {
+        var due = DaysToFuture(30);
+        var apkg = await WriteAsync(ClozeNote("Pharmacology", "{{c1::Lidocaine}} is class {{c3::Ib}}", "Extra",
+        [
+            new AnkiFixtureCardRow(0, new AnkiFixtureScheduling(Type: 2, Queue: 2, Due: due, Interval: 20, Reps: 7)),
+            new AnkiFixtureCardRow(1, new AnkiFixtureScheduling(Type: 2, Queue: 2, Due: due, Interval: 20, Reps: 7)),
+            new AnkiFixtureCardRow(2, new AnkiFixtureScheduling(Type: 2, Queue: 2, Due: due, Interval: 20, Reps: 7)),
+        ]));
+
+        try
+        {
+            await using var world = await ImportAsync(apkg);
+            var views = world.Views.ToDictionary(v => v.Card.LayoutKey!, StringComparer.Ordinal);
+
+            Assert.Equal(new[] { "c1", "c3" }, views.Keys.Order(StringComparer.Ordinal).ToArray());
+            Assert.All(views.Values, v => Assert.Equal(FlashcardFsrsState.Review, v.Schedule.FsrsState));
+            var warning = Assert.Single(world.Result.Warnings, w => w.Key == "AnkiClozeCardsWithoutDeletionMany");
+            Assert.Equal(1, warning.Count);
+        }
+        finally
+        {
+            File.Delete(apkg);
+        }
+    }
+
+    [Fact]
     public async Task Import_ClozeSiblings_HoldEachOtherBackWhenOneIsAnswered()
     {
         var apkg = await WriteAsync(ClozeNote("Pharmacology", ClozeText, "Extra", Rows(0, 1, 2)));
@@ -262,6 +289,7 @@ public sealed class FlashcardAnkiClozeImportTests
         public required string DeckId { get; init; }
         public required IReadOnlyList<FlashcardView> Views { get; init; }
         public required FlashcardStudyService Study { get; init; }
+        public required ImportExportResult Result { get; init; }
 
         public IReadOnlyList<Flashcard> Cards => [.. Views.Select(v => v.Card)];
 
@@ -291,6 +319,7 @@ public sealed class FlashcardAnkiClozeImportTests
                 Harness = h,
                 DeckId = deck.Id,
                 Views = page.Items,
+                Result = result,
                 Study = new FlashcardStudyService(
                     h.Store, h.Decks, h.Schedules, h.Presets, h.Reviews, h.DailyStats, h.Cards, h.Facts,
                     new FsrsScheduler(h.Clock), h.Clock),

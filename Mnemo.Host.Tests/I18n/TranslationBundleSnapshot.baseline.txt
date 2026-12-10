@@ -3,9 +3,9 @@
 # The hash covers every namespace, key and value, so a changed string moves it too.
 
 culture en
-sha256 da6f983656623843ad91e0d575cb32a600821dc6e7b6fde8622fa646664902eb
+sha256 54ca490e41c7237a0e7b70118f1f9b05170d6f1a77e6bfc6443a5294680f3f6f
 namespaces 37
-keys 2939
+keys 2941
   App 78
   Common 107
   EmojiPicker 14
@@ -29,7 +29,7 @@ keys 2939
   Sidebar 26
   StudyGoals 14
   Topbar 22
-  TransferWarnings 113
+  TransferWarnings 115
   Trash 83
   UsageSummary 22
   WidgetActivity 8
@@ -45,9 +45,9 @@ keys 2939
   WidgetToday 13
 
 culture de
-sha256 512f5dc69fb7e5fad23ffab3c656f681039b9ed8bdb99cdcc3617dca23a7aa34
+sha256 f55f8f2a68cf7209433b9ac559ec75d6d473d23c93b6e728dcc419c7f04dc60f
 namespaces 37
-keys 2939
+keys 2941
   App 78
   Common 107
   EmojiPicker 14
@@ -71,7 +71,7 @@ keys 2939
   Sidebar 26
   StudyGoals 14
   Topbar 22
-  TransferWarnings 113
+  TransferWarnings 115
   Trash 83
   UsageSummary 22
   WidgetActivity 8
@@ -87,9 +87,9 @@ keys 2939
   WidgetToday 13
 
 culture es
-sha256 967f7bb545639e415472fa1ee8bab475f8d1467b944e8ac9ca11c14aec7793c3
+sha256 6da607b379159a5a2f3f61dbc0a5579cd330c534acc13f3025cf739dfb22b211
 namespaces 37
-keys 2939
+keys 2941
   App 78
   Common 107
   EmojiPicker 14
@@ -113,7 +113,7 @@ keys 2939
   Sidebar 26
   StudyGoals 14
   Topbar 22
-  TransferWarnings 113
+  TransferWarnings 115
   Trash 83
   UsageSummary 22
   WidgetActivity 8
@@ -129,9 +129,9 @@ keys 2939
   WidgetToday 13
 
 culture ja
-sha256 331e1d9abad28d864f035e9a10d2ad00d60c757053ab61fa20fa74fb959c075e
+sha256 eea5f3294088874064c8d1449d3d57f15c1a8d61c3551d32b90171015877c474
 namespaces 37
-keys 2939
+keys 2941
   App 78
   Common 107
   EmojiPicker 14
@@ -155,7 +155,7 @@ keys 2939
   Sidebar 26
   StudyGoals 14
   Topbar 22
-  TransferWarnings 113
+  TransferWarnings 115
   Trash 83
   UsageSummary 22
   WidgetActivity 8
@@ -171,9 +171,9 @@ keys 2939
   WidgetToday 13
 
 culture nb
-sha256 79046304d6d552973a58406033c398950bd2dce04ed5ea2ac76f9edd49c2c2b6
+sha256 3d59a89f96e64708a81308fafbbba89789569bb7e44ece48824813a1c44a5e2e
 namespaces 37
-keys 2939
+keys 2941
   App 78
   Common 107
   EmojiPicker 14
@@ -197,7 +197,7 @@ keys 2939
   Sidebar 26
   StudyGoals 14
   Topbar 22
-  TransferWarnings 113
+  TransferWarnings 115
   Trash 83
   UsageSummary 22
   WidgetActivity 8

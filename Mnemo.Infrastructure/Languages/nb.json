@@ -1646,6 +1646,8 @@
     "AnkiAudioNotImportedMany": "{count} kort har lyd, som ikke kan importeres ennå, så lyden ble utelatt.",
     "AnkiClozeNotReadOne": "{count} kort har en luke som ikke kunne leses. Det ble importert som et vanlig kort med markørene i teksten.",
     "AnkiClozeNotReadMany": "{count} kort har en luke som ikke kunne leses. De ble importert som vanlige kort med markørene i teksten.",
+    "AnkiClozeCardsWithoutDeletionOne": "{count} lukketekstkort ble utelatt fordi luken ikke finnes i notatet lenger.",
+    "AnkiClozeCardsWithoutDeletionMany": "{count} lukketekstkort ble utelatt fordi lukene ikke finnes i notatet lenger.",
     "AnkiTemplateDrawsContent": "Notattypen «{noteType}» i {deckName} bygger en del av kortene med et skript eller en SVG i malen. Disse delene kunne ikke importeres.",
     "AnkiFieldBlocksDroppedOne": "{count} skript- eller stilblokk i et kortfelt ble utelatt.",
     "AnkiFieldBlocksDroppedMany": "{count} skript- eller stilblokker i kortfelt ble utelatt.",

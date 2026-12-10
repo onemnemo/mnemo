@@ -1627,6 +1627,8 @@
     "AnkiAudioNotImportedMany": "{count}枚のカードに音声がありますが、音声はまだインポートできないため除外されました。",
     "AnkiClozeNotReadOne": "{count}枚のカードに読み取れない穴埋めがありました。通常のカードとして、マーカーをテキストに残したままインポートしました。",
     "AnkiClozeNotReadMany": "{count}枚のカードに読み取れない穴埋めがありました。通常のカードとして、マーカーをテキストに残したままインポートしました。",
+    "AnkiClozeCardsWithoutDeletionOne": "穴埋めがノートに存在しなくなったため、穴埋めカード {count} 枚を除外しました。",
+    "AnkiClozeCardsWithoutDeletionMany": "穴埋めがノートに存在しなくなったため、穴埋めカード {count} 枚を除外しました。",
     "AnkiTemplateDrawsContent": "{deckName} のノートタイプ「{noteType}」は、テンプレート内のスクリプトまたは SVG でカードの一部を作っています。その部分は取り込めませんでした。",
     "AnkiFieldBlocksDroppedOne": "カードのフィールド内のスクリプトまたはスタイルのブロック {count} 件を除外しました。",
     "AnkiFieldBlocksDroppedMany": "カードのフィールド内のスクリプトまたはスタイルのブロック {count} 件を除外しました。",
