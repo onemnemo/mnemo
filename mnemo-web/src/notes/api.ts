@@ -5,6 +5,7 @@ import { queryOptions, replaceEqualDeep, useMutation, useQuery, useQueryClient, 
 import { apiFetch, apiFetchExpecting, apiSend, ApiError } from "@/api/client"
 import { queryClient } from "@/app/query-client"
 import type {
+  CommitNoteChangeDto,
   CommitNoteContentDto,
   CreateNoteDto,
   NoteCommitResultDto,
@@ -222,6 +223,11 @@ function commitBodyText(body: CommitNoteContentDto): string {
   return `{"baseVer":${JSON.stringify(body.baseVer)},"requestId":${JSON.stringify(body.requestId)},"blocks":${blocksJsonText(body.blocks)}}`
 }
 
+/** Sends only the blocks an edit changed. A 409 carries Stale or Mismatch. */
+export function commitNoteChange(id: string, body: CommitNoteChangeDto): Promise<NoteCommitResultDto> {
+  return apiFetchExpecting<NoteCommitResultDto>(`/notes/${id}/content/changes`, [409], json(body)).then((response) => response.data)
+}
+
 const savingNotes = new Set<string>()
 const savingListeners = new Set<() => void>()
 
@@ -245,40 +251,68 @@ export function useNoteSaving(id: string): boolean {
   return useSyncExternalStore(subscribeNoteSaving, () => savingNotes.has(id))
 }
 
-// Reopening the note reads this cache. It must hold the latest text.
+type SavedBlocks = (before: NoteDto) => unknown[] | null
+
 export function useNoteContentCommitter() {
   const client = useQueryClient()
-  return async (id: string, body: CommitNoteContentDto): Promise<NoteCommitResultDto> => {
-    setNoteSaving(id, true)
-    let result: NoteCommitResultDto
-    try {
-      result = await commitNoteContent(id, body)
-    } catch (error) {
-      // The host may have saved before the failure, so the cache may be out of date.
-      markNoteStale(client, id)
-      throw error
-    } finally {
-      setNoteSaving(id, false)
-    }
-    if (result.outcome === "Applied" || result.outcome === "AlreadyApplied") {
-      const before = client.getQueryState(noteKey(id))
-      // Another write asked for a fresh read, so its metadata may be newer than what is cached.
-      const unsure = before?.isInvalidated === true || (before !== undefined && before.fetchStatus !== "idle")
-      // A read in flight may hold the text from before this save and would overwrite it.
-      void client.cancelQueries({ queryKey: noteKey(id), exact: true })
-      // The host runs on this machine, so its save time matches this clock.
-      const modifiedAt = new Date().toISOString()
-      client.setQueryData<NoteDto>(noteKey(id), (previous) =>
-        previous ? { ...previous, blocks: body.blocks, ver: result.ver, modifiedAt } : previous,
-      )
-      // Setting the data cleared the stale mark. Restoring it makes an open note read again after the save.
-      if (unsure) void client.invalidateQueries({ queryKey: noteKey(id), exact: true })
-    } else {
-      // The stored note differs from the cache, so the next open reads it.
-      markNoteStale(client, id)
-    }
-    return result
+  return (id: string, body: CommitNoteContentDto): Promise<NoteCommitResultDto> =>
+    commitAndCache(client, id, () => commitNoteContent(id, body), () => body.blocks)
+}
+
+export function useNoteChangeCommitter() {
+  const client = useQueryClient()
+  return (id: string, body: CommitNoteChangeDto): Promise<NoteCommitResultDto> =>
+    commitAndCache(client, id, () => commitNoteChange(id, body), (before) => {
+      if (before.ver !== body.baseVer || !before.blocks) return null
+      // The order number of a block that only moved stays the old one here. The editor numbers blocks by place when it saves, and the host stores the new one.
+      const blocks = [...before.blocks.slice(0, body.from), ...body.blocks, ...before.blocks.slice(body.from + body.removed)]
+      return blocks.length === body.count ? blocks : null
+    })
+}
+
+// Reopening the note reads this cache. It must hold the latest text.
+async function commitAndCache(
+  client: QueryClient,
+  id: string,
+  send: () => Promise<NoteCommitResultDto>,
+  savedBlocks: SavedBlocks,
+): Promise<NoteCommitResultDto> {
+  setNoteSaving(id, true)
+  let result: NoteCommitResultDto
+  try {
+    result = await send()
+  } catch (error) {
+    // The host may have saved before the failure, so the cache may be out of date.
+    markNoteStale(client, id)
+    throw error
+  } finally {
+    setNoteSaving(id, false)
   }
+  if (result.outcome === "Applied" || result.outcome === "AlreadyApplied") {
+    const before = client.getQueryState(noteKey(id))
+    // Another write asked for a fresh read, so its metadata may be newer than what is cached.
+    const unsure = before?.isInvalidated === true || (before !== undefined && before.fetchStatus !== "idle")
+    const cached = client.getQueryData<NoteDto>(noteKey(id))
+    const blocks = cached ? savedBlocks(cached) : null
+    if (cached && !blocks) {
+      // The cache holds another version, so the saved text cannot be worked out from it.
+      markNoteStale(client, id)
+      return result
+    }
+    // A read in flight may hold the text from before this save and would overwrite it.
+    void client.cancelQueries({ queryKey: noteKey(id), exact: true })
+    // The host runs on this machine, so its save time matches this clock.
+    const modifiedAt = new Date().toISOString()
+    client.setQueryData<NoteDto>(noteKey(id), (previous) =>
+      previous && blocks ? { ...previous, blocks, ver: result.ver, modifiedAt } : previous,
+    )
+    // Setting the data cleared the stale mark. Restoring it makes an open note read again after the save.
+    if (unsure) void client.invalidateQueries({ queryKey: noteKey(id), exact: true })
+  } else {
+    // The stored note differs from the cache, so the next open reads it.
+    markNoteStale(client, id)
+  }
+  return result
 }
 
 // Sends no request. A read already in flight is cancelled because it would clear the mark when it finishes.

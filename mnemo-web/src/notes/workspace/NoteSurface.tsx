@@ -16,7 +16,7 @@ import { formatRelative } from '@/lib/relative-date';
 import { useSettingValue } from '@/settings/store';
 import type { NoteSummaryDto } from '@/api/types';
 
-import { useEditNoteTags, useRenameNoteTag, useNoteContentCommitter, useUpdateNoteMetadata } from '../api';
+import { useEditNoteTags, useRenameNoteTag, useNoteChangeCommitter, useNoteContentCommitter, useUpdateNoteMetadata } from '../api';
 import { metadataUpdateOf } from '../note-metadata';
 import { hasCover } from './covers';
 import { AddHeaderChrome } from './AddHeaderChrome';
@@ -81,6 +81,7 @@ export function NoteSurface({
   const t = useT();
   const nt = (key: string, params?: Record<string, string | number>) => t('Notes', key, params);
   const commit = useNoteContentCommitter();
+  const commitChange = useNoteChangeCommitter();
   const updateNote = useUpdateNoteMetadata();
   const editTags = useEditNoteTags();
   const renameTag = useRenameNoteTag();
@@ -99,7 +100,7 @@ export function NoteSurface({
   };
 
   const persist = useMemo(
-    () => createPersist({ fromDoc: (doc) => mapper.fromDoc(doc), commit }),
+    () => createPersist({ fromDoc: mapper.fromDoc, commit, commitChange, opened: { doc: state.doc, ver } }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [noteId],
   );

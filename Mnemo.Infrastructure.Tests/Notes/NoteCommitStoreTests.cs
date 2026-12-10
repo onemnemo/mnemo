@@ -467,4 +467,100 @@ public class NoteCommitStoreTests
 
         return sids;
     }
+
+    private static Block Para(string text, string sid) =>
+        new() { Type = BlockType.Text, Sid = sid, Spans = [InlineSpan.Plain(text)] };
+
+    private static NoteContentChange Change(int from, int removed, IReadOnlyList<Block> blocks, params string[] sidsAfter) =>
+        new(from, removed, sidsAfter.Length, BlockSids.HashOf([.. sidsAfter.Select(sid => Para("", sid))]), blocks);
+
+    private static async Task<(NoteSidMigrationHarness H, Note Note)> ThreeBlockNoteAsync()
+    {
+        var (h, note) = await MigratedNoteAsync();
+        await h.Store.CommitAsync(note.NoteId, [Para("one", "aaaaa"), Para("two", "bbbbb"), Para("three", "ccccc")], note.Ver, "whole");
+        return (h, (await h.Notes.GetNoteAsync(note.NoteId))!);
+    }
+
+    [Fact]
+    public async Task A_change_replaces_its_stretch_and_numbers_every_block_again()
+    {
+        var (h, note) = await ThreeBlockNoteAsync();
+        await using var _ = h;
+
+        var change = Change(1, 1, [Para("new", "ddddd"), Para("two b", "bbbbb")], "aaaaa", "ddddd", "bbbbb", "ccccc");
+        var result = await h.Store.CommitChangeAsync(note.NoteId, change, note.Ver, "req");
+
+        Assert.Equal(new NoteCommitResult(NoteCommitOutcome.Applied, note.Ver + 1), result);
+        var stored = (await h.Notes.GetNoteAsync(note.NoteId))!;
+        Assert.Equal(["one", "new", "two b", "three"], stored.Blocks!.Select(b => b.Content));
+        Assert.Equal([0, 1, 2, 3], stored.Blocks!.Select(b => b.Order));
+
+        Assert.Equal(NoteCommitOutcome.AlreadyApplied, (await h.Store.CommitChangeAsync(note.NoteId, change, note.Ver, "req")).Outcome);
+        Assert.Equal(NoteCommitOutcome.Stale, (await h.Store.CommitChangeAsync(note.NoteId, change, note.Ver, "other")).Outcome);
+    }
+
+    [Fact]
+    public async Task A_change_numbers_the_children_of_blocks_it_did_not_touch()
+    {
+        var (h, note) = await MigratedNoteAsync();
+        await using var _ = h;
+        var parent = Para("list", "aaaaa");
+        parent.Children = [Para("first", "ccccc"), Para("second", "ddddd")];
+        parent.Children[0].Order = 4;
+        var whole = await h.Store.CommitAsync(note.NoteId, [parent, Para("after", "bbbbb")], note.Ver, "whole");
+
+        await h.Store.CommitChangeAsync(note.NoteId, Change(1, 1, [Para("edited", "bbbbb")], "aaaaa", "bbbbb"), whole.Ver, "req");
+
+        var stored = (await h.Notes.GetNoteAsync(note.NoteId))!;
+        Assert.Equal([0, 1], stored.Blocks![0].Children!.Select(b => b.Order));
+    }
+
+    [Fact]
+    public async Task Replaying_a_request_after_another_write_answers_the_version_of_that_request()
+    {
+        var (h, note) = await MigratedNoteAsync();
+        await using var _ = h;
+        var first = await h.Store.CommitAsync(note.NoteId, Body("edited"), note.Ver, "req-1");
+        await h.Store.PutAsync((await h.Notes.GetNoteAsync(note.NoteId))!);
+
+        var replay = await h.Store.CommitAsync(note.NoteId, Body("edited"), note.Ver, "req-1");
+
+        Assert.Equal(new NoteCommitResult(NoteCommitOutcome.AlreadyApplied, first.Ver), replay);
+        Assert.Equal(NoteCommitOutcome.Stale, (await h.Store.CommitAsync(note.NoteId, Body("next"), replay.Ver, "req-2")).Outcome);
+    }
+
+    public static TheoryData<NoteContentChange> ChangesThatDoNotFit => new()
+    {
+        Change(-1, 0, [], "aaaaa", "bbbbb", "ccccc"),
+        Change(0, -1, [], "aaaaa", "bbbbb", "ccccc"),
+        Change(2, 2, [Para("x", "ddddd")], "aaaaa", "bbbbb", "ddddd"),
+        Change(int.MaxValue, 1, [], "aaaaa", "bbbbb", "ccccc"),
+        // The editor expected another block to be stored.
+        Change(0, 1, [Para("x", "aaaaa")], "aaaaa", "eeeee", "ccccc"),
+        Change(0, 1, [Para("x", "aaaaa")], "aaaaa", "bbbbb"),
+        // One sid for two blocks.
+        Change(0, 1, [Para("x", "bbbbb")], "bbbbb", "bbbbb", "ccccc"),
+    };
+
+    [Theory]
+    [MemberData(nameof(ChangesThatDoNotFit), DisableDiscoveryEnumeration = true)]
+    public async Task A_change_that_does_not_fit_writes_nothing(NoteContentChange change)
+    {
+        var (h, note) = await ThreeBlockNoteAsync();
+        await using var _ = h;
+
+        var result = await h.Store.CommitChangeAsync(note.NoteId, change, note.Ver, "req");
+
+        Assert.Equal(new NoteCommitResult(NoteCommitOutcome.Mismatch, note.Ver), result);
+        var stored = (await h.Notes.GetNoteAsync(note.NoteId))!;
+        Assert.Equal(note.Ver, stored.Ver);
+        Assert.Equal(["one", "two", "three"], stored.Blocks!.Select(b => b.Content));
+        // The request id was not used up, so the whole save that follows goes through under it.
+        Assert.Equal(NoteCommitOutcome.Applied, (await h.Store.CommitAsync(note.NoteId, Body("whole"), note.Ver, "req")).Outcome);
+    }
+
+    // mnemo-web/src/notes/save/change.test.ts expects the same value of the editor.
+    [Fact]
+    public void The_sid_hash_matches_the_editor() =>
+        Assert.Equal(2094398535u, BlockSids.HashOf([Para("", "abcde"), Para("", "23456"), Para("", "")]));
 }

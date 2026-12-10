@@ -18,7 +18,8 @@ export type ToDocResult =
 
 export interface DocumentMapper {
   toDoc(blocks: readonly Block[]): ToDocResult;
-  fromDoc(doc: PMNode): Block[];
+  /** The blocks of the top-level nodes from `from` up to `to`, or of the whole document. */
+  fromDoc(doc: PMNode, from?: number, to?: number): Block[];
   /** Throws for an unmapped wire type. */
   toNode(block: Block): PMNode;
   fromNode(node: PMNode): Block;
@@ -90,9 +91,10 @@ export function createDocumentMapper(
       }
     },
 
-    fromDoc(doc) {
+    fromDoc(doc, from = 0, to = doc.childCount) {
       const blocks: Block[] = [];
-      doc.forEach((child, _offset, index) => {
+      for (let index = from; index < to; index++) {
+        const child = doc.child(index);
         let block = fromChildCache.get(child);
         if (!block) {
           block = ctx.fromChild(child);
@@ -101,12 +103,12 @@ export function createDocumentMapper(
         const positioned = positionedCache.get(child);
         if (positioned && positioned.index === index) {
           blocks.push(positioned.block);
-          return;
+          continue;
         }
         const placed = withDocumentOrder([block], index)[0];
         positionedCache.set(child, { index, block: placed });
         blocks.push(placed);
-      });
+      }
       return blocks;
     },
 

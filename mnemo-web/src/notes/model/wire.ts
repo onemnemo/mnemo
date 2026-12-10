@@ -378,7 +378,7 @@ export function serializeBlock(block: Block): Json {
   return out;
 }
 
-// A block is immutable once built, and autosave sends the whole note, so each block is serialized once.
+// A block is immutable once built, so it is serialized once however many saves send it.
 const serialized = new WeakMap<Block, Json>();
 const serializedText = new WeakMap<object, string>();
 

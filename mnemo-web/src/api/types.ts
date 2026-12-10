@@ -689,8 +689,20 @@ export interface CommitNoteContentDto {
   blocks: unknown[]
 }
 
+/** Replaces `removed` top-level blocks from index `from`. `count` and `sidHash` describe the top-level blocks afterwards. */
+export interface CommitNoteChangeDto {
+  baseVer: number
+  requestId: string
+  from: number
+  removed: number
+  count: number
+  sidHash: number
+  blocks: unknown[]
+}
+
 export interface NoteCommitResultDto {
-  outcome: "Applied" | "AlreadyApplied" | "Stale" | "NotFound"
+  /** Mismatch answers a change that does not fit the stored note. Nothing was written. */
+  outcome: "Applied" | "AlreadyApplied" | "Stale" | "NotFound" | "Mismatch"
   ver: number
 }
 

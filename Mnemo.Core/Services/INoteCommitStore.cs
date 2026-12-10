@@ -16,7 +16,16 @@ public enum NoteCommitOutcome
     Stale,
 
     NotFound,
+
+    /// <summary>The change does not fit the stored blocks. Nothing was written and the whole note has to be sent.</summary>
+    Mismatch,
 }
+
+/// <summary>
+/// Replaces <paramref name="Removed"/> top-level blocks from index <paramref name="From"/> with <paramref name="Blocks"/>.
+/// Count and SidHash describe the top-level blocks afterwards, so a client whose blocks differ from the stored ones is refused.
+/// </summary>
+public sealed record NoteContentChange(int From, int Removed, int Count, uint SidHash, IReadOnlyList<Block> Blocks);
 
 public readonly record struct NoteCommitResult(NoteCommitOutcome Outcome, long Ver)
 {
@@ -77,6 +86,9 @@ public interface INoteCommitStore
 
     /// <remarks>Only the blocks move. requestId makes a replay idempotent.</remarks>
     Task<NoteCommitResult> CommitAsync(string noteId, IReadOnlyList<Block>? blocks, long baseVer, string requestId, CancellationToken cancellationToken = default);
+
+    /// <summary>The same write as CommitAsync for an editor that sends only the blocks it changed.</summary>
+    Task<NoteCommitResult> CommitChangeAsync(string noteId, NoteContentChange change, long baseVer, string requestId, CancellationToken cancellationToken = default);
 
     /// <summary>Does not advance the version. Otherwise every open editor's next save would conflict.</summary>
     Task<NoteCommitResult> UpdateMetadataAsync(string noteId, NoteMetadata metadata, CancellationToken cancellationToken = default);
