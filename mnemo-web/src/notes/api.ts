@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react"
 
-import { queryOptions, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query"
+import { queryOptions, replaceEqualDeep, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query"
 
 import { apiFetch, apiFetchExpecting, apiSend, ApiError } from "@/api/client"
 import { queryClient } from "@/app/query-client"
@@ -81,10 +81,19 @@ export function useNoteFoldersQuery() {
   })
 }
 
+// Every content save raises the version, so the blocks of two versions are not compared. On a long note that comparison stalls typing.
+export function shareNote(before: unknown, after: unknown): unknown {
+  const old = before as NoteDto | undefined
+  const next = after as NoteDto
+  if (!old || old.ver === next.ver) return replaceEqualDeep(before, after)
+  return { ...replaceEqualDeep({ ...old, blocks: null }, { ...next, blocks: null }), blocks: next.blocks }
+}
+
 // Kept under its own key because the list has no bodies.
 export function noteQueryOptions(id: string | undefined) {
   return queryOptions<NoteDto, ApiError>({
     queryKey: noteKey(id ?? ""),
+    structuralSharing: shareNote,
     queryFn: () => apiFetch<NoteDto>(`/notes/${id!}`),
     enabled: Boolean(id),
     staleTime: NOTE_STALE_MS,
