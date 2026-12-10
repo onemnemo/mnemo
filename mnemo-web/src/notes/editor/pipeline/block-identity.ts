@@ -1,13 +1,17 @@
 import { Plugin, PluginKey, Selection } from 'prosemirror-state';
 import { Fragment, type Node as PMNode } from 'prosemirror-model';
 import type { BlockRegistry } from '../registry/build';
+import { changedChildren, childrenOf } from './changed-children';
 import { changedRanges, type DocRange } from './invariants';
 import { blockSidLength, mintSid } from '../../model/sid';
+import { childEndingAfter, childStart } from '../view/fragment-index';
 
 const identityKey = new PluginKey('notes-block-identity');
 
+export type TakenNames = Pick<ReadonlySet<string>, 'has'>;
+
 export interface BlockIdentityDeps {
-  mintBlockSid(taken: ReadonlySet<string>): string;
+  mintBlockSid(taken: TakenNames): string;
   newBlockId(): string;
 }
 
@@ -56,27 +60,34 @@ interface Repeat {
 }
 
 interface IdentityIndex {
-  readonly taken: Set<string>;
-  readonly repeats: Map<number, Repeat>;
+  readonly taken: TakenNames & { add(sid: string): void };
+  readonly repeats: ReadonlyMap<number, Repeat>;
 }
 
-function identityIndex(doc: PMNode, registry: BlockRegistry): IdentityIndex {
-  const taken = new Set<string>();
+// Finds the later uses of each repeated name in the given top-level blocks, which are in document order and hold every use of it.
+function repeatsIn(doc: PMNode, blocks: readonly number[], counts: Counts, registry: BlockRegistry): Map<number, Repeat> {
+  const sids = new Set<string>();
   const ids = new Set<string>();
   const repeats = new Map<number, Repeat>();
-  // descendants walks in document order so the first block reached keeps the name.
-  doc.descendants((node, pos) => {
-    if (!registry.byNodeName.has(node.type.name)) return true;
-    const sid: unknown = node.attrs.sid;
-    const id: unknown = node.attrs.id;
-    const sidTaken = typeof sid === 'string' && sid !== '' && taken.has(sid);
-    const idTaken = typeof id === 'string' && id !== '' && ids.has(id);
-    if (typeof sid === 'string' && sid !== '') taken.add(sid);
-    if (typeof id === 'string' && id !== '') ids.add(id);
-    if (sidTaken || idTaken) repeats.set(pos, { sid: sidTaken, id: idTaken });
-    return true;
-  });
-  return { taken, repeats };
+  const visit = (node: PMNode, pos: number): void => {
+    if (!registry.byNodeName.has(node.type.name)) return;
+    const sid = String(node.attrs.sid ?? '');
+    const id = String(node.attrs.id ?? '');
+    const repeat = { sid: sids.has(sid), id: ids.has(id) };
+    if (counts.repeatedSids.has(sid)) sids.add(sid);
+    if (counts.repeatedIds.has(id)) ids.add(id);
+    if (repeat.sid || repeat.id) repeats.set(pos, repeat);
+  };
+  for (const i of blocks) {
+    const start = childStart(doc.content, i);
+    const block = doc.child(i);
+    visit(block, start);
+    block.descendants((node, pos) => {
+      visit(node, start + 1 + pos);
+      return true;
+    });
+  }
+  return repeats;
 }
 
 // index.taken grows as sids are minted so one walk cannot mint a collision.
@@ -117,19 +128,108 @@ function reidentify(
   return node.type.create(attrs, content, node.marks);
 }
 
-function touchesRanges(start: number, end: number, ranges: readonly DocRange[]): boolean {
+function blocksTouching(doc: PMNode, ranges: readonly DocRange[]): Set<number> {
+  const blocks = new Set<number>();
   for (const range of ranges) {
-    if (end >= range.from && start <= range.to) return true;
+    const last = Math.min(doc.childCount - 1, childEndingAfter(doc.content, range.to));
+    for (let i = childEndingAfter(doc.content, range.from - 1); i <= last; i++) blocks.add(i);
   }
-  return false;
+  return blocks;
 }
 
-// A collision can sit outside the changed range so repairing only that range would leave the pair.
-function holdsRepeat(start: number, end: number, repeats: ReadonlyMap<number, Repeat>): boolean {
-  for (const pos of repeats.keys()) {
-    if (pos >= start && pos < end) return true;
+interface Names {
+  readonly sids: readonly string[];
+  readonly ids: readonly string[];
+}
+
+// How often each sid and id occurs, kept for the last document seen and moved to the next one through the top-level blocks that differ.
+interface Counts {
+  doc: PMNode;
+  readonly sids: Map<string, number>;
+  readonly ids: Map<string, number>;
+  readonly repeatedSids: Set<string>;
+  readonly repeatedIds: Set<string>;
+}
+
+function namesIn(node: PMNode, registry: BlockRegistry, cache: WeakMap<PMNode, Names>): Names {
+  let names = cache.get(node);
+  if (names) return names;
+  const sids: string[] = [];
+  const ids: string[] = [];
+  const visit = (current: PMNode) => {
+    if (!registry.byNodeName.has(current.type.name)) return;
+    const sid: unknown = current.attrs.sid;
+    const id: unknown = current.attrs.id;
+    if (typeof sid === 'string' && sid !== '') sids.push(sid);
+    if (typeof id === 'string' && id !== '') ids.push(id);
+  };
+  visit(node);
+  node.descendants((child) => {
+    visit(child);
+    return true;
+  });
+  names = { sids, ids };
+  cache.set(node, names);
+  return names;
+}
+
+function count(counts: Counts, names: Names, sign: 1 | -1): void {
+  tally(counts.sids, counts.repeatedSids, names.sids, sign);
+  tally(counts.ids, counts.repeatedIds, names.ids, sign);
+}
+
+function tally(uses: Map<string, number>, repeated: Set<string>, names: readonly string[], sign: 1 | -1): void {
+  for (const name of names) {
+    const after = (uses.get(name) ?? 0) + sign;
+    if (after <= 0) uses.delete(name);
+    else uses.set(name, after);
+    if (after >= 2) repeated.add(name);
+    else repeated.delete(name);
   }
-  return false;
+}
+
+function countsFor(doc: PMNode, last: Counts | null, registry: BlockRegistry, cache: WeakMap<PMNode, Names>): Counts {
+  const next = childrenOf(doc);
+  if (!last) {
+    const counts: Counts = { doc, sids: new Map(), ids: new Map(), repeatedSids: new Set(), repeatedIds: new Set() };
+    for (const child of next) count(counts, namesIn(child, registry, cache), 1);
+    return counts;
+  }
+  if (last.doc === doc) return last;
+  const prev = childrenOf(last.doc);
+  const { from, beforeEnd, afterEnd } = changedChildren(last.doc, doc);
+  for (let i = from; i < beforeEnd; i++) count(last, namesIn(prev[i], registry, cache), -1);
+  for (let i = from; i < afterEnd; i++) count(last, namesIn(next[i], registry, cache), 1);
+  last.doc = doc;
+  return last;
+}
+
+// The top-level blocks that hold a repeated name. A split leaves both uses in the blocks it changed, so those are tried before the whole note.
+function blocksRepeating(
+  doc: PMNode,
+  counts: Counts,
+  near: ReadonlySet<number>,
+  registry: BlockRegistry,
+  cache: WeakMap<PMNode, Names>,
+): number[] {
+  if (counts.repeatedSids.size === 0 && counts.repeatedIds.size === 0) return [];
+  let uses = 0;
+  for (const sid of counts.repeatedSids) uses += counts.sids.get(sid) ?? 0;
+  for (const id of counts.repeatedIds) uses += counts.ids.get(id) ?? 0;
+
+  const found: number[] = [];
+  const look = (i: number): void => {
+    const names = namesIn(doc.child(i), registry, cache);
+    let held = 0;
+    for (const sid of names.sids) if (counts.repeatedSids.has(sid)) held += 1;
+    for (const id of names.ids) if (counts.repeatedIds.has(id)) held += 1;
+    if (held === 0) return;
+    uses -= held;
+    found.push(i);
+  };
+  for (const i of near) look(i);
+  if (uses > 0) for (let i = 0; i < doc.childCount && uses > 0; i++) if (!near.has(i)) look(i);
+  return found.sort((a, b) => a - b);
 }
 
 // A split clones attrs so both halves can share a sid and the server would mint a new sid on each save.
@@ -137,6 +237,8 @@ export function blockIdentityPlugin(
   registry: BlockRegistry,
   deps: BlockIdentityDeps = defaultDeps,
 ): Plugin {
+  const names = new WeakMap<PMNode, Names>();
+  let counts: Counts | null = null;
   return new Plugin({
     key: identityKey,
     appendTransaction(transactions, _oldState, newState) {
@@ -149,31 +251,31 @@ export function blockIdentityPlugin(
       const anonymous = hasAnonymousIn(doc, ranges, registry);
       if (!anonymous && !mayHaveBuiltBlocks(doc, ranges)) return null;
 
-      const index = identityIndex(doc, registry);
-      if (!anonymous && index.repeats.size === 0) return null;
+      const known = countsFor(doc, counts, registry, names);
+      counts = known;
+      const touched = blocksTouching(doc, ranges);
+      const repeating = blocksRepeating(doc, known, touched, registry, names);
+      if (!anonymous && repeating.length === 0) return null;
+      const minted = new Set<string>();
+      const index: IdentityIndex = {
+        taken: { has: (sid) => known.sids.has(sid) || minted.has(sid), add: (sid) => minted.add(sid) },
+        repeats: repeatsIn(doc, repeating, known, registry),
+      };
       const tr = newState.tr;
 
       // Sizes are unchanged so positions stay valid.
-      let offset = 0;
       let group: { from: number; to: number; nodes: PMNode[] } | null = null;
       const flush = () => {
         if (group) tr.replaceWith(group.from, group.to, group.nodes);
         group = null;
       };
-      for (let i = 0; i < doc.childCount; i++) {
+      // A repeat can sit outside the changed range so repairing only that range would leave the pair.
+      for (const i of [...new Set([...touched, ...repeating])].sort((a, b) => a - b)) {
         const child = doc.child(i);
-        const start = offset;
-        const end = offset + child.nodeSize;
-        offset = end;
-        if (!touchesRanges(start, end, ranges) && !holdsRepeat(start, end, index.repeats)) {
-          flush();
-          continue;
-        }
+        const start = childStart(doc.content, i);
+        const end = start + child.nodeSize;
         const rebuilt = reidentify(child, start, registry, index, deps);
-        if (rebuilt === child) {
-          flush();
-          continue;
-        }
+        if (rebuilt === child) continue;
         if (group && group.to === start) {
           group.to = end;
           group.nodes.push(rebuilt);

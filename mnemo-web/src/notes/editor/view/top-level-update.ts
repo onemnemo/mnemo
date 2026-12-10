@@ -1,5 +1,6 @@
 import type { Node as PMNode } from 'prosemirror-model';
 import { DecorationSet, type Decoration, type EditorView } from 'prosemirror-view';
+import { childrenOf } from '../pipeline/changed-children';
 import { childAtStart, childEndingAfter, childStart } from './fragment-index';
 
 // ProseMirror redraws the document by visiting every top-level block on each update, comparing it
@@ -106,9 +107,9 @@ function updateTop(top: Desc, view: EditorView): boolean {
 
   // The run of blocks that changed, found by matching from both ends. The child arrays of the
   // drawn and the new document are compared when the drawn one is known, which reads no block.
-  const content = (doc.content as unknown as { content: readonly PMNode[] }).content;
+  const content = childrenOf(doc);
   const known = drawn.get(top);
-  const before = known && known.doc.childCount === oldCount ? (known.doc.content as unknown as { content: readonly PMNode[] }).content : null;
+  const before = known && known.doc.childCount === oldCount ? childrenOf(known.doc) : null;
   const nodeAt = before ? (i: number) => before[i] : (i: number) => kids[i].node;
   const shared = Math.min(count, oldCount);
   let head = 0;
