@@ -65,6 +65,8 @@ export function useTableKeys({
     const onKeyDown = (event: KeyboardEvent): void => {
       const target = event.target
       if (!(target instanceof Node) || !(target.contains(frame) || scroll.contains(target))) return
+      // A focused resize strip handles its own keys even while the caret sits in a cell.
+      if (target instanceof Element && target.closest('.notes-table-resize')) return
 
       const table = latest.current
       const rowCount = tableRows(table).length

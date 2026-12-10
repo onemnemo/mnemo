@@ -27,6 +27,7 @@ import {
   removeRow,
   rowCells,
   setColumnWidth,
+  steppedColumnWidth,
   squareUp,
   tableRows,
   toggleColumnHeader,
@@ -227,6 +228,15 @@ describe('cells', () => {
 describe('widths', () => {
   it('holds a column above the size you can aim at', () => {
     expect(columnWidths(setColumnWidth(sample(), 0, 10))[0]).toBe(TABLE_MIN_COL_W);
+  });
+
+  it('steps a width by key and never below the minimum', () => {
+    expect(steppedColumnWidth('ArrowRight', false, 180)).toBe(196);
+    expect(steppedColumnWidth('ArrowLeft', false, 180)).toBe(164);
+    expect(steppedColumnWidth('ArrowRight', true, 180)).toBe(184);
+    expect(steppedColumnWidth('ArrowLeft', false, TABLE_MIN_COL_W + 2)).toBe(TABLE_MIN_COL_W);
+    expect(steppedColumnWidth('Home', false, 300)).toBe(TABLE_MIN_COL_W);
+    expect(steppedColumnWidth('ArrowUp', false, 180)).toBeNull();
   });
 
   it('drops the fit rule when a width is set by hand', () => {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { createPortal } from 'react-dom'
 import type { Node as PMNode } from 'prosemirror-model'
 
@@ -8,6 +8,7 @@ import { useT } from '@/i18n/useT'
 
 import {
   TABLE_COL_W,
+  TABLE_MIN_COL_W,
   columnCount,
   insertCols,
   insertRows,
@@ -19,6 +20,7 @@ import {
   rectHolds,
   rowCells,
   setColumnWidth,
+  steppedColumnWidth,
   tableRows,
   trimCols,
   trimRows,
@@ -468,6 +470,15 @@ export function TableChrome({
     trackDrag({ move: onPointerMove, end: onUp, abort: onAbort })
   }
 
+  const onResizeKey = (event: ReactKeyboardEvent, at: number): void => {
+    const width = grid.x[at + 1] - grid.x[at]
+    const next = steppedColumnWidth(event.key, event.shiftKey, width)
+    if (next === null) return
+    event.preventDefault()
+    event.stopPropagation()
+    if (next !== Math.round(width)) replaceTable(setColumnWidth(latest.current, at, next))
+  }
+
   const band: CSSProperties | null =
     rect && ready && rect.r1 < rows && rect.c1 < cols
       ? {
@@ -605,10 +616,21 @@ export function TableChrome({
 
           {Array.from({ length: cols }, (_unused, index) => {
             const live = resizing === index || near?.col === index || near?.col === index + 1
+            const colWidth = Math.round(grid.x[index + 1] - grid.x[index])
             return (
               <div
                 key={`w${index}`}
                 onPointerDown={(event) => onResizeDown(event, index)}
+                onKeyDown={editable ? (event) => onResizeKey(event, index) : undefined}
+                role="separator"
+                aria-orientation="vertical"
+                aria-label={t('NotesEditor', 'TableColumnWidth', { 0: index + 1 })}
+                aria-valuenow={colWidth}
+                aria-valuemin={TABLE_MIN_COL_W}
+                aria-valuemax={Math.round(width)}
+                aria-valuetext={t('NotesEditor', 'TableColumnWidthValue', { 0: colWidth })}
+                tabIndex={editable ? 0 : undefined}
+                contentEditable={false}
                 className="notes-table-resize"
                 // State rather than a utility class because the chrome rules outrank utilities.
                 data-live={live ? '' : undefined}

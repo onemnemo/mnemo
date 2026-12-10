@@ -4,7 +4,7 @@ import { createElement } from 'react';
 import type { RealizedBlockView, RealizedBlockViewArgs } from '../registry/types';
 import { asOwnUndoStep, redo, undo } from '../history';
 import { mountPortalNodeView, type PortalNodeView } from '../view/portal-registry';
-import { cellAtPos, cellCaretPos, columnWidths } from './model';
+import { TABLE_COL_W, cellAtPos, cellCaretPos, columnWidths, steppedColumnWidth } from './model';
 import { TableChrome } from './TableChrome';
 import type { TableCaret } from './table-selection';
 
@@ -138,6 +138,13 @@ export function tableView(args: RealizedBlockViewArgs<Record<string, unknown>>):
       if (node.type !== args.node.type) return false;
       render(node);
       return true;
+    },
+    // The editor would read a resize strip's step keys as caret moves and its Tab as an indent.
+    stopEvent(event) {
+      return event instanceof KeyboardEvent
+        && (event.key === 'Tab' || steppedColumnWidth(event.key, false, TABLE_COL_W) !== null)
+        && event.target instanceof Element
+        && event.target.closest('.notes-table-resize') !== null;
     },
     ignoreMutation(mutation) {
       if (mutation.type === 'selection') return false;

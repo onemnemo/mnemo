@@ -591,7 +591,11 @@
   opacity: 0;
   transition: opacity var(--duration-conceal) var(--ease-out);
 }
+.notes-doc .notes-table-resize:focus-visible {
+  outline: none;
+}
 .notes-doc .notes-table-resize:hover > span,
+.notes-doc .notes-table-resize:focus-visible > span,
 .notes-doc .notes-table-resize > span[data-on] {
   opacity: 1;
 }

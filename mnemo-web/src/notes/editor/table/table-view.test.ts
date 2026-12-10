@@ -77,6 +77,24 @@ describe('table NodeView', () => {
     expect(realized.ignoreMutation!({ type: 'selection', target: frame } as never)).toBe(false);
   });
 
+  it('keeps the editor from reading a resize strip as typing', () => {
+    const { realized } = mount();
+    const strip = document.createElement('div');
+    strip.className = 'notes-table-resize';
+    realized.dom.appendChild(strip);
+    const keyOn = (target: Element, key: string): KeyboardEvent => {
+      const event = new KeyboardEvent('keydown', { key, bubbles: true });
+      Object.defineProperty(event, 'target', { value: target });
+      return event;
+    };
+
+    expect(realized.stopEvent!(keyOn(strip, 'ArrowRight'))).toBe(true);
+    expect(realized.stopEvent!(keyOn(strip, 'Home'))).toBe(true);
+    expect(realized.stopEvent!(keyOn(strip, 'Tab'))).toBe(true);
+    expect(realized.stopEvent!(keyOn(strip, 'z'))).toBe(false);
+    expect(realized.stopEvent!(keyOn(realized.contentDOM!, 'ArrowRight'))).toBe(false);
+  });
+
   it('follows the widths through an update', () => {
     const { realized, doc } = mount({ columnWidths: [180, 180, 180] });
     const table = doc.firstChild!;

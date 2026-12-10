@@ -750,6 +750,8 @@
     "TableColumnActions": "Aktionen für Spalte {0}",
     "TableRowDragLabel": "Zeile {0}",
     "TableColumnDragLabel": "Spalte {0}",
+    "TableColumnWidth": "Breite von Spalte {0}",
+    "TableColumnWidthValue": "{0} px",
     "TableAddRow": "Zeile hinzufügen, für mehr nach unten ziehen",
     "TableAddColumn": "Spalte hinzufügen, für mehr nach rechts ziehen",
     "TableHeaderRow": "Kopfzeile",

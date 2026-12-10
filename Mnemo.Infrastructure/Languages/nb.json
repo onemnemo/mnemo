@@ -750,6 +750,8 @@
     "TableColumnActions": "Handlinger for kolonne {0}",
     "TableRowDragLabel": "Rad {0}",
     "TableColumnDragLabel": "Kolonne {0}",
+    "TableColumnWidth": "Bredde på kolonne {0}",
+    "TableColumnWidthValue": "{0} px",
     "TableAddRow": "Legg til en rad, dra nedover for flere",
     "TableAddColumn": "Legg til en kolonne, dra mot høyre for flere",
     "TableHeaderRow": "Overskriftsrad",

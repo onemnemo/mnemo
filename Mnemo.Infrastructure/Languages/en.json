@@ -750,6 +750,8 @@
     "TableColumnActions": "Column {0} actions",
     "TableRowDragLabel": "Row {0}",
     "TableColumnDragLabel": "Column {0}",
+    "TableColumnWidth": "Column {0} width",
+    "TableColumnWidthValue": "{0} px",
     "TableAddRow": "Add a row, drag down for more",
     "TableAddColumn": "Add a column, drag right for more",
     "TableHeaderRow": "Header row",

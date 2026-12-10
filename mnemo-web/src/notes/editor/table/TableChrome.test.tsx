@@ -3,6 +3,7 @@
 import { act, StrictMode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { EditorView } from 'prosemirror-view';
+import { undoDepth } from 'prosemirror-history';
 import { TextSelection } from 'prosemirror-state';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -13,7 +14,7 @@ import { plainSpan } from '../../model/spans';
 import { resolveServices, toNodeViews } from '../view/nodeviews';
 import { NodeViewPortals } from '../view/NodeViewPortal';
 import { createPortalRegistry, type PortalRegistry } from '../view/portal-registry';
-import { cellAtPos, cellCaretPos, tableRows } from './model';
+import { TABLE_MIN_COL_W, cellAtPos, cellCaretPos, tableRows } from './model';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -191,6 +192,32 @@ describe('the table chrome', () => {
   it('draws a resize strip per column boundary', () => {
     movePointer(40, 20);
     expect(document.querySelectorAll('.notes-table-resize')).toHaveLength(2);
+  });
+
+  it('names each resize strip and widens its column from the keyboard in one undo step', () => {
+    const strip = document.querySelectorAll<HTMLElement>('.notes-table-resize')[0];
+    expect(strip.getAttribute('role')).toBe('separator');
+    expect(strip.getAttribute('aria-label')).toContain('TableColumnWidth');
+    expect(strip.getAttribute('aria-valuenow')).toBe(String(CELL_W));
+    expect(strip.tabIndex).toBe(0);
+
+    const widthOf = () => harness!.view.state.doc.firstChild!.attrs.columnWidths[0];
+    // The caret stays in a cell while the strip has focus, as it does in the app.
+    const { view } = harness!;
+    const at = cellCaretPos(view.state.doc.firstChild!, 0, 0, 0, 'end')!;
+    act(() => {
+      view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, at)));
+    });
+    act(() => {
+      strip.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 'ArrowRight' }));
+    });
+    expect(widthOf()).toBe(CELL_W + 16);
+    expect(undoDepth(harness!.view.state)).toBe(1);
+
+    act(() => {
+      strip.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 'Home' }));
+    });
+    expect(widthOf()).toBe(TABLE_MIN_COL_W);
   });
 
   it('marks a resize strip live only when its boundary is being reached for', () => {

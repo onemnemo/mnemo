@@ -9,6 +9,8 @@ const TABLE_KEYS = [
   'TableDescription',
   'TableRowActions',
   'TableColumnActions',
+  'TableColumnWidth',
+  'TableColumnWidthValue',
   'TableAddRow',
   'TableAddColumn',
   'TableHeaderRow',

@@ -750,6 +750,8 @@
     "TableColumnActions": "Acciones de la columna {0}",
     "TableRowDragLabel": "Fila {0}",
     "TableColumnDragLabel": "Columna {0}",
+    "TableColumnWidth": "Ancho de la columna {0}",
+    "TableColumnWidthValue": "{0} px",
     "TableAddRow": "Añadir una fila, arrastra hacia abajo para más",
     "TableAddColumn": "Añadir una columna, arrastra a la derecha para más",
     "TableHeaderRow": "Fila de encabezado",

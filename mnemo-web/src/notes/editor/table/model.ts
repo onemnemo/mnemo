@@ -361,6 +361,16 @@ export function setColumnWidth(table: PMNode, at: number, width: number): PMNode
   return rebuild(table, tableRows(table), { columnWidths: widths, fullWidth: false });
 }
 
+const KEY_STEP_PX = 16;
+const KEY_STEP_FINE_PX = 4;
+
+export function steppedColumnWidth(key: string, fine: boolean, width: number): number | null {
+  if (key === 'Home') return TABLE_MIN_COL_W;
+  const dir = key === 'ArrowRight' ? 1 : key === 'ArrowLeft' ? -1 : 0;
+  if (dir === 0) return null;
+  return Math.max(TABLE_MIN_COL_W, Math.round(width) + dir * (fine ? KEY_STEP_FINE_PX : KEY_STEP_PX));
+}
+
 export function squareUp(table: PMNode): PMNode | null {
   const schema = table.type.schema;
   const cols = columnCount(table);
