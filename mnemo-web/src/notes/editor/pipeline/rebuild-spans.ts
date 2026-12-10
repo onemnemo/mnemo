@@ -5,21 +5,40 @@ import { Decoration, DecorationSet } from 'prosemirror-view';
 import { changedRanges, type DocRange } from './invariants';
 
 // A block that only abuts a change counts too since a join can leave it holding new content.
-export function spansToRebuild(doc: PMNode, tr: Transaction): DocRange[] {
-  const ranges = changedRanges([tr]);
-  const furthest = ranges[ranges.length - 1];
-  if (!furthest) return [];
+// Three plugins ask for the same transaction, so the answer is kept per transaction.
+const spansByTr = new WeakMap<Transaction, { doc: PMNode; spans: DocRange[] }>();
 
+export function spansToRebuild(doc: PMNode, tr: Transaction): DocRange[] {
+  const cached = spansByTr.get(tr);
+  if (cached && cached.doc === doc) return cached.spans;
+  const spans = computeSpans(doc, tr);
+  spansByTr.set(tr, { doc, spans });
+  return spans;
+}
+
+function computeSpans(doc: PMNode, tr: Transaction): DocRange[] {
+  const ranges = changedRanges([tr]);
   const spans: { from: number; to: number }[] = [];
-  let offset = 0;
-  for (let i = 0; i < doc.childCount && offset <= furthest.to; i++) {
-    const end = offset + doc.child(i).nodeSize;
-    if (ranges.some((range) => end >= range.from && offset <= range.to)) {
-      const previous = spans[spans.length - 1];
-      if (previous && previous.to === offset) previous.to = end;
-      else spans.push({ from: offset, to: end });
+  const size = doc.content.size;
+  for (const range of ranges) {
+    const from = Math.min(Math.max(range.from, 0), size);
+    let { index, offset } = doc.childAfter(from);
+    // findIndex gives the block after a boundary, and the block ending there abuts the change.
+    if (offset === from && index > 0) {
+      index -= 1;
+      offset -= doc.child(index).nodeSize;
     }
-    offset = end;
+    for (; index < doc.childCount && offset <= range.to; index++) {
+      const end = offset + doc.child(index).nodeSize;
+      const previous = spans[spans.length - 1];
+      if (previous && end <= previous.to) {
+        offset = end;
+        continue;
+      }
+      if (previous && previous.to >= offset) previous.to = end;
+      else spans.push({ from: offset, to: end });
+      offset = end;
+    }
   }
   return spans;
 }
