@@ -53,7 +53,8 @@ export type ProofingMeta =
       readonly type: 'answers';
       readonly segmentIds: readonly string[];
       readonly issues: readonly LocatedIssue[];
-      readonly liveSegmentIds: readonly string[];
+      /** Left out when the marks of segments that are gone were already dropped. */
+      readonly liveSegmentIds?: readonly string[];
     }
   | { readonly type: 'prune'; readonly liveSegmentIds: readonly string[] }
   | { readonly type: 'dropWord'; readonly word: string }
@@ -246,7 +247,7 @@ export function proofingPlugin(): Plugin<ProofingPluginState> {
               spec.segmentId === undefined ? false : replaced.has(spec.segmentId),
             ),
           );
-          next = withoutOrphans(next, new Set(meta.liveSegmentIds));
+          if (meta.liveSegmentIds) next = withoutOrphans(next, new Set(meta.liveSegmentIds));
         }
 
         // Read back not adjusted because a running total can drift and leave an empty note full.

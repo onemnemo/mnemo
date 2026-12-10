@@ -85,6 +85,11 @@ export function createProofingScheduler(options: ProofingSchedulerOptions): Proo
   /** One retry per busy dictionary then the next edit wakes it again. */
   let retriedWhileLoading = false;
   let seenSegmentIds = new Set<string>();
+  /** The segment list the last pass reconciled and drew, and whether something since asks for a redraw anyway. */
+  let passedSegments: readonly CheckableSegment[] | null = null;
+  let redrawWanted = true;
+  /** Where the next batch starts looking in that list. Segments before it were all answered. */
+  let scanFrom = 0;
 
   function keyOf(segment: CheckableSegment): string {
     return `${noteId}|${segment.sid}:${String(segment.segmentIndex)}|${segment.hash}`;
@@ -106,8 +111,12 @@ export function createProofingScheduler(options: ProofingSchedulerOptions): Proo
   function nextBatch(segments: readonly CheckableSegment[]): CheckableSegment[] {
     const batch: CheckableSegment[] = [];
     let characters = 0;
-    for (const segment of segments) {
-      if (answers.has(keyOf(segment))) continue;
+    for (let i = scanFrom; i < segments.length; i += 1) {
+      const segment = segments[i];
+      if (answers.has(keyOf(segment))) {
+        if (batch.length === 0) scanFrom = i + 1;
+        continue;
+      }
       if (batch.length > 0 && characters + segment.text.length > MAX_CHARACTERS_PER_REQUEST) break;
       batch.push(segment);
       characters += segment.text.length;
@@ -192,10 +201,16 @@ export function createProofingScheduler(options: ProofingSchedulerOptions): Proo
   function pump(): void {
     if (destroyed) return;
     const segments = checkableSegments(view.state.doc, registry);
-    // Runs before the cap check since it can bring a paused note back under the cap.
-    reconcile(segments);
-    // Local so it runs while a request is in flight and needs no network.
-    redraw(segments);
+    // An unchanged note with nothing forgotten has nothing to reconcile or redraw, which keeps a long first pass from walking the note per batch.
+    if (segments !== passedSegments || redrawWanted) {
+      if (segments !== passedSegments) scanFrom = 0;
+      passedSegments = segments;
+      redrawWanted = false;
+      // Runs before the cap check since it can bring a paused note back under the cap.
+      reconcile(segments);
+      // Local so it runs while a request is in flight and needs no network.
+      redraw(segments);
+    }
 
     // Only the network half waits for the request in flight.
     if (inFlight) return;
@@ -257,6 +272,17 @@ export function createProofingScheduler(options: ProofingSchedulerOptions): Proo
     for (const [id, key] of drawnKey) if (!kept.has(key)) drawnKey.delete(id);
   }
 
+  const byIdOf = new WeakMap<readonly CheckableSegment[], Map<string, CheckableSegment>>();
+  // One lookup per version of the note, so each answer of a long pass does not index every segment again.
+  function segmentsById(segments: readonly CheckableSegment[]): Map<string, CheckableSegment> {
+    let found = byIdOf.get(segments);
+    if (!found) {
+      found = new Map(segments.map((segment) => [segment.id, segment]));
+      byIdOf.set(segments, found);
+    }
+    return found;
+  }
+
   function applyAnswers(batch: readonly CheckableSegment[], response: ProofingCheckResponse): void {
     // A language change rebuilds this scheduler so a mismatched answer is stale. File the batch as clean rather than re-asking.
     if (response.languages.join(',') !== identity) {
@@ -265,7 +291,8 @@ export function createProofingScheduler(options: ProofingSchedulerOptions): Proo
     }
 
     const doc = view.state.doc;
-    const live = new Map(checkableSegments(doc, registry).map((segment) => [segment.id, segment]));
+    const segments = checkableSegments(doc, registry);
+    const live = segmentsById(segments);
     const byId = new Map(response.paragraphs.map((paragraph) => [paragraph.id, paragraph]));
 
     const segmentIds: string[] = [];
@@ -291,7 +318,8 @@ export function createProofingScheduler(options: ProofingSchedulerOptions): Proo
       type: 'answers',
       segmentIds,
       issues: placed,
-      liveSegmentIds: [...live.keys()],
+      // The last pass already dropped the marks of segments this version of the note no longer has.
+      liveSegmentIds: segments === passedSegments ? undefined : [...live.keys()],
     });
   }
 
@@ -313,6 +341,8 @@ export function createProofingScheduler(options: ProofingSchedulerOptions): Proo
         drawnKey.delete(segment.id);
         if (answers.delete(key)) touched = true;
       }
+      redrawWanted = true;
+      scanFrom = 0;
 
       if (touched) scheduleTick();
     },
@@ -320,11 +350,13 @@ export function createProofingScheduler(options: ProofingSchedulerOptions): Proo
     forgetDrawn(segmentId: string): void {
       if (destroyed) return;
       drawnKey.delete(segmentId);
+      redrawWanted = true;
     },
 
     noteEdit(droppedSegmentIds = []): void {
       if (destroyed) return;
       for (const id of droppedSegmentIds) drawnKey.delete(id);
+      if (droppedSegmentIds.length > 0) redrawWanted = true;
       retriedWhileLoading = false;
       if (debounceTimer !== null) clearTimeout(debounceTimer);
       debounceTimer = setTimeout(() => {
