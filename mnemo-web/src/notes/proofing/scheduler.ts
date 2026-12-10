@@ -25,7 +25,7 @@ const IDLE_TIMEOUT_MS = 500;
 
 const MAX_ISSUES_PER_SEGMENT = 25;
 
-/** Answers kept before all of them are dropped. Dropping them costs one full re-check. */
+/** Least number of answers kept before those for text the note no longer holds are dropped. */
 const MAX_REMEMBERED_KEYS = 20_000;
 
 export type ProofingSchedule = (run: () => void) => () => void;
@@ -45,6 +45,8 @@ export interface ProofingSchedulerOptions {
   readonly batchSize?: number;
   readonly debounceMs?: number;
   readonly retryMs?: number;
+  /** Least number of answers kept before stale ones are dropped. */
+  readonly rememberedKeys?: number;
 }
 
 export interface ProofingScheduler {
@@ -66,6 +68,7 @@ export function createProofingScheduler(options: ProofingSchedulerOptions): Proo
   const batchSize = Math.min(options.batchSize ?? DEFAULT_BATCH_SIZE, MAX_PARAGRAPHS_PER_REQUEST);
   const debounceMs = options.debounceMs ?? DEFAULT_DEBOUNCE_MS;
   const retryMs = options.retryMs ?? DEFAULT_RETRY_MS;
+  const rememberedKeys = options.rememberedKeys ?? MAX_REMEMBERED_KEYS;
 
   /** An empty array means the text was checked and found clean. */
   const answers = new Map<string, readonly WireIssue[]>();
@@ -246,6 +249,14 @@ export function createProofingScheduler(options: ProofingSchedulerOptions): Proo
       });
   }
 
+  // Answers for text the note no longer holds are dropped. A note with more segments than the limit keeps all of its own, or its pass would start over forever.
+  function forgetStale(live: ReadonlyMap<string, CheckableSegment>): void {
+    const kept = new Set<string>();
+    for (const segment of live.values()) kept.add(keyOf(segment));
+    for (const key of answers.keys()) if (!kept.has(key)) answers.delete(key);
+    for (const [id, key] of drawnKey) if (!kept.has(key)) drawnKey.delete(id);
+  }
+
   function applyAnswers(batch: readonly CheckableSegment[], response: ProofingCheckResponse): void {
     // A language change rebuilds this scheduler so a mismatched answer is stale. File the batch as clean rather than re-asking.
     if (response.languages.join(',') !== identity) {
@@ -260,15 +271,13 @@ export function createProofingScheduler(options: ProofingSchedulerOptions): Proo
     const segmentIds: string[] = [];
     const placed: LocatedIssue[] = [];
 
+    if (answers.size >= Math.max(rememberedKeys, 2 * live.size)) forgetStale(live);
+
     // Walks the request not the response. A segment missing from the response counts as clean or it would be asked again forever.
     for (const request of batch) {
       const current = live.get(request.id);
       if (!current || current.hash !== request.hash) continue;
 
-      if (answers.size >= MAX_REMEMBERED_KEYS) {
-        answers.clear();
-        drawnKey.clear();
-      }
       const key = keyOf(request);
       const issues = byId.get(request.id)?.issues ?? [];
       answers.set(key, issues);

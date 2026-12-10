@@ -102,6 +102,137 @@ describe('a full pass over a six hundred block note', () => {
   });
 });
 
+describe('a note with more segments than the answers kept', () => {
+  it('finishes its pass instead of starting over', async () => {
+    let state = bigNote();
+    const view = {
+      get state() {
+        return state;
+      },
+      dispatch(tr: Transaction) {
+        state = state.apply(tr);
+      },
+      isDestroyed: false,
+    } as unknown as EditorView;
+    const queue: (() => void)[] = [];
+    const schedule: ProofingSchedule = (run) => {
+      queue.push(run);
+      return () => {
+        const at = queue.indexOf(run);
+        if (at >= 0) queue.splice(at, 1);
+      };
+    };
+    let requests = 0;
+    const client = {
+      check(request: ProofingCheckRequest): Promise<ProofingCheckResponse> {
+        requests += 1;
+        return Promise.resolve({
+          languages: request.languages,
+          paragraphs: request.paragraphs.map((paragraph) => ({ id: paragraph.id, issues: [] })),
+        });
+      },
+    } as unknown as ProofingClient;
+    const scheduler = createProofingScheduler({
+      view,
+      registry,
+      noteId: 'note',
+      languages: ['en-US'],
+      client,
+      schedule,
+      batchSize: BATCH,
+      rememberedKeys: 100,
+    });
+
+    scheduler.start();
+    for (let ticks = 0; queue.length > 0 && ticks < 100; ticks += 1) {
+      queue.shift()?.();
+      for (let i = 0; i < 4; i += 1) await Promise.resolve();
+    }
+
+    expect(queue).toHaveLength(0);
+    expect(requests).toBe(BLOCKS / BATCH);
+    scheduler.destroy();
+  });
+
+  it('drops the answers for old text and keeps the answers for the text the note holds', async () => {
+    const SMALL = 10;
+    const blocksWith = (suffix: string) =>
+      docOf(
+        Array.from({ length: SMALL }, (_unused, index) =>
+          blockOf({ sid: `s${String(index)}`, spans: [text(`paragraph number ${String(index)} ${suffix}`)] }),
+        ),
+      );
+    let state = EditorState.create({ schema, doc: blocksWith('one'), plugins: [proofingPlugin()] });
+    const view = {
+      get state() {
+        return state;
+      },
+      dispatch(tr: Transaction) {
+        state = state.apply(tr);
+      },
+      isDestroyed: false,
+    } as unknown as EditorView;
+    const queue: (() => void)[] = [];
+    const schedule: ProofingSchedule = (run) => {
+      queue.push(run);
+      return () => {
+        const at = queue.indexOf(run);
+        if (at >= 0) queue.splice(at, 1);
+      };
+    };
+    let requests = 0;
+    const client = {
+      check(request: ProofingCheckRequest): Promise<ProofingCheckResponse> {
+        requests += 1;
+        return Promise.resolve({
+          languages: request.languages,
+          paragraphs: request.paragraphs.map((paragraph) => ({ id: paragraph.id, issues: [] })),
+        });
+      },
+    } as unknown as ProofingClient;
+    const scheduler = createProofingScheduler({
+      view,
+      registry,
+      noteId: 'note',
+      languages: ['en-US'],
+      client,
+      schedule,
+      batchSize: SMALL,
+      rememberedKeys: 15,
+    });
+    const drain = async () => {
+      for (let ticks = 0; queue.length > 0 && ticks < 100; ticks += 1) {
+        queue.shift()?.();
+        for (let i = 0; i < 4; i += 1) await Promise.resolve();
+      }
+    };
+    const rewrite = async (suffix: string) => {
+      state = state.apply(state.tr.replaceWith(0, state.doc.content.size, blocksWith(suffix).content));
+      scheduler.noteEdit();
+      await vi.advanceTimersByTimeAsync(400);
+      await drain();
+    };
+
+    scheduler.start();
+    await drain();
+    expect(requests).toBe(1);
+
+    // Twenty answers reach the limit, so the third pass drops the answers for "one" and "two".
+    await rewrite('two');
+    await rewrite('three');
+    expect(requests).toBe(3);
+
+    scheduler.noteEdit();
+    await vi.advanceTimersByTimeAsync(400);
+    await drain();
+    expect(requests).toBe(3);
+
+    await rewrite('one');
+    expect(requests).toBe(4);
+    scheduler.destroy();
+  });
+});
+
 function countProjection() {
   const counts = { plainText: 0, positionOf: 0 };
   const restores: (() => void)[] = [];
