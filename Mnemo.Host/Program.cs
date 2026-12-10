@@ -318,6 +318,7 @@ public static class Program
             ctx.Response.StatusCode = StatusCodes.Status500InternalServerError;
             await ctx.Response.WriteAsJsonAsync(new ErrorDto("internal_error", "Unhandled server error.")).ConfigureAwait(false);
         }));
+        app.Use(new IdleMemoryTrim().InvokeAsync);
         app.UseLoopbackHostGuard();
         app.UseApiBearerToken(bearerToken, imageCookie, "/api/health");
         app.Use((context, next) => context.RequestServices.GetRequiredService<Assets.StartupAssetSweep>().GateAsync(context, next));
