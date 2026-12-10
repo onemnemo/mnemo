@@ -2,6 +2,7 @@ import { DOMSerializer, type DOMOutputSpec, type Node as PMNode } from 'prosemir
 import type { Decoration, EditorView, NodeView, NodeViewConstructor } from 'prosemirror-view';
 import type { BlockRegistry } from '../registry/build';
 import type { WindowingContext } from './context';
+import { childAtStart } from '../view/fragment-index';
 
 export const SHELL_ATTRIBUTE = 'data-shell';
 
@@ -39,17 +40,14 @@ function plainView(): NodeViewConstructor {
   };
 }
 
-function topLevelNodes(view: EditorView): ReadonlySet<PMNode> {
+// A view is built while its position is still the one ProseMirror passed in, so the position says whether the node sits at the top level.
+function isTopLevel(view: EditorView, node: PMNode, getPos: () => number | undefined): boolean {
+  const pos = getPos();
+  if (pos === undefined) return false;
   const doc = view.state.doc;
-  let known = byDoc.get(doc);
-  if (!known) {
-    known = new Set<PMNode>();
-    doc.forEach((child) => known!.add(child));
-    byDoc.set(doc, known);
-  }
-  return known;
+  const index = childAtStart(doc.content, pos);
+  return index >= 0 && doc.child(index) === node;
 }
-const byDoc = new WeakMap<PMNode, Set<PMNode>>();
 
 function liveView(inner: NodeView, node: PMNode): NodeView {
   let current = node;
@@ -87,7 +85,7 @@ export function wrapForWindowing(
     const name = module.nodeName;
     const original = nodeViews[name] ?? plainView();
     wrapped[name] = (node, view, getPos, outerDeco, innerDeco) => {
-      if (!topLevelNodes(view).has(node)) return original(node, view, getPos, outerDeco, innerDeco);
+      if (!isTopLevel(view, node, getPos)) return original(node, view, getPos, outerDeco, innerDeco);
 
       if (isLiveDecoration(outerDeco)) {
         return liveView(original(node, view, getPos, outerDeco, innerDeco), node);
