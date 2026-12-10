@@ -1,5 +1,6 @@
 /**
- * One request is in flight at a time and it starts in an idle callback. Answers are kept per segment text so undo and redo redraw marks without a request.
+ * One request is in flight at a time and it starts in an idle callback. Answers are kept per segment text so undo
+ * and redo redraw marks without a request.
  */
 
 import type { EditorView } from 'prosemirror-view';
@@ -7,7 +8,7 @@ import type { Node as PMNode } from 'prosemirror-model';
 import { whenIdle } from '@/lib/idle';
 import type { BlockRegistry } from '../editor/registry/build';
 import { dispatchProofing, getProofingState, type LocatedIssue } from './proofing-plugin';
-import { checkableSegments, resolveRange, type CheckableSegment } from './segments';
+import { checkableSegments, firstSegmentOf, resolveRange, type CheckableSegment } from './segments';
 import { isDictionaryLoading, type ProofingClient } from './client';
 import {
   MAX_CHARACTERS_PER_REQUEST,
@@ -16,8 +17,16 @@ import {
   type ProofingIssue as WireIssue,
 } from './types';
 
-/** Segments per request. Well inside the wire limit and one frame of work. */
-const DEFAULT_BATCH_SIZE = 50;
+/**
+ * Segments per request. The host takes about as long per segment at any size. A large batch saves round trips and
+ * redraws.
+ */
+const DEFAULT_BATCH_SIZE = MAX_PARAGRAPHS_PER_REQUEST;
+/**
+ * About a screen of segments from the first visible block. They are requested first and alone so their marks
+ * appear sooner.
+ */
+const VISIBLE_BATCH_SIZE = 50;
 const DEFAULT_DEBOUNCE_MS = 400;
 const DEFAULT_RETRY_MS = 2000;
 /** Where idle callbacks do not exist the flat delay is used. */
@@ -43,6 +52,8 @@ export interface ProofingSchedulerOptions {
   readonly client: ProofingClient;
   readonly schedule?: ProofingSchedule;
   readonly batchSize?: number;
+  /** The index of the first top-level block on screen, or null when it is not known. */
+  readonly firstVisibleBlock?: () => number | null;
   readonly debounceMs?: number;
   readonly retryMs?: number;
   /** Least number of answers kept before stale ones are dropped. */
@@ -85,6 +96,14 @@ export function createProofingScheduler(options: ProofingSchedulerOptions): Proo
   /** One retry per busy dictionary then the next edit wakes it again. */
   let retriedWhileLoading = false;
   let seenSegmentIds = new Set<string>();
+  /**
+   * The segment list the last pass reconciled and drew. The flag is set when something since requires a redraw
+   * anyway.
+   */
+  let passedSegments: readonly CheckableSegment[] | null = null;
+  let redrawWanted = true;
+  /** Where the next batch starts looking in that list. Segments before it were all answered. */
+  let scanFrom = 0;
 
   function keyOf(segment: CheckableSegment): string {
     return `${noteId}|${segment.sid}:${String(segment.segmentIndex)}|${segment.hash}`;
@@ -103,11 +122,30 @@ export function createProofingScheduler(options: ProofingSchedulerOptions): Proo
     });
   }
 
+  function visibleBatch(segments: readonly CheckableSegment[]): CheckableSegment[] {
+    const block = options.firstVisibleBlock?.() ?? null;
+    if (block === null) return [];
+    const start = firstSegmentOf(segments, block);
+    const batch: CheckableSegment[] = [];
+    let characters = 0;
+    for (const segment of segments.slice(start, start + Math.min(batchSize, VISIBLE_BATCH_SIZE))) {
+      if (answers.has(keyOf(segment))) continue;
+      if (batch.length > 0 && characters + segment.text.length > MAX_CHARACTERS_PER_REQUEST) break;
+      batch.push(segment);
+      characters += segment.text.length;
+    }
+    return batch;
+  }
+
   function nextBatch(segments: readonly CheckableSegment[]): CheckableSegment[] {
     const batch: CheckableSegment[] = [];
     let characters = 0;
-    for (const segment of segments) {
-      if (answers.has(keyOf(segment))) continue;
+    for (let i = scanFrom; i < segments.length; i += 1) {
+      const segment = segments[i];
+      if (answers.has(keyOf(segment))) {
+        if (batch.length === 0) scanFrom = i + 1;
+        continue;
+      }
       if (batch.length > 0 && characters + segment.text.length > MAX_CHARACTERS_PER_REQUEST) break;
       batch.push(segment);
       characters += segment.text.length;
@@ -192,17 +230,26 @@ export function createProofingScheduler(options: ProofingSchedulerOptions): Proo
   function pump(): void {
     if (destroyed) return;
     const segments = checkableSegments(view.state.doc, registry);
-    // Runs before the cap check since it can bring a paused note back under the cap.
-    reconcile(segments);
-    // Local so it runs while a request is in flight and needs no network.
-    redraw(segments);
+    // An unchanged note with nothing forgotten has nothing to reconcile or redraw. This keeps a long first pass
+    // from walking the note once per batch.
+    if (segments !== passedSegments || redrawWanted) {
+      if (segments !== passedSegments) scanFrom = 0;
+      passedSegments = segments;
+      redrawWanted = false;
+      // Runs before the cap check because it can bring a paused note back under the cap.
+      reconcile(segments);
+      // Runs locally while a request is in flight and needs no network.
+      redraw(segments);
+    }
 
     // Only the network half waits for the request in flight.
     if (inFlight) return;
 
     // Past the note cap nothing can be drawn so no request is sent. Answers stay on file for when the note drops under the cap.
     if (getProofingState(view.state).paused) return;
-    const batch = nextBatch(segments);
+    // Checked before every batch so scrolling during a long pass moves it to the new screen.
+    let batch = scanFrom < segments.length ? visibleBatch(segments) : [];
+    if (batch.length === 0) batch = nextBatch(segments);
     if (batch.length === 0) return;
 
     const controller = new AbortController();
@@ -249,12 +296,24 @@ export function createProofingScheduler(options: ProofingSchedulerOptions): Proo
       });
   }
 
-  // Answers for text the note no longer holds are dropped. A note with more segments than the limit keeps all of its own, or its pass would start over forever.
+  // Answers for text the note no longer holds are dropped. A note with more segments than the limit keeps all of
+  // its own answers or its pass would start over forever.
   function forgetStale(live: ReadonlyMap<string, CheckableSegment>): void {
     const kept = new Set<string>();
     for (const segment of live.values()) kept.add(keyOf(segment));
     for (const key of answers.keys()) if (!kept.has(key)) answers.delete(key);
     for (const [id, key] of drawnKey) if (!kept.has(key)) drawnKey.delete(id);
+  }
+
+  const byIdOf = new WeakMap<readonly CheckableSegment[], Map<string, CheckableSegment>>();
+  // One lookup per version of the note so each answer of a long pass does not index every segment again.
+  function segmentsById(segments: readonly CheckableSegment[]): Map<string, CheckableSegment> {
+    let found = byIdOf.get(segments);
+    if (!found) {
+      found = new Map(segments.map((segment) => [segment.id, segment]));
+      byIdOf.set(segments, found);
+    }
+    return found;
   }
 
   function applyAnswers(batch: readonly CheckableSegment[], response: ProofingCheckResponse): void {
@@ -265,7 +324,8 @@ export function createProofingScheduler(options: ProofingSchedulerOptions): Proo
     }
 
     const doc = view.state.doc;
-    const live = new Map(checkableSegments(doc, registry).map((segment) => [segment.id, segment]));
+    const segments = checkableSegments(doc, registry);
+    const live = segmentsById(segments);
     const byId = new Map(response.paragraphs.map((paragraph) => [paragraph.id, paragraph]));
 
     const segmentIds: string[] = [];
@@ -291,7 +351,8 @@ export function createProofingScheduler(options: ProofingSchedulerOptions): Proo
       type: 'answers',
       segmentIds,
       issues: placed,
-      liveSegmentIds: [...live.keys()],
+      // The last pass already dropped the marks of segments this version of the note no longer has.
+      liveSegmentIds: segments === passedSegments ? undefined : [...live.keys()],
     });
   }
 
@@ -313,6 +374,8 @@ export function createProofingScheduler(options: ProofingSchedulerOptions): Proo
         drawnKey.delete(segment.id);
         if (answers.delete(key)) touched = true;
       }
+      redrawWanted = true;
+      scanFrom = 0;
 
       if (touched) scheduleTick();
     },
@@ -320,11 +383,13 @@ export function createProofingScheduler(options: ProofingSchedulerOptions): Proo
     forgetDrawn(segmentId: string): void {
       if (destroyed) return;
       drawnKey.delete(segmentId);
+      redrawWanted = true;
     },
 
     noteEdit(droppedSegmentIds = []): void {
       if (destroyed) return;
       for (const id of droppedSegmentIds) drawnKey.delete(id);
+      if (droppedSegmentIds.length > 0) redrawWanted = true;
       retriedWhileLoading = false;
       if (debounceTimer !== null) clearTimeout(debounceTimer);
       debounceTimer = setTimeout(() => {

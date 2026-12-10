@@ -184,6 +184,38 @@ describe('the proofing scheduler', () => {
     scheduler.destroy();
   });
 
+  it('asks for the blocks on screen first, then for the rest in large batches', async () => {
+    const host = fakeView(stateOf(Array.from({ length: 700 }, (_unused, i) => `block ${String(i)} teh`)));
+    const clock = manualSchedule();
+    const { client, requests } = stubClient(flagWords(new Set()));
+    let visible = 400;
+    const scheduler = createProofingScheduler({
+      view: host.view,
+      registry,
+      noteId: 'note',
+      languages: ['en-US'],
+      client,
+      schedule: clock.schedule,
+      firstVisibleBlock: () => visible,
+    });
+
+    scheduler.start();
+    for (let i = 0; i < 2; i += 1) {
+      clock.run();
+      await flush();
+    }
+    visible = 660;
+    while (clock.pending() > 0) {
+      clock.run();
+      await flush();
+    }
+
+    const asked = requests.map((request) => request.paragraphs.map((paragraph) => Number(paragraph.id.slice(1).split(':')[0])));
+    expect(asked.map((ids) => [ids[0], ids.length])).toEqual([[400, 50], [0, 200], [660, 40], [200, 200], [450, 200], [650, 10]]);
+    expect(new Set(asked.flat()).size).toBe(700);
+    scheduler.destroy();
+  });
+
   it('waits out a run of keystrokes and then asks about the one segment that changed', async () => {
     const host = fakeView(stateOf(['alpha teh', 'beta recieve']));
     const clock = manualSchedule();

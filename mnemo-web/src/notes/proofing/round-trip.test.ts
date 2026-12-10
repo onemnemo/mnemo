@@ -12,6 +12,7 @@ import {
   text,
 } from './fixtures';
 import { checkableSegments, resolveRange } from './segments';
+import { projectDocument } from '../editor/projection/document';
 
 function mixedDocument() {
   return docOf([
@@ -117,5 +118,40 @@ describe('resolving an answer against the document it was asked about', () => {
     const latex = '\\frac{dc}{dt}';
     const at = 'The rate '.length;
     expect(resolveRange(doc, segment, at, at + latex.length, latex)).toBeNull();
+  });
+});
+
+describe('segments read per block', () => {
+  // The segments the whole-document projection lists. The per-block reading must match this reference.
+  function referenceIds(doc: ReturnType<typeof mixedDocument>): string[] {
+    const projection = projectDocument(doc, registry);
+    const ids: string[] = [];
+    let block = -1;
+    let index = -1;
+    for (const segment of projection.segments) {
+      index = segment.blockPos === block ? index + 1 : 0;
+      block = segment.blockPos;
+      if (segment.kind !== 'prose' && segment.kind !== 'imageAlt') continue;
+      if (segment.sid.length === 0 || !projection.text.startsWith(segment.text, segment.docOffset)) continue;
+      if (segment.text.trim().length === 0) continue;
+      ids.push(`${segment.sid}:${String(index)}`);
+    }
+    return ids;
+  }
+
+  it('lists the same segments as the whole-document projection', () => {
+    const doc = mixedDocument();
+    expect(checkableSegments(doc, registry).map((segment) => segment.id)).toEqual(referenceIds(doc));
+  });
+
+  it('places a segment of a block that moved', () => {
+    const doc = mixedDocument();
+    const prose = checkableSegments(doc, registry).find((segment) => segment.sid === 'prose')!;
+    const moved = doc.copy(doc.content.cut(doc.child(0).nodeSize).addToStart(doc.child(0)).addToStart(doc.child(0).copy(doc.child(0).content)));
+    const again = checkableSegments(moved, registry).find((segment) => segment.sid === 'prose')!;
+    const word = prose.text.indexOf('rate');
+    const range = resolveRange(moved, again, word, word + 4, 'rate');
+    expect(range).not.toBeNull();
+    expect(moved.textBetween(range!.from, range!.to)).toBe('rate');
   });
 });
