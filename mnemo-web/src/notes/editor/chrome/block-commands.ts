@@ -46,16 +46,28 @@ export function locateBlock(
   const parent = $pos.depth === 0 ? doc : $pos.node($pos.depth);
   const parentPos = $pos.depth === 0 ? -1 : $pos.before($pos.depth);
 
+  // The nearest block siblings, found from the block's own index so a long note is not walked.
   let prev: SiblingRef | null = null;
   let next: SiblingRef | null = null;
-  let offset = parentPos + 1;
-  parent.forEach((child) => {
-    const childPos = offset;
-    offset += child.nodeSize;
-    if (!registry.byNodeName.has(child.type.name)) return;
-    if (childPos < located.pos) prev = { pos: childPos, node: child };
-    else if (childPos > located.pos && next === null) next = { pos: childPos, node: child };
-  });
+  const index = $pos.index($pos.depth);
+  let before = located.pos;
+  for (let i = index - 1; i >= 0; i--) {
+    const child = parent.child(i);
+    before -= child.nodeSize;
+    if (registry.byNodeName.has(child.type.name)) {
+      prev = { pos: before, node: child };
+      break;
+    }
+  }
+  let after = located.pos + located.node.nodeSize;
+  for (let i = index + 1; i < parent.childCount; i++) {
+    const child = parent.child(i);
+    if (registry.byNodeName.has(child.type.name)) {
+      next = { pos: after, node: child };
+      break;
+    }
+    after += child.nodeSize;
+  }
 
   return { pos: located.pos, node: located.node, parentPos, parent, prev, next };
 }
