@@ -9,7 +9,7 @@ import { mountEditor } from '../editor/view/mount';
 import { blockOf, text } from './fixtures';
 import { subscribeProofing } from './proofing-plugin';
 import { createProofingScheduler, type ProofingSchedule } from './scheduler';
-import type { ProofingCheckRequest, ProofingCheckResponse } from './types';
+import { MAX_PARAGRAPHS_PER_REQUEST, type ProofingCheckRequest, type ProofingCheckResponse } from './types';
 import type { ProofingClient } from './client';
 
 const FIRST_CHUNK = 5;
@@ -122,7 +122,7 @@ describe('proofing over a chunked mount', () => {
     await Promise.resolve();
 
     expect(requests.length).toBeLessThanOrEqual(1);
-    for (const request of requests) expect(request.paragraphs.length).toBeLessThanOrEqual(50);
+    for (const request of requests) expect(request.paragraphs.length).toBeLessThanOrEqual(MAX_PARAGRAPHS_PER_REQUEST);
 
     unsubscribe();
     scheduler.destroy();

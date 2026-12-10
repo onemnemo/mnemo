@@ -53,6 +53,7 @@ function maskedBlockText(node: PMNode, projectAtom: (node: PMNode) => string): s
 /** Built once per top-level block. A ProseMirror node is immutable, so the same block always gives the same segments. */
 const blockCache = new WeakMap<PMNode, CheckableSegment[]>();
 const segmentCache = new WeakMap<PMNode, CheckableSegment[]>();
+const startsCache = new WeakMap<readonly CheckableSegment[], readonly number[]>();
 
 // Where a top-level block starts in a document. Only drawn answers ask, so a scan is cheap enough.
 function startOf(doc: PMNode, top: PMNode): number | null {
@@ -113,11 +114,19 @@ export function checkableSegments(doc: PMNode, registry: BlockRegistry): Checkab
   if (cached) return cached;
   const projectAtom = atomProjector(registry.inlines);
   const out: CheckableSegment[] = [];
+  const starts: number[] = [];
   doc.forEach((top) => {
+    starts.push(out.length);
     for (const segment of segmentsOfTop(top, registry, projectAtom)) out.push(segment);
   });
   segmentCache.set(doc, out);
+  startsCache.set(out, starts);
   return out;
+}
+
+/** Where the segments of a top-level block start in a list checkableSegments returned. */
+export function firstSegmentOf(segments: readonly CheckableSegment[], blockIndex: number): number {
+  return startsCache.get(segments)?.[blockIndex] ?? segments.length;
 }
 
 /**

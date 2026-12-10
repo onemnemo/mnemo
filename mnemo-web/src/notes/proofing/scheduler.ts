@@ -7,7 +7,7 @@ import type { Node as PMNode } from 'prosemirror-model';
 import { whenIdle } from '@/lib/idle';
 import type { BlockRegistry } from '../editor/registry/build';
 import { dispatchProofing, getProofingState, type LocatedIssue } from './proofing-plugin';
-import { checkableSegments, resolveRange, type CheckableSegment } from './segments';
+import { checkableSegments, firstSegmentOf, resolveRange, type CheckableSegment } from './segments';
 import { isDictionaryLoading, type ProofingClient } from './client';
 import {
   MAX_CHARACTERS_PER_REQUEST,
@@ -16,8 +16,10 @@ import {
   type ProofingIssue as WireIssue,
 } from './types';
 
-/** Segments per request. Well inside the wire limit and one frame of work. */
-const DEFAULT_BATCH_SIZE = 50;
+/** Segments per request. The host takes about as long per segment at any size, so a large batch saves round trips and redraws. */
+const DEFAULT_BATCH_SIZE = MAX_PARAGRAPHS_PER_REQUEST;
+/** About a screen of segments from the first visible block. They are asked for first and alone, so their marks come sooner. */
+const VISIBLE_BATCH_SIZE = 50;
 const DEFAULT_DEBOUNCE_MS = 400;
 const DEFAULT_RETRY_MS = 2000;
 /** Where idle callbacks do not exist the flat delay is used. */
@@ -43,6 +45,8 @@ export interface ProofingSchedulerOptions {
   readonly client: ProofingClient;
   readonly schedule?: ProofingSchedule;
   readonly batchSize?: number;
+  /** The index of the first top-level block on screen, or null when it is not known. */
+  readonly firstVisibleBlock?: () => number | null;
   readonly debounceMs?: number;
   readonly retryMs?: number;
   /** Least number of answers kept before stale ones are dropped. */
@@ -106,6 +110,21 @@ export function createProofingScheduler(options: ProofingSchedulerOptions): Proo
       cancelTick = null;
       pump();
     });
+  }
+
+  function visibleBatch(segments: readonly CheckableSegment[]): CheckableSegment[] {
+    const block = options.firstVisibleBlock?.() ?? null;
+    if (block === null) return [];
+    const start = firstSegmentOf(segments, block);
+    const batch: CheckableSegment[] = [];
+    let characters = 0;
+    for (const segment of segments.slice(start, start + Math.min(batchSize, VISIBLE_BATCH_SIZE))) {
+      if (answers.has(keyOf(segment))) continue;
+      if (batch.length > 0 && characters + segment.text.length > MAX_CHARACTERS_PER_REQUEST) break;
+      batch.push(segment);
+      characters += segment.text.length;
+    }
+    return batch;
   }
 
   function nextBatch(segments: readonly CheckableSegment[]): CheckableSegment[] {
@@ -217,7 +236,9 @@ export function createProofingScheduler(options: ProofingSchedulerOptions): Proo
 
     // Past the note cap nothing can be drawn so no request is sent. Answers stay on file for when the note drops under the cap.
     if (getProofingState(view.state).paused) return;
-    const batch = nextBatch(segments);
+    // Looked at before every batch, so scrolling during a long pass moves it to the new screen.
+    let batch = scanFrom < segments.length ? visibleBatch(segments) : [];
+    if (batch.length === 0) batch = nextBatch(segments);
     if (batch.length === 0) return;
 
     const controller = new AbortController();

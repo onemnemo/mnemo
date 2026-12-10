@@ -7,6 +7,7 @@ import type { EditorView } from 'prosemirror-view';
 
 import { useSettingValue } from '@/settings/store';
 import type { BlockRegistry } from '../editor/registry/build';
+import { scrollParentOf } from '../editor/windowing/scroll-parent';
 import { installMenuTrigger } from './menu-trigger';
 import { createProofingActions, type ProofingActions } from './proofing-actions';
 import { dispatchProofing, subscribeProofing } from './proofing-plugin';
@@ -91,6 +92,7 @@ export function useProofing(options: UseProofingOptions): ProofingSurface {
       languages,
       client,
       schedule,
+      firstVisibleBlock: () => firstVisibleBlock(view),
     });
     schedulerRef.current = scheduler;
     const wiring = {
@@ -145,6 +147,16 @@ export function useProofing(options: UseProofingOptions): ProofingSurface {
     () => ({ active, paused: active && paused, suppressed, language, languages, actions, dropWord }),
     [active, paused, suppressed, language, languages, actions, dropWord],
   );
+}
+
+function firstVisibleBlock(view: EditorView): number | null {
+  const scroller = scrollParentOf(view.dom);
+  if (!scroller) return 0;
+  const editor = view.dom.getBoundingClientRect();
+  const top = scroller.getBoundingClientRect().top;
+  if (editor.top >= top) return 0;
+  const hit = view.posAtCoords({ left: editor.left + editor.width / 2, top: top + 1 });
+  return hit ? view.state.doc.resolve(hit.pos).index(0) : null;
 }
 
 /** The first list is not a change since nothing was asked yet. */
