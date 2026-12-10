@@ -8,7 +8,10 @@ export interface ItemLabel {
 }
 
 export interface LabelSheet {
-  sync(labels: ReadonlyMap<string, ItemLabel>): void;
+  has(sid: string): boolean;
+  sids(): Set<string>;
+  write(items: Iterable<ItemLabel>): void;
+  drop(sids: ReadonlySet<string>): void;
   destroy(): void;
 }
 
@@ -25,17 +28,22 @@ export function createLabelSheet(doc: Document, scope: string): LabelSheet {
   doc.head.appendChild(element);
   const sheet = element.sheet as CSSStyleSheet;
   const entries = new Map<string, Entry>();
+  // The rules in sheet order, since reading them back from the sheet is slow.
+  const rules: string[] = [];
   const quoted = (text: string): string => `"${text}."`;
 
   return {
-    sync(labels) {
-      for (const [sid, { text, chars }] of labels) {
+    has: (sid) => entries.has(sid),
+    sids: () => new Set(entries.keys()),
+    write(items) {
+      for (const { sid, text, chars } of items) {
         const entry = entries.get(sid);
         if (entry === undefined) {
           const at = sheet.insertRule(
             `[data-list-scope="${scope}"] .${listItemClass(sid)}[data-numbered]{--list-label:${quoted(text)};--list-label-chars:${String(chars)}}`,
-            sheet.cssRules.length,
+            rules.length,
           );
+          rules.push(sid);
           entries.set(sid, { rule: sheet.cssRules[at] as CSSStyleRule, text, chars });
           continue;
         }
@@ -48,15 +56,16 @@ export function createLabelSheet(doc: Document, scope: string): LabelSheet {
           entry.chars = chars;
         }
       }
-      if (entries.size === labels.size) return;
-      const gone = new Set<CSSRule>();
-      for (const [sid, entry] of entries) {
-        if (labels.has(sid)) continue;
-        gone.add(entry.rule);
-        entries.delete(sid);
-      }
-      for (let i = sheet.cssRules.length - 1; i >= 0; i--) {
-        if (gone.has(sheet.cssRules[i])) sheet.deleteRule(i);
+    },
+    drop(sids) {
+      if (sids.size === 0) return;
+      let left = sids.size;
+      for (let i = rules.length - 1; i >= 0 && left > 0; i--) {
+        if (!sids.has(rules[i])) continue;
+        sheet.deleteRule(i);
+        entries.delete(rules[i]);
+        rules.splice(i, 1);
+        left--;
       }
     },
     destroy() {

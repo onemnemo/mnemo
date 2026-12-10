@@ -109,17 +109,16 @@ describe('numbered-list numbering across two columns', () => {
 
 
 describe('numberedListPlugin', () => {
-  it('recomputes the labels when the structure changes', () => {
+  it('renews its state when the structure changes', () => {
     const plugin = numberedListPlugin();
     let state = EditorState.create({ schema, doc: doc(num('a', 's1'), num('b', 's2')), plugins: [plugin] });
     const before = plugin.getState(state);
-    expect([...(before?.labels.values() ?? [])].map((item) => item.text)).toEqual(['1', '2']);
 
     const between = doc(num('a')).firstChild!.nodeSize;
     state = state.apply(state.tr.insert(between, para('x')));
     const after = plugin.getState(state);
     expect(after).not.toBe(before);
-    expect([...(after?.labels.values() ?? [])].map((item) => item.text)).toEqual(['1', '1']);
+    expect(numbers(state.doc)).toEqual(['1', '1']);
   });
 
   it('keeps the same state object through typing', () => {

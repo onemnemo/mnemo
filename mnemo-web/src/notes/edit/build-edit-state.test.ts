@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { TextSelection } from 'prosemirror-state';
-import { listNumberKey } from '../editor/pipeline/list-numbers';
+import { listNumberKey, listNumberLabels } from '../editor/pipeline/list-numbers';
 
 import { buildNoteEditState, editorPlugins } from './build-edit-state';
 import { editorSchema } from '../editor/schema';
@@ -99,7 +99,8 @@ describe('editorPlugins wiring', () => {
     ]);
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(listNumberKey.getState(result.state)?.labels.size).toBe(2);
+    expect(listNumberKey.getState(result.state)).toBeDefined();
+    expect(listNumberLabels(result.state.doc)).toEqual(['1', '2']);
   });
 
   it('wires the markdown input trigger so "# " converts a paragraph to a heading', () => {

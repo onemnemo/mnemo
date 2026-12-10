@@ -5,7 +5,7 @@ import { EditorView } from 'prosemirror-view';
 import type { Node as PMNode } from 'prosemirror-model';
 
 import { createEditorSchema } from '../schema';
-import { forEachNumbered, listLabel, listNumberKey, numberedListPlugin } from './list-numbers';
+import { forEachNumbered, listItemLabels, listLabel, listNumberKey, numberedListPlugin } from './list-numbers';
 import { eightNineTen, mount, numbered, text } from './list-start-fixtures';
 
 const { schema } = createEditorSchema();
@@ -165,6 +165,71 @@ describe('rendered list labels', () => {
     view.dispatch(view.state.tr.insert(0, item('new')));
     expect(sheet.cssRules).toHaveLength(3);
     expect(rendered(view)).toEqual(['1.', '2.', '3.']);
+  });
+});
+
+describe('labels after many edits', () => {
+  function random(seed: number): () => number {
+    let state = seed;
+    return () => {
+      state = (state * 1103515245 + 12345) & 0x7fffffff;
+      return state / 0x7fffffff;
+    };
+  }
+
+  const makers: ((next: () => number) => PMNode)[] = [
+    () => item('n'),
+    () => item('n'),
+    (next) => item('s', 'numberedItem', { listStart: Math.floor(next() * 120) }),
+    () => item('p', 'numberedItem', {}, item('x'), item('y')),
+    () => item('b', 'bulletItem', {}, item('z')),
+    () => para('break'),
+    () => twoColumn(column(item('l'), item('m')), column(item('r'))),
+  ];
+
+  it('match a full count after inserts, removals, moves, text edits and repeated names', () => {
+    const next = random(7);
+    const build = (): PMNode => makers[Math.floor(next() * makers.length)](next);
+    const view = viewOfDoc(docOf(...Array.from({ length: 40 }, build)));
+    const startOf = (i: number): number => {
+      let pos = 0;
+      for (let k = 0; k < i; k++) pos += view.state.doc.child(k).nodeSize;
+      return pos;
+    };
+    for (let step = 0; step < 300; step++) {
+      const { doc } = view.state;
+      const i = Math.floor(next() * doc.childCount);
+      const node = doc.child(i);
+      const tr = view.state.tr;
+      const kind = next();
+      if (kind < 0.35 || doc.childCount < 10) tr.insert(startOf(i), build());
+      else if (kind < 0.6) tr.delete(startOf(i), startOf(i) + node.nodeSize);
+      else if (kind < 0.75) tr.delete(startOf(i), startOf(i) + node.nodeSize).insert(0, node);
+      else if (kind < 0.9) tr.insertText('t', startOf(i) + 2);
+      else {
+        // A copy holds the names of its original until the next step renames it.
+        view.dispatch(tr.insert(startOf(i), node));
+        const copy = build();
+        view.dispatch(view.state.tr.replaceWith(startOf(i), startOf(i) + node.nodeSize, copy));
+      }
+      if (tr.docChanged && kind < 0.9) view.dispatch(tr);
+
+      expect(rendered(view), `step ${String(step)}`).toEqual(expected(view.state.doc));
+      const widths = new Map((Array.from(sheetFor(view).cssRules) as CSSStyleRule[])
+        .map((rule) => [/\.nl-([a-z0-9]+)/.exec(rule.selectorText)![1], Number(rule.style.getPropertyValue('--list-label-chars'))]));
+      const wanted = listItemLabels(view.state.doc);
+      expect(widths.size, `step ${String(step)}`).toBe(wanted.length);
+      for (const { sid, chars } of wanted) expect(widths.get(sid), `step ${String(step)} ${sid}`).toBe(chars);
+    }
+  }, 60_000);
+
+  it('writes nothing for the runs an edit did not touch', () => {
+    const view = viewOfDoc(docOf(item('a'), item('b'), para('x'), item('c'), para('y'), item('d'), item('e')));
+    const set = vi.spyOn(CSSStyleDeclaration.prototype, 'setProperty');
+    const write = vi.spyOn(sheetFor(view), 'insertRule');
+    view.dispatch(view.state.tr.insert(view.state.doc.content.size, item('f')));
+    expect(set).not.toHaveBeenCalled();
+    expect(write).toHaveBeenCalledTimes(1);
   });
 });
 

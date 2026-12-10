@@ -41,7 +41,8 @@ describe('a list that starts past one', () => {
     const read = buildNoteReadState(eightNineTen());
     if (!read.ok) throw new Error('fixture did not build');
     // The plugin's own state, so the test fails if the read view stops mounting it.
-    expect([...(listNumberKey.getState(read.state)?.labels.values() ?? [])].map((item) => item.text)).toEqual(['8', '9', '10']);
+    expect(listNumberKey.getState(read.state)).toEqual({ starts: 1 });
+    expect(labels(read.state)).toEqual(['8', '9', '10']);
   });
 
   it('shows an old note whose items all store a number from 1, also once reordered', () => {
