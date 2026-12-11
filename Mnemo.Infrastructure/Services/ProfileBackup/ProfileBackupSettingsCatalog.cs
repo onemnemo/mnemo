@@ -68,7 +68,7 @@ internal static class ProfileBackupSettingsCatalog
             ["Updates.ShowWhatsNew"] = ProfileSettingClassification.Portable,
             ["Updates.Channel"] = ProfileSettingClassification.Portable,
 
-            // Old backups still hold these keys. New ones leave them out.
+            // Old backups hold these keys and count them in their declared settings. New backups leave them out.
             ["AI.EnableAssistant"] = ProfileSettingClassification.Retired,
             ["AI.Provider.Mode"] = ProfileSettingClassification.Retired,
             ["AI.OpenRouter.AssistantModel"] = ProfileSettingClassification.Retired,

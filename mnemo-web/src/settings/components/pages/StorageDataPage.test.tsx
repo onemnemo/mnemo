@@ -101,7 +101,6 @@ const inspection = {
     mindmaps: 5,
     mindmapFolders: 1,
     trashEntries: 7,
-    conversations: 8,
     managedFiles: 9,
     portableSettings: 10,
   },

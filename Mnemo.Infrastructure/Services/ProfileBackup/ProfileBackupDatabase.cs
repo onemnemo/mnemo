@@ -123,7 +123,6 @@ internal static class ProfileBackupDatabase
         declared.MindmapFolders == actual.MindmapFolders &&
         (declared.LibraryFolders is null || declared.LibraryFolders == actual.LibraryFolders) &&
         declared.TrashEntries == actual.TrashEntries &&
-        declared.Conversations == actual.Conversations &&
         declared.ManagedFiles == actual.ManagedFiles &&
         declared.PortableSettings == actual.PortableSettings;
 
@@ -169,7 +168,6 @@ internal static class ProfileBackupDatabase
             MindmapFolders = await CountTableAsync(connection, "MindmapFolders", cancellationToken).ConfigureAwait(false),
             LibraryFolders = await CountTableAsync(connection, "LibraryFolders", cancellationToken).ConfigureAwait(false),
             TrashEntries = await CountTableAsync(connection, "TrashEntries", cancellationToken).ConfigureAwait(false),
-            Conversations = await CountConversationsAsync(connection, cancellationToken).ConfigureAwait(false),
             PortableSettings = keys.Count(key => ProfileBackupSettingsCatalog.All.TryGetValue(key, out var classification) &&
                 classification is ProfileSettingClassification.Portable or ProfileSettingClassification.Retired),
         };
@@ -212,27 +210,6 @@ internal static class ProfileBackupDatabase
         await using var command = connection.CreateCommand();
         command.CommandText = "SELECT COUNT(*) FROM Storage WHERE " + where;
         return Convert.ToInt32(await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false));
-    }
-
-    private static async Task<int> CountConversationsAsync(
-        SqliteConnection connection,
-        CancellationToken cancellationToken)
-    {
-        var value = await ReadStorageValueAsync(connection, "chat_module_history", cancellationToken).ConfigureAwait(false);
-        if (value is null)
-            return 0;
-        try
-        {
-            using var document = JsonDocument.Parse(value);
-            return document.RootElement.TryGetProperty("conversations", out var conversations) &&
-                   conversations.ValueKind == JsonValueKind.Array
-                ? conversations.GetArrayLength()
-                : 0;
-        }
-        catch (JsonException)
-        {
-            return 0;
-        }
     }
 
     private static async Task<string?> ReadStorageValueAsync(

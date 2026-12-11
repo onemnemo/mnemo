@@ -10,7 +10,6 @@ export interface BackupContents {
   mindmaps: number
   mindmapFolders: number
   trashEntries: number
-  conversations: number
   managedFiles: number
   portableSettings: number
 }

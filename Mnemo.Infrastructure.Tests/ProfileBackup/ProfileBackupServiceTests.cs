@@ -988,6 +988,67 @@ public sealed class ProfileBackupServiceTests
         await JsonSerializer.SerializeAsync(output, manifest, ProfileBackupArchive.SerializerOptions);
     }
 
+    [Fact]
+    public async Task ARestoreAcceptsABackupFrom08ThatCountsConversationsAndHoldsAssistantSettings()
+    {
+        using var source = await TestProfile.CreateAsync("source");
+        var archive = Path.Combine(source.Parent, "source.mnemo-backup");
+        await source.Service().CreateAsync(archive, "0.8.0-beta");
+        await AddAssistantDataAsDeclaredBy08Async(archive);
+
+        using var target = await TestProfile.CreateAsync("target");
+        var inspection = await target.Service().InspectAsync(archive, "0.8.0-beta");
+        Assert.True(inspection.CanRestore);
+        await target.Service().StageRestoreAsync(archive, "0.8.0-beta");
+        await ProfileRestoreStartup.ApplyPendingAsync(target.Root, "0.8.0-beta");
+
+        Assert.Equal("\"Ada\"", await target.StoredValueAsync("User.DisplayName"));
+    }
+
+    private static async Task AddAssistantDataAsDeclaredBy08Async(string archivePath)
+    {
+        var scratch = Directory.CreateTempSubdirectory("mnemo-08-backup-").FullName;
+        try
+        {
+            using var zip = ZipFile.Open(archivePath, ZipArchiveMode.Update);
+            var databasePath = Path.Combine(scratch, "profile.db");
+            zip.GetEntry("profile.db")!.ExtractToFile(databasePath);
+            await using (var database = new SqliteConnection($"Data Source={databasePath};Pooling=False"))
+            {
+                await database.OpenAsync();
+                await using var insert = database.CreateCommand();
+                insert.CommandText = """
+                    INSERT INTO Storage VALUES ('AI.EnableAssistant', 'true');
+                    INSERT INTO Storage VALUES ('chat_module_history', '{"conversations":[{"id":"c1"}]}');
+                    """;
+                await insert.ExecuteNonQueryAsync();
+            }
+            var bytes = await File.ReadAllBytesAsync(databasePath);
+            zip.GetEntry("profile.db")!.Delete();
+            await using (var output = zip.CreateEntry("profile.db").Open())
+                await output.WriteAsync(bytes);
+
+            var manifestEntry = zip.GetEntry("manifest.json")!;
+            string json;
+            using (var reader = new StreamReader(manifestEntry.Open(), Encoding.UTF8))
+                json = await reader.ReadToEndAsync();
+            manifestEntry.Delete();
+            var root = System.Text.Json.Nodes.JsonNode.Parse(json)!.AsObject();
+            var contents = root["contents"]!.AsObject();
+            contents["portableSettings"] = contents["portableSettings"]!.GetValue<int>() + 2;
+            contents["conversations"] = 1;
+            var entry = root["entries"]!.AsArray().Single(item => item!["path"]!.GetValue<string>() == "profile.db")!.AsObject();
+            entry["size"] = bytes.LongLength;
+            entry["sha256"] = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(bytes));
+            await using var writer = new StreamWriter(zip.CreateEntry("manifest.json").Open(), new UTF8Encoding(false));
+            await writer.WriteAsync(root.ToJsonString());
+        }
+        finally
+        {
+            Directory.Delete(scratch, true);
+        }
+    }
+
     private static async Task PadManifestAsync(string archivePath, long totalBytes)
     {
         using var archive = ZipFile.Open(archivePath, ZipArchiveMode.Update);

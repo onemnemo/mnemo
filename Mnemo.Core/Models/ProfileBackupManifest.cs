@@ -29,7 +29,6 @@ public sealed class ProfileBackupContentSummary
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? LibraryFolders { get; set; }
     public int TrashEntries { get; set; }
-    public int Conversations { get; set; }
     public int ManagedFiles { get; set; }
     public int PortableSettings { get; set; }
 }

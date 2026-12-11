@@ -18,7 +18,7 @@ public sealed class RetiredAssistantKeysBackupTests
             INSERT INTO Storage VALUES ('Chat.StreamingReveal', '"balanced"');
             INSERT INTO Storage VALUES ('chat_module_history', '{"conversations":[{"id":"c1"}]}');
             """);
-        var declaredByOldManifest = new ProfileBackupContentSummary { PortableSettings = 5, Conversations = 1 };
+        var declaredByOldManifest = new ProfileBackupContentSummary { PortableSettings = 5 };
 
         var actual = await ProfileBackupDatabase.DescribeAsync(scratch.Path, CancellationToken.None);
 
@@ -72,7 +72,6 @@ public sealed class RetiredAssistantKeysBackupTests
         var summary = await ProfileBackupDatabase.SanitizeAndDescribeAsync(scratch.Path, CancellationToken.None);
 
         Assert.Equal(1, summary.PortableSettings);
-        Assert.Equal(0, summary.Conversations);
         Assert.Equal(["User.DisplayName"], await scratch.KeysAsync());
     }
 

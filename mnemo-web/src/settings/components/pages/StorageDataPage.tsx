@@ -192,7 +192,6 @@ function BackupPreviewDialog({
     ["BackupFlashcards", counts.flashcardCards + counts.flashcardDecks],
     ["BackupMindmaps", counts.mindmaps + counts.mindmapFolders],
     ["BackupTrash", counts.trashEntries],
-    ["BackupConversations", counts.conversations],
     ["BackupFiles", counts.managedFiles],
   ] as const
 

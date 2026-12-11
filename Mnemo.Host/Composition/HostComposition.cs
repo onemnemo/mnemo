@@ -108,7 +108,6 @@ public static class HostComposition
             services.AddSingleton(startupLogger);
         services.AddSingleton<IStorageProvider, SqliteStorageProvider>();
         services.AddSingleton<ISettingsService, SettingsService>();
-        services.AddSingleton<RetiredAssistantDataCleanup>();
         services.AddSingleton<IProfileBackupService, ProfileBackupService>();
         services.AddSingleton<IPerfDiagnostics, PerfDiagnosticsService>();
         services.AddSingleton<IUpdateService, VelopackUpdateService>();
@@ -363,14 +362,6 @@ public static class HostComposition
             logger.Error("Mnemo.Host", "Flashcard store migration failed during startup.", ex);
         }
 
-        try
-        {
-            await services.GetRequiredService<RetiredAssistantDataCleanup>().RunAsync().ConfigureAwait(false);
-        }
-        catch (Exception ex)
-        {
-            logger.Error("Mnemo.Host", "Removing the retired assistant data failed during startup.", ex);
-        }
         try
         {
             // Runs after the import. The import leaves the evidence this reads on its launch.
