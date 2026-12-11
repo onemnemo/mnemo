@@ -1,21 +1,14 @@
 // Only written while detached or inside a ProseMirror update so the mutation observer is paused.
 
-import { DOMSerializer, type DOMOutputSpec, type Node as PMNode } from 'prosemirror-model';
+import type { Node as PMNode } from 'prosemirror-model';
 import type { EditorView, NodeView, NodeViewConstructor } from 'prosemirror-view';
 import type { BlockRegistry } from '../registry/build';
 import type { EstimateContext } from '../registry/types';
+import { drawNode } from './draw-node';
 
 // The note column width, max-w-[760px] less its horizontal padding.
 // Fixed so resizes never touch the DOM.
 export const NOTE_CONTENT_WIDTH = 680;
-
-// Passing attrs stops array attrs being spliced into markup.
-const renderNodeSpec = DOMSerializer.renderSpec as (
-  doc: Document,
-  structure: DOMOutputSpec,
-  xmlNS: string | null,
-  blockArraysIn: Record<string, unknown>,
-) => { dom: Node; contentDOM?: HTMLElement };
 
 export function heightEstimator(registry: BlockRegistry, availableWidth: number): (node: PMNode) => number {
   const context: EstimateContext = {
@@ -30,16 +23,19 @@ export function heightEstimator(registry: BlockRegistry, availableWidth: number)
   return estimate;
 }
 
-// The plain length is written first so an engine that rejects the auto form keeps it.
-export function writeReservedHeight(dom: HTMLElement, height: number, written: number): number {
-  if (height === written) return written;
+const reserved = new WeakMap<HTMLElement, number>();
+
+// Only this code writes contain-intrinsic-size so the estimate and the measured height cannot get out of step. The
+// plain length is written first for engines that reject the auto form.
+export function writeReservedHeight(dom: HTMLElement, height: number): void {
+  if ((reserved.get(dom) ?? 0) === height) return;
   if (height > 0) {
     dom.style.setProperty('contain-intrinsic-size', `${String(height)}px`);
     dom.style.setProperty('contain-intrinsic-size', `auto ${String(height)}px`);
   } else {
     dom.style.removeProperty('contain-intrinsic-size');
   }
-  return height;
+  reserved.set(dom, height);
 }
 
 function namedInContent(registry: BlockRegistry): Set<string> {
@@ -86,27 +82,24 @@ export function createHeightReserver(
   function track(view: EditorView, node: PMNode, dom: HTMLElement): ReservedHeight | null {
     if (!isTopLevel(view, node)) return null;
     let current = node;
-    let written = writeReservedHeight(dom, estimate(node), 0);
+    writeReservedHeight(dom, estimate(node));
     return {
       update(next) {
         if (next === current) return;
         current = next;
-        written = writeReservedHeight(dom, estimate(next), written);
+        writeReservedHeight(dom, estimate(next));
       },
     };
   }
 
-  function proseView(type: string): NodeViewConstructor {
+  function proseView(): NodeViewConstructor {
     return (node, view) => {
-      const toDOM = node.type.spec.toDOM;
-      if (!toDOM) throw new Error(`${type} has no toDOM to render`);
-      const rendered = renderNodeSpec(document, toDOM(node), null, node.attrs);
-      const dom = rendered.dom as HTMLElement;
+      const { dom, contentDOM } = drawNode(node);
       const height = track(view, node, dom);
       let current = node;
       const nodeView: NodeView = {
         dom,
-        contentDOM: rendered.contentDOM ?? null,
+        contentDOM,
         // Keep only same-markup updates, as ProseMirror does.
         update(next) {
           if (!next.sameMarkup(current)) return false;
@@ -127,7 +120,7 @@ export function createHeightReserver(
       const views: Record<string, NodeViewConstructor> = {};
       for (const name of registry.estimators.keys()) {
         if (skip.has(name) || nestedOnly.has(name) || !registry.nodeSpecs[name]?.toDOM) continue;
-        views[name] = proseView(name);
+        views[name] = proseView();
       }
       return views;
     },

@@ -95,6 +95,14 @@ internal static class ProfileBackupDatabase
             await inbox.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         }
 
+        // Heights depend on the web engine and window of this machine. A restore starts without them.
+        if (await SqliteCommands.TableExistsAsync(connection, "NoteBlockHeights", cancellationToken).ConfigureAwait(false))
+        {
+            await using var heights = connection.CreateCommand();
+            heights.CommandText = "DELETE FROM NoteBlockHeights";
+            await heights.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+
         await using (var vacuum = connection.CreateCommand())
         {
             vacuum.CommandText = "VACUUM;";

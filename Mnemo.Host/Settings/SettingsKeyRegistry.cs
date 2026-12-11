@@ -50,6 +50,7 @@ public static class SettingsKeyRegistry
         new("Editor.EquationAlign", SettingValueKind.Text),
 
         new("Notes.TagColours", SettingValueKind.Text),
+        new("Notes.HeightCache", SettingValueKind.Boolean),
 
         // Proofing.Language stays exposed because a downgrade to an older build still reads it.
         new("Proofing.Enabled", SettingValueKind.Boolean),

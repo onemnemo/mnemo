@@ -158,19 +158,19 @@ describe('writing the height', () => {
       setProperty(name, value);
     };
 
-    expect(writeReservedHeight(dom, 34, 0)).toBe(34);
+    writeReservedHeight(dom, 34);
     expect(writes).toEqual(['34px', 'auto 34px']);
     expect(reserved(dom)).toBe('auto 34px');
 
     writes.length = 0;
-    writeReservedHeight(dom, 34, 34);
+    writeReservedHeight(dom, 34);
     expect(writes).toEqual([]);
   });
 
   it('removes the property when the estimate falls to zero', () => {
     const dom = document.createElement('div');
-    writeReservedHeight(dom, 34, 0);
-    writeReservedHeight(dom, 0, 34);
+    writeReservedHeight(dom, 34);
+    writeReservedHeight(dom, 0);
 
     expect(reserved(dom)).toBe('');
   });
