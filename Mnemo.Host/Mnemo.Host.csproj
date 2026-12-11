@@ -26,6 +26,12 @@
     <TypstRid Condition="'$(RuntimeIdentifier)' != ''">$(RuntimeIdentifier)</TypstRid>
     <TypstRid Condition="'$(TypstRid)' == ''">$(NETCoreSdkRuntimeIdentifier)</TypstRid>
 
+    <!-- Builds the API handlers at compile time. Without it the first request waits while about
+         200 of them are compiled. -->
+    <EnableRequestDelegateGenerator>true</EnableRequestDelegateGenerator>
+    <!-- Published builds carry native code, so less is compiled during startup. -->
+    <PublishReadyToRun Condition="'$(RuntimeIdentifier)' != ''">true</PublishReadyToRun>
+
     <!-- Where `npm run build` in mnemo-web leaves the SPA. Overridable so a packaging job can
          point at a dist built elsewhere. -->
     <SpaDistDir Condition="'$(SpaDistDir)' == ''">$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '..', 'mnemo-web', 'dist'))</SpaDistDir>

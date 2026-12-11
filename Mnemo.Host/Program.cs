@@ -415,6 +415,8 @@ public static class Program
 
         var apiBaseUrl = ResolveBoundAddress(app);
         logger.Info(CrashLog.Category, $"API listening on {apiBaseUrl}");
+        if (!options.DevMode)
+            StartupWarmUp.RunInBackground(apiBaseUrl, bearerToken, appLanguage, logger);
 
         if (!options.DevMode && apiPort != LoopbackPort.Preferred)
         {

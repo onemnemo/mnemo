@@ -31,7 +31,8 @@ public sealed class TranslationBundleService
 
     public Task<IReadOnlyDictionary<string, Dictionary<string, string>>> GetBundleAsync(
         string culture, CancellationToken cancellationToken = default)
-        => _cache.GetOrAdd(culture, c => BuildAsync(c, cancellationToken));
+        // The build is shared, so a caller that gives up stops waiting and does not cancel it for the rest.
+        => _cache.GetOrAdd(culture, c => BuildAsync(c, CancellationToken.None)).WaitAsync(cancellationToken);
 
     private async Task<IReadOnlyDictionary<string, Dictionary<string, string>>> BuildAsync(
         string culture, CancellationToken cancellationToken)
