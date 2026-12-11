@@ -22,6 +22,27 @@ public sealed class TranslationBundleServiceTests
     }
 
     [Fact]
+    public async Task ACallerThatGivesUpDoesNotBreakTheNextOne()
+    {
+        var service = Build(new FakeSource(new()
+        {
+            ["en"] = new() { ["Notes"] = new() { ["Title"] = "Notes" } },
+            ["nb"] = new() { ["Notes"] = new() { ["Title"] = "Notater" } },
+        }));
+        try
+        {
+            await service.GetBundleAsync("nb", new CancellationToken(canceled: true));
+        }
+        catch (OperationCanceledException)
+        {
+        }
+
+        var bundle = await service.GetBundleAsync("nb");
+
+        Assert.Equal("Notater", bundle["Notes"]["Title"]);
+    }
+
+    [Fact]
     public async Task ATranslatedKeyWinsOverEnglish()
     {
         var service = Build(new FakeSource(new()
