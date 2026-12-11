@@ -6,8 +6,8 @@
     <!-- VersionPrefix is the numeric part; AssemblyVersion and FileVersion derive from it and
          cannot carry a prerelease suffix. A release overrides both this and Version from the
          tag, so the packaged exe reports the version it was tagged with. -->
-    <VersionPrefix>0.9.4</VersionPrefix>
-    <Version>0.9.4</Version>
+    <VersionPrefix>0.9.5</VersionPrefix>
+    <Version>0.9.5</Version>
     <!-- Read back at runtime for the version the app displays. AssemblyInformationalVersion
          is not an SDK property; this is the spelling that reaches the assembly. -->
     <InformationalVersion>$(Version)</InformationalVersion>

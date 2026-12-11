@@ -16,6 +16,21 @@ release takes in the sections of its own betas and release candidates.
 
 ## Unreleased
 
+## 0.9.5
+
+Version 0.9.5 fixes four bugs and revises text throughout the app. The data format is unchanged, so a profile opened in 0.9.5 still opens in 0.9.4.
+
+### Changed
+
+- **App.** Many labels, descriptions, warnings and errors are shorter. Mindmap is now one word everywhere.
+
+### Fixed
+
+- **Shortcuts.** If the shortcut list failed to load at startup, no shortcut worked until the app was restarted. The app now retries until the list loads.
+- **Flashcards.** The Anki import skipped a cloze card whose deletion had been removed from its note. The import summary did not count it, and its review history was lost. The summary now counts these cards.
+- **Notes.** Table columns could only be resized with a pointer. Screen readers did not name the resize handles. Each handle now has a name and can be reached with Tab. The arrow keys change the column width.
+- **Backup.** If the record of an interrupted restore was damaged, the app could start with an empty profile. It now stops and shows the folder that holds your previous data.
+
 ## 0.9.4
 
 Version 0.9.4 fixes five bugs. The data format is unchanged. A profile opened in 0.9.4 still opens in 0.9.3.
