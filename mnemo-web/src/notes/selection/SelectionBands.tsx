@@ -9,6 +9,9 @@ import { coveredBlockRanges } from './delete-selected';
 import { firstRowTouching, lastRowTouching, marqueeRows } from './marquee-hit';
 import { selectionBands, type Band, type Rect } from './selection-bands';
 
+// Past the rounded corners, which must stay out of sight on a clamped edge.
+const OVERSCAN = 24;
+
 interface Entry {
   readonly rect: Rect;
   readonly row: number;
@@ -68,6 +71,19 @@ function measureBands(
   );
 }
 
+// A band that covers the whole pane keeps the same box while the note scrolls under it, so nothing is drawn again.
+function clampToPane(bands: readonly Band[], pane: DOMRect): Band[] {
+  return bands.map((band) => {
+    const top = Math.max(band.top, pane.top - OVERSCAN);
+    const bottom = Math.min(band.top + band.height, pane.bottom + OVERSCAN);
+    return { ...band, top, height: Math.max(0, bottom - top) };
+  });
+}
+
+function sameRect(a: DOMRect | null, b: DOMRect): boolean {
+  return a !== null && a.left === b.left && a.top === b.top && a.width === b.width && a.height === b.height;
+}
+
 function sameBands(a: readonly Band[], b: readonly Band[]): boolean {
   return (
     a.length === b.length &&
@@ -102,8 +118,9 @@ export function SelectionBands({
 
     const paint = () => {
       frame.current = null;
-      setClip(container.getBoundingClientRect());
-      const next = measureBands(view, registry, container);
+      const pane = container.getBoundingClientRect();
+      setClip((prev) => (sameRect(prev, pane) ? prev : pane));
+      const next = clampToPane(measureBands(view, registry, container), pane);
       setBands((prev) => (sameBands(prev, next) ? prev : next));
     };
 
