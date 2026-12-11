@@ -5,6 +5,7 @@ import { describeError } from "@/api/error-copy"
 import { onDirtyCheck } from "@/app/shutdown"
 import { DIALOG_WIDTH_CLASS } from "@/components/ui/dialog-size"
 import { useT } from "@/i18n/useT"
+import { useModalOpen } from "@/lib/modal-open"
 import { dialog } from "@/stores/dialog"
 import { toast } from "@/stores/toast"
 
@@ -47,6 +48,7 @@ const DEFAULT_TYPE_ID = "basic"
 
 export function FactEditor({ target, onClose }: { target: CardEditorTarget; onClose: () => void }) {
   const t = useT()
+  useModalOpen(true)
   const fc = (key: string, params?: Record<string, string | number>) => t("Flashcards", key, params)
 
   const isEditMode = target.kind === "edit"

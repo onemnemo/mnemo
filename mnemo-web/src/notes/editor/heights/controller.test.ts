@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { Node as PMNode } from 'prosemirror-model';
 import { buildNoteEditState } from '../../edit/build-edit-state';
 import { block, resetFixtureIds, span } from '../mapper/fixtures';
@@ -12,6 +12,9 @@ const api = vi.hoisted(() => ({
   putHeights: vi.fn(),
 }));
 vi.mock('./api', () => api);
+
+const modal = vi.hoisted(() => ({ open: false }));
+vi.mock('@/lib/modal-open', () => ({ isModalOpen: () => modal.open }));
 
 const { attachHeightCache } = await import('./controller');
 
@@ -105,6 +108,25 @@ describe('attachHeightCache', () => {
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(cache.model.exactCount()).toBe(0);
     clock.mockRestore();
+  });
+
+  it('waits with the measuring while a dialog is open', async () => {
+    const { editor, registry } = mountNote(3);
+    api.fetchHeights.mockResolvedValue({ sids: [], hashes: [], heights: [] });
+    modal.open = true;
+    onTestFinished(() => {
+      modal.open = false;
+    });
+    const cache = attachHeightCache({ view: editor.view, noteId: 'n1', registry, expectedBlocks: 3 });
+    announceWidth(720);
+    const done = cache.fill();
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(cache.model.exactCount()).toBe(0);
+
+    modal.open = false;
+    await done;
+    expect(cache.model.exactCount()).toBe(3);
+    cache.destroy();
   });
 
   it('measures blocks with no stored height and sends them once', async () => {

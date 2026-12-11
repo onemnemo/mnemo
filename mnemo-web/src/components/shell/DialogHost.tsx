@@ -3,6 +3,7 @@ import { useEffect, useState } from "react"
 
 import { Button } from "@/components/ui/button"
 import { DIALOG_WIDTH_CLASS } from "@/components/ui/dialog-size"
+import { useModalOpen } from "@/lib/modal-open"
 import { useDialogStore } from "@/stores/dialog"
 
 import { getTopLayer } from "./top-layer"
@@ -17,6 +18,7 @@ export function DialogHost() {
   }, [request])
 
   const open = request != null
+  useModalOpen(open)
 
   function cancel() {
     if (request) settle(request.id, request.kind === "confirm" ? false : null)

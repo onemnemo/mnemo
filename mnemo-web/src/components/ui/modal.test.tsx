@@ -5,6 +5,7 @@ import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 import { DialogHost } from "@/components/shell/DialogHost"
+import { isModalOpen } from "@/lib/modal-open"
 import { Z_LAYERS } from "@/lib/z-layers"
 import { useDialogStore } from "@/stores/dialog"
 
@@ -62,6 +63,27 @@ describe("Modal focus", () => {
     const dialog = document.querySelector('[role="dialog"]')
     expect(dialog?.contains(document.activeElement)).toBe(true)
   })
+})
+
+it("tells the page behind it while it is open", () => {
+  const show = (open: boolean) =>
+    act(() =>
+      root.render(
+        <StrictMode>
+          <Modal open={open} onClose={() => {}} title="Export" closeLabel="Close">
+            content
+          </Modal>
+        </StrictMode>,
+      ),
+    )
+  expect(isModalOpen()).toBe(false)
+  show(true)
+  expect(isModalOpen()).toBe(true)
+  show(false)
+  expect(isModalOpen()).toBe(false)
+  show(true)
+  act(() => root.render(null))
+  expect(isModalOpen()).toBe(false)
 })
 
 describe("Modal stacking", () => {

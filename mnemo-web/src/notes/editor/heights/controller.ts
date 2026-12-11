@@ -1,6 +1,7 @@
 import type { Node as PMNode } from 'prosemirror-model';
 import type { EditorView } from 'prosemirror-view';
 import { whenIdle } from '@/lib/idle';
+import { isModalOpen } from '@/lib/modal-open';
 import type { BlockRegistry } from '../registry/build';
 import { heightEstimator, NOTE_CONTENT_WIDTH, writeReservedHeight } from '../view/reserved-height';
 import { fetchHeights, MAX_BATCH, putHeights } from './api';
@@ -20,6 +21,7 @@ const FILL_BATCH = 100;
 const WINDOWED_FILL_BATCH = 40;
 const FILL_RETRIES = 4;
 const FILL_RETRY_MS = 1000;
+const MODAL_RETRY_MS = 300;
 const FLUSH_IDLE_MS = 5000;
 const WIDTH_SETTLE_MS = 250;
 const EDIT_SETTLE_MS = 600;
@@ -405,6 +407,7 @@ export function attachHeightCache(options: HeightCacheOptions): HeightCache {
 
   function fillSlice(): void {
     cancelFill = null;
+    clearTimeout(retryTimer);
     if (destroyed || !started || !aligned()) return;
     // The measuring pass swaps blocks, which waits for a composition to end.
     if (windowing && view.composing) {
@@ -413,6 +416,11 @@ export function attachHeightCache(options: HeightCacheOptions): HeightCache {
     }
     // Swapping blocks would change heights under a held scrollbar thumb. The end of the drag starts the pass again.
     if (windowing?.dragging) return;
+    // Each batch blocks the page for a moment, which makes an open dialog feel slow.
+    if (isModalOpen()) {
+      retryTimer = setTimeout(scheduleFill, MODAL_RETRY_MS);
+      return;
+    }
 
     const batch = windowing ? WINDOWED_FILL_BATCH : FILL_BATCH;
     const todo: number[] = [];
