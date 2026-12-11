@@ -285,6 +285,7 @@ export function useBlockDrag(view: EditorView | null): PointerDrag<BlockDragHand
 
   const drag = usePointerDrag<BlockDragHandle, BlockDropTarget, DropPlan>({
     getKey: (handle) => handle.sid,
+    cursor: 'grabbing',
     ghost: { offset: () => ({ x: -16, y: -18 }) },
     autoScroll: view ? { container: () => findScrollParent(view.dom), zone: 40, minStep: 9, maxStep: 18 } : undefined,
     // Compares the line's Y as well as the slot. The indicator then follows a scroll.

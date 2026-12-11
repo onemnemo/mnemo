@@ -155,6 +155,7 @@ export function SidePeek({ barInset = 0 }: { barInset?: number }) {
     window.addEventListener("pointerup", end)
     window.addEventListener("pointercancel", end)
     endDrag.current = startEdgeResize({
+      pointerId: event.pointerId,
       anchor: box.right,
       growth: "left",
       onWidth: (px) => usePeekStore.getState().setWidth(px),

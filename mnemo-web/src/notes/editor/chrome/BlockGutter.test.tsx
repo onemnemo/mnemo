@@ -413,18 +413,18 @@ describe('BlockGutter', () => {
     it('holds the grabbing cursor for the drag and lets go on Escape and on unmount', () => {
       const html = document.documentElement;
       startDrag([block('Text', [span('one')]), block('Text', [span('two')])], 0);
-      expect(html.classList.contains('notes-grabbing')).toBe(true);
+      expect(html.classList.contains('app-hold-cursor')).toBe(true);
       act(() => {
         window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
       });
-      expect(html.classList.contains('notes-grabbing')).toBe(false);
+      expect(html.classList.contains('app-hold-cursor')).toBe(false);
       startDrag([block('Text', [span('one')]), block('Text', [span('two')])], 0);
-      expect(html.classList.contains('notes-grabbing')).toBe(true);
+      expect(html.classList.contains('app-hold-cursor')).toBe(true);
       act(() => {
         root?.unmount();
       });
       root = null;
-      expect(html.classList.contains('notes-grabbing')).toBe(false);
+      expect(html.classList.contains('app-hold-cursor')).toBe(false);
     });
 
     it('carries a marked run under one ghost with a count', () => {

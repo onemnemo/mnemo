@@ -1,15 +1,16 @@
-import { holdGrabbingCursor } from '../chrome/drag-cursor';
+import { holdCursor } from '@/lib/dnd/hold-cursor';
 
 // Escape is taken in the capture phase so the editor keeps the selection from the press.
 export function trackDrag(handlers: {
   move: (event: PointerEvent) => void;
   end: (event: PointerEvent) => void;
   abort: () => void;
-  grabbing?: boolean;
+  /** The pressed pointer, when the grabbing cursor should hold for the drag. */
+  grabbing?: number;
   /** Losing pointer capture on this element ends the drag as an abort. */
   capturedBy?: HTMLElement;
 }): () => void {
-  const releaseCursor = handlers.grabbing ? holdGrabbingCursor() : null;
+  const releaseCursor = handlers.grabbing === undefined ? null : holdCursor('grabbing', handlers.grabbing);
   function stop(): void {
     releaseCursor?.();
     window.removeEventListener('pointermove', handlers.move);

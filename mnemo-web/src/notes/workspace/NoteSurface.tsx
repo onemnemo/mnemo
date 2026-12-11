@@ -166,7 +166,7 @@ export function NoteSurface({
   });
 
   return (
-    <div ref={paneRef} className="group/pane relative flex h-full min-h-0 flex-col">
+    <div ref={paneRef} className="relative flex h-full min-h-0 flex-col">
       <PageBarSlot slot="meta">
         <SaveStateIndicator state={saveState} autosave={autosave} onReload={onReload} onSave={save} />
         <span className="whitespace-nowrap text-[13px] tabular-nums text-ink-3">
@@ -185,6 +185,7 @@ export function NoteSurface({
             </div>
           ) : null}
           <AddHeaderChrome
+            paneRef={paneRef}
             cover={note.cover}
             coverCrop={note.coverCrop}
             hasIcon={Boolean(note.emoji)}

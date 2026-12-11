@@ -208,7 +208,7 @@ describe('block marquee pointer ownership', () => {
 
     expect(down.defaultPrevented).toBe(true);
     expect(document.body.classList.contains(DRAGGING_CLASS)).toBe(true);
-    expect(view.dom.hasAttribute('data-block-marquee')).toBe(true);
+    expect(document.documentElement.classList.contains('app-hold-cursor')).toBe(false);
     expect(document.getSelection()?.rangeCount).toBe(0);
     expect(view.state.selection.empty).toBe(true);
   });
@@ -224,9 +224,10 @@ describe('block marquee pointer ownership', () => {
 
     expect([...selected()]).toEqual(expected);
     expect(view.state.doc).toBe(doc);
+    expect(document.documentElement.classList.contains('app-hold-cursor')).toBe(true);
     pointer(window, 'pointerup', 150, 125);
     expect(document.body.classList.contains(DRAGGING_CLASS)).toBe(false);
-    expect(view.dom.hasAttribute('data-block-marquee')).toBe(false);
+    expect(document.documentElement.classList.contains('app-hold-cursor')).toBe(false);
   });
 
   it('keeps the painted marquee anchored to the exact gutter press', () => {
@@ -289,7 +290,7 @@ describe('block marquee pointer ownership', () => {
 
     expect(down.defaultPrevented).toBe(false);
     expect(document.body.classList.contains(DRAGGING_CLASS)).toBe(false);
-    expect(view.dom.hasAttribute('data-block-marquee')).toBe(false);
+    expect(document.documentElement.classList.contains('app-hold-cursor')).toBe(false);
   });
 
   it('restores suppression and removes gesture listeners after a gutter click', () => {
@@ -300,7 +301,7 @@ describe('block marquee pointer ownership', () => {
     pointer(window, 'pointermove', 150, 90);
 
     expect(document.body.classList.contains(DRAGGING_CLASS)).toBe(false);
-    expect(view.dom.hasAttribute('data-block-marquee')).toBe(false);
+    expect(document.documentElement.classList.contains('app-hold-cursor')).toBe(false);
     expect(selected().size).toBe(0);
   });
 
@@ -420,7 +421,7 @@ describe('block marquee pointer ownership', () => {
 
     expect(selected().size).toBe(0);
     expect(document.body.classList.contains(DRAGGING_CLASS)).toBe(false);
-    expect(view.dom.hasAttribute('data-block-marquee')).toBe(false);
+    expect(document.documentElement.classList.contains('app-hold-cursor')).toBe(false);
     pointer(window, 'pointermove', 150, 120);
     expect(selected().size).toBe(0);
   });
@@ -433,7 +434,7 @@ describe('block marquee pointer ownership', () => {
 
     act(() => overlayRoot.unmount());
     expect(document.body.classList.contains(DRAGGING_CLASS)).toBe(false);
-    expect(view.dom.hasAttribute('data-block-marquee')).toBe(false);
+    expect(document.documentElement.classList.contains('app-hold-cursor')).toBe(false);
     clearBlockSelection(view);
     pointer(window, 'pointermove', 150, 120);
     expect(selected().size).toBe(0);

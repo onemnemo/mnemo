@@ -887,7 +887,7 @@ describe('the handle drag state', () => {
     expect(document.querySelector('[data-drag-ghost]')?.textContent).toContain('TableRowDragLabel');
     expect(document.querySelector('.notes-table-source')).not.toBeNull();
     expect(document.querySelector('.notes-table-drop')?.getAttribute('data-axis')).toBe('row');
-    expect(document.documentElement.classList.contains('notes-grabbing')).toBe(true);
+    expect(document.documentElement.classList.contains('app-hold-cursor')).toBe(true);
     release();
   });
 
@@ -912,7 +912,7 @@ describe('the handle drag state', () => {
     expect(document.querySelector('[data-drag-ghost]')).toBeNull();
     expect(document.querySelector('.notes-table-source')).toBeNull();
     expect(document.querySelector('.notes-table-drop')).toBeNull();
-    expect(document.documentElement.classList.contains('notes-grabbing')).toBe(false);
+    expect(document.documentElement.classList.contains('app-hold-cursor')).toBe(false);
     expect(document.body.classList.contains(DRAGGING_CLASS)).toBe(false);
     expect(rowOrder()).toEqual(before);
   });
@@ -925,7 +925,7 @@ describe('the handle drag state', () => {
       window.dispatchEvent(new Event('blur'));
     });
     expect(document.querySelector('[data-drag-ghost]')).toBeNull();
-    expect(document.documentElement.classList.contains('notes-grabbing')).toBe(false);
+    expect(document.documentElement.classList.contains('app-hold-cursor')).toBe(false);
     expect(document.body.classList.contains(DRAGGING_CLASS)).toBe(false);
   });
 
@@ -933,12 +933,12 @@ describe('the handle drag state', () => {
     movePointer(-11, 20);
     press(document.querySelectorAll<HTMLElement>('.notes-table-handle')[1], -11, 20);
     moveTo(-11, 2 * CELL_H + 10);
-    expect(document.documentElement.classList.contains('notes-grabbing')).toBe(true);
+    expect(document.documentElement.classList.contains('app-hold-cursor')).toBe(true);
     const remove = vi.spyOn(window, 'removeEventListener');
 
     act(() => harness!.root.unmount());
 
-    expect(document.documentElement.classList.contains('notes-grabbing')).toBe(false);
+    expect(document.documentElement.classList.contains('app-hold-cursor')).toBe(false);
     expect(document.body.classList.contains(DRAGGING_CLASS)).toBe(false);
     expect(remove.mock.calls.map((call) => call[0])).toEqual(
       expect.arrayContaining(['pointermove', 'pointerup', 'pointercancel', 'blur', 'keydown']),
@@ -956,7 +956,7 @@ describe('the handle drag state', () => {
 
     expect(rowOrder()).toEqual(['1:01:1', '0:00:1']);
     expect(document.querySelector('[data-drag-ghost]')).toBeNull();
-    expect(document.documentElement.classList.contains('notes-grabbing')).toBe(false);
+    expect(document.documentElement.classList.contains('app-hold-cursor')).toBe(false);
   });
 });
 

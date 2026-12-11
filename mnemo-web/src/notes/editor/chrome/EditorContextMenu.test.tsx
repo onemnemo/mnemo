@@ -194,6 +194,14 @@ describe('EditorContextMenu', () => {
     expect(text).not.toContain('MoveUp');
   });
 
+  it('leaves the open mark off the surface, which would restyle the whole note', () => {
+    allowPaste();
+    const { surface } = mount(null, 0);
+    rightClick(surface);
+    expect(document.querySelector('[role="menu"]')).not.toBeNull();
+    expect(surface.hasAttribute('data-state')).toBe(false);
+  });
+
   it('answers a plain caret press with the clipboard rows, cut and copy greyed', () => {
     allowPaste();
     rightClick(mount(null, 0).surface);

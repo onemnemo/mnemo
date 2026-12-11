@@ -462,7 +462,7 @@ export function imageView(args: RealizedBlockViewArgs<Record<string, unknown>>):
     };
     const stopDrag = trackDrag({
       move: onMove,
-      grabbing: true,
+      grabbing: event.pointerId,
       abort: () => {
         finishResize();
         applyDimensions(currentNode);

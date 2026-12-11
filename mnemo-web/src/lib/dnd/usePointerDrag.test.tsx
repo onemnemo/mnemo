@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, StrictMode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { usePointerDrag, type PointerDrag, type PointerDragOptions } from './usePointerDrag';
 import { DRAGGING_CLASS } from './drag-select';
@@ -158,6 +158,34 @@ describe('usePointerDrag state machine', () => {
     expect(document.body.classList.contains(DRAGGING_CLASS)).toBe(true);
     unmount();
     expect(document.body.classList.contains(DRAGGING_CLASS)).toBe(false);
+  });
+
+  it.each(['release', 'Escape', 'unmount'])('holds the cursor and the selection on Chromium until %s', (how) => {
+    const host = window as { __MNEMO_ENGINE__?: string };
+    const proto = HTMLElement.prototype as { setPointerCapture?: (id: number) => void };
+    const capture = vi.fn();
+    host.__MNEMO_ENGINE__ = 'chromium';
+    proto.setPointerCapture = capture;
+    onTestFinished(() => {
+      delete host.__MNEMO_ENGINE__;
+      delete proto.setPointerCapture;
+    });
+    const selects = () => document.body.dispatchEvent(new Event('selectstart', { bubbles: true, cancelable: true }));
+    const held = () => [...document.body.children].some((el) => (el as HTMLElement).style.cursor === 'grabbing');
+
+    render(baseOptions({ cursor: 'grabbing' }));
+    act(() => {
+      api!.press(pressEvent(100, 100), { id: 'a' });
+    });
+    expect([held(), selects()]).toEqual([false, true]);
+    fire(windowEvent('pointermove', 140, 140));
+    expect(capture).toHaveBeenCalledExactlyOnceWith(1);
+    expect([held(), selects()]).toEqual([true, false]);
+
+    if (how === 'release') fire(windowEvent('pointerup', 140, 140));
+    else if (how === 'Escape') fire(new KeyboardEvent('keydown', { key: 'Escape' }));
+    else unmount();
+    expect([held(), selects()]).toEqual([false, true]);
   });
 
   it('suppresses exactly one trailing click on the dragged key', () => {

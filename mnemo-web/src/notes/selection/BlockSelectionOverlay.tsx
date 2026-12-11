@@ -16,6 +16,7 @@ import {
   type Point,
 } from './marquee-hit';
 import { restoreTextSelection, suppressTextSelection } from '../../lib/dnd/drag-select';
+import { holdCursor } from '../../lib/dnd/hold-cursor';
 
 const START_THRESHOLD = 6;
 const TEXT_COLUMN_INSET = 8;
@@ -57,6 +58,7 @@ export function BlockSelectionOverlay({
     const pane = paneRef.current;
     if (!container || !pane) return;
     let scrollTimer: ReturnType<typeof setInterval> | null = null;
+    let releaseCursor: (() => void) | null = null;
 
     const toContent = (clientX: number, clientY: number): Point => {
       const rect = container.getBoundingClientRect();
@@ -165,7 +167,8 @@ export function BlockSelectionOverlay({
         scrollTimer = null;
       }
       restoreTextSelection();
-      view.dom.removeAttribute('data-block-marquee');
+      releaseCursor?.();
+      releaseCursor = null;
       setDragging(false);
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('keydown', onKey, true);
@@ -196,6 +199,7 @@ export function BlockSelectionOverlay({
 
       if (!state.active) {
         state.active = true;
+        releaseCursor = holdCursor('default', event.pointerId);
         setDragging(true);
         scrollTimer ??= setInterval(autoScrollTick, SCROLL_INTERVAL_MS);
       }
@@ -273,7 +277,6 @@ export function BlockSelectionOverlay({
       if (fromGutterChrome) clearBlockSelection(view);
       event.preventDefault();
       suppressTextSelection();
-      view.dom.setAttribute('data-block-marquee', '');
       clearNativeSelection();
 
       drag.current = {
@@ -304,7 +307,7 @@ export function BlockSelectionOverlay({
       if (frame !== null && frame !== undefined) cancelAnimationFrame(frame);
       drag.current = null;
       restoreTextSelection();
-      view.dom.removeAttribute('data-block-marquee');
+      releaseCursor?.();
     };
   }, [view, registry, paneRef, scrollRef]);
 
