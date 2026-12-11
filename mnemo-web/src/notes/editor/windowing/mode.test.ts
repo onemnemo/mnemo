@@ -12,10 +12,14 @@ function setSetting(value: string | undefined): void {
 afterEach(() => setSetting(undefined));
 
 describe('windowing mode', () => {
-  it('is off when the setting is missing or unknown', () => {
-    expect(windowingSetting()).toBe('off');
+  it('is auto when the setting is missing or unknown', () => {
+    expect(windowingSetting()).toBe('auto');
     setSetting('maybe');
-    expect(windowingSetting()).toBe('off');
+    expect(windowingSetting()).toBe('auto');
+  });
+
+  it('stays off for off', () => {
+    setSetting('off');
     expect(windowingActive(100000)).toBe(false);
   });
 

@@ -8,7 +8,6 @@ import { buildNoteEditState } from './build-edit-state';
 import { createNoteSession, type NoteSession } from './session';
 
 const CHUNK_THRESHOLD = 2000;
-const FIRST_CHUNK = 40;
 const BLOCK_COUNT = 2400;
 
 let open: NoteSession | null = null;
@@ -19,11 +18,11 @@ afterEach(async () => {
   document.body.replaceChildren();
 });
 
-function openLargeNote(): { session: NoteSession; mount: HTMLElement; commits: NoteSnapshot[] } {
+function openLargeNote(windowing: boolean): { session: NoteSession; mount: HTMLElement; commits: NoteSnapshot[] } {
   const mount = document.createElement('div');
   document.body.appendChild(mount);
 
-  const built = buildNoteEditState(scaleFixture(BLOCK_COUNT).blocks);
+  const built = buildNoteEditState(scaleFixture(BLOCK_COUNT).blocks, undefined, { windowing });
   if (!built.ok) throw new Error('fixture failed to build');
   expect(built.state.doc.childCount).toBeGreaterThan(CHUNK_THRESHOLD);
 
@@ -58,14 +57,17 @@ function nextFrame(): Promise<void> {
 
 const GENEROUS = { timeout: 20000 };
 
-describe('opening a note past the chunk threshold', () => {
+describe.each([
+  { name: 'with every block live', windowing: false, firstChunk: 40 },
+  { name: 'windowed', windowing: true, firstChunk: 120 },
+])('opening a note past the chunk threshold, $name', ({ windowing, firstChunk }) => {
   it('leaves the view holding only the first chunk once the session is assembled', GENEROUS, () => {
-    const h = openLargeNote();
-    expect(h.session.view.state.doc.childCount).toBe(FIRST_CHUNK);
+    const h = openLargeNote(windowing);
+    expect(h.session.view.state.doc.childCount).toBe(firstChunk);
   });
 
   it('runs the scheduled append at least once', GENEROUS, async () => {
-    const h = openLargeNote();
+    const h = openLargeNote(windowing);
     const atOpen = h.session.view.state.doc.childCount;
 
     await nextFrame();
@@ -75,7 +77,7 @@ describe('opening a note past the chunk threshold', () => {
   });
 
   it('finishes the document across further frames, and renders every block', GENEROUS, async () => {
-    const h = openLargeNote();
+    const h = openLargeNote(windowing);
     for (let i = 0; i < 20 && h.session.view.state.doc.childCount < BLOCK_COUNT; i += 1) {
       await nextFrame();
     }
@@ -86,16 +88,16 @@ describe('opening a note past the chunk threshold', () => {
   });
 
   it('hands a save the whole document even while the load is still running', GENEROUS, async () => {
-    const h = openLargeNote();
-    expect(h.session.view.state.doc.childCount).toBe(FIRST_CHUNK);
+    const h = openLargeNote(windowing);
+    expect(h.session.view.state.doc.childCount).toBe(firstChunk);
 
     expect(h.session.authority.snapshot().doc.childCount).toBe(BLOCK_COUNT);
     expect(h.session.view.state.doc.childCount).toBe(BLOCK_COUNT);
   });
 
   it('takes an edit dispatched before anything has touched the editor', GENEROUS, () => {
-    const h = openLargeNote();
-    expect(h.session.view.state.doc.childCount).toBe(FIRST_CHUNK);
+    const h = openLargeNote(windowing);
+    expect(h.session.view.state.doc.childCount).toBe(firstChunk);
 
     h.session.view.dispatch(h.session.view.state.tr.insertText('x', 2));
 

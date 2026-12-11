@@ -6,8 +6,8 @@ export type WindowingSetting = 'off' | 'on' | 'auto';
 export const AUTO_BLOCK_THRESHOLD = 300;
 
 export function windowingSetting(): WindowingSetting {
-  const value = getSettingValue('Notes.Windowing', 'off');
-  return value === 'on' || value === 'auto' ? value : 'off';
+  const value = getSettingValue('Notes.Windowing', 'auto');
+  return value === 'on' || value === 'off' ? value : 'auto';
 }
 
 export function windowingActiveFor(setting: WindowingSetting, blockCount: number): boolean {

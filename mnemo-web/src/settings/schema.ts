@@ -485,7 +485,7 @@ export const SETTINGS_SCHEMA: SettingsCategory[] = [
             key: "Notes.Windowing",
             titleText: "Note windowing",
             descriptionText: "Keep only the blocks near the screen live in a long note. Takes effect when a note is opened. Auto turns it on above 300 blocks. A windowed note keeps measured heights whatever the height cache setting is.",
-            defaultValue: "off",
+            defaultValue: "auto",
             options: [
               { value: "off", labelText: "Off" },
               { value: "on", labelText: "On" },
