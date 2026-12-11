@@ -5,6 +5,23 @@ namespace Mnemo.Core.Identity;
 
 public static class BlockSids
 {
+    /// <summary>FNV-1a over the top-level sids in order. The editor computes the same value for a change it sends.</summary>
+    public static uint HashOf(IReadOnlyList<Block> blocks)
+    {
+        var hash = 2166136261u;
+        unchecked
+        {
+            foreach (var block in blocks)
+            {
+                foreach (var c in block.Sid ?? string.Empty)
+                    hash = (hash ^ c) * 16777619u;
+                hash = (hash ^ '/') * 16777619u;
+            }
+        }
+
+        return hash;
+    }
+
     /// <summary>Used by the migration. Refusing existing data would strand the note.</summary>
     public static bool Repair(IReadOnlyList<Block>? blocks, SidGenerator sids)
     {

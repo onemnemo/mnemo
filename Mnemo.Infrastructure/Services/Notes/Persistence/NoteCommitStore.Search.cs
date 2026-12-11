@@ -70,7 +70,7 @@ public sealed partial class NoteCommitStore : INoteSearchSource
                 var noteId = reader.GetString(0)[NoteKeyPrefix.Length..];
                 try
                 {
-                    if (JsonSerializer.Deserialize<Note>(reader.GetString(1)) is { } note)
+                    if (StorageJson.Parse<Note>(reader, 1) is { } note)
                         notes[noteId] = note;
                 }
                 catch (JsonException ex)

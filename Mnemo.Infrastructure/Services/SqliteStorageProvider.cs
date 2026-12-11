@@ -117,13 +117,9 @@ public class SqliteStorageProvider : IStorageProvider
         {
             await EnsureInitializedAsync().ConfigureAwait(false);
             // Serializing a large note blocks the UI thread so it runs on the thread pool.
-            var json = await Task.Run(() => JsonSerializer.Serialize(data)).ConfigureAwait(false);
+            var json = await Task.Run(() => StorageJson.ToBytes(data)).ConfigureAwait(false);
             using var connection = await OpenConnectionAsync().ConfigureAwait(false);
-            var command = connection.CreateCommand();
-            command.CommandText = "INSERT OR REPLACE INTO Storage (Key, Value) VALUES ($key, $value)";
-            command.Parameters.AddWithValue("$key", key);
-            command.Parameters.AddWithValue("$value", json);
-            await command.ExecuteNonQueryAsync().ConfigureAwait(false);
+            await StorageJson.WriteAsync(connection, null, key, json, CancellationToken.None).ConfigureAwait(false);
             return Result.Success();
         }
         catch (Exception ex)
@@ -139,16 +135,8 @@ public class SqliteStorageProvider : IStorageProvider
         {
             await EnsureInitializedAsync().ConfigureAwait(false);
             using var connection = await OpenConnectionAsync().ConfigureAwait(false);
-            var command = connection.CreateCommand();
-            command.CommandText = "SELECT Value FROM Storage WHERE Key = $key";
-            command.Parameters.AddWithValue("$key", key);
-            var result = await command.ExecuteScalarAsync().ConfigureAwait(false);
-            if (result is string json)
-            {
-                var data = JsonSerializer.Deserialize<T>(json);
-                return Result<T?>.Success(data);
-            }
-            return Result<T?>.Failure("Key not found");
+            var (found, data) = await StorageJson.ReadAsync<T>(connection, null, key, CancellationToken.None).ConfigureAwait(false);
+            return found ? Result<T?>.Success(data) : Result<T?>.Failure("Key not found");
         }
         catch (Exception ex)
         {
@@ -163,10 +151,7 @@ public class SqliteStorageProvider : IStorageProvider
         {
             await EnsureInitializedAsync().ConfigureAwait(false);
             using var connection = await OpenConnectionAsync().ConfigureAwait(false);
-            var command = connection.CreateCommand();
-            command.CommandText = "DELETE FROM Storage WHERE Key = $key";
-            command.Parameters.AddWithValue("$key", key);
-            await command.ExecuteNonQueryAsync().ConfigureAwait(false);
+            await DeleteRowAsync(connection, null, key).ConfigureAwait(false);
             return Result.Success();
         }
         catch (Exception ex)
@@ -174,6 +159,41 @@ public class SqliteStorageProvider : IStorageProvider
             _logger.Error("Storage", $"Failed to delete data for key: {key}", ex);
             return Result.Failure($"Failed to delete data for key: {key}", ex);
         }
+    }
+
+    public async Task<Result<bool>> ReplaceAsync(string key, JsonElement? value, Func<JsonElement?, bool> unchanged)
+    {
+        try
+        {
+            await EnsureInitializedAsync().ConfigureAwait(false);
+            using var connection = await OpenConnectionAsync().ConfigureAwait(false);
+            // Takes the write lock at once so nothing is written between the read and the write below.
+            await using var tx = connection.BeginTransaction();
+            var (_, stored) = await StorageJson.ReadAsync<JsonElement?>(connection, tx, key, CancellationToken.None).ConfigureAwait(false);
+            if (!unchanged(stored))
+                return Result<bool>.Success(false);
+
+            if (value is { } next)
+                await StorageJson.WriteAsync(connection, tx, key, StorageJson.ToBytes(next), CancellationToken.None).ConfigureAwait(false);
+            else
+                await DeleteRowAsync(connection, tx, key).ConfigureAwait(false);
+            await tx.CommitAsync().ConfigureAwait(false);
+            return Result<bool>.Success(true);
+        }
+        catch (Exception ex)
+        {
+            _logger.Error("Storage", $"Failed to replace data for key: {key}", ex);
+            return Result<bool>.Failure($"Failed to replace data for key: {key}", ex);
+        }
+    }
+
+    private static async Task DeleteRowAsync(SqliteConnection connection, SqliteTransaction? transaction, string key)
+    {
+        await using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = "DELETE FROM Storage WHERE Key = $key";
+        command.Parameters.AddWithValue("$key", key);
+        await command.ExecuteNonQueryAsync().ConfigureAwait(false);
     }
 }
 

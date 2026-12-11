@@ -207,6 +207,29 @@ public sealed class NoteContentHttpTests
         Assert.Equal(512L * 1024 * 1024, feature.MaxRequestBodySize);
     }
 
+    [Fact]
+    public async Task AChangeIsSavedAndOneThatDoesNotFitIsA409()
+    {
+        await using var h = new NoteContentHttpHarness();
+        await h.StartAsync();
+        var note = await CreateNoteAsync(h);
+        (await CommitAsync(h, note.Id, note.Ver, "req-1", [TextBlock("one", "abcde"), TextBlock("two", "23456")])).EnsureSuccessStatusCode();
+
+        Task<HttpResponseMessage> Send(string requestId, long sidHash) => h.Client.PostAsync($"/api/notes/{note.Id}/content/changes", JsonBody(new
+        {
+            baseVer = note.Ver + 1, requestId, from = 1, removed = 1, count = 2, sidHash, blocks = new[] { TextBlock("two b", "23456") },
+        }));
+        var sids = Mnemo.Core.Identity.BlockSids.HashOf([new Block { Sid = "abcde" }, new Block { Sid = "23456" }]);
+
+        var refused = await Send("req-2", sids ^ 1);
+        Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
+        Assert.Equal("Mismatch", Parse<NoteCommitResultDto>(await refused.Content.ReadAsStringAsync()).Outcome);
+
+        var saved = await Send("req-2", sids);
+        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+        Assert.Equal(["one", "two b"], (await ReadNoteAsync(h, note.Id)).Blocks!.Select(b => b.Content));
+    }
+
     private sealed class RecordingBodySizeFeature : IHttpMaxRequestBodySizeFeature
     {
         public bool IsReadOnly => false;

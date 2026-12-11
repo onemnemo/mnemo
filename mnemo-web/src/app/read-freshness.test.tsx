@@ -9,7 +9,7 @@ const api = vi.hoisted(() => ({ apiFetch: vi.fn(), apiSend: vi.fn(), apiFetchExp
 vi.mock("@/api/client", async (importOriginal) => ({ ...(await importOriginal<object>()), ...api }))
 
 const { queryClient } = await import("@/app/query-client")
-const { noteKey, noteQueryOptions, useNoteContentCommitter } = await import("@/notes/api")
+const { noteKey, noteQueryOptions, useNoteChangeCommitter, useNoteContentCommitter } = await import("@/notes/api")
 const { useLibraryData } = await import("@/library/api")
 const { invalidateLibrary } = await import("@/library/keys")
 const { deckQueryOptions } = await import("@/flashcards/deck/api")
@@ -166,6 +166,34 @@ describe("writes that the page cache does not see", () => {
 
     expect(calls.filter((call) => call === "/notes/n1")).toHaveLength(1)
     expect(queryClient.getQueryData(noteKey("n1"))).toMatchObject({ ver: 4, blocks: [{ id: "b" }] })
+  })
+})
+
+describe("an autosave of only the changed blocks", () => {
+  const change = { baseVer: 3, requestId: "r", from: 1, removed: 1, count: 4, sidHash: 0, blocks: [{ id: "x" }, { id: "y" }] }
+  const stored = (ver: number) => ({ id: "n1", ver, blocks: [{ id: "a" }, { id: "b" }, { id: "c" }] })
+
+  async function saveChange(cachedVer: number, answer: object) {
+    api.apiFetchExpecting.mockResolvedValue({ status: 200, data: answer })
+    queryClient.setQueryData(noteKey("n1"), stored(cachedVer))
+    let commit: ReturnType<typeof useNoteChangeCommitter> | undefined
+    await visit(function useCapture() {
+      commit = useNoteChangeCommitter()
+    })
+    await commit!("n1", change)
+    return queryClient.getQueryState(noteKey("n1"))
+  }
+
+  it("puts them in their place in the cached note", async () => {
+    const state = await saveChange(3, { outcome: "Applied", ver: 4 })
+    expect(state).toMatchObject({ isInvalidated: false, data: { ver: 4, blocks: [{ id: "a" }, { id: "x" }, { id: "y" }, { id: "c" }] } })
+  })
+
+  it.each([
+    ["the cache holds another version", 2, { outcome: "Applied", ver: 4 }],
+    ["the change did not fit", 3, { outcome: "Mismatch", ver: 3 }],
+  ])("leaves the cached note alone and out of date when %s", async (_name, cachedVer, answer) => {
+    expect(await saveChange(cachedVer, answer)).toMatchObject({ isInvalidated: true, data: stored(cachedVer) })
   })
 })
 

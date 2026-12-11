@@ -106,6 +106,16 @@ public sealed record CommitNoteContentDto(
     string RequestId,
     IReadOnlyList<Block> Blocks);
 
+/// <summary>Replaces Removed top-level blocks from index From. Count and SidHash describe the top-level blocks afterwards.</summary>
+public sealed record CommitNoteChangeDto(
+    long BaseVer,
+    string RequestId,
+    int From,
+    int Removed,
+    int Count,
+    uint SidHash,
+    IReadOnlyList<Block> Blocks);
+
 public sealed record NoteCommitResultDto(string Outcome, long Ver);
 
 public sealed record NoteFolderDto(string Id, string Name, string? ParentId, int Order)

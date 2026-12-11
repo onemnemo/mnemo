@@ -167,19 +167,34 @@ public static class NoteEndpoints
             if (BlockSids.TryPrepareForCommit(blocks, new SidGenerator()) is { } problem)
                 return Results.BadRequest(new ErrorDto("invalid_block_sid", problem));
 
-            var result = await commits.CommitAsync(id, blocks, body.BaseVer, body.RequestId).ConfigureAwait(false);
-            var payload = new NoteCommitResultDto(result.Outcome.ToString(), result.Ver);
+            return CommitAnswer(id, await commits.CommitAsync(id, blocks, body.BaseVer, body.RequestId).ConfigureAwait(false));
+        }).RequireNotesMigrated().WithMetadata(new RequestSizeLimitAttribute(MaxContentBytes));
 
-            return result.Outcome switch
-            {
-                NoteCommitOutcome.Applied or NoteCommitOutcome.AlreadyApplied => Results.Ok(payload),
-                // 409 not 400 since the request was well formed but the note moved on.
-                NoteCommitOutcome.Stale => Results.Conflict(payload),
-                _ => Results.NotFound(new ErrorDto("unknown_note", $"No note '{id}'.")),
-            };
+        endpoints.MapPost("/api/notes/{id}/content/changes", async (
+            string id,
+            CommitNoteChangeDto body,
+            INoteCommitStore commits) =>
+        {
+            if (string.IsNullOrWhiteSpace(body.RequestId))
+                return Results.BadRequest(new ErrorDto("invalid_request", "A commit needs a request id so a retry is not mistaken for a second edit."));
+
+            var change = new NoteContentChange(body.From, body.Removed, body.Count, body.SidHash, body.Blocks ?? []);
+            return CommitAnswer(id, await commits.CommitChangeAsync(id, change, body.BaseVer, body.RequestId).ConfigureAwait(false));
         }).RequireNotesMigrated().WithMetadata(new RequestSizeLimitAttribute(MaxContentBytes));
 
         endpoints.MapNoteHeights();
+    }
+
+    private static IResult CommitAnswer(string id, NoteCommitResult result)
+    {
+        var payload = new NoteCommitResultDto(result.Outcome.ToString(), result.Ver);
+        return result.Outcome switch
+        {
+            NoteCommitOutcome.Applied or NoteCommitOutcome.AlreadyApplied => Results.Ok(payload),
+            // 409 and not 400 because the request was well formed but does not fit the stored note.
+            NoteCommitOutcome.Stale or NoteCommitOutcome.Mismatch => Results.Conflict(payload),
+            _ => Results.NotFound(new ErrorDto("unknown_note", $"No note '{id}'.")),
+        };
     }
 
     // Walks up the parent chain so a move cannot form a ring that no root walk reaches.

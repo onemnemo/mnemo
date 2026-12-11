@@ -80,7 +80,50 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
         }
     }
 
-    public Task<NoteCommitResult> CommitAsync(string noteId, IReadOnlyList<Block>? blocks, long baseVer, string requestId, CancellationToken cancellationToken = default)
+    public Task<NoteCommitResult> CommitAsync(string noteId, IReadOnlyList<Block>? blocks, long baseVer, string requestId, CancellationToken cancellationToken = default) =>
+        CommitBlocksAsync(noteId, baseVer, requestId, stored =>
+        {
+            stored.Blocks = blocks is null ? null : [.. blocks];
+            BlockSids.Repair(stored.Blocks, _sids);
+            return true;
+        }, cancellationToken);
+
+    public Task<NoteCommitResult> CommitChangeAsync(string noteId, NoteContentChange change, long baseVer, string requestId, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+        return CommitBlocksAsync(noteId, baseVer, requestId, stored => TryApply(change, stored), cancellationToken);
+    }
+
+    private bool TryApply(NoteContentChange change, Note stored)
+    {
+        var blocks = stored.Blocks ?? [];
+        if (change.From < 0 || change.Removed < 0 || change.From > blocks.Count - change.Removed)
+            return false;
+
+        List<Block> next = [.. blocks.Take(change.From), .. change.Blocks, .. blocks.Skip(change.From + change.Removed)];
+        if (next.Count != change.Count || BlockSids.HashOf(next) != change.SidHash)
+            return false;
+        // A sid used twice is refused on a whole save too. That save reports which one.
+        if (BlockSids.TryPrepareForCommit(next, _sids) is not null)
+            return false;
+
+        Number(next);
+        stored.Blocks = next;
+        return true;
+    }
+
+    // The editor numbers every level on a whole save, and exports sort by these numbers.
+    private static void Number(IReadOnlyList<Block> blocks)
+    {
+        for (var i = 0; i < blocks.Count; i++)
+        {
+            blocks[i].Order = i;
+            if (blocks[i].Children is { Count: > 0 } children)
+                Number(children);
+        }
+    }
+
+    private Task<NoteCommitResult> CommitBlocksAsync(string noteId, long baseVer, string requestId, Func<Note, bool> apply, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(noteId);
         if (string.IsNullOrWhiteSpace(requestId))
@@ -96,14 +139,16 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
             // Checked before the version because a retry of an applied commit has a stale base version.
             var lastRequest = await ReadValueAsync<NoteCommitMark>(conn, tx, CommitKey(noteId), ct).ConfigureAwait(false);
             if (lastRequest is not null && lastRequest.RequestId == requestId)
-                return new NoteCommitResult(NoteCommitOutcome.AlreadyApplied, stored.Ver);
+                // Returns the version of that commit and not the stored one. After an import in between, the next
+                // save is then a conflict.
+                return new NoteCommitResult(NoteCommitOutcome.AlreadyApplied, lastRequest.Ver);
 
             if (stored.Ver != baseVer)
                 return new NoteCommitResult(NoteCommitOutcome.Stale, stored.Ver);
 
             // Only the body is taken from the request so a commit cannot change title sid or folder.
-            stored.Blocks = blocks is null ? null : [.. blocks];
-            BlockSids.Repair(stored.Blocks, _sids);
+            if (!apply(stored))
+                return new NoteCommitResult(NoteCommitOutcome.Mismatch, stored.Ver);
             stored.Ver += 1;
             stored.ModifiedAt = DateTime.UtcNow;
 
@@ -315,23 +360,12 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
 
     private static async Task<T?> ReadValueAsync<T>(SqliteConnection conn, SqliteTransaction? tx, string key, CancellationToken ct)
     {
-        await using var cmd = conn.CreateCommand();
-        cmd.Transaction = tx;
-        cmd.CommandText = "SELECT Value FROM Storage WHERE Key = $key";
-        cmd.Parameters.AddWithValue("$key", key);
-        var value = await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false) as string;
-        return value is null ? default : JsonSerializer.Deserialize<T>(value);
+        var (_, value) = await StorageJson.ReadAsync<T>(conn, tx, key, ct).ConfigureAwait(false);
+        return value;
     }
 
-    private static async Task WriteValueAsync<T>(SqliteConnection conn, SqliteTransaction tx, string key, T value, CancellationToken ct)
-    {
-        await using var cmd = conn.CreateCommand();
-        cmd.Transaction = tx;
-        cmd.CommandText = "INSERT OR REPLACE INTO Storage (Key, Value) VALUES ($key, $value)";
-        cmd.Parameters.AddWithValue("$key", key);
-        cmd.Parameters.AddWithValue("$value", JsonSerializer.Serialize(value));
-        await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
-    }
+    private static Task WriteValueAsync<T>(SqliteConnection conn, SqliteTransaction tx, string key, T value, CancellationToken ct) =>
+        StorageJson.WriteAsync(conn, tx, key, StorageJson.ToBytes(value), ct);
 
     private static async Task DeleteValueAsync(SqliteConnection conn, SqliteTransaction tx, string key, CancellationToken ct)
     {

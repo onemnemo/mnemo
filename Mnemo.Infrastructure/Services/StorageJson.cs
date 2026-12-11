@@ -1,0 +1,54 @@
+using System.IO;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Data.Sqlite;
+
+namespace Mnemo.Infrastructure.Services;
+
+/// <summary>
+/// Reads and writes the JSON text of the Storage table as UTF-8 bytes. With a string the serializer rents buffers
+/// several times the size of a long note. The shared pool keeps those as long as the app runs.
+/// </summary>
+internal static class StorageJson
+{
+    private const string SelectSql = "SELECT Value FROM Storage WHERE Key = $key";
+
+    // The cast stores the value as text because older builds and json_extract read text.
+    private const string UpsertSql = "INSERT INTO Storage (Key, Value) VALUES ($key, CAST($value AS TEXT)) ON CONFLICT(Key) DO UPDATE SET Value = excluded.Value";
+
+    public static async Task<(bool Found, T? Value)> ReadAsync<T>(
+        SqliteConnection connection, SqliteTransaction? transaction, string key, CancellationToken cancellationToken)
+    {
+        await using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = SelectSql;
+        command.Parameters.AddWithValue("$key", key);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        if (!await reader.ReadAsync(cancellationToken).ConfigureAwait(false) || reader.IsDBNull(0))
+            return (false, default);
+        return (true, Parse<T>(reader, 0));
+    }
+
+    public static T? Parse<T>(SqliteDataReader reader, int ordinal) =>
+        JsonSerializer.Deserialize<T>(reader.GetFieldValue<byte[]>(ordinal));
+
+    public static async Task WriteAsync(
+        SqliteConnection connection, SqliteTransaction? transaction, string key, byte[] json, CancellationToken cancellationToken)
+    {
+        await using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = UpsertSql;
+        command.Parameters.AddWithValue("$key", key);
+        command.Parameters.AddWithValue("$value", json);
+        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    // A stream is written in small pieces. SerializeToUtf8Bytes would rent one buffer for the whole value.
+    public static byte[] ToBytes<T>(T value)
+    {
+        using var stream = new MemoryStream();
+        JsonSerializer.Serialize(stream, value);
+        return stream.ToArray();
+    }
+}
