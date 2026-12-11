@@ -1,45 +1,47 @@
 // @vitest-environment jsdom
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { swapQuietly } from "./swap-quietly"
 
-const root = document.documentElement
-
-beforeEach(() => vi.useFakeTimers())
+type Doc = { getAnimations?: () => unknown[] }
 
 afterEach(() => {
-  vi.runAllTimers()
-  vi.useRealTimers()
-  vi.restoreAllMocks()
+  delete (document as Doc).getAnimations
 })
 
+const transition = () => ({ transitionProperty: "color", finish: vi.fn() })
+
 describe("swapQuietly", () => {
-  it("marks the document while the change applies and clears it after a frame", () => {
-    let seen: string | null = null
-    swapQuietly(() => {
-      seen = root.getAttribute("data-swapping")
-    })
-    expect(seen).toBe("")
-    expect(root.hasAttribute("data-swapping")).toBe(true)
+  it("ends the transitions the change starts and the ones those start in turn", () => {
+    const hover = transition()
+    const keyframes = { finish: vi.fn() }
+    const parent = transition()
+    const child = transition()
+    let running: unknown[] = [hover, keyframes]
+    parent.finish.mockImplementation(() => (running = [hover, keyframes, child]))
+    child.finish.mockImplementation(() => (running = [hover, keyframes]))
+    ;(document as Doc).getAnimations = () => running
 
-    vi.advanceTimersByTime(100)
-    expect(root.hasAttribute("data-swapping")).toBe(false)
+    swapQuietly(() => (running = [hover, keyframes, parent]))
+
+    expect(parent.finish).toHaveBeenCalledOnce()
+    expect(child.finish).toHaveBeenCalledOnce()
+    expect(hover.finish).not.toHaveBeenCalled()
+    expect(keyframes.finish).not.toHaveBeenCalled()
   })
 
-  it("clears on the timer when no frame ever runs", () => {
-    vi.spyOn(window, "requestAnimationFrame").mockReturnValue(0)
-    swapQuietly(() => {})
-    vi.advanceTimersByTime(300)
-    expect(root.hasAttribute("data-swapping")).toBe(false)
+  it("gives up on a transition that never ends", () => {
+    const stuck = transition()
+    let on = false
+    ;(document as Doc).getAnimations = () => (on ? [stuck] : [])
+    swapQuietly(() => (on = true))
+    expect(stuck.finish.mock.calls.length).toBeLessThan(10)
   })
 
-  it("keeps the mark through back to back swaps and clears once", () => {
-    swapQuietly(() => {})
-    vi.advanceTimersByTime(10)
-    swapQuietly(() => {})
-    expect(root.hasAttribute("data-swapping")).toBe(true)
-    vi.advanceTimersByTime(300)
-    expect(root.hasAttribute("data-swapping")).toBe(false)
+  it("only makes the change where animations cannot be read", () => {
+    const change = vi.fn()
+    swapQuietly(change)
+    expect(change).toHaveBeenCalledOnce()
   })
 })
