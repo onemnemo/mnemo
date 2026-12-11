@@ -7,6 +7,7 @@ import type { BlockRegistry } from '../registry/build';
 import type { EditorServices } from '../registry/types';
 import { createViewHandle } from './handle';
 import { resolveServices, toNodeViews } from './nodeviews';
+import { hideFromReactSelection } from './react-selection';
 import { installTopLevelUpdate } from './top-level-update';
 
 const DEFAULT_CHUNK_THRESHOLD = 2000;
@@ -81,6 +82,7 @@ export function mountEditor(options: MountEditorOptions): MountedEditor {
     attributes: editable ? {} : { spellcheck: 'false' },
   });
   installTopLevelUpdate(view);
+  hideFromReactSelection(view.dom);
   const viewHandle = createViewHandle(view);
 
   let destroyed = false;
