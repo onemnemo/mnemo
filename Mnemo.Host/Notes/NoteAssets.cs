@@ -8,11 +8,11 @@ namespace Mnemo.Host.Notes;
 
 public sealed class NoteAssets
 {
-    public NoteAssets(IStorageProvider storage, INoteSidMigrator migrator, ImageFileLocks locks, ILoggerService logger, HostInstanceLock instanceLock)
+    public NoteAssets(IStorageProvider storage, INoteCommitStore notes, INoteSidMigrator migrator, ImageFileLocks locks, ILoggerService logger, HostInstanceLock instanceLock)
     {
         Store = new ManagedAssetStore(MnemoAppPaths.GetNoteAssetsDirectory, ManagedAssetStore.ImageExtensions);
         Sessions = new AssetSessionRegistry();
-        References = new NoteAssetReferenceSource(storage, migrator);
+        References = new NoteAssetReferenceSource(storage, notes, migrator);
         Sweeper = new AssetSweeper(
             Store,
             [References],

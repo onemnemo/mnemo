@@ -40,6 +40,7 @@ using Mnemo.Host.Updates;
 using Mnemo.Host.Web;
 using Mnemo.Infrastructure.Common;
 using Mnemo.Infrastructure.Services;
+using Mnemo.Infrastructure.Services.Notes.Persistence;
 using Mnemo.Infrastructure.Services.ProfileBackup;
 using Photino.NET;
 using Velopack;
@@ -412,6 +413,9 @@ public static class Program
         app.Services.GetRequiredService<Assets.DuplicateImageFold>().RunInBackground();
         // Runs in the background since the routes gate themselves on it.
         app.Services.GetRequiredService<TrashMaintenance>().StartInBackground();
+        // In the background since a large database takes a while to copy. Notes keep their old format until it is done.
+        if (app.Services.GetRequiredService<INoteSidMigrator>().IsComplete)
+            _ = Task.Run(() => app.Services.GetRequiredService<NoteCommitStore>().EnableBlockRowsAsync());
 
         var apiBaseUrl = ResolveBoundAddress(app);
         logger.Info(CrashLog.Category, $"API listening on {apiBaseUrl}");

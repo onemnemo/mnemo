@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Mnemo.Core.Models;
 
 namespace Mnemo.Core.Identity;
@@ -6,14 +7,16 @@ namespace Mnemo.Core.Identity;
 public static class BlockSids
 {
     /// <summary>FNV-1a over the top-level sids in order. The editor computes the same value for a change it sends.</summary>
-    public static uint HashOf(IReadOnlyList<Block> blocks)
+    public static uint HashOf(IEnumerable<Block> blocks) => HashOf(blocks.Select(block => block.Sid));
+
+    public static uint HashOf(IEnumerable<string?> sids)
     {
         var hash = 2166136261u;
         unchecked
         {
-            foreach (var block in blocks)
+            foreach (var sid in sids)
             {
-                foreach (var c in block.Sid ?? string.Empty)
+                foreach (var c in sid ?? string.Empty)
                     hash = (hash ^ c) * 16777619u;
                 hash = (hash ^ '/') * 16777619u;
             }

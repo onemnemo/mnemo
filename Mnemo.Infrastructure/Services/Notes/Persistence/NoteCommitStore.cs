@@ -27,8 +27,9 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
     private SqliteConnection? _writer;
     private bool _initialized;
 
-    public NoteCommitStore(ILoggerService logger, string? databasePath = null, SidGenerator? sids = null)
+    public NoteCommitStore(ILoggerService logger, string? databasePath = null, SidGenerator? sids = null, bool blockRows = false)
     {
+        _blockRows = blockRows;
         _logger = logger;
         _sids = sids ?? new SidGenerator();
         var dbPath = databasePath ?? MnemoAppPaths.GetLocalUserDataFile("mnemo.db");
@@ -62,10 +63,12 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
                     "PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000;" +
                     "CREATE TABLE IF NOT EXISTS Storage (Key TEXT PRIMARY KEY, Value TEXT);" +
                     HeightsCreateSql +
+                    BlockRowsCreateSql +
                     LibrarySchema.CreateSql;
                 await cmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
             }
 
+            await DropStrayBlockRowsAsync(writer, cancellationToken).ConfigureAwait(false);
             _writer = writer;
             _initialized = true;
         }
@@ -81,49 +84,53 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
     }
 
     public Task<NoteCommitResult> CommitAsync(string noteId, IReadOnlyList<Block>? blocks, long baseVer, string requestId, CancellationToken cancellationToken = default) =>
-        CommitBlocksAsync(noteId, baseVer, requestId, stored =>
+        CommitBlocksAsync(noteId, baseVer, requestId, async (conn, tx, stored, ct) =>
         {
-            stored.Blocks = blocks is null ? null : [.. blocks];
-            BlockSids.Repair(stored.Blocks, _sids);
+            stored.Note.Blocks = blocks is null ? null : [.. blocks];
+            BlockSids.Repair(stored.Note.Blocks, _sids);
+            await WriteWholeAsync(conn, tx, noteId, stored.Note, ct).ConfigureAwait(false);
             return true;
         }, cancellationToken);
 
     public Task<NoteCommitResult> CommitChangeAsync(string noteId, NoteContentChange change, long baseVer, string requestId, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(change);
-        return CommitBlocksAsync(noteId, baseVer, requestId, stored => TryApply(change, stored), cancellationToken);
+        return CommitBlocksAsync(noteId, baseVer, requestId, async (conn, tx, stored, ct) =>
+        {
+            if (stored.BlockRows is { } count)
+                return await ApplyToRowsAsync(conn, tx, noteId, stored, count, change, ct).ConfigureAwait(false);
+            if (!TryApply(change, stored.Note))
+                return false;
+            await WriteWholeAsync(conn, tx, noteId, stored.Note, ct).ConfigureAwait(false);
+            return true;
+        }, cancellationToken);
     }
 
     private bool TryApply(NoteContentChange change, Note stored)
     {
         var blocks = stored.Blocks ?? [];
-        if (change.From < 0 || change.Removed < 0 || change.From > blocks.Count - change.Removed)
+        if (!Fits(change, blocks.Count))
             return false;
 
         List<Block> next = [.. blocks.Take(change.From), .. change.Blocks, .. blocks.Skip(change.From + change.Removed)];
-        if (next.Count != change.Count || BlockSids.HashOf(next) != change.SidHash)
+        if (BlockSids.HashOf(next) != change.SidHash)
             return false;
         // A sid used twice is refused on a whole save too, and that save reports which one.
         if (BlockSids.TryPrepareForCommit(next, _sids) is not null)
             return false;
 
-        Number(next);
+        Number(next, 0);
         stored.Blocks = next;
         return true;
     }
 
-    // The editor numbers every level on a whole save, and exports sort by these numbers.
-    private static void Number(IReadOnlyList<Block> blocks)
-    {
-        for (var i = 0; i < blocks.Count; i++)
-        {
-            blocks[i].Order = i;
-            if (blocks[i].Children is { Count: > 0 } children)
-                Number(children);
-        }
-    }
-
-    private Task<NoteCommitResult> CommitBlocksAsync(string noteId, long baseVer, string requestId, Func<Note, bool> apply, CancellationToken cancellationToken)
+    /// <param name="write">Writes the new body and the note. False when the body does not fit, with nothing written.</param>
+    private Task<NoteCommitResult> CommitBlocksAsync(
+        string noteId,
+        long baseVer,
+        string requestId,
+        Func<SqliteConnection, SqliteTransaction, StoredNote, CancellationToken, Task<bool>> write,
+        CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(noteId);
         if (string.IsNullOrWhiteSpace(requestId))
@@ -131,7 +138,7 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
 
         return WriteNoteAsync(noteId, async (conn, tx, ct) =>
         {
-            var stored = await ReadValueAsync<Note>(conn, tx, NoteKey(noteId), ct).ConfigureAwait(false);
+            var stored = await ReadStoredAsync(conn, tx, noteId, ct).ConfigureAwait(false);
             // A held note reads as deleted so writes to one get the same answer as writes to nothing.
             if (stored is null || await IsNoteHeldAsync(conn, tx, noteId, ct).ConfigureAwait(false))
                 return new NoteCommitResult(NoteCommitOutcome.NotFound, 0);
@@ -142,20 +149,20 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
                 // The version of that commit and not the stored one, so an import since then is a conflict on the next save.
                 return new NoteCommitResult(NoteCommitOutcome.AlreadyApplied, lastRequest.Ver);
 
-            if (stored.Ver != baseVer)
-                return new NoteCommitResult(NoteCommitOutcome.Stale, stored.Ver);
+            var ver = stored.Note.Ver;
+            if (ver != baseVer)
+                return new NoteCommitResult(NoteCommitOutcome.Stale, ver);
 
             // Only the body is taken from the request so a commit cannot change title sid or folder.
-            if (!apply(stored))
-                return new NoteCommitResult(NoteCommitOutcome.Mismatch, stored.Ver);
-            stored.Ver += 1;
-            stored.ModifiedAt = DateTime.UtcNow;
+            stored.Note.Ver = ver + 1;
+            stored.Note.ModifiedAt = DateTime.UtcNow;
+            if (!await write(conn, tx, stored, ct).ConfigureAwait(false))
+                return new NoteCommitResult(NoteCommitOutcome.Mismatch, ver);
 
-            await WriteValueAsync(conn, tx, NoteKey(noteId), stored, ct).ConfigureAwait(false);
-            await WriteValueAsync(conn, tx, CommitKey(noteId), new NoteCommitMark(requestId, stored.Ver), ct).ConfigureAwait(false);
+            await WriteValueAsync(conn, tx, CommitKey(noteId), new NoteCommitMark(requestId, ver + 1), ct).ConfigureAwait(false);
             await EnsureIndexedAsync(conn, tx, noteId, ct).ConfigureAwait(false);
 
-            return new NoteCommitResult(NoteCommitOutcome.Applied, stored.Ver);
+            return new NoteCommitResult(NoteCommitOutcome.Applied, ver + 1);
         }, cancellationToken);
     }
 
@@ -166,19 +173,19 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
 
         return WriteNoteAsync(noteId, async (conn, tx, ct) =>
         {
-            var stored = await ReadValueAsync<Note>(conn, tx, NoteKey(noteId), ct).ConfigureAwait(false);
+            var stored = await ReadStoredAsync(conn, tx, noteId, ct).ConfigureAwait(false);
             // A held note reads as deleted so writes to one get the same answer as writes to nothing.
             if (stored is null || await IsNoteHeldAsync(conn, tx, noteId, ct).ConfigureAwait(false))
                 return new NoteCommitResult(NoteCommitOutcome.NotFound, 0);
 
-            metadata.ApplyTo(stored);
-            stored.ModifiedAt = DateTime.UtcNow;
+            metadata.ApplyTo(stored.Note);
+            stored.Note.ModifiedAt = DateTime.UtcNow;
 
             // The version counts body revisions because open editors hold it as an edit token.
-            await WriteValueAsync(conn, tx, NoteKey(noteId), stored, ct).ConfigureAwait(false);
+            await WriteStoredAsync(conn, tx, noteId, stored, ct).ConfigureAwait(false);
             await EnsureIndexedAsync(conn, tx, noteId, ct).ConfigureAwait(false);
 
-            return new NoteCommitResult(NoteCommitOutcome.Applied, stored.Ver);
+            return new NoteCommitResult(NoteCommitOutcome.Applied, stored.Note.Ver);
         }, cancellationToken);
     }
 
@@ -190,25 +197,25 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
 
         return WriteNoteAsync(noteId, async (conn, tx, ct) =>
         {
-            var stored = await ReadValueAsync<Note>(conn, tx, NoteKey(noteId), ct).ConfigureAwait(false);
+            var stored = await ReadStoredAsync(conn, tx, noteId, ct).ConfigureAwait(false);
             if (stored is null || await IsNoteHeldAsync(conn, tx, noteId, ct).ConfigureAwait(false))
                 return new NoteCommitResult(NoteCommitOutcome.NotFound, 0);
 
-            var tags = (stored.Tags ?? []).Where(t => !remove.Contains(t, StringComparer.OrdinalIgnoreCase)).ToList();
+            var tags = (stored.Note.Tags ?? []).Where(t => !remove.Contains(t, StringComparer.OrdinalIgnoreCase)).ToList();
             foreach (var tag in add)
             {
                 if (!tags.Contains(tag, StringComparer.OrdinalIgnoreCase))
                     tags.Add(tag);
             }
 
-            if (!tags.SequenceEqual(stored.Tags ?? [], StringComparer.Ordinal))
+            if (!tags.SequenceEqual(stored.Note.Tags ?? [], StringComparer.Ordinal))
             {
-                stored.Tags = tags;
-                stored.ModifiedAt = DateTime.UtcNow;
-                await WriteValueAsync(conn, tx, NoteKey(noteId), stored, ct).ConfigureAwait(false);
+                stored.Note.Tags = tags;
+                stored.Note.ModifiedAt = DateTime.UtcNow;
+                await WriteStoredAsync(conn, tx, noteId, stored, ct).ConfigureAwait(false);
             }
 
-            return new NoteCommitResult(NoteCommitOutcome.Applied, stored.Ver);
+            return new NoteCommitResult(NoteCommitOutcome.Applied, stored.Note.Ver);
         }, cancellationToken);
     }
 
@@ -220,11 +227,11 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
 
         return WriteNoteAsync(noteId, async (conn, tx, ct) =>
         {
-            var stored = await ReadValueAsync<Note>(conn, tx, NoteKey(noteId), ct).ConfigureAwait(false);
+            var stored = await ReadStoredAsync(conn, tx, noteId, ct).ConfigureAwait(false);
             if (stored is null || await IsNoteHeldAsync(conn, tx, noteId, ct).ConfigureAwait(false))
                 return new NoteCommitResult(NoteCommitOutcome.NotFound, 0);
 
-            var tags = (stored.Tags ?? []).ToList();
+            var tags = (stored.Note.Tags ?? []).ToList();
             var at = tags.FindIndex(t => string.Equals(t, from, StringComparison.OrdinalIgnoreCase));
             if (at >= 0)
             {
@@ -234,12 +241,12 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
                 else
                     tags[at] = to;
 
-                stored.Tags = tags;
-                stored.ModifiedAt = DateTime.UtcNow;
-                await WriteValueAsync(conn, tx, NoteKey(noteId), stored, ct).ConfigureAwait(false);
+                stored.Note.Tags = tags;
+                stored.Note.ModifiedAt = DateTime.UtcNow;
+                await WriteStoredAsync(conn, tx, noteId, stored, ct).ConfigureAwait(false);
             }
 
-            return new NoteCommitResult(NoteCommitOutcome.Applied, stored.Ver);
+            return new NoteCommitResult(NoteCommitOutcome.Applied, stored.Note.Ver);
         }, cancellationToken);
     }
 
@@ -249,7 +256,11 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
 
         return WriteNoteAsync(note.NoteId, async (conn, tx, ct) =>
         {
-            var stored = await ReadValueAsync<Note>(conn, tx, NoteKey(note.NoteId), ct).ConfigureAwait(false);
+            // Read with its blocks, so a note that cannot be read is refused and not written over.
+            var existing = await ReadStoredAsync(conn, tx, note.NoteId, ct).ConfigureAwait(false);
+            if (existing is not null)
+                await FillBlocksAsync(conn, tx, note.NoteId, existing, ct).ConfigureAwait(false);
+            var stored = existing?.Note;
 
             // Writing over a held note would bring a deleted note back with content nobody deleted.
             if (await IsNoteHeldAsync(conn, tx, note.NoteId, ct).ConfigureAwait(false))
@@ -266,7 +277,7 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
             await AssignNoteSidAsync(conn, tx, note, stored, ct).ConfigureAwait(false);
             BlockSids.Repair(note.Blocks, _sids);
 
-            await WriteValueAsync(conn, tx, NoteKey(note.NoteId), note, ct).ConfigureAwait(false);
+            await WriteWholeAsync(conn, tx, note.NoteId, note, ct).ConfigureAwait(false);
             await EnsureIndexedAsync(conn, tx, note.NoteId, ct).ConfigureAwait(false);
 
             return new NoteCommitResult(NoteCommitOutcome.Applied, note.Ver);
@@ -320,7 +331,7 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
 
         return WriteNoteAsync(note.NoteId, async (conn, tx, ct) =>
         {
-            await WriteValueAsync(conn, tx, NoteKey(note.NoteId), note, ct).ConfigureAwait(false);
+            await WriteWholeAsync(conn, tx, note.NoteId, note, ct).ConfigureAwait(false);
             await EnsureIndexedAsync(conn, tx, note.NoteId, ct).ConfigureAwait(false);
             return true;
         }, cancellationToken);
@@ -339,6 +350,7 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
 
             await DeleteValueAsync(conn, tx, NoteKey(noteId), ct).ConfigureAwait(false);
             await DeleteValueAsync(conn, tx, CommitKey(noteId), ct).ConfigureAwait(false);
+            await DeleteBlockRowsAsync(conn, tx, [noteId], ct).ConfigureAwait(false);
             await DeleteHeightsAsync(conn, tx, [noteId], ct).ConfigureAwait(false);
             if (removed)
                 await WriteValueAsync(conn, tx, IndexKey, index, ct).ConfigureAwait(false);

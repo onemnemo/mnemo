@@ -6,6 +6,7 @@ import { createEditorSchema } from '../schema';
 import { createDocumentMapper } from './document';
 import { parseBlock, serializeBlock } from '../../model/wire';
 import type { Block } from '../../model/types';
+import { storedBlocks } from '../corpus-blocks';
 
 const dbPath = process.env.MNEMO_CORPUS_DB;
 
@@ -55,8 +56,8 @@ function loadCorpus(path: string): CorpusNote[] {
   for (const row of rows) {
     if (!/^note_[0-9a-f-]{36}$/i.test(row.Key)) continue;
     const note = JSON.parse(row.Value) as { Blocks?: unknown };
-    if (!Array.isArray(note.Blocks)) continue;
-    notes.push({ key: row.Key, blocks: note.Blocks.map((b) => parseBlock(b)) });
+    const blocks = storedBlocks(db, row.Key.slice('note_'.length), note.Blocks);
+    if (blocks) notes.push({ key: row.Key, blocks: blocks.map((b) => parseBlock(b)) });
   }
   db.close();
   return notes;

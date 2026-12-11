@@ -6,6 +6,7 @@ import type { EditorState } from 'prosemirror-state';
 import { buildNoteEditState } from '../../edit/build-edit-state';
 import { parseBlock } from '../../model/wire';
 import type { Block } from '../../model/types';
+import { storedBlocks } from '../corpus-blocks';
 import { undo } from '../history';
 import { splitBlockIntoColumnsTransaction } from './block-move';
 
@@ -25,7 +26,8 @@ function loadNotes(path: string): { key: string; blocks: Block[] }[] {
   for (const row of rows) {
     if (!/^note_[0-9a-f-]{36}$/i.test(row.Key)) continue;
     const note = JSON.parse(row.Value) as { Blocks?: unknown };
-    if (Array.isArray(note.Blocks)) notes.push({ key: row.Key, blocks: note.Blocks.map((b) => parseBlock(b)) });
+    const blocks = storedBlocks(db, row.Key.slice('note_'.length), note.Blocks);
+    if (blocks) notes.push({ key: row.Key, blocks: blocks.map((b) => parseBlock(b)) });
   }
   db.close();
   return notes;

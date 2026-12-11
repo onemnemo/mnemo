@@ -3,14 +3,41 @@ using System.IO.Compression;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
+using Mnemo.Core.Models;
 using Mnemo.Core.Services;
 using Mnemo.Infrastructure.Common;
+using Mnemo.Infrastructure.Services;
+using Mnemo.Infrastructure.Services.Notes.Persistence;
 using Mnemo.Infrastructure.Services.ProfileBackup;
+using Mnemo.Infrastructure.Tests.Notes;
 
 namespace Mnemo.Infrastructure.Tests.ProfileBackup;
 
 public sealed class ProfileBackupServiceTests
 {
+    [Fact]
+    public async Task ANoteWithBlockRowsComesBackWithItsBlocks()
+    {
+        using var source = await TestProfile.CreateAsync("source");
+        // The fixture's trash map is not one the note store can read.
+        await new SqliteStorageProvider(new RecordingLogger(), source.DatabasePath).DeleteAsync("notes_trash");
+        Note? note;
+        await using (var store = new NoteCommitStore(new RecordingLogger(), source.DatabasePath, blockRows: true))
+        {
+            await store.PutAsync(new Note { NoteId = "long", Blocks = [new Block { Type = BlockType.Text, Sid = "aaaaa", Spans = [InlineSpan.Plain("kept")] }] });
+            note = (await store.LoadAsync("long")).Value;
+        }
+        var archive = Path.Combine(source.Parent, "profile.mnemo-backup");
+        await source.Service().CreateAsync(archive, "0.8.0-beta");
+
+        using var target = await TestProfile.CreateAsync("target");
+        await target.Service().StageRestoreAsync(archive, "0.8.0-beta");
+        await ProfileRestoreStartup.ApplyPendingAsync(target.Root, "0.8.0-beta");
+
+        await using var restored = new NoteCommitStore(new RecordingLogger(), target.DatabasePath);
+        Assert.Equal(JsonSerializer.Serialize(note), JsonSerializer.Serialize((await restored.LoadAsync("long")).Value));
+    }
+
     [Fact]
     public async Task CreateAsync_CountsTheSharedFolderTableAndInspectAcceptsIt()
     {

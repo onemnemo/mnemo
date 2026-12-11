@@ -15,6 +15,7 @@ using Mnemo.Host.Tests.Lifecycle;
 using Mnemo.Host.Tests.Mindmap;
 using Mnemo.Infrastructure.Common;
 using Mnemo.Infrastructure.Services;
+using Mnemo.Infrastructure.Services.Notes.Persistence;
 using Xunit;
 
 namespace Mnemo.Host.Tests.Assets;
@@ -48,7 +49,7 @@ public sealed class StoredSvgServingHttpTests : IAsyncLifetime
         builder.Services.AddSingleton<INoteSidMigrator>(migrator);
         builder.Services.AddSingleton(images);
         builder.Services.AddSingleton(new NoteAssets(
-            new SqliteStorageProvider(logger, Path.Combine(_root.Path, "mnemo.db")), migrator, new ImageFileLocks(), logger, _lock));
+            new SqliteStorageProvider(logger, Path.Combine(_root.Path, "mnemo.db")), new NoteCommitStore(logger, Path.Combine(_root.Path, "mnemo.db")), migrator, new ImageFileLocks(), logger, _lock));
         builder.Services.AddSingleton(new MindmapAssets(_maps.Store, images));
 
         _app = builder.Build();

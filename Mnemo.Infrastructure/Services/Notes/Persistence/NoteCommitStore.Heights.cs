@@ -39,21 +39,18 @@ public sealed partial class NoteCommitStore : INoteBlockHeightStore
         await InitializeAsync(cancellationToken).ConfigureAwait(false);
 
         var rows = new List<BlockHeightRow>();
-        HashSet<string> sids;
+        HashSet<string>? sids;
 
         await using (var connection = new SqliteConnection(_connectionString))
         {
             await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
             await SqliteCommands.ExecuteAsync(connection, "PRAGMA busy_timeout=5000;", cancellationToken).ConfigureAwait(false);
-            await using var tx = (SqliteTransaction)await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+            // Deferred, since the default takes the write lock and would wait behind a save.
+            await using var tx = connection.BeginTransaction(deferred: true);
 
-            var note = await ReadValueAsync<Note>(connection, tx, NoteKey(noteId), cancellationToken).ConfigureAwait(false);
-            if (note is null || await IsNoteHeldAsync(connection, tx, noteId, cancellationToken).ConfigureAwait(false))
+            sids = await ReadTopSidsAsync(connection, tx, noteId, cancellationToken).ConfigureAwait(false);
+            if (sids is null || await IsNoteHeldAsync(connection, tx, noteId, cancellationToken).ConfigureAwait(false))
                 return null;
-
-            sids = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var block in note.Blocks ?? [])
-                sids.Add(block.Sid);
 
             await using var cmd = connection.CreateCommand();
             cmd.Transaction = tx;
@@ -72,10 +69,9 @@ public sealed partial class NoteCommitStore : INoteBlockHeightStore
             // The sids are read again under the write lock so a commit made since the read is not pruned.
             var current = await WriteAsync(async (conn, tx, ct) =>
             {
-                var latest = await ReadValueAsync<Note>(conn, tx, NoteKey(noteId), ct).ConfigureAwait(false);
-                if (latest is null)
+                var keep = await ReadTopSidsAsync(conn, tx, noteId, ct).ConfigureAwait(false);
+                if (keep is null)
                     return null;
-                var keep = new HashSet<string>((latest.Blocks ?? []).Select(b => b.Sid), StringComparer.Ordinal);
                 await PruneStaleHeightsAsync(conn, tx, noteId, keep, ct).ConfigureAwait(false);
                 return keep;
             }, cancellationToken).ConfigureAwait(false);

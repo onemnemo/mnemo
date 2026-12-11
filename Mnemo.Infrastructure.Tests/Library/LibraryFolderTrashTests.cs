@@ -1,7 +1,9 @@
+using Mnemo.Core.Models;
 using Mnemo.Core.Models.Trash;
 using Mnemo.Infrastructure.Services.Flashcards.Trash;
 using Mnemo.Infrastructure.Services.Library;
 using Mnemo.Infrastructure.Services.Mindmap.Trash;
+using Mnemo.Infrastructure.Services.Notes.Persistence;
 using Mnemo.Infrastructure.Services.Notes.Trash;
 using Mnemo.Infrastructure.Services.Trash;
 
@@ -43,6 +45,23 @@ public sealed class LibraryFolderTrashTests : IAsyncLifetime
 
     private async Task<string> FolderAsync(string name, string? parent = null) =>
         (await _folders.CreateAsync(name, parent)).Value!.Id;
+
+    [Fact]
+    public async Task A_note_with_block_rows_comes_back_with_its_folder_and_purge_removes_the_rows()
+    {
+        var folder = await FolderAsync("Biology");
+        await using var notes = new NoteCommitStore(_profile.Logger, _profile.Path, blockRows: true);
+        await notes.PutAsync(new Note { NoteId = "long", FolderId = folder, Blocks = [new Block { Type = BlockType.Text, Sid = "aaaaa", Spans = [InlineSpan.Plain("kept")] }] });
+
+        var entry = Assert.Single((await _trash.DeleteAsync([new TrashDeleteRequest(LibraryFolderTrashSource.TrashKind, folder)])).Entries);
+        await _trash.RestoreAsync([entry.Id]);
+        Assert.Equal("kept", Assert.Single((await notes.LoadAsync("long")).Value!.Blocks!).Content);
+
+        entry = Assert.Single((await _trash.DeleteAsync([new TrashDeleteRequest(LibraryFolderTrashSource.TrashKind, folder)])).Entries);
+        Assert.Equal(1, await _profile.CountAsync("SELECT COUNT(*) FROM NoteBlocks;"));
+        Assert.True((await _trash.PurgeAsync(entry.Id)).Purged);
+        Assert.Equal(0, await _profile.CountAsync("SELECT (SELECT COUNT(*) FROM NoteBlocks) + (SELECT COUNT(*) FROM NoteBlockOrder);"));
+    }
 
     [Fact]
     public async Task One_entry_takes_the_subfolders_and_every_kind_of_item_and_restore_puts_them_back()

@@ -1,3 +1,4 @@
+using Microsoft.Data.Sqlite;
 using Mnemo.Core.Models;
 using Mnemo.Core.Services;
 using Mnemo.Host.Assets;
@@ -13,7 +14,7 @@ public sealed class NoteAssetReferenceSourceTests
     private readonly FakeStorage _storage = new();
     private readonly FakeMigrator _migrator = new();
 
-    private NoteAssetReferenceSource Source() => new(_storage, _migrator);
+    private NoteAssetReferenceSource Source() => new(_storage, new FakeNotes(_storage), _migrator);
 
     private static Block ImageBlock(string path) => new()
     {
@@ -194,6 +195,39 @@ public sealed class NoteAssetReferenceSourceTests
     }
 
     [Fact]
+    public async Task CollectsFromANoteWithBlockRowsAndFailsClosedWhenARowIsGone()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "mnemo-row-assets", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        var path = Path.Combine(directory, "mnemo.db");
+        try
+        {
+            await using var store = new NoteCommitStore(new NullLogger(), path, blockRows: true);
+            await store.PutAsync(new Note { NoteId = "n1", Blocks = [ImageBlock("aaaa.png"), ImageBlock("bbbb.png")] });
+            var source = new NoteAssetReferenceSource(new SqliteStorageProvider(new NullLogger(), path), store, _migrator);
+
+            Assert.Equal(["aaaa.png", "bbbb.png"], (await source.CollectReferencedIdsAsync()).Order(StringComparer.Ordinal));
+
+            await using (var connection = new SqliteConnection($"Data Source={path};Pooling=False"))
+            {
+                await connection.OpenAsync();
+                await using var command = connection.CreateCommand();
+                command.CommandText = "DELETE FROM NoteBlocks WHERE Value LIKE '%bbbb.png%';";
+                Assert.Equal(1, await command.ExecuteNonQueryAsync());
+            }
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() => source.CollectReferencedIdsAsync());
+        }
+        finally
+        {
+            // Clears only this database pool since ClearAllPools is process wide.
+            using (var pooled = new SqliteConnection($"Data Source={path}"))
+                SqliteConnection.ClearPool(pooled);
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task AnImageSharedByTwoNotesSurvivesTheFirstDeleteAndGoesAfterTheSecondOnceNoSessionIsOpen()
     {
         var directory = Path.Combine(Path.GetTempPath(), "mnemo-shared-sweep", Guid.NewGuid().ToString("N"));
@@ -260,6 +294,28 @@ public sealed class NoteAssetReferenceSourceTests
         public Task<Result> SaveAsync<T>(string key, T data) => throw new NotSupportedException();
 
         public Task<Result> DeleteAsync(string key) => throw new NotSupportedException();
+    }
+
+    private sealed class FakeNotes(FakeStorage storage) : INoteCommitStore
+    {
+        public Task<Result<Note?>> LoadAsync(string noteId, CancellationToken cancellationToken = default) =>
+            storage.LoadAsync<Note>(NoteCommitStore.NoteKey(noteId));
+
+        public Task InitializeAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+
+        public Task<NoteCommitResult> CommitAsync(string noteId, IReadOnlyList<Block>? blocks, long baseVer, string requestId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task<NoteCommitResult> CommitChangeAsync(string noteId, NoteContentChange change, long baseVer, string requestId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task<NoteCommitResult> UpdateMetadataAsync(string noteId, NoteMetadata metadata, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task<NoteCommitResult> EditTagsAsync(string noteId, IReadOnlyList<string> add, IReadOnlyList<string> remove, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task<NoteCommitResult> RenameTagAsync(string noteId, string from, string to, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task<NoteCommitResult> PutAsync(Note note, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task<bool> DeleteAsync(string noteId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
     }
 
     private sealed class FakeMigrator : INoteSidMigrator

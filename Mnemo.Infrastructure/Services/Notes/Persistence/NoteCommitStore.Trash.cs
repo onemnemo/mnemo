@@ -66,8 +66,8 @@ public sealed partial class NoteCommitStore : INoteTrashStore
             if (noteId is null)
                 return new TrashRestore(TrashRestoreOutcome.Missing);
 
-            var note = await ReadValueAsync<Note>(conn, tx, NoteKey(noteId), ct).ConfigureAwait(false);
-            if (note is null)
+            var stored = await ReadStoredAsync(conn, tx, noteId, ct).ConfigureAwait(false);
+            if (stored is null)
             {
                 // Clears the mark so the ledger never points at a row that is gone.
                 held.Remove(noteId);
@@ -75,14 +75,14 @@ public sealed partial class NoteCommitStore : INoteTrashStore
                 return new TrashRestore(TrashRestoreOutcome.Missing);
             }
 
-            var placement = await ResolvePlacementAsync(conn, tx, note.FolderId, ct).ConfigureAwait(false);
+            var placement = await ResolvePlacementAsync(conn, tx, stored.Note.FolderId, ct).ConfigureAwait(false);
             if (placement.Outcome == TrashRestoreOutcome.BlockedByContainer)
                 return new TrashRestore(TrashRestoreOutcome.BlockedByContainer);
 
             if (placement.Outcome == TrashRestoreOutcome.Rooted)
             {
-                note.FolderId = null;
-                await WriteValueAsync(conn, tx, NoteKey(noteId), note, ct).ConfigureAwait(false);
+                stored.Note.FolderId = null;
+                await WriteStoredAsync(conn, tx, noteId, stored, ct).ConfigureAwait(false);
                 rewritten = noteId;
             }
 
@@ -168,7 +168,7 @@ public sealed partial class NoteCommitStore : INoteTrashStore
             if (held.ContainsKey(noteId))
                 continue;
 
-            var note = await ReadValueAsync<Note>(conn, tx, NoteKey(noteId), ct).ConfigureAwait(false);
+            var note = (await ReadStoredAsync(conn, tx, noteId, ct).ConfigureAwait(false))?.Note;
             if (note?.FolderId is not null && folderIds.Contains(note.FolderId))
                 filed.Add(noteId);
         }
@@ -233,7 +233,7 @@ public sealed partial class NoteCommitStore : INoteTrashStore
     private static async Task<TrashSnapshot?> NoteSnapshotAsync(
         SqliteConnection conn, SqliteTransaction tx, string noteId, CancellationToken ct)
     {
-        var note = await ReadValueAsync<Note>(conn, tx, NoteKey(noteId), ct).ConfigureAwait(false);
+        var note = (await ReadStoredAsync(conn, tx, noteId, ct).ConfigureAwait(false))?.Note;
         if (note is null)
             return null;
 
@@ -270,6 +270,7 @@ public sealed partial class NoteCommitStore : INoteTrashStore
             await DeleteValueAsync(conn, tx, CommitKey(noteId), ct).ConfigureAwait(false);
         }
 
+        await DeleteBlockRowsAsync(conn, tx, noteIds, ct).ConfigureAwait(false);
         await DeleteHeightsAsync(conn, tx, noteIds, ct).ConfigureAwait(false);
 
         if (changed)
