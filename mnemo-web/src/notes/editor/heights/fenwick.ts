@@ -16,12 +16,14 @@ export class Fenwick {
     this.top = n === 0 ? 0 : 1 << (31 - Math.clz32(n));
   }
 
-  get length(): number {
-    return this.values.length;
-  }
-
-  get(index: number): number {
-    return this.values[index];
+  /** A tree whose values are these with `removed` values at `start` replaced by `inserted`. */
+  spliced(start: number, removed: number, inserted: ArrayLike<number>): Fenwick {
+    const old = this.values;
+    const next = new Float64Array(old.length - removed + inserted.length);
+    next.set(old.subarray(0, start));
+    next.set(inserted, start);
+    next.set(old.subarray(start + removed), start + inserted.length);
+    return new Fenwick(next);
   }
 
   set(index: number, value: number): void {
@@ -36,10 +38,6 @@ export class Fenwick {
     let sum = 0;
     for (let i = Math.min(count, this.values.length); i > 0; i -= i & -i) sum += this.tree[i];
     return sum;
-  }
-
-  total(): number {
-    return this.prefix(this.values.length);
   }
 
   // The largest count whose prefix does not exceed the offset. It is the index of the value that contains the

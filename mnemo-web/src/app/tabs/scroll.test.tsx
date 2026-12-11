@@ -5,8 +5,8 @@ import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 import { emptyModel, modelOf } from "./model"
-import { useTabScroll } from "./scroll"
-import { recallScroll, rememberScroll, resetScrollMemory } from "./scroll-memory"
+import { useTabScroll, type ScrollAnchors } from "./scroll"
+import { recallAnchor, recallScroll, rememberScroll, resetScrollMemory } from "./scroll-memory"
 import { tabs, useTabs } from "./store"
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -15,6 +15,7 @@ let limit = 10_000
 let host: HTMLDivElement
 let root: Root
 let scroller: HTMLElement
+let anchors: ScrollAnchors | null = null
 
 function install(element: HTMLElement): void {
   let top = 0
@@ -30,7 +31,8 @@ function install(element: HTMLElement): void {
 
 function Scroller() {
   const ref = useRef<HTMLElement>(scroller)
-  useTabScroll(ref)
+  const anchorRef = useRef<ScrollAnchors | null>(anchors)
+  useTabScroll(ref, anchorRef)
   return null
 }
 
@@ -66,6 +68,7 @@ beforeEach(() => {
   document.body.append(scroller)
   install(scroller)
   resetScrollMemory()
+  anchors = null
 })
 
 afterEach(() => {
@@ -252,5 +255,35 @@ describe("useTabScroll", () => {
     act(() => tabs.close(key))
 
     expect(recallScroll(`${key}|notes/a`)).toBe(0)
+  })
+
+  it("records the block under the top edge with the position", async () => {
+    anchors = { capture: () => ({ sid: "abc", offset: 12 }), locate: () => null }
+    start(["notes/a"], "#/notes/a")
+    await scrollTo(420)
+
+    expect(recallAnchor(`${keyOf(0)}|notes/a`)).toEqual({ sid: "abc", offset: 12 })
+  })
+
+  it("restores to the place the block is now, not to the pixel that was saved", async () => {
+    anchors = { capture: () => null, locate: (anchor) => (anchor.sid === "abc" ? 640 : null) }
+    useTabs.setState({ ...modelOf(["notes/a"], 0), ready: true })
+    rememberScroll(`${keyOf(0)}|notes/a`, 500, { sid: "abc", offset: 12 })
+    window.location.replace("#/notes/a")
+    act(() => root.render(<Scroller />))
+    await frames(3)
+
+    expect(scroller.scrollTop).toBe(640)
+  })
+
+  it("falls back to the saved pixel when the block cannot be placed", async () => {
+    anchors = { capture: () => null, locate: () => null }
+    useTabs.setState({ ...modelOf(["notes/a"], 0), ready: true })
+    rememberScroll(`${keyOf(0)}|notes/a`, 500, { sid: "gone", offset: 0 })
+    window.location.replace("#/notes/a")
+    act(() => root.render(<Scroller />))
+    await frames(3)
+
+    expect(scroller.scrollTop).toBe(500)
   })
 })

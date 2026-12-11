@@ -52,6 +52,9 @@ import { autoLinkPlugin } from '../editor/marks/auto-link';
 import { scriptAssistancePlugin, scriptEscapeKeymap } from '../editor/scripts/assistance';
 import { scriptShortcutTriggers } from '../editor/scripts/shortcuts';
 import type { BlockRegistry } from '../editor/registry/build';
+import type { WindowingContext } from '../editor/windowing/context';
+import { windowingActive } from '../editor/windowing/mode';
+import { createWindowingContext, windowingPlugins } from '../editor/windowing/setup';
 import type { InlineMapper } from '../editor/mapper/inline';
 import type { Block } from '../model/types';
 
@@ -70,10 +73,12 @@ export function editorPlugins(
   registry: BlockRegistry,
   inline: InlineMapper,
   services?: Partial<EditorServices>,
+  windowing: WindowingContext | null = null,
 ): Plugin[] {
   return [
     // First so an event from a text input inside the editor never reaches the plugins below as a document edit.
     nestedInputGuard(),
+    ...(windowing ? windowingPlugins(windowing) : []),
     trailingClickPlugin(),
     // Ahead of ProseMirror's drag handler so a text range cannot start a native move or copy.
     selectionDragPlugin(),
@@ -133,17 +138,25 @@ export function editorPlugins(
 }
 
 // Quarantine is only for content the schema cannot represent.
+export interface BuildNoteOptions {
+  /** Overrides the Notes.Windowing setting. Tests and the fuzz run use it. */
+  readonly windowing?: boolean;
+}
+
 export function buildNoteEditState(
   blocks: readonly Block[],
   services?: Partial<EditorServices>,
+  options: BuildNoteOptions = {},
 ): NoteEditState {
   const { schema, registry, inline } = editorSchema();
   const mapper = createDocumentMapper(schema, registry);
   const result = mapper.toDoc(blocks);
   if (!result.ok) return { ok: false, reason: result.reason };
+  const windowed = options.windowing ?? windowingActive(result.doc.childCount);
+  const windowing = windowed ? createWindowingContext(registry) : null;
   return {
     ok: true,
-    state: EditorState.create({ schema, doc: result.doc, plugins: editorPlugins(registry, inline, services) }),
+    state: EditorState.create({ schema, doc: result.doc, plugins: editorPlugins(registry, inline, services, windowing) }),
     registry,
     mapper,
   };

@@ -10,6 +10,7 @@ import { useDecksQuery } from "@/flashcards/api"
 import { useT } from "@/i18n/useT"
 import { isMac } from "@/keybinds/chord"
 import { firstChord, useKeybindStore } from "@/keybinds/store"
+import { useModalOpen } from "@/lib/modal-open"
 import { cn } from "@/lib/utils"
 import { openDeckInPeek, openMapInPeek, openNoteInPeek, usePeekStore } from "@/peek/store"
 import {
@@ -91,6 +92,7 @@ function PaletteBody() {
   const [recentRefs] = useState(readRecent)
   const [dialog, setDialog] = useState<HTMLDivElement | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
+  useModalOpen(true)
   const listRef = useRef<HTMLDivElement>(null)
   const menuOpen = useRef(false)
   const scrimFoundMenu = useRef(false)

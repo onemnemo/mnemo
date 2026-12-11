@@ -30,6 +30,7 @@ import type { BlockRegistry } from '../editor/registry/build';
 import type { EditorServices } from '../editor/registry/types';
 import { attachHeightCache, type HeightCache } from '../editor/heights/controller';
 import { heightCacheEnabled } from '../editor/heights/profile';
+import { liveStateOf } from '../editor/windowing/live-plugin';
 import { mountEditor } from '../editor/view/mount';
 import { focusNoteOnOpen } from '../editor/view/open-focus';
 import { startAutosave, type AutosaveOptions } from '../save/autosave';
@@ -93,12 +94,14 @@ export function createNoteSession(options: NoteSessionOptions): NoteSession {
   });
 
   let heights: HeightCache | null = null;
-  if (heightCacheEnabled()) {
+  const windowing = liveStateOf(options.state)?.ctx ?? null;
+  if (heightCacheEnabled(windowing !== null)) {
     heights = attachHeightCache({
       view: mounted.view,
       noteId: options.noteId,
       registry: options.registry,
       expectedBlocks: options.state.doc.childCount,
+      windowing,
     });
   }
   const unsubscribeHeights = heights ? authority.subscribe(() => heights.docChanged()) : null;

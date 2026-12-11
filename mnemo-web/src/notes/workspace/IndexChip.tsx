@@ -8,8 +8,22 @@ import { useT } from '@/i18n/useT';
 import { cn } from '@/lib/utils';
 
 import type { BlockRegistry } from '../editor/registry/build';
+import { topLevelBlockAt } from '../editor/pipeline/ensure-realized';
 import { documentHeadings, type HeadingEntry } from '../editor/projection/headings';
+import { windowingOf } from '../editor/windowing/live-plugin';
+import { SHELL_ATTRIBUTE } from '../editor/windowing/shell-views';
 import { currentHeadingIndex } from './current-heading';
+
+// A shell has no text to measure, so its top comes from the stored heights. A live block is read as before.
+function headingTop(view: EditorView, pos: number): number {
+  const actions = windowingOf(view)?.actions;
+  const located = actions ? topLevelBlockAt(view, pos) : null;
+  if (actions && located) {
+    const dom = view.nodeDOM(located.pos);
+    if (!(dom instanceof HTMLElement) || dom.hasAttribute(SHELL_ATTRIBUTE)) return actions.blockTop(located.index);
+  }
+  return view.coordsAtPos(pos + 1).top;
+}
 
 export function IndexChip({
   view,
@@ -43,7 +57,7 @@ export function IndexChip({
       const container = scrollRef.current;
       if (!container || list.length === 0) return null;
       const top = container.getBoundingClientRect().top + 8;
-      const index = currentHeadingIndex(list.length, (i) => view.coordsAtPos(list[i].pos + 1).top, top);
+      const index = currentHeadingIndex(list.length, (i) => headingTop(view, list[i].pos), top);
       return list[index].sid;
     },
     [scrollRef, view],
@@ -113,6 +127,13 @@ export function IndexChip({
     const container = scrollRef.current;
     if (!container) return;
     try {
+      const actions = windowingOf(view)?.actions;
+      const located = actions ? topLevelBlockAt(view, heading.pos) : null;
+      if (actions && located) {
+        container.scrollTop += actions.blockTop(located.index) - container.getBoundingClientRect().top - 24;
+        actions.realize(located.index);
+        return;
+      }
       const dom = view.nodeDOM(heading.pos);
       const element = dom instanceof HTMLElement ? dom : (dom?.parentElement ?? null);
       if (!element) return;

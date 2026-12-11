@@ -4,7 +4,7 @@ import { useHashRoute } from "@/app/router"
 
 import { activeRoute } from "./model"
 import { canonicalRoute } from "./route"
-import { recallScroll, rememberScroll } from "./scroll-memory"
+import { recallAnchor, recallScroll, rememberScroll, type ScrollAnchor } from "./scroll-memory"
 import { useTabs } from "./store"
 
 const MAX_WAIT_FRAMES = 150
@@ -18,7 +18,14 @@ function useScrollId(): string | null {
   return route !== null && route === canonicalRoute(hash) ? `${activeKey}|${route}` : null
 }
 
-export function useTabScroll(ref: RefObject<HTMLElement | null>): void {
+/** A page whose content height changes while it loads can name the place by a block instead of by pixels. */
+export interface ScrollAnchors {
+  capture(): ScrollAnchor | null
+  /** The scrollTop that shows the anchor again. Null when it cannot be placed yet. */
+  locate(anchor: ScrollAnchor): number | null
+}
+
+export function useTabScroll(ref: RefObject<HTMLElement | null>, anchors?: RefObject<ScrollAnchors | null>): void {
   const id = useScrollId()
 
   useEffect(() => {
@@ -26,18 +33,24 @@ export function useTabScroll(ref: RefObject<HTMLElement | null>): void {
     if (!element || id === null) return
 
     const target = recallScroll(id)
+    const anchor = recallAnchor(id)
     let restoring = target > 0
     let frame = 0
     let waited = 0
 
     let applied = 0
 
+    // Read on every frame since the heights the position depends on settle while the page loads.
+    const goal = () => (anchor ? (anchors?.current?.locate(anchor) ?? target) : target)
+    const capture = () => anchors?.current?.capture() ?? null
+
     const restore = () => {
       frame = 0
-      element.scrollTop = target
+      const wanted = goal()
+      element.scrollTop = wanted
       applied = element.scrollTop
       waited += 1
-      if (element.scrollTop >= target - 1 || waited >= MAX_WAIT_FRAMES) restoring = false
+      if (element.scrollTop >= wanted - 1 || waited >= MAX_WAIT_FRAMES) restoring = false
       else frame = requestAnimationFrame(restore)
     }
 
@@ -51,7 +64,7 @@ export function useTabScroll(ref: RefObject<HTMLElement | null>): void {
       // Loading content moves the position by a few pixels. Only a larger move counts as a scroll by someone else.
       if (restoring && Math.abs(element.scrollTop - applied) <= FOREIGN_SCROLL_PX) return
       stopRestoring()
-      rememberScroll(id, element.scrollTop)
+      rememberScroll(id, element.scrollTop, capture())
     }
 
     element.addEventListener("scroll", onScroll, { passive: true })
@@ -69,7 +82,9 @@ export function useTabScroll(ref: RefObject<HTMLElement | null>): void {
       const state = useTabs.getState()
       const tabOpen = state.tabs.some((tab) => id.startsWith(`${tab.key}|`))
       const samePage = activeRoute(state) === id.slice(id.indexOf("|") + 1)
-      if (!restoring && element.isConnected && tabOpen && samePage) rememberScroll(id, element.scrollTop)
+      if (!restoring && element.isConnected && tabOpen && samePage) {
+        rememberScroll(id, element.scrollTop, capture())
+      }
     }
-  }, [ref, id])
+  }, [ref, anchors, id])
 }

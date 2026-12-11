@@ -9,6 +9,7 @@ import { mountPortalNodeView, type PortalNodeView } from '../view/portal-registr
 import { CodeChrome } from './CodeChrome';
 import { codeLanguageLabel } from './languages';
 import { editorText } from '../editor-text';
+import { blockLocal } from '../windowing/view-state';
 
 const ROOT = 'notes-code';
 
@@ -78,10 +79,15 @@ export function codeBlockView(
   captionRow.appendChild(captionField);
 
   let currentNode = args.node;
-  /** View-local since how much of a long block shows is not note data. */
-  let expanded = false;
-  /** A caption with text always shows and an empty field is removed on blur. */
-  let captionOpen = String(args.node.attrs.caption ?? '').length > 0;
+  /**
+   * View state because how much of a long block shows is not note data. Kept by block so a rebuilt view shows the
+   * same.
+   */
+  const local = blockLocal(view, String(args.node.attrs.sid ?? ''), 'code', () => ({
+    expanded: false,
+    /** A caption with text always shows and an empty field is removed on blur. */
+    captionOpen: String(args.node.attrs.caption ?? '').length > 0,
+  }));
   let chrome: PortalNodeView | null = null;
   /** Lines the gutter is drawn for so typing does not rebuild it. */
   let gutterLines = -1;
@@ -118,8 +124,8 @@ export function codeBlockView(
 
   captionField.addEventListener('input', commitCaption);
   captionField.addEventListener('blur', () => {
-    if (captionField.value.trim().length > 0 || !captionOpen) return;
-    captionOpen = false;
+    if (captionField.value.trim().length > 0 || !local.captionOpen) return;
+    local.captionOpen = false;
     // Uses the live node since the stale node may still hold the old caption.
     render(liveNode()?.node ?? currentNode);
   });
@@ -132,12 +138,12 @@ export function codeBlockView(
 
   fold.addEventListener('mousedown', (event) => event.preventDefault());
   fold.addEventListener('click', () => {
-    expanded = true;
+    local.expanded = true;
     render(currentNode);
   });
   less.addEventListener('mousedown', (event) => event.preventDefault());
   less.addEventListener('click', () => {
-    expanded = false;
+    local.expanded = false;
     render(currentNode);
   });
 
@@ -151,10 +157,10 @@ export function codeBlockView(
   }
 
   function toggleCaption(): void {
-    captionOpen = !captionOpen;
-    if (!captionOpen && captionField.value.length > 0) commitAttrs({ caption: '' });
+    local.captionOpen = !local.captionOpen;
+    if (!local.captionOpen && captionField.value.length > 0) commitAttrs({ caption: '' });
     render(currentNode);
-    if (captionOpen) requestAnimationFrame(() => captionField.focus());
+    if (local.captionOpen) requestAnimationFrame(() => captionField.focus());
   }
 
   function renderChrome(node: PMNode): void {
@@ -167,7 +173,7 @@ export function codeBlockView(
       language: String(node.attrs.language ?? ''),
       wrap: node.attrs.wrap === true,
       numbers: node.attrs.numbers === true,
-      caption: captionOpen,
+      caption: local.captionOpen,
       onLanguage: (value: string) => commitAttrs({ language: value }),
       onWrap: () => commitAttrs({ wrap: !(currentNode.attrs.wrap === true) }),
       onNumbers: () => commitAttrs({ numbers: !(currentNode.attrs.numbers === true) }),
@@ -212,7 +218,7 @@ export function codeBlockView(
     dom.toggleAttribute('data-wrap', node.attrs.wrap === true);
 
     const lines = lineCount(node);
-    const folded = lines > CODE_FOLD_AT && !expanded;
+    const folded = lines > CODE_FOLD_AT && !local.expanded;
     frame.toggleAttribute('data-folded', folded);
     if (folded) {
       foldText.data = editorText('CodeShowAll', { 0: lines });
@@ -220,7 +226,7 @@ export function codeBlockView(
     } else {
       fold.remove();
     }
-    if (expanded && lines > CODE_FOLD_AT) {
+    if (local.expanded && lines > CODE_FOLD_AT) {
       if (less.parentNode !== dom) frame.after(less);
     } else {
       less.remove();
@@ -229,8 +235,8 @@ export function codeBlockView(
     renderGutter(node);
 
     const caption = String(node.attrs.caption ?? '');
-    if (caption.length > 0) captionOpen = true;
-    if (captionOpen) {
+    if (caption.length > 0) local.captionOpen = true;
+    if (local.captionOpen) {
       // Written only when it differs since a write resets the caret while typing.
       if (captionField.value !== caption && document.activeElement !== captionField) {
         captionField.value = caption;

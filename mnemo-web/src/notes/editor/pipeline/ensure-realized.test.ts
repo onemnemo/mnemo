@@ -6,6 +6,7 @@ import type { Node as PMNode } from 'prosemirror-model';
 
 import { buildNoteEditState } from '../../edit/build-edit-state';
 import { block, scaleFixture, span } from '../mapper/fixtures';
+import { mountEditor } from '../view/mount';
 import { ensureRealized, topLevelBlockAt } from './ensure-realized';
 
 type Blocks = Parameters<typeof buildNoteEditState>[0];
@@ -165,5 +166,36 @@ describe('ensureRealized', () => {
       view.destroy();
       mount.remove();
     }
+  });
+});
+
+describe('ensureRealized in a windowed note', () => {
+  function windowed() {
+    const built = buildNoteEditState(
+      Array.from({ length: 300 }, (_, i) => block('Text', [span(`line ${String(i)}`)])),
+      undefined,
+      { windowing: true },
+    );
+    if (!built.ok) throw new Error('fixture did not build');
+    const el = document.body.appendChild(document.createElement('div'));
+    return mountEditor({ mount: el, state: built.state, registry: built.registry, reserveHeights: true, chunkThreshold: 100000 });
+  }
+
+  it('leaves a block it only measures as a shell', () => {
+    const { view } = windowed();
+    let pos = 0;
+    for (let i = 0; i < 200; i += 1) pos += view.state.doc.child(i).nodeSize;
+    const realized = ensureRealized(view, pos + 1);
+    expect(realized?.index).toBe(200);
+    expect(realized?.dom.hasAttribute('data-shell')).toBe(true);
+  });
+
+  it('makes the block live when asked to scroll to it', () => {
+    const { view } = windowed();
+    let pos = 0;
+    for (let i = 0; i < 200; i += 1) pos += view.state.doc.child(i).nodeSize;
+    const realized = ensureRealized(view, pos + 1, { scroll: true });
+    expect(realized?.dom.hasAttribute('data-shell')).toBe(false);
+    expect(realized?.dom.textContent).toBe('line 200');
   });
 });

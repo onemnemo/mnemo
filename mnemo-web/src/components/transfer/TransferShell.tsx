@@ -7,6 +7,7 @@ import { DIALOG_WIDTH_CLASS } from "@/components/ui/dialog-size"
 import { IconButton } from "@/components/ui/icon-button"
 import { useT } from "@/i18n/useT"
 import { isMac } from "@/keybinds/chord"
+import { useModalOpen } from "@/lib/modal-open"
 import { cn } from "@/lib/utils"
 
 export type TransferDirection = "import" | "export"
@@ -44,6 +45,7 @@ export function TransferShell({
   const common = (key: string) => t("Common", key)
   const title = common(direction === "import" ? "TransferImportTab" : "TransferExportTab")
   const panelId = useId()
+  useModalOpen(true)
 
   // Listens on the document since the dialog is not focused when opened from a menu.
   const confirmRef = useRef(onConfirm)

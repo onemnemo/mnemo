@@ -46,6 +46,39 @@
   margin-bottom: 0;
 }
 
+/* One layout regime when windowing is on, for measuring and for drawing, so a stored height is the height a block has on screen. Layout containment keeps child margins from collapsing through the block. */
+.notes-doc .ProseMirror[data-windowing] > * {
+  content-visibility: visible;
+  contain-intrinsic-size: none;
+  contain: layout style;
+}
+/* A shell stands in for a block that is not live. The lines show only when the compositor paints one before it is made live. */
+.notes-doc .ProseMirror[data-windowing] > [data-shell] {
+  box-sizing: border-box;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent 8px,
+    color-mix(in oklch, var(--ink-3) 12%, transparent) 8px,
+    color-mix(in oklch, var(--ink-3) 12%, transparent) 18px,
+    transparent 18px,
+    transparent 26.4px
+  );
+}
+
+/* On a long note each run of shells is drawn as its first shell, sized to the run, so layout only walks the live blocks. */
+.notes-doc .ProseMirror[data-windowing][data-shell-runs] > [data-shell]:not([data-spacer]) {
+  display: none;
+}
+.notes-doc .ProseMirror[data-windowing][data-shell-runs] > [data-spacer] {
+  height: var(--shell-run) !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  /* The run's box shrinks as blocks above the viewport become live, so the browser must anchor scrolling to a live block instead. */
+  overflow-anchor: none;
+}
+
 .notes-doc [data-line] {
   min-height: 1.5em;
   white-space: pre-wrap;

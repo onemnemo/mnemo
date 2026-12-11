@@ -103,6 +103,7 @@ internal static class ProfileBackupSettingsCatalog
             ["App.LaunchAtStartup"] = ProfileSettingClassification.MachineSpecific,
             ["App.PerformanceDiagnostics"] = ProfileSettingClassification.MachineSpecific,
             ["Notes.HeightCache"] = ProfileSettingClassification.MachineSpecific,
+            ["Notes.Windowing"] = ProfileSettingClassification.MachineSpecific,
             ["App.ExportFolders"] = ProfileSettingClassification.MachineSpecific,
             ["App.LegacyInstallWarningShown"] = ProfileSettingClassification.MachineSpecific,
         };

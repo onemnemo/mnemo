@@ -4,6 +4,8 @@ import type { RefObject } from 'react';
 import type { EditorView } from 'prosemirror-view';
 
 import type { BlockRegistry } from '../editor/registry/build';
+import { rowRects } from '../editor/windowing/row-rects';
+import { SHELL_ATTRIBUTE } from '../editor/windowing/shell-views';
 import { getBlockSelection, subscribeBlockSelection } from './block-selection-plugin';
 import { coveredBlockRanges } from './delete-selected';
 import { firstRowTouching, lastRowTouching, marqueeRows } from './marquee-hit';
@@ -38,7 +40,7 @@ function measureBands(
   const count = Math.min(root.children.length, rows.length);
   if (count === 0) return [];
 
-  const rectOf = (index: number) => root.children[index].getBoundingClientRect();
+  const rectOf = rowRects(view);
   const bounds = container.getBoundingClientRect();
   const first = Math.max(0, firstRowTouching(count, (index) => rectOf(index).bottom, bounds.top) - 1);
   const last = Math.min(count - 1, lastRowTouching(count, (index) => rectOf(index).top, bounds.bottom) + 1);
@@ -52,16 +54,23 @@ function measureBands(
   const entries: Entry[] = [];
   for (let index = first; index <= last; index++) {
     const row = rows[index];
+    const el = root.children[index];
+    // A shell has no content to size a partial band from. The whole row is used until the block is live.
+    const shell = el.hasAttribute(SHELL_ATTRIBUTE);
     if (row.sids.length > 0 && row.sids.every((sid) => selected.has(sid))) {
-      entries.push({ rect: toRect(root.children[index]), row: index });
+      entries.push({ rect: shell ? rectOf(index) : toRect(el), row: index });
       continue;
     }
     if (!row.sids.some((sid) => selected.has(sid))) continue;
     // A partly covered row follows the delete plan so the highlight matches Backspace.
     const end = rows[index + 1]?.pos ?? view.state.doc.content.size;
+    if (shell) {
+      entries.push({ rect: rectOf(index), row: index });
+      continue;
+    }
     for (const range of coveredWithin(row.pos, end)) {
-      const el = view.nodeDOM(range.from);
-      if (el instanceof HTMLElement) entries.push({ rect: toRect(el), row: index });
+      const block = view.nodeDOM(range.from);
+      if (block instanceof HTMLElement) entries.push({ rect: toRect(block), row: index });
     }
   }
 

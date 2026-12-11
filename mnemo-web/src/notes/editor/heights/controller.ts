@@ -1,20 +1,31 @@
 import type { Node as PMNode } from 'prosemirror-model';
 import type { EditorView } from 'prosemirror-view';
 import { whenIdle } from '@/lib/idle';
+import { isModalOpen } from '@/lib/modal-open';
 import type { BlockRegistry } from '../registry/build';
 import { heightEstimator, NOTE_CONTENT_WIDTH, writeReservedHeight } from '../view/reserved-height';
 import { fetchHeights, MAX_BATCH, putHeights } from './api';
 import type { Margins } from './gaps';
+import { withObserverPaused } from '../windowing/dom-observer';
+import type { WindowingContext } from '../windowing/context';
+import { scrollParentOf } from '../windowing/scroll-parent';
+import { SHELL_ATTRIBUTE } from '../windowing/shell-views';
+import { SPACER_ATTRIBUTE } from '../windowing/shell-runs';
 import { effectiveMargins, verticalChrome } from './margins';
+import { blockHash } from './hash';
 import { HeightModel } from './model';
 import { heightProfile } from './profile';
 
 const FILL_BATCH = 100;
+// A windowed fill slice builds each block as a live view and releases it again. The slice is therefore smaller.
+const WINDOWED_FILL_BATCH = 40;
 const FILL_RETRIES = 4;
 const FILL_RETRY_MS = 1000;
+const MODAL_RETRY_MS = 300;
 const FLUSH_IDLE_MS = 5000;
 const WIDTH_SETTLE_MS = 250;
 const EDIT_SETTLE_MS = 600;
+const HASH_SLICE_MS = 8;
 
 // Layout works in 1/64 px and drops the remainder. The value is written on that grid.
 const onLayoutGrid = (value: number): number => Math.round(value * 64) / 64;
@@ -25,6 +36,8 @@ export interface HeightCacheOptions {
   readonly registry: BlockRegistry;
   /** How many top-level blocks the note will have once a chunked mount has finished. */
   readonly expectedBlocks: number;
+  /** When set, off-screen blocks are shells and the cache sizes them. */
+  readonly windowing?: WindowingContext | null;
 }
 
 export interface HeightComparison {
@@ -58,16 +71,12 @@ export interface HeightCache {
   destroy(): void;
 }
 
-interface ObserverControl {
-  stop(): void;
-  start(): void;
-}
-
 export function attachHeightCache(options: HeightCacheOptions): HeightCache {
   const { view, noteId, registry } = options;
   const root = view.dom;
-  const profile = heightProfile();
-  const model = new HeightModel({ estimate: heightEstimator(registry, NOTE_CONTENT_WIDTH) });
+  const windowing = options.windowing ?? null;
+  const profile = heightProfile(windowing !== null);
+  const model = windowing?.model ?? new HeightModel({ estimate: heightEstimator(registry, NOTE_CONTENT_WIDTH) });
   const chrome = new Map<string, number>();
   const gaveUp = new WeakSet<PMNode>();
 
@@ -83,7 +92,6 @@ export function attachHeightCache(options: HeightCacheOptions): HeightCache {
   let widthTimer: ReturnType<typeof setTimeout> | undefined;
   let editTimer: ReturnType<typeof setTimeout> | undefined;
   let lastDoc = view.state.doc;
-  let indexOf: Map<Element, number> | null = null;
   let flushing: Promise<void> | null = null;
   let flushTimer: ReturnType<typeof setTimeout> | undefined;
   let cancelFill: (() => void) | null = null;
@@ -91,17 +99,16 @@ export function attachHeightCache(options: HeightCacheOptions): HeightCache {
   let retryTimer: ReturnType<typeof setTimeout> | undefined;
   let retries = 0;
   let fillWaiters: (() => void)[] = [];
+  const stopDragWatch = windowing?.onDragEnd(() => {
+    if (started && !destroyed) scheduleFill();
+  });
 
   // ProseMirror treats an attribute change it did not make as an edit unless its observer is paused.
   function paused(run: () => void): void {
-    const control = (view as unknown as { domObserver?: ObserverControl }).domObserver;
-    control?.stop();
-    try {
-      run();
-    } finally {
-      control?.start();
-    }
+    withObserverPaused(view, run);
   }
+
+  const isShell = (element: Element): boolean => element.hasAttribute(SHELL_ATTRIBUTE);
 
   function aligned(): boolean {
     return root.children.length === model.count;
@@ -109,12 +116,12 @@ export function attachHeightCache(options: HeightCacheOptions): HeightCache {
 
   // Chromium can settle which blocks it skips a frame later. Only a block inside the visible area is measured.
   function scrollerRect(): DOMRect {
-    let node: HTMLElement | null = root.parentElement;
-    while (node && !/auto|scroll|hidden/.test(getComputedStyle(node).overflowY)) node = node.parentElement;
-    return node ? node.getBoundingClientRect() : new DOMRect(0, 0, window.innerWidth, window.innerHeight);
+    return scrollParentOf(root)?.getBoundingClientRect() ?? new DOMRect(0, 0, window.innerWidth, window.innerHeight);
   }
 
   function isMeasurable(element: Element, area: DOMRect): boolean {
+    // A shell has the height it was given. Measuring it would only read the cache back.
+    if (windowing) return !isShell(element) && !imageUnloaded(element);
     const rect = element.getBoundingClientRect();
     return rect.bottom > area.top && rect.top < area.bottom && !imageUnloaded(element);
   }
@@ -123,7 +130,25 @@ export function attachHeightCache(options: HeightCacheOptions): HeightCache {
     writeReservedHeight(element, onLayoutGrid(Math.max(1, height - (chrome.get(className) ?? 0))));
   }
 
+  // A shell has no content and always gets its height from the model.
+  function writeShells(indices: readonly number[]): void {
+    if (!aligned()) return;
+    const elements = root.children;
+    for (const i of indices) {
+      const element = elements[i] as HTMLElement | undefined;
+      if (!element || !isShell(element)) continue;
+      const height = `${String(onLayoutGrid(model.height(i)))}px`;
+      if (element.style.height !== height) element.style.height = height;
+    }
+    windowing?.shellRuns?.update();
+    windowing?.actions?.correctAnchor();
+  }
+
   function writeIndices(indices: readonly number[]): void {
+    if (windowing) {
+      writeShells(indices);
+      return;
+    }
     if (!aligned()) return;
     const elements = root.children;
     paused(() => {
@@ -133,19 +158,25 @@ export function attachHeightCache(options: HeightCacheOptions): HeightCache {
     });
   }
 
-  function writeAll(): void {
+  function allIndices(): number[] {
     const all: number[] = [];
     for (let i = 0; i < model.count; i += 1) all.push(i);
-    writeIndices(all);
+    return all;
+  }
+
+  function writeAll(): void {
+    writeIndices(allIndices());
   }
 
   // Margins and padding are read from one block per layout class. Skipped blocks still have computed styles.
   // After an edit only the changed blocks are checked for a new class.
-  function sampleClasses(): boolean {
+  function sampleClasses(only?: readonly number[]): boolean {
     if (!aligned()) return false;
     const samples = new Map<string, number>();
     const inner = (i: number): boolean => i > 0 && i < model.count - 1;
-    for (let i = 0; i < model.count; i += 1) {
+    const count = only ? only.length : model.count;
+    for (let k = 0; k < count; k += 1) {
+      const i = only ? only[k] : k;
       const name = model.classOf(i);
       if (model.hasMargins(name)) continue;
       const known = samples.get(name);
@@ -156,19 +187,25 @@ export function attachHeightCache(options: HeightCacheOptions): HeightCache {
     const entries: [string, Margins][] = [];
     for (const [name, i] of samples) {
       const element = root.children[i];
+      // A shell drawn for a whole run has no margins or padding. It is read as a plain shell.
+      const spacer = element.hasAttribute(SPACER_ATTRIBUTE);
+      if (spacer) paused(() => element.removeAttribute(SPACER_ATTRIBUTE));
       entries.push([name, effectiveMargins(element)]);
       chrome.set(name, verticalChrome(element));
+      if (spacer) paused(() => element.setAttribute(SPACER_ATTRIBUTE, ''));
     }
     model.setMargins(entries);
     return true;
   }
 
-  function buildIndex(): Map<Element, number> {
-    if (indexOf) return indexOf;
-    const map = new Map<Element, number>();
-    for (let i = 0; i < root.children.length; i += 1) map.set(root.children[i], i);
-    indexOf = map;
-    return map;
+  // Reads the view's own child list. Reading every child back from the DOM is slow in a long note.
+  function indicesOf(elements: ReadonlySet<Element>): Map<Element, number> {
+    const found = new Map<Element, number>();
+    const { children } = (view as unknown as { docView: { children: readonly { dom: Element }[] } }).docView;
+    for (let i = 0; i < children.length && found.size < elements.size; i += 1) {
+      if (elements.has(children[i].dom)) found.set(children[i].dom, i);
+    }
+    return found;
   }
 
   function imageUnloaded(element: Element): boolean {
@@ -178,7 +215,7 @@ export function attachHeightCache(options: HeightCacheOptions): HeightCache {
 
   const blockObserver = new ResizeObserver((entries) => {
     if (destroyed || !started || !aligned()) return;
-    const index = buildIndex();
+    const index = indicesOf(new Set(entries.map((entry) => entry.target)));
     const area = scrollerRect();
     const touched: number[] = [];
     for (const entry of entries) {
@@ -192,6 +229,8 @@ export function attachHeightCache(options: HeightCacheOptions): HeightCache {
     if (touched.length === 0) return;
     writeIndices(touched);
     scheduleFlush();
+    // Height changes above the window moved the offsets. The window may have to follow.
+    windowing?.actions?.refresh();
   });
 
   const widthObserver = new ResizeObserver((entries) => {
@@ -208,15 +247,14 @@ export function attachHeightCache(options: HeightCacheOptions): HeightCache {
   });
 
   function observeAll(): void {
-    for (const child of root.children) blockObserver.observe(child);
+    for (const child of root.children) if (!isShell(child)) blockObserver.observe(child);
   }
 
   const structure = new MutationObserver((mutations) => {
-    indexOf = null;
     if (started) {
       for (const mutation of mutations) {
         for (const node of mutation.removedNodes) if (node instanceof Element) blockObserver.unobserve(node);
-        for (const node of mutation.addedNodes) if (node instanceof Element) blockObserver.observe(node);
+        for (const node of mutation.addedNodes) if (node instanceof Element && !isShell(node)) blockObserver.observe(node);
       }
     }
     docChanged();
@@ -255,10 +293,8 @@ export function attachHeightCache(options: HeightCacheOptions): HeightCache {
     return send;
   }
 
-  function nodesOfDoc(): PMNode[] {
-    const nodes: PMNode[] = [];
-    view.state.doc.forEach((child) => nodes.push(child));
-    return nodes;
+  function nodesOfDoc(): readonly PMNode[] {
+    return view.state.doc.content.content;
   }
 
   function docChanged(): void {
@@ -272,18 +308,29 @@ export function attachHeightCache(options: HeightCacheOptions): HeightCache {
     }
     if (doc === lastDoc) return;
     lastDoc = doc;
-    const changed = model.setNodes(nodesOfDoc());
+    model.setNodes(nodesOfDoc());
+    const changed = model.takeChanged();
     if (changed.length === 0) return;
     retries = 0;
-    if (started) {
-      if (sampleClasses()) writeAll();
-      else writeIndices(changed);
+    if (sampleClasses(changed)) writeAll();
+    else writeIndices(changed);
     // Measuring a block makes the browser lay the page out. An edited block therefore waits until typing pauses.
-      filled = false;
-      clearTimeout(editTimer);
-      editTimer = setTimeout(scheduleFill, EDIT_SETTLE_MS);
+    filled = false;
+    clearTimeout(editTimer);
+    editTimer = setTimeout(scheduleFill, EDIT_SETTLE_MS);
+  }
+
+  // Stored heights are matched by block hash. Hashing a long note in one pass blocks the page and is therefore
+  // done in short slices first.
+  async function hashBlocks(stale: () => boolean): Promise<void> {
+    let until = performance.now() + HASH_SLICE_MS;
+    for (const node of nodesOfDoc()) {
+      blockHash(node);
+      if (performance.now() < until) continue;
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      if (stale()) return;
+      until = performance.now() + HASH_SLICE_MS;
     }
-    maybeStart();
   }
 
   async function changeWidth(next: number): Promise<void> {
@@ -300,11 +347,15 @@ export function attachHeightCache(options: HeightCacheOptions): HeightCache {
     model.resetForWidth(heightEstimator(registry, next));
     try {
       const rows = await fetchHeights(noteId, profile, next);
-      if (token !== widthToken || destroyed) return;
+      const stale = (): boolean => token !== widthToken || destroyed;
+      if (!stale() && rows.sids.length > 0) await hashBlocks(stale);
+      if (stale()) return;
       model.loadRows(rows.sids, rows.hashes, rows.heights);
     } catch {
       if (token !== widthToken || destroyed) return;
     }
+    // Shells are on screen from the first frame. They take the stored heights before the idle start.
+    if (windowing && aligned()) writeShells(allIndices());
     rowsLoaded = true;
     maybeStart();
   }
@@ -325,6 +376,7 @@ export function attachHeightCache(options: HeightCacheOptions): HeightCache {
         started = true;
         observeAll();
         model.setNodes(nodesOfDoc());
+        model.takeChanged();
         sampleClasses();
         hitsAtStart = model.exactCount();
         writeAll();
@@ -340,14 +392,43 @@ export function attachHeightCache(options: HeightCacheOptions): HeightCache {
     fillWaiters = [];
   }
 
+  // Blocks that are not live are built as live views for measuring and released afterwards. Every block type is
+  // then measured by its own view.
+  function measureLive(todo: readonly number[]): number[] {
+    const actions = windowing?.actions;
+    if (!actions) return todo.map(() => 0);
+    return actions.withLive(todo, () => {
+      const elements = root.children;
+      return todo.map((i) => {
+        const element = elements[i];
+        if (!element || isShell(element) || imageUnloaded(element)) return 0;
+        return element.getBoundingClientRect().height;
+      });
+    });
+  }
+
   function fillSlice(): void {
     cancelFill = null;
+    clearTimeout(retryTimer);
     if (destroyed || !started || !aligned()) return;
+    // The measuring pass swaps blocks and has to wait for a composition to end.
+    if (windowing && view.composing) {
+      scheduleFill();
+      return;
+    }
+    // Swapping blocks would change heights under a held scrollbar thumb. The end of the drag starts the pass again.
+    if (windowing?.dragging) return;
+    // Each batch blocks the page for a moment, which makes an open dialog feel slow.
+    if (isModalOpen()) {
+      retryTimer = setTimeout(scheduleFill, MODAL_RETRY_MS);
+      return;
+    }
 
+    const batch = windowing ? WINDOWED_FILL_BATCH : FILL_BATCH;
     const todo: number[] = [];
     for (const i of model.missing()) {
       if (!gaveUp.has(model.node(i))) todo.push(i);
-      if (todo.length === FILL_BATCH) break;
+      if (todo.length === batch) break;
     }
     if (todo.length === 0) {
       const pending = model.missing().length;
@@ -365,17 +446,22 @@ export function attachHeightCache(options: HeightCacheOptions): HeightCache {
 
     const elements = root.children;
     const measured: number[] = [];
-    paused(() => {
-      for (const i of todo) (elements[i] as HTMLElement).style.setProperty('content-visibility', 'visible');
-    });
-    const heights = todo.map((i) => {
-      const element = elements[i];
-      if (imageUnloaded(element)) return 0;
-      return element.getBoundingClientRect().height;
-    });
-    paused(() => {
-      for (const i of todo) (elements[i] as HTMLElement).style.removeProperty('content-visibility');
-    });
+    let heights: number[];
+    if (windowing) {
+      heights = measureLive(todo);
+    } else {
+      paused(() => {
+        for (const i of todo) (elements[i] as HTMLElement).style.setProperty('content-visibility', 'visible');
+      });
+      heights = todo.map((i) => {
+        const element = elements[i];
+        if (imageUnloaded(element)) return 0;
+        return element.getBoundingClientRect().height;
+      });
+      paused(() => {
+        for (const i of todo) (elements[i] as HTMLElement).style.removeProperty('content-visibility');
+      });
+    }
     todo.forEach((i, k) => {
       if (heights[k] > 0) {
         model.record(i, heights[k]);
@@ -454,6 +540,7 @@ export function attachHeightCache(options: HeightCacheOptions): HeightCache {
       clearTimeout(flushTimer);
       clearTimeout(widthTimer);
       clearTimeout(editTimer);
+      stopDragWatch?.();
       blockObserver.disconnect();
       widthObserver.disconnect();
       structure.disconnect();

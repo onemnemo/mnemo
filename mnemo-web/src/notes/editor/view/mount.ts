@@ -1,18 +1,27 @@
 import { EditorState } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import type { Node as PMNode } from 'prosemirror-model';
-import type { EditorHandle } from '../../authority/handle';
+import { KEEPS_LOADING, type EditorHandle } from '../../authority/handle';
 
 import type { BlockRegistry } from '../registry/build';
 import type { EditorServices } from '../registry/types';
 import { createViewHandle } from './handle';
+import { attachWindowing } from '../windowing/controller';
+import { liveStateOf } from '../windowing/live-plugin';
+import { wrapForWindowing } from '../windowing/shell-views';
 import { resolveServices, toNodeViews } from './nodeviews';
 import { hideFromReactSelection } from './react-selection';
 import { installTopLevelUpdate } from './top-level-update';
+import { createScrollToSelection } from './scroll-to-selection';
 
 const DEFAULT_CHUNK_THRESHOLD = 2000;
 const DEFAULT_FIRST_CHUNK_SIZE = 40;
 const DEFAULT_CHUNK_SIZE = 250;
+
+// Shells are cheap to build. A windowed note therefore starts chunking later and appends in larger steps.
+const WINDOWED_CHUNK_THRESHOLD = 300;
+const WINDOWED_FIRST_CHUNK_SIZE = 120;
+const WINDOWED_CHUNK_SIZE = 800;
 
 // The first append waits for the first paint and later ones yield to input between slices.
 function defaultSchedule(run: () => void, first: boolean): void {
@@ -31,6 +40,8 @@ export interface MountEditorOptions {
   readonly chunkSize?: number;
   readonly schedule?: (run: () => void, first: boolean) => void;
   readonly reserveHeights?: boolean;
+  /** Skips ProseMirror's ancestor walk while the caret is in view. Only for an editor inside the note scroller. */
+  readonly inNoteScroller?: boolean;
 }
 
 function stateWithAppended(view: EditorView, nodes: readonly PMNode[]): EditorState {
@@ -56,14 +67,16 @@ export interface MountedEditor {
 
 export function mountEditor(options: MountEditorOptions): MountedEditor {
   const services = resolveServices(options.services);
-  const nodeViews = toNodeViews(options.registry, services, { reserveHeights: options.reserveHeights });
+  const windowing = liveStateOf(options.state)?.ctx ?? null;
+  const plainViews = toNodeViews(options.registry, services, { reserveHeights: options.reserveHeights });
+  const nodeViews = windowing ? wrapForWindowing(plainViews, options.registry, windowing) : plainViews;
 
   const children: PMNode[] = [];
   options.state.doc.forEach((child) => children.push(child));
 
-  const threshold = options.chunkThreshold ?? DEFAULT_CHUNK_THRESHOLD;
+  const threshold = options.chunkThreshold ?? (windowing ? WINDOWED_CHUNK_THRESHOLD : DEFAULT_CHUNK_THRESHOLD);
   const chunking = children.length > threshold;
-  const firstChunkSize = options.firstChunkSize ?? DEFAULT_FIRST_CHUNK_SIZE;
+  const firstChunkSize = options.firstChunkSize ?? (windowing ? WINDOWED_FIRST_CHUNK_SIZE : DEFAULT_FIRST_CHUNK_SIZE);
 
   const initialState = chunking
     ? EditorState.create({
@@ -78,11 +91,13 @@ export function mountEditor(options: MountEditorOptions): MountedEditor {
     state: initialState,
     nodeViews,
     editable: () => editable,
+    handleScrollToSelection: options.inNoteScroller ? createScrollToSelection() : undefined,
     // Editable notes leave spellcheck unset so the user setting applies without a remount.
     attributes: editable ? {} : { spellcheck: 'false' },
   });
   installTopLevelUpdate(view);
   hideFromReactSelection(view.dom);
+  const windowed = windowing ? attachWindowing(view, windowing) : null;
   const viewHandle = createViewHandle(view);
 
   let destroyed = false;
@@ -105,8 +120,14 @@ export function mountEditor(options: MountEditorOptions): MountedEditor {
     apply(tr) {
       // Applied before the load finishes since ProseMirror rejects a stale base document.
       const applied = viewHandle.apply(tr);
-      finishLoad();
-      return { state: viewHandle.state, transactions: applied.transactions };
+      if (!tr.getMeta(KEEPS_LOADING)) finishLoad();
+      return {
+        get state() {
+          finishLoad();
+          return viewHandle.state;
+        },
+        transactions: applied.transactions,
+      };
     },
     destroy(): void {
       // Outstanding blocks go into the kept state so a save after teardown has the whole note.
@@ -121,7 +142,7 @@ export function mountEditor(options: MountEditorOptions): MountedEditor {
   }
 
   if (chunking) {
-    const chunkSize = options.chunkSize ?? DEFAULT_CHUNK_SIZE;
+    const chunkSize = options.chunkSize ?? (windowing ? WINDOWED_CHUNK_SIZE : DEFAULT_CHUNK_SIZE);
     const schedule = options.schedule ?? defaultSchedule;
     for (let i = firstChunkSize; i < children.length; i += chunkSize) {
       pending.push(children.slice(i, i + chunkSize));
@@ -149,6 +170,7 @@ export function mountEditor(options: MountEditorOptions): MountedEditor {
     destroy(): void {
       if (destroyed) return;
       destroyed = true;
+      windowed?.destroy();
       view.dom.removeEventListener('focus', onFirstTouch, true);
       view.dom.removeEventListener('pointerdown', onFirstTouch, true);
       view.dom.removeEventListener('keydown', onFirstTouch, true);

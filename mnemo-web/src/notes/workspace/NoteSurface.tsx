@@ -6,7 +6,7 @@ import '../proofing/proofing.css';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Selection, type EditorState } from 'prosemirror-state';
 
-import { useTabScroll } from '@/app/tabs/scroll';
+import { useTabScroll, type ScrollAnchors } from '@/app/tabs/scroll';
 import { useT } from '@/i18n/useT';
 import { PageBarSlot } from '@/components/shell/pagebar/page-bar-slots';
 import { whenIdle } from '@/lib/idle';
@@ -25,6 +25,7 @@ import { NoteIcon } from './NoteIcon';
 import { NoteTags } from '@/notes/tags/NoteTags';
 import { NoteTitle } from './NoteTitle';
 import { PasteProgressOverlay } from '../clipboard/PasteProgressOverlay';
+import { windowingOf } from '../editor/windowing/live-plugin';
 import type { DocumentMapper } from '../editor/mapper/document';
 import type { BlockRegistry } from '../editor/registry/build';
 import type { EditorServices } from '../editor/registry/types';
@@ -85,7 +86,8 @@ export function NoteSurface({
   const renameTag = useRenameNoteTag();
   const paneRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
-  useTabScroll(scrollRef);
+  const scrollAnchors = useRef<ScrollAnchors | null>(null);
+  useTabScroll(scrollRef, scrollAnchors);
 
   const patch = (next: Partial<Pick<NoteSummaryDto, 'title' | 'emoji' | 'cover' | 'coverCrop'>>) =>
     void updateNote.mutateAsync(metadataUpdateOf(note, next));
@@ -116,6 +118,18 @@ export function NoteSurface({
   });
 
   useReloadAfterImport({ noteId, status, onRemount });
+
+  // A windowed note stores its scroll position by block so heights that settle after the open do not move it.
+  useEffect(() => {
+    if (!view) return;
+    scrollAnchors.current = {
+      capture: () => windowingOf(view)?.actions?.captureAnchor() ?? null,
+      locate: (anchor) => windowingOf(view)?.actions?.scrollTopFor(anchor) ?? null,
+    };
+    return () => {
+      scrollAnchors.current = null;
+    };
+  }, [view]);
 
   // Pointer chrome can wait a frame. Find, proofing and the context menu take the view at once.
   const chromeView = useAfterPaint(view);

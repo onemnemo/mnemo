@@ -5,6 +5,8 @@ import { TextSelection } from 'prosemirror-state';
 
 import type { RefObject } from 'react';
 import type { BlockRegistry } from '../editor/registry/build';
+import { rowRects } from '../editor/windowing/row-rects';
+import { SHELL_ATTRIBUTE } from '../editor/windowing/shell-views';
 import { type BlockSelection, sameBlockSelection } from './block-selection';
 import { clearBlockSelection, getBlockSelection, setBlockSelection } from './block-selection-plugin';
 import {
@@ -96,7 +98,7 @@ export function BlockSelectionOverlay({
       const root = view.dom;
       const rows = marqueeRows(view.state.doc, registry);
       const count = Math.min(root.children.length, rows.length);
-      const rectOf = (index: number) => root.children[index].getBoundingClientRect();
+      const rectOf = rowRects(view);
 
       const first = firstRowTouching(count, (index) => rectOf(index).bottom, vBand.top);
       const last = lastRowTouching(count, (index) => rectOf(index).top, vBand.bottom);
@@ -113,6 +115,11 @@ export function BlockSelectionOverlay({
         const row = rows[index];
         if (!row.cellChildren) {
           if (rectsIntersect(vBand, rectOf(index))) add(row.sids);
+          continue;
+        }
+        // A shell has no cells to test. The band takes the whole row it crosses.
+        if (root.children[index].hasAttribute(SHELL_ATTRIBUTE)) {
+          if (rectsIntersect(vBand, rectOf(index))) for (const child of row.cellChildren) add(child.sids);
           continue;
         }
         for (const child of row.cellChildren) {
@@ -258,9 +265,8 @@ export function BlockSelectionOverlay({
       if (!fromGutterChrome) clearBlockSelection(view);
 
       const root = view.dom;
-      const first = root.firstElementChild;
-      const last = root.lastElementChild;
-      if (!first || !last) return;
+      if (root.children.length === 0) return;
+      const rowRect = rowRects(view);
       const containerRect = container.getBoundingClientRect();
       // clientWidth leaves out the scrollbar gutter. The gutter is not page margin.
       const contentRight = containerRect.left + container.clientWidth;
@@ -270,8 +276,8 @@ export function BlockSelectionOverlay({
       const inRightMargin = event.clientX >= rootRect.right && event.clientX <= contentRight;
       if (!inLeftMargin && !inRightMargin) return;
       if (
-        event.clientY < first.getBoundingClientRect().top ||
-        event.clientY > last.getBoundingClientRect().bottom
+        event.clientY < rowRect(0).top ||
+        event.clientY > rowRect(root.children.length - 1).bottom
       ) return;
 
       if (fromGutterChrome) clearBlockSelection(view);

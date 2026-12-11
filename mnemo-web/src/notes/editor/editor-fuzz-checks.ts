@@ -9,6 +9,8 @@ import { parseBlocks, serializeBlocks } from '../model/wire';
 import { heightEstimator, NOTE_CONTENT_WIDTH } from './view/reserved-height';
 import { tableHeaderDecorations } from './table/header-decorations';
 import { columnSplitterDecorations } from './pipeline/column-splitter';
+import { liveStateOf } from './windowing/live-plugin';
+import { SHELL_ATTRIBUTE } from './windowing/shell-views';
 
 export interface Failure {
   readonly check: string;
@@ -242,6 +244,8 @@ export function checkReservedHeights(view: EditorView, registry: BlockRegistry):
   view.state.doc.forEach((child, pos) => {
     const dom = view.nodeDOM(pos);
     if (!(dom instanceof HTMLElement)) return;
+    // A shell is sized by the height model instead of the estimate. checkWindowing covers it.
+    if (dom.hasAttribute(SHELL_ATTRIBUTE)) return;
     const value = dom.style.getPropertyValue('contain-intrinsic-size');
     const carried = Number(/(\d+)px$/.exec(value)?.[1] ?? 0);
     const expected = estimate(child);
@@ -253,6 +257,50 @@ export function checkReservedHeights(view: EditorView, registry: BlockRegistry):
       });
     }
   });
+  return failures;
+}
+
+// With windowing on, every block is a live view or an empty shell. The selection is in live blocks and their
+// text matches the document.
+export function checkWindowing(view: EditorView): Failure[] {
+  const live = liveStateOf(view.state);
+  if (!live) return [];
+  const failures: Failure[] = [];
+  const fail = (klass: string, detail: string): void => {
+    failures.push({ check: 'windowing', klass: `windowing:${klass}`, detail });
+  };
+  const doc = view.state.doc;
+  const isLiveAt = (index: number): boolean => {
+    let pos = 0;
+    for (let i = 0; i < index; i += 1) pos += doc.child(i).nodeSize;
+    const dom = view.nodeDOM(pos);
+    return dom instanceof HTMLElement && !dom.hasAttribute(SHELL_ATTRIBUTE);
+  };
+
+  let pos = 0;
+  doc.forEach((child, _offset, index) => {
+    const dom = view.nodeDOM(pos);
+    pos += child.nodeSize;
+    if (!(dom instanceof HTMLElement)) {
+      fail('no-element', `${child.type.name} ${String(index)} has no element`);
+      return;
+    }
+    if (dom.hasAttribute(SHELL_ATTRIBUTE)) {
+      if (dom.childNodes.length > 0) fail('shell-children', `shell ${String(index)} holds ${String(dom.childNodes.length)} nodes`);
+      if (live.indices.includes(index)) fail('shell-in-live-set', `${child.type.name} ${String(index)} is in the live set but drawn as a shell`);
+      return;
+    }
+    if (!live.indices.includes(index)) fail('live-outside-set', `${child.type.name} ${String(index)} is drawn live but is not in the live set`);
+    const plain = child.childCount > 0 && child.children.every((inline) => inline.isText);
+    if (child.type.name === 'paragraph' && plain && dom.textContent !== child.textContent) {
+      fail('text', `paragraph ${String(index)} shows "${dom.textContent ?? ''}" and holds "${child.textContent}"`);
+    }
+  });
+
+  for (const end of [view.state.selection.$anchor, view.state.selection.$head]) {
+    const index = Math.min(doc.childCount - 1, end.index(0));
+    if (!isLiveAt(index)) fail('selection-in-shell', `the selection end is in block ${String(index)}, which is a shell`);
+  }
   return failures;
 }
 

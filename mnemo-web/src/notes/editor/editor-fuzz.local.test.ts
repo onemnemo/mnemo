@@ -2,6 +2,7 @@
 
 // Inert unless FUZZ_SEEDS is set. Run with FUZZ_SEEDS=200 npx vitest run src/notes/editor/editor-fuzz.local.test.ts
 // Also reads the env vars FUZZ_OPS FUZZ_FIRST_SEED FUZZ_SKIP and FUZZ_REPORT.
+// FUZZ_WINDOWING=1 mounts the note with windowing on and moves a small window to a random place before every operation.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -17,7 +18,8 @@ import { defaultTextStyle, type Block, type BlockPayload, type BlockType, type I
 import { blockSidLength, mintSid } from '../model/sid';
 import { makeRng, type Rng } from './editor-fuzz-random';
 import { applyOp, describeOp, generateOp, type FuzzContext, type FuzzOp } from './editor-fuzz-ops';
-import { checkRangeLocalDecorations, checkReservedHeights, describeDifference, runChecks, type Failure } from './editor-fuzz-checks';
+import { checkRangeLocalDecorations, checkReservedHeights, checkWindowing, describeDifference, runChecks, type Failure } from './editor-fuzz-checks';
+import { liveStateOf, liveTransaction } from './windowing/live-plugin';
 
 function normalizeDifference(difference: string): string {
   return difference
@@ -47,6 +49,7 @@ function isSkipped(klass: string): boolean {
   return SKIPPED.some((entry) => klass.startsWith(entry));
 }
 const REPORT_PATH = process.env.FUZZ_REPORT ?? '';
+const WINDOWING = process.env.FUZZ_WINDOWING === '1';
 
 // Reported as notes and never end a sequence.
 const NON_BLOCKING = new Set(['roundTripDerived']);
@@ -196,11 +199,13 @@ interface Harness {
 }
 
 function mountHarness(blocks: readonly Block[]): Harness {
-  const built = buildNoteEditState(blocks, services);
+  const built = buildNoteEditState(blocks, services, { windowing: WINDOWING });
   if (!built.ok) throw new Error(`the starting document quarantined: ${built.reason.message}`);
 
   const mount = document.createElement('div');
   document.body.appendChild(mount);
+  const windowCtx = liveStateOf(built.state)?.ctx;
+  if (windowCtx) windowCtx.windowStep = 1;
   const mounted = mountEditor({ mount, state: built.state, registry: built.registry, services, reserveHeights: true });
 
   const harness: Harness = {
@@ -269,6 +274,18 @@ function docJson(state: EditorState): string {
   return JSON.stringify(state.doc.toJSON());
 }
 
+// Derived from the seed and the step so a shrunk replay moves the window the same way.
+function moveWindow(view: EditorView, seed: number, step: number): void {
+  const live = liveStateOf(view.state);
+  if (!live) return;
+  const rng = makeRng(seed * 7919 + step * 104729 + 1);
+  const model = live.ctx.model;
+  if (model.count === 0) return;
+  const last = Math.max(0, model.count - 1);
+  const top = model.offsetOf(Math.floor(rng.next() * (last + 1))) - 5;
+  view.updateState(view.state.apply(liveTransaction(view.state, { range: { top, bottom: top + 60 } })));
+}
+
 function pressUndo(view: EditorView): void {
   const event = new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true, cancelable: true });
   view.someProp('handleKeyDown', (f) => f(view, event));
@@ -287,6 +304,7 @@ function runSequence(options: RunOptions): RunOutcome {
 
   try {
     for (let index = 0; index < total; index += 1) {
+      if (WINDOWING) moveWindow(harness.view, options.seed, index);
       const op = options.ops ? options.ops[index] : generateOp(rng, ctx);
       recorded.push(op);
 
@@ -330,6 +348,7 @@ function runSequence(options: RunOptions): RunOutcome {
       const observed = [
         ...runChecks(harness.view.state, harness.registry, harness.mapper),
         ...checkReservedHeights(harness.view, harness.registry),
+        ...(WINDOWING ? checkWindowing(harness.view) : []),
         ...checkRangeLocalDecorations(harness.view.state),
       ];
       for (const failure of observed) {

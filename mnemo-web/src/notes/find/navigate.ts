@@ -1,20 +1,9 @@
 import type { EditorView } from 'prosemirror-view';
 import { ensureRealized } from '../editor/pipeline/ensure-realized';
+import { scrollParentOf } from '../editor/windowing/scroll-parent';
 import type { FindMatch } from './search';
 
 const SCROLL_MARGIN = 80;
-
-function scrollParentOf(el: HTMLElement): HTMLElement | null {
-  let node = el.parentElement;
-  while (node) {
-    const style = getComputedStyle(node);
-    if (/(auto|scroll|overlay)/.test(style.overflowY) && node.scrollHeight > node.clientHeight) {
-      return node;
-    }
-    node = node.parentElement;
-  }
-  return null;
-}
 
 export function scrollToMatch(view: EditorView, match: FindMatch): void {
   // Coordinates are only real once the skipped subtree is laid out.

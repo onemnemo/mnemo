@@ -3,6 +3,7 @@ import { createPortal } from "react-dom"
 
 import { AppIcon } from "@/components/icon/AppIcon"
 import { DIALOG_WIDTH, DIALOG_XL_STYLE, type DialogSize } from "@/components/ui/dialog-size"
+import { useModalOpen } from "@/lib/modal-open"
 import { cn } from "@/lib/utils"
 import { Z_LAYERS } from "@/lib/z-layers"
 
@@ -65,6 +66,7 @@ export function Modal({
   className,
 }: ModalProps) {
   const surfaceRef = useRef<HTMLDivElement | null>(null)
+  useModalOpen(open)
 
   // Portals lose their open order so the DOM cannot say which dialog is on top. Escape reads this number instead.
   useEffect(() => {

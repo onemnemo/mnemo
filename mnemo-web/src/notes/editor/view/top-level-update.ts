@@ -2,6 +2,7 @@ import type { Node as PMNode } from 'prosemirror-model';
 import { DecorationSet, type Decoration, type EditorView } from 'prosemirror-view';
 import { childrenOf } from '../pipeline/changed-children';
 import { childAtStart, childEndingAfter, childStart } from './fragment-index';
+import { docViewOf, type ViewDesc } from './view-desc';
 
 // On each update ProseMirror compares every top-level block with the one drawn before. In a long note that
 // takes most of the time of a keystroke. This path only updates blocks that changed, are marked dirty, or
@@ -24,32 +25,15 @@ interface Drawn {
   /** Blocks marked dirty since, or null when that is not known. */
   dirty: Set<number> | null;
 }
-const drawn = new WeakMap<Desc, Drawn>();
+const drawn = new WeakMap<ViewDesc, Drawn>();
+
+/** Runs after the blocks are drawn and before ProseMirror reads the layout to place the selection. Its own observer is off then. */
+export const afterBlocksDrawn = new WeakMap<EditorView, () => void>();
 const PATCHED = Symbol.for('mnemo.topLevelUpdate');
 
-interface Desc {
-  parent: Desc | undefined;
-  node: PMNode | undefined;
-  children: Desc[];
-  dom: Node;
-  contentDOM: HTMLElement | null;
-  dirty: number;
-  outerDeco: readonly Decoration[];
-  innerDeco: DecorationSet;
-  update(node: PMNode, outer: readonly Decoration[], inner: DecorationSet, view: EditorView): boolean;
-  updateChildren(view: EditorView, pos: number): void;
-  posBeforeChild(child: Desc): number;
-  markDirty(from: number, to: number): void;
-  markParentsDirty(): void;
-  readonly size: number;
-  readonly border: number;
-  readonly contentLost: boolean;
-  destroy(): void;
-}
-
 interface DescClass {
-  prototype: Desc & { [PATCHED]?: true };
-  create(parent: Desc, node: PMNode, outer: readonly Decoration[], inner: DecorationSet, view: EditorView, pos: number): Desc;
+  prototype: ViewDesc & { [PATCHED]?: true };
+  create(parent: ViewDesc, node: PMNode, outer: readonly Decoration[], inner: DecorationSet, view: EditorView, pos: number): ViewDesc;
 }
 
 interface DecoInternals {
@@ -59,7 +43,6 @@ interface DecoInternals {
 }
 
 interface ViewInternals {
-  readonly docView: Desc;
   readonly composing: boolean;
   trackWrites: Node | null;
 }
@@ -86,7 +69,7 @@ function decoratedOffsets(deco: DecorationSet, out: Set<number>): void {
 const MAX_REPLACED = 64;
 
 // Returns false when the stock path has to run.
-function updateTop(top: Desc, view: EditorView): boolean {
+function updateTop(top: ViewDesc, view: EditorView): boolean {
   const internals = view as unknown as ViewInternals;
   const doc = top.node;
   const contentDOM = top.contentDOM;
@@ -246,7 +229,7 @@ function updateTop(top: Desc, view: EditorView): boolean {
 
 // The stock markDirty walks every block before the range. This starts at the first block the
 // range touches and notes which blocks it marked.
-function markTopDirty(top: Desc, record: Set<number>, from: number, to: number): void {
+function markTopDirty(top: ViewDesc, record: Set<number>, from: number, to: number): void {
   const doc = top.node as PMNode;
   const kids = top.children;
   let i = childEndingAfter(doc.content, from);
@@ -271,7 +254,7 @@ function markTopDirty(top: Desc, record: Set<number>, from: number, to: number):
   top.dirty = CONTENT_DIRTY;
 }
 
-function syncChildren(parent: HTMLElement, kids: readonly Desc[]): void {
+function syncChildren(parent: HTMLElement, kids: readonly ViewDesc[]): void {
   let dom = parent.firstChild;
   for (const kid of kids) {
     if (kid.dom.parentNode === parent) {
@@ -293,29 +276,31 @@ function syncChildren(parent: HTMLElement, kids: readonly Desc[]): void {
 }
 
 export function installTopLevelUpdate(view: EditorView): void {
-  const top = (view as unknown as ViewInternals).docView;
-  const proto = Object.getPrototypeOf(top) as Desc & { [PATCHED]?: true };
+  const top = docViewOf(view);
+  const proto = Object.getPrototypeOf(top) as ViewDesc & { [PATCHED]?: true };
   if (proto[PATCHED]) return;
   const stock = proto.updateChildren;
   const stockPosBefore = proto.posBeforeChild;
   // While the stock path rebuilds the child list, positions come from the stock sum over the list.
-  const rebuilding = new WeakSet<Desc>();
-  proto.updateChildren = function (this: Desc, editorView: EditorView, pos: number): void {
-    if (this.parent !== undefined || this !== (editorView as unknown as ViewInternals).docView) {
+  const rebuilding = new WeakSet<ViewDesc>();
+  proto.updateChildren = function (this: ViewDesc, editorView: EditorView, pos: number): void {
+    if (this.parent !== undefined || this !== docViewOf(editorView)) {
       stock.call(this, editorView, pos);
       return;
     }
-    if (updateTop(this, editorView)) return;
-    drawn.delete(this);
-    rebuilding.add(this);
-    try {
-      stock.call(this, editorView, pos);
-    } finally {
-      rebuilding.delete(this);
+    if (!updateTop(this, editorView)) {
+      drawn.delete(this);
+      rebuilding.add(this);
+      try {
+        stock.call(this, editorView, pos);
+      } finally {
+        rebuilding.delete(this);
+      }
     }
+    afterBlocksDrawn.get(editorView)?.();
   };
   const stockMarkDirty = proto.markDirty;
-  proto.markDirty = function (this: Desc, from: number, to: number): void {
+  proto.markDirty = function (this: ViewDesc, from: number, to: number): void {
     const known = this.parent === undefined ? drawn.get(this) : undefined;
     const node = this.node;
     if (known?.dirty && node && known.doc === node && this.children.length === node.childCount) {
@@ -327,17 +312,17 @@ export function installTopLevelUpdate(view: EditorView): void {
   };
   // A block deep in the tree can mark its parents dirty without going through the top. The record of dirty blocks
   // is then no longer complete.
-  const base = Object.getPrototypeOf(proto) as Desc;
+  const base = Object.getPrototypeOf(proto) as ViewDesc;
   const stockParents = base.markParentsDirty;
-  base.markParentsDirty = function (this: Desc): void {
+  base.markParentsDirty = function (this: ViewDesc): void {
     stockParents.call(this);
-    let root: Desc = this;
+    let root: ViewDesc = this;
     while (root.parent) root = root.parent;
     const known = drawn.get(root);
     if (known) known.dirty = null;
   };
   // The stock version sums the sizes of every block before the child. Each block that updates calls it.
-  proto.posBeforeChild = function (this: Desc, child: Desc): number {
+  proto.posBeforeChild = function (this: ViewDesc, child: ViewDesc): number {
     const node = this.node;
     if (this.parent !== undefined || !node || node.childCount < MIN_CHILDREN || rebuilding.has(this) || this.children.length !== node.childCount) {
       return stockPosBefore.call(this, child);

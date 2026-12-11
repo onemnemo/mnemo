@@ -1,5 +1,6 @@
 import type { Node as PMNode } from 'prosemirror-model';
 import type { EditorView } from 'prosemirror-view';
+import { windowingOf } from '../windowing/live-plugin';
 
 export interface RealizedBlock {
   readonly pos: number;
@@ -10,7 +11,10 @@ export interface RealizedBlock {
 }
 
 export interface EnsureRealizedOptions {
-  /** Off by default so the reorder never moves the viewport under a held pointer. */
+  /**
+   * Off by default so the reorder never moves the viewport under a held pointer. In a windowed note a scroll also
+   * makes the block live.
+   */
   readonly scroll?: boolean;
 }
 
@@ -45,10 +49,14 @@ export function ensureRealized(
   const located = topLevelBlockAt(view, pos);
   if (!located) return null;
 
+  const actions = windowingOf(view)?.actions;
+  // A block that is only measured keeps its shell. Its rect is already where the live block will be.
+  if (options.scroll && actions) actions.realize(located.index, { scroll: true });
+
   const dom = view.nodeDOM(located.pos);
   if (!(dom instanceof HTMLElement)) return null;
 
-  if (options.scroll) dom.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  if (options.scroll && !actions) dom.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 
   // Reading geometry flushes layout so the rect is exact.
   const rect = dom.getBoundingClientRect();

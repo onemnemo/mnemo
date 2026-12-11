@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { Node as PMNode } from 'prosemirror-model';
 import { buildNoteEditState } from '../../edit/build-edit-state';
 import { block, resetFixtureIds, span } from '../mapper/fixtures';
@@ -12,6 +12,9 @@ const api = vi.hoisted(() => ({
   putHeights: vi.fn(),
 }));
 vi.mock('./api', () => api);
+
+const modal = vi.hoisted(() => ({ open: false }));
+vi.mock('@/lib/modal-open', () => ({ isModalOpen: () => modal.open }));
 
 const { attachHeightCache } = await import('./controller');
 
@@ -85,6 +88,45 @@ describe('attachHeightCache', () => {
     const written = [...editor.view.dom.children].map((el) => (el as HTMLElement).style.getPropertyValue('contain-intrinsic-size'));
     expect(written).toEqual(['auto 26.5px', 'auto 52.75px', 'auto 80px']);
     expect(api.fetchHeights).toHaveBeenCalledWith('n1', expect.any(Number), 720);
+    cache.destroy();
+  });
+
+  it('stops hashing when the note closes', async () => {
+    const { editor, nodes, registry } = mountNote(3);
+    api.fetchHeights.mockResolvedValue({ sids: nodes.map((n) => n.attrs.sid as string), hashes: nodes.map((n) => blockHash(n)), heights: [10, 10, 10] });
+    const cache = attachHeightCache({ view: editor.view, noteId: 'n1', registry, expectedBlocks: 3 });
+    // Every clock read is past the slice and the hashing yields after each block. The note closes during the first
+    // yield.
+    let reads = 0;
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => {
+      reads += 1;
+      if (reads === 2) cache.destroy();
+      return reads * 100;
+    });
+
+    announceWidth(720);
+    await vi.waitFor(() => expect(reads).toBeGreaterThan(1));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(cache.model.exactCount()).toBe(0);
+    clock.mockRestore();
+  });
+
+  it('waits with the measuring while a dialog is open', async () => {
+    const { editor, registry } = mountNote(3);
+    api.fetchHeights.mockResolvedValue({ sids: [], hashes: [], heights: [] });
+    modal.open = true;
+    onTestFinished(() => {
+      modal.open = false;
+    });
+    const cache = attachHeightCache({ view: editor.view, noteId: 'n1', registry, expectedBlocks: 3 });
+    announceWidth(720);
+    const done = cache.fill();
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(cache.model.exactCount()).toBe(0);
+
+    modal.open = false;
+    await done;
+    expect(cache.model.exactCount()).toBe(3);
     cache.destroy();
   });
 

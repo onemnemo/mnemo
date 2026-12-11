@@ -5,6 +5,7 @@
 
 import { Plugin, PluginKey, type EditorState, type Transaction } from 'prosemirror-state';
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
+import { KEEPS_LOADING } from '../authority/handle';
 import { isHistoryRestore } from '../editor/history';
 import type { ProofingFix, ProofingTone } from './types';
 
@@ -76,7 +77,7 @@ export function getProofingState(state: EditorState): ProofingPluginState {
 }
 
 export function dispatchProofing(view: EditorView, meta: ProofingMeta): void {
-  view.dispatch(withProofingMeta(view.state.tr, meta));
+  view.dispatch(withProofingMeta(view.state.tr, meta).setMeta(KEEPS_LOADING, true));
 }
 
 export function withProofingMeta(tr: Transaction, meta: ProofingMeta): Transaction {
@@ -92,7 +93,7 @@ function markFor(located: LocatedIssue): Decoration {
   );
 }
 
-/** Only removed content makes mapping drop a mark so typing never pays for the recount. */
+/** A mark is only dropped by mapping when content is removed. Typing does not need the recount. */
 function removedContent(tr: Transaction): boolean {
   return tr.mapping.maps.some((map) => {
     let removed = false;
@@ -151,7 +152,8 @@ export function issueAt(state: EditorState, pos: number): LocatedIssue | null {
 }
 
 /**
- * Matched by identity since mapping never rebuilds the spec. A suggestion applies to this range so an edit made while the menu was open cannot overwrite other text.
+ * Matched by identity because mapping keeps the spec. A suggestion applies to this range so an edit made while the
+ * menu was open cannot make it overwrite other text.
  */
 export function currentIssue(state: EditorState, issue: ProofingIssue): LocatedIssue | null {
   for (const decoration of getProofingState(state).marks.find()) {
