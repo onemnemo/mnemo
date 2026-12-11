@@ -43,6 +43,9 @@ public sealed class FlashcardCardService : IFlashcardCardService
         return _store.ReadAsync((conn, ct) => _cards.GetPageAsync(conn, query, _clock.Now, ct), cancellationToken);
     }
 
+    public Task<IReadOnlyList<string>> ListTagsAsync(string? deckId, CancellationToken cancellationToken = default) =>
+        _store.ReadAsync((conn, ct) => _cards.ListTagsAsync(conn, deckId, ct), cancellationToken);
+
     public Task<Flashcard?> GetCardAsync(string cardId, CancellationToken cancellationToken = default) =>
         _store.ReadAsync((conn, ct) => _cards.GetAsync(conn, cardId, ct), cancellationToken);
 

@@ -52,6 +52,22 @@ public sealed class FlashcardCardHttpTests
     }
 
     [Fact]
+    public async Task TheTagRoutesListEachTagOnceInOrder()
+    {
+        await using var h = new FlashcardHttpHarness();
+        await h.StartAsync();
+        var spanish = await CreateDeckAsync(h, "Spanish");
+        var french = await CreateDeckAsync(h, "French");
+        await h.Client.PostAsync($"/api/decks/{spanish}/cards", JsonBody(new { type = "classic", front = "gato", back = "cat", tags = new[] { "noun", "animal" } }));
+        await h.Client.PostAsync($"/api/decks/{spanish}/cards", JsonBody(new { type = "classic", front = "perro", back = "dog", tags = new[] { "animal" } }));
+        await h.Client.PostAsync($"/api/decks/{spanish}/cards", JsonBody(new { type = "classic", front = "ir", back = "to go" }));
+        await h.Client.PostAsync($"/api/decks/{french}/cards", JsonBody(new { type = "classic", front = "aller", back = "to go", tags = new[] { "verb" } }));
+
+        Assert.Equal(["animal", "noun"], (await h.Client.GetFromJsonAsync<string[]>($"/api/decks/{spanish}/card-tags"))!);
+        Assert.Equal(["animal", "noun", "verb"], (await h.Client.GetFromJsonAsync<string[]>("/api/card-tags"))!);
+    }
+
+    [Fact]
     public async Task TheViewRouteAnswers404ForAnUnknownCard()
     {
         await using var h = new FlashcardHttpHarness();
