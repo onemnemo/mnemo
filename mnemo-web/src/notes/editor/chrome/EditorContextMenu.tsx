@@ -1,6 +1,7 @@
 import {
   useRef,
   useState,
+  type ComponentProps,
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
@@ -8,6 +9,7 @@ import {
 import type { Node as PMNode } from 'prosemirror-model';
 import type { EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
+import { Slot } from 'radix-ui';
 
 import {
   ContextMenu,
@@ -51,6 +53,12 @@ import { useBlockKeyHints } from './useBlockKeyHints';
 import { canPasteFromMenu, hasClipboardSelection, runClipboardVerb, runPasteVerb } from './selection-clipboard';
 
 // The offer is taken on pointerdown since Chromium moves the caret before the menu opens.
+
+// The trigger marks its child as open or closed. Styles match on that mark. The browser would restyle every block
+// each time the menu opens.
+function EditorSurface({ 'data-state': _, ...props }: ComponentProps<typeof Slot.Root> & { 'data-state'?: string }) {
+  return <Slot.Root {...props} />;
+}
 
 interface MenuSnapshot {
   readonly text: { readonly live: boolean } | null;
@@ -249,7 +257,7 @@ export function EditorContextMenu({
     <>
       <ContextMenu>
         <ContextMenuTrigger asChild onPointerDown={onPointerDown} onContextMenu={onContextMenu}>
-          {children}
+          <EditorSurface>{children}</EditorSurface>
         </ContextMenuTrigger>
         <ContextMenuContent contentRef={contentRef}>
           {spelling && proofing ? (

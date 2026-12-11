@@ -2001,11 +2001,6 @@
   }
 }
 
-.notes-doc [data-block-marquee],
-.notes-doc [data-block-marquee] * {
-  cursor: default;
-}
-
 /* Drawn on the body since block paint containment would clip it. */
 .notes-drop-line {
   position: fixed;
@@ -2178,9 +2173,4 @@
 }
 .notes-find-action:disabled {
   opacity: 0.5;
-}
-
-html.notes-grabbing,
-html.notes-grabbing * {
-  cursor: grabbing !important;
 }

@@ -212,7 +212,7 @@ export function TableChrome({
         if (!crossed) {
           if (over.row === start.row && over.col === start.col) return
           crossed = true
-          // The body guard stops a text range forming under the cell rectangle.
+          // Stops a text range forming under the cell rectangle.
           ;(document.activeElement as HTMLElement | null)?.blur()
           window.getSelection()?.removeAllRanges()
           suppressTextSelection()
@@ -358,7 +358,7 @@ export function TableChrome({
     }
 
     pointerAt.current = { x: startX, y: startY }
-    const stop = trackDrag({ move: onPointerMove, end: onUp, abort: onAbort, grabbing: true })
+    const stop = trackDrag({ move: onPointerMove, end: onUp, abort: onAbort, grabbing: event.pointerId })
     endHandleDrag.current = () => {
       stop()
       finish()

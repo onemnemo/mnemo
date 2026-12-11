@@ -1,6 +1,7 @@
 import { restoreTextSelection, suppressTextSelection } from "@/lib/dnd/drag-select"
+import { holdCursor } from "@/lib/dnd/hold-cursor"
 
-// The cursor is held on the body because the strip's own cursor stops applying once the pointer leaves it.
+// Holds the cursor because the strip's own cursor stops applying once the pointer leaves it.
 
 export type ResizeGrowth = "left" | "right"
 
@@ -23,22 +24,23 @@ export function widthFromArrowKey(
 }
 
 export interface EdgeResizeOptions {
+  readonly pointerId: number
   readonly anchor: number
   readonly growth: ResizeGrowth
   readonly onWidth: (width: number) => void
 }
 
 // Returned so an unmount mid-gesture can end the drag the same way a pointerup does.
-export function startEdgeResize({ anchor, growth, onWidth }: EdgeResizeOptions): () => void {
+export function startEdgeResize({ pointerId, anchor, growth, onWidth }: EdgeResizeOptions): () => void {
   const move = (event: PointerEvent) => onWidth(widthFromPointer(anchor, event.clientX, growth))
   const stop = () => {
     window.removeEventListener("pointermove", move)
     window.removeEventListener("pointerup", stop)
-    document.body.style.cursor = ""
+    releaseCursor()
     restoreTextSelection()
   }
 
-  document.body.style.cursor = "col-resize"
+  const releaseCursor = holdCursor("col-resize", pointerId)
   suppressTextSelection()
   window.addEventListener("pointermove", move)
   window.addEventListener("pointerup", stop)

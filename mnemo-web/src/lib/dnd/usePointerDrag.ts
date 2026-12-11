@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import type { RefObject } from "react"
 
 import { restoreTextSelection, suppressTextSelection } from "./drag-select"
+import { holdCursor, type HeldCursor } from "./hold-cursor"
 
 // Nothing domain-specific belongs in this file.
 
@@ -53,6 +54,8 @@ export interface PointerDragOptions<THandle, TTarget, TPlan> {
   readonly autoScroll?: AutoScrollOptions
   startThreshold?: number
   commitDistance?: number
+  // Shown everywhere while the drag is on.
+  cursor?: HeldCursor
 }
 
 export interface PointerDrag<THandle, TTarget> {
@@ -98,6 +101,7 @@ export function usePointerDrag<THandle, TTarget, TPlan>(
   const plannedRef = useRef<TPlan | null>(null)
   const ghostRef = useRef<HTMLDivElement>(null)
   const teardown = useRef<(() => void) | null>(null)
+  const releaseCursor = useRef<(() => void) | null>(null)
   const autoScrollTimer = useRef<ReturnType<typeof setInterval> | null>(null)
   // Keyed so a stray click elsewhere cannot use it.
   const dragged = useRef<string | null>(null)
@@ -220,6 +224,8 @@ export function usePointerDrag<THandle, TTarget, TPlan>(
     targetRef.current = null
     plannedRef.current = null
     restoreTextSelection()
+    releaseCursor.current?.()
+    releaseCursor.current = null
     setHandle(null)
     setTarget(null)
   }, [stopAutoScroll])
@@ -230,6 +236,7 @@ export function usePointerDrag<THandle, TTarget, TPlan>(
       stopAutoScroll()
       teardown.current?.()
       restoreTextSelection()
+      releaseCursor.current?.()
     },
     [stopAutoScroll],
   )
@@ -285,6 +292,8 @@ export function usePointerDrag<THandle, TTarget, TPlan>(
           dragged.current = latest.current.getKey(from.handle)
           // Dragging across the page would otherwise sweep a text selection along.
           suppressTextSelection()
+          const cursor = latest.current.cursor
+          if (cursor) releaseCursor.current = holdCursor(cursor, event.pointerId)
           const autoScroll = latest.current.autoScroll
           if (autoScroll && autoScrollTimer.current === null) {
             autoScrollTimer.current = setInterval(autoScrollTick, autoScroll.intervalMs ?? 50)
@@ -319,8 +328,7 @@ export function usePointerDrag<THandle, TTarget, TPlan>(
         expireSuppression()
       }
 
-      // A drag owns the keyboard so app shortcuts cannot run.
-      // Escape leaves dragged set so the trailing click is still swallowed.
+      // App shortcuts must not run during a drag. Escape leaves dragged set so the click that follows is still ignored.
       const onKeyDown = (keyEvent: KeyboardEvent) => {
         if (!active.current) return
         keyEvent.preventDefault()

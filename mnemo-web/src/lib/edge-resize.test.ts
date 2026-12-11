@@ -48,9 +48,9 @@ describe("width from an arrow key", () => {
 describe("the drag itself", () => {
   it("reports widths, then puts the body back the way it found it", () => {
     const onWidth = vi.fn()
-    startEdgeResize({ anchor: 1000, growth: "left", onWidth })
+    startEdgeResize({ pointerId: 1, anchor: 1000, growth: "left", onWidth })
 
-    expect(document.body.style.cursor).toBe("col-resize")
+    expect(document.documentElement.style.getPropertyValue("--held-cursor")).toBe("col-resize")
     expect(document.body.classList.contains(DRAGGING_CLASS)).toBe(true)
 
     window.dispatchEvent(new PointerEvent("pointermove", { clientX: 600 }))
@@ -58,7 +58,7 @@ describe("the drag itself", () => {
     expect(onWidth.mock.calls).toEqual([[400], [300]])
 
     window.dispatchEvent(new PointerEvent("pointerup"))
-    expect(document.body.style.cursor).toBe("")
+    expect(document.documentElement.classList.contains("app-hold-cursor")).toBe(false)
     expect(document.body.classList.contains(DRAGGING_CLASS)).toBe(false)
 
     window.dispatchEvent(new PointerEvent("pointermove", { clientX: 800 }))
@@ -67,7 +67,7 @@ describe("the drag itself", () => {
 
   it("ends the same way when the caller stops it", () => {
     const onWidth = vi.fn()
-    const stop = startEdgeResize({ anchor: 0, growth: "right", onWidth })
+    const stop = startEdgeResize({ pointerId: 1, anchor: 0, growth: "right", onWidth })
 
     stop()
     window.dispatchEvent(new PointerEvent("pointermove", { clientX: 500 }))

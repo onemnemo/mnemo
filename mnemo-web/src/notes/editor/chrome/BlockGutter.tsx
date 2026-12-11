@@ -26,7 +26,6 @@ import { openInsertMenu } from '../slash';
 import type { Rect } from '../floating/position';
 import { registerBlockDragPress } from './block-drag-bridge';
 import { setDragMarks } from './drag-marks';
-import { holdGrabbingCursor } from './drag-cursor';
 import {
   blockIcon,
   blockLabel,
@@ -442,10 +441,6 @@ export function BlockGutter({
     }
     setDragMarks(view, { source, lane: laneAt });
   }, [dragged, laneAt, view]);
-  useLayoutEffect(() => {
-    if (!dragging) return;
-    return holdGrabbingCursor();
-  }, [dragging]);
   useLayoutEffect(() => {
     if (!dragged) return;
     const selected = getBlockSelection(view.state).selected;

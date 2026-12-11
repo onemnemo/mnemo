@@ -125,6 +125,31 @@ describe('the painted selection', () => {
     expect(paint(doc, ['p1']).length).toBe(1);
   });
 
+  it('keeps the same box while a band that covers the pane scrolls', async () => {
+    const doc = docOf(para('one', 'p1'), para('two', 'p2'));
+    const place = (from: number) => (mounted: EditorView) => {
+      [...mounted.dom.children].forEach((child, index) => {
+        child.getBoundingClientRect = () => box(100, from + index * 5000, 500, from + (index + 1) * 5000);
+      });
+    };
+    paint(doc, ['p1', 'p2'], place(-3000));
+    const band = document.querySelector<HTMLElement>('.notes-selection-band')!;
+    const before = [band.style.top, band.style.height];
+    expect(before).toEqual(['-24px', '448px']);
+
+    let changes = 0;
+    const observer = new MutationObserver((records) => (changes += records.length));
+    observer.observe(band.parentElement!, { subtree: true, attributes: true, childList: true });
+    place(-3700)(view!);
+    await act(async () => {
+      window.dispatchEvent(new Event('scroll'));
+      await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
+    });
+    observer.disconnect();
+    expect(changes).toBe(0);
+    expect([band.style.top, band.style.height]).toEqual(before);
+  });
+
   it('paints nothing when nothing is selected', () => {
     const doc = docOf(para('before', 'p1'), para('after', 'p2'));
     expect(paint(doc, []).length).toBe(0);
