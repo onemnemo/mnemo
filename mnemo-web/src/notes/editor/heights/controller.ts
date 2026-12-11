@@ -11,6 +11,7 @@ import { scrollParentOf } from '../windowing/scroll-parent';
 import { SHELL_ATTRIBUTE } from '../windowing/shell-views';
 import { SPACER_ATTRIBUTE } from '../windowing/shell-runs';
 import { effectiveMargins, verticalChrome } from './margins';
+import { blockHash } from './hash';
 import { HeightModel } from './model';
 import { heightProfile } from './profile';
 
@@ -22,6 +23,7 @@ const FILL_RETRY_MS = 1000;
 const FLUSH_IDLE_MS = 5000;
 const WIDTH_SETTLE_MS = 250;
 const EDIT_SETTLE_MS = 600;
+const HASH_SLICE_MS = 8;
 
 // Layout works in 1/64 px and drops the remainder, so the value is written on that grid.
 const onLayoutGrid = (value: number): number => Math.round(value * 64) / 64;
@@ -316,6 +318,18 @@ export function attachHeightCache(options: HeightCacheOptions): HeightCache {
     editTimer = setTimeout(scheduleFill, EDIT_SETTLE_MS);
   }
 
+  // Stored heights are matched by block hash. Hashing a long note in one go holds up the page, so it is done in short slices first.
+  async function hashBlocks(stale: () => boolean): Promise<void> {
+    let until = performance.now() + HASH_SLICE_MS;
+    for (const node of nodesOfDoc()) {
+      blockHash(node);
+      if (performance.now() < until) continue;
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      if (stale()) return;
+      until = performance.now() + HASH_SLICE_MS;
+    }
+  }
+
   async function changeWidth(next: number): Promise<void> {
     pendingWidth = null;
     void flush();
@@ -330,7 +344,9 @@ export function attachHeightCache(options: HeightCacheOptions): HeightCache {
     model.resetForWidth(heightEstimator(registry, next));
     try {
       const rows = await fetchHeights(noteId, profile, next);
-      if (token !== widthToken || destroyed) return;
+      const stale = (): boolean => token !== widthToken || destroyed;
+      if (!stale() && rows.sids.length > 0) await hashBlocks(stale);
+      if (stale()) return;
       model.loadRows(rows.sids, rows.hashes, rows.heights);
     } catch {
       if (token !== widthToken || destroyed) return;

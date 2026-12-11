@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { buildNoteEditState } from '../edit/build-edit-state';
 import { mountEditor } from '../editor/view/mount';
 import { blockOf, text } from './fixtures';
-import { subscribeProofing } from './proofing-plugin';
+import { dispatchProofing, subscribeProofing } from './proofing-plugin';
 import { createProofingScheduler, type ProofingSchedule } from './scheduler';
 import { MAX_PARAGRAPHS_PER_REQUEST, type ProofingCheckRequest, type ProofingCheckResponse } from './types';
 import type { ProofingClient } from './client';
@@ -126,6 +126,18 @@ describe('proofing over a chunked mount', () => {
 
     unsubscribe();
     scheduler.destroy();
+    mounted.destroy();
+  });
+
+  it('shows its answers without loading the rest of the note at once', () => {
+    const { mounted } = mountLargeNote();
+    mounted.view.setProps({ dispatchTransaction: (tr) => void mounted.handle.apply(tr) });
+
+    dispatchProofing(mounted.view, { type: 'clear' });
+    expect(mounted.view.state.doc.childCount).toBe(FIRST_CHUNK);
+
+    mounted.view.dispatch(mounted.view.state.tr.insertText('!', 2));
+    expect(mounted.view.state.doc.childCount).toBe(60);
     mounted.destroy();
   });
 

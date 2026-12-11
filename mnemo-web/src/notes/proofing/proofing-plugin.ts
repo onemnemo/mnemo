@@ -5,6 +5,7 @@
 
 import { Plugin, PluginKey, type EditorState, type Transaction } from 'prosemirror-state';
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
+import { KEEPS_LOADING } from '../authority/handle';
 import { isHistoryRestore } from '../editor/history';
 import type { ProofingFix, ProofingTone } from './types';
 
@@ -76,7 +77,7 @@ export function getProofingState(state: EditorState): ProofingPluginState {
 }
 
 export function dispatchProofing(view: EditorView, meta: ProofingMeta): void {
-  view.dispatch(withProofingMeta(view.state.tr, meta));
+  view.dispatch(withProofingMeta(view.state.tr, meta).setMeta(KEEPS_LOADING, true));
 }
 
 export function withProofingMeta(tr: Transaction, meta: ProofingMeta): Transaction {

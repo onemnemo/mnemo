@@ -88,6 +88,25 @@ describe('attachHeightCache', () => {
     cache.destroy();
   });
 
+  it('stops hashing when the note closes', async () => {
+    const { editor, nodes, registry } = mountNote(3);
+    api.fetchHeights.mockResolvedValue({ sids: nodes.map((n) => n.attrs.sid as string), hashes: nodes.map((n) => blockHash(n)), heights: [10, 10, 10] });
+    const cache = attachHeightCache({ view: editor.view, noteId: 'n1', registry, expectedBlocks: 3 });
+    // Every clock read is past the slice, so the hashing yields after each block. The note closes during the first one.
+    let reads = 0;
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => {
+      reads += 1;
+      if (reads === 2) cache.destroy();
+      return reads * 100;
+    });
+
+    announceWidth(720);
+    await vi.waitFor(() => expect(reads).toBeGreaterThan(1));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(cache.model.exactCount()).toBe(0);
+    clock.mockRestore();
+  });
+
   it('measures blocks with no stored height and sends them once', async () => {
     const { editor, nodes, registry } = mountNote(3);
     api.fetchHeights.mockResolvedValue({ sids: [], hashes: [], heights: [] });

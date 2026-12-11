@@ -2,6 +2,9 @@
 
 import type { EditorState, Transaction } from 'prosemirror-state';
 
+/** Set on a transaction that only marks blocks, so a note that is still loading does not load the rest at once for it. */
+export const KEEPS_LOADING = 'keepsLoading';
+
 export interface AppliedChange {
   readonly state: EditorState;
   readonly transactions: readonly Transaction[];

@@ -1,7 +1,7 @@
 import { EditorState } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import type { Node as PMNode } from 'prosemirror-model';
-import type { EditorHandle } from '../../authority/handle';
+import { KEEPS_LOADING, type EditorHandle } from '../../authority/handle';
 
 import type { BlockRegistry } from '../registry/build';
 import type { EditorServices } from '../registry/types';
@@ -116,8 +116,14 @@ export function mountEditor(options: MountEditorOptions): MountedEditor {
     apply(tr) {
       // Applied before the load finishes since ProseMirror rejects a stale base document.
       const applied = viewHandle.apply(tr);
-      finishLoad();
-      return { state: viewHandle.state, transactions: applied.transactions };
+      if (!tr.getMeta(KEEPS_LOADING)) finishLoad();
+      return {
+        get state() {
+          finishLoad();
+          return viewHandle.state;
+        },
+        transactions: applied.transactions,
+      };
     },
     destroy(): void {
       // Outstanding blocks go into the kept state so a save after teardown has the whole note.
