@@ -1,20 +1,22 @@
-import { lazy, Suspense } from "react"
+import { lazyView } from "@/lib/lazy-view"
 
 import type { PeekPageHead } from "./renderers/NotePeek"
 import type { PeekItem } from "./store"
 
 // Loaded on demand so ProseMirror stays out of the entry chunk.
-const NotePeek = lazy(() => import("./renderers/NotePeek").then((m) => ({ default: m.NotePeek })))
-const MapPeek = lazy(() => import("./renderers/MapPeek").then((m) => ({ default: m.MapPeek })))
-const DeckPeek = lazy(() => import("./renderers/DeckPeek").then((m) => ({ default: m.DeckPeek })))
-const CardPeekPane = lazy(() =>
-  import("./renderers/CardPeekPane").then((m) => ({ default: m.CardPeekPane })),
-)
+const NotePeek = lazyView(() => import("./renderers/NotePeek").then((m) => m.NotePeek), Filler)
+const MapPeek = lazyView(() => import("./renderers/MapPeek").then((m) => m.MapPeek), Filler)
+const DeckPeek = lazyView(() => import("./renderers/DeckPeek").then((m) => m.DeckPeek), Filler)
+const CardPeekPane = lazyView(() => import("./renderers/CardPeekPane").then((m) => m.CardPeekPane), Filler)
+
+function Filler() {
+  return <div className="min-h-0 flex-1" />
+}
 
 export function PeekBody({ item, refresh, head }: { item: PeekItem; refresh: number; head?: PeekPageHead }) {
   return (
     <div data-peek-scroll className="scroll-thin flex min-h-0 flex-1 flex-col overflow-y-auto">
-      <Suspense fallback={<div className="min-h-0 flex-1" />}>{renderItem(item, refresh, head)}</Suspense>
+      {renderItem(item, refresh, head)}
     </div>
   )
 }

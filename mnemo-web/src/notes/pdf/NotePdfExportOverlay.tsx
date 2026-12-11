@@ -1,17 +1,15 @@
-import { lazy, Suspense } from "react"
 import { createPortal } from "react-dom"
 
 import { DIALOG_XL_STYLE } from "@/components/ui/dialog-size"
 import { Skeleton } from "@/components/ui/skeleton"
+import { lazyView } from "@/lib/lazy-view"
 import { Z_LAYERS } from "@/lib/z-layers"
 
 import { useNotePdf } from "./store"
 
 const PDF_DIALOG_HEIGHT_CLASS = "h-[min(820px,92vh)]"
 
-const NotePdfExport = lazy(() =>
-  import("./NotePdfExport").then((m) => ({ default: m.NotePdfExport })),
-)
+const NotePdfExport = lazyView(() => import("./NotePdfExport").then((m) => m.NotePdfExport), NotePdfExportShell)
 
 export function NotePdfExportOverlay() {
   const target = useNotePdf((state) => state.target)
@@ -19,11 +17,7 @@ export function NotePdfExportOverlay() {
 
   if (!target) return null
   // Keyed so each open starts from the defaults.
-  return (
-    <Suspense fallback={<NotePdfExportShell />}>
-      <NotePdfExport key={target.noteId} target={target} onClose={close} />
-    </Suspense>
-  )
+  return <NotePdfExport key={target.noteId} target={target} onClose={close} />
 }
 
 // Built by hand since Modal needs a title.

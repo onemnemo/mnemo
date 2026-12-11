@@ -1,12 +1,13 @@
-import { lazy, Suspense, useEffect, useState } from "react"
+import { useEffect, useState } from "react"
 import { createPortal } from "react-dom"
 
 import { DIALOG_WIDTH_CLASS } from "@/components/ui/dialog-size"
 import { Skeleton } from "@/components/ui/skeleton"
+import { lazyView } from "@/lib/lazy-view"
 
 import { useCardEditor, type CardEditorTarget } from "../editor/store"
 
-const FactEditor = lazy(() => import("./FactEditor").then((m) => ({ default: m.FactEditor })))
+const FactEditor = lazyView(() => import("./FactEditor").then((m) => m.FactEditor), DelayedShell)
 
 export function FactEditorOverlay() {
   const target = useCardEditor((state) => state.target)
@@ -14,11 +15,7 @@ export function FactEditorOverlay() {
 
   if (!target) return null
   // Keyed on the target so moving to another card rebuilds the form.
-  return (
-    <Suspense fallback={<DelayedShell />}>
-      <FactEditor key={targetKey(target)} target={target} onClose={close} />
-    </Suspense>
-  )
+  return <FactEditor key={targetKey(target)} target={target} onClose={close} />
 }
 
 function targetKey(target: CardEditorTarget): string {

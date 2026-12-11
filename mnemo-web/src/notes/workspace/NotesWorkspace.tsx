@@ -53,10 +53,11 @@ export function NotesWorkspace({ noteId }: { noteId?: string }) {
     const onKey = (event: KeyboardEvent) => {
       if (event.repeat) return;
       if (event.defaultPrevented && !isNativeKeyRefusal(event)) return;
-      if (isModalOpen() || isEditableTarget(event.target)) return;
+      if (isEditableTarget(event.target)) return;
       const primary = isMac ? event.metaKey : event.ctrlKey;
       if (!primary || event.altKey || event.shiftKey) return;
       const key = event.key.toLowerCase();
+      if ((key !== 'n' && key !== 'p') || isModalOpen()) return;
       if (key === 'n') {
         event.preventDefault();
         void newNote();
