@@ -159,13 +159,6 @@
   }
 }
 
-/* Transitions are off during a theme or accent swap. Keyframes are untouched. */
-:root[data-swapping] *,
-:root[data-swapping] *::before,
-:root[data-swapping] *::after {
-  transition: none !important;
-}
-
 :root,
 [data-theme="light"] {
   color-scheme: light;
