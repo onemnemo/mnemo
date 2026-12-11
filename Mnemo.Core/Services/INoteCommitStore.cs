@@ -85,6 +85,12 @@ public interface INoteCommitStore
 {
     Task InitializeAsync(CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Reads a whole note. Do not read its key in the storage provider because a note can keep its blocks in rows of
+    /// their own. A missing note is a failure without an exception. A note that cannot be read is a failure with one.
+    /// </summary>
+    Task<Result<Note?>> LoadAsync(string noteId, CancellationToken cancellationToken = default);
+
     /// <remarks>Only the blocks move. requestId makes a replay idempotent.</remarks>
     Task<NoteCommitResult> CommitAsync(string noteId, IReadOnlyList<Block>? blocks, long baseVer, string requestId, CancellationToken cancellationToken = default);
 

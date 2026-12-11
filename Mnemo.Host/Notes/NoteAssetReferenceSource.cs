@@ -17,11 +17,13 @@ public sealed class NoteAssetReferenceSource : IAssetReferenceSource
     private const string CoverAssetPrefix = "asset:";
 
     private readonly IStorageProvider _storage;
+    private readonly INoteCommitStore _notes;
     private readonly INoteSidMigrator _migrator;
 
-    public NoteAssetReferenceSource(IStorageProvider storage, INoteSidMigrator migrator)
+    public NoteAssetReferenceSource(IStorageProvider storage, INoteCommitStore notes, INoteSidMigrator migrator)
     {
         _storage = storage;
+        _notes = notes;
         _migrator = migrator;
     }
 
@@ -38,7 +40,7 @@ public sealed class NoteAssetReferenceSource : IAssetReferenceSource
         foreach (var noteId in (index.IsSuccess ? index.Value : null) ?? [])
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var note = await _storage.LoadAsync<Note>(NoteCommitStore.NoteKey(noteId)).ConfigureAwait(false);
+            var note = await _notes.LoadAsync(noteId, cancellationToken).ConfigureAwait(false);
             if (!note.IsSuccess && note.Exception is not null)
                 throw new InvalidOperationException($"Note '{noteId}' could not be read; refusing to sweep against a partly read corpus.", note.Exception);
             // A delete between the two reads can leave an indexed note missing.

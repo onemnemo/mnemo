@@ -43,7 +43,7 @@ public class NoteService : INoteService
             if (held.ContainsKey(id))
                 continue;
 
-            var noteResult = await _storage.LoadAsync<Note>($"note_{id}");
+            var noteResult = await _commits.LoadAsync(id);
             if (noteResult.IsSuccess && noteResult.Value != null)
                 notes.Add(noteResult.Value);
         }
@@ -79,7 +79,7 @@ public class NoteService : INoteService
         if (held.ContainsKey(noteId))
             return null;
 
-        var result = await _storage.LoadAsync<Note>($"note_{noteId}");
+        var result = await _commits.LoadAsync(noteId);
         return result.IsSuccess ? result.Value : null;
     }
 

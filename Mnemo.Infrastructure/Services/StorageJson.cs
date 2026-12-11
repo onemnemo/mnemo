@@ -20,14 +20,22 @@ internal static class StorageJson
     public static async Task<(bool Found, T? Value)> ReadAsync<T>(
         SqliteConnection connection, SqliteTransaction? transaction, string key, CancellationToken cancellationToken)
     {
+        var json = await ReadBytesAsync(connection, transaction, key, cancellationToken).ConfigureAwait(false);
+        return json is null ? (false, default) : (true, JsonSerializer.Deserialize<T>(json));
+    }
+
+    /// <summary>Null when there is no value.</summary>
+    public static async Task<byte[]?> ReadBytesAsync(
+        SqliteConnection connection, SqliteTransaction? transaction, string key, CancellationToken cancellationToken)
+    {
         await using var command = connection.CreateCommand();
         command.Transaction = transaction;
         command.CommandText = SelectSql;
         command.Parameters.AddWithValue("$key", key);
         await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
         if (!await reader.ReadAsync(cancellationToken).ConfigureAwait(false) || reader.IsDBNull(0))
-            return (false, default);
-        return (true, Parse<T>(reader, 0));
+            return null;
+        return reader.GetFieldValue<byte[]>(0);
     }
 
     public static T? Parse<T>(SqliteDataReader reader, int ordinal) =>

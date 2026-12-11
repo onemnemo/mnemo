@@ -53,6 +53,7 @@ public sealed partial class NoteCommitStore : INoteSearchSource
         await InitializeAsync(cancellationToken).ConfigureAwait(false);
 
         await using var connection = await OpenReaderAsync(cancellationToken).ConfigureAwait(false);
+        await using var tx = connection.BeginTransaction(deferred: true);
         for (var offset = 0; offset < noteIds.Count; offset += ReadBatchSize)
         {
             var keys = new string[Math.Min(ReadBatchSize, noteIds.Count - offset)];
@@ -60,6 +61,7 @@ public sealed partial class NoteCommitStore : INoteSearchSource
                 keys[i] = NoteKey(noteIds[offset + i]);
 
             await using var cmd = connection.CreateCommand();
+            cmd.Transaction = tx;
             cmd.CommandText = "SELECT Key, Value FROM Storage WHERE Key IN (SELECT value FROM json_each($keys))";
             cmd.Parameters.AddWithValue("$keys", JsonSerializer.Serialize(keys));
 
@@ -70,8 +72,10 @@ public sealed partial class NoteCommitStore : INoteSearchSource
                 var noteId = reader.GetString(0)[NoteKeyPrefix.Length..];
                 try
                 {
-                    if (StorageJson.Parse<Note>(reader, 1) is { } note)
-                        notes[noteId] = note;
+                    if (NoteRecord.Parse(reader.GetFieldValue<byte[]>(1)) is not { } stored)
+                        continue;
+                    await FillBlocksAsync(connection, tx, noteId, stored, cancellationToken).ConfigureAwait(false);
+                    notes[noteId] = stored.Note;
                 }
                 catch (JsonException ex)
                 {

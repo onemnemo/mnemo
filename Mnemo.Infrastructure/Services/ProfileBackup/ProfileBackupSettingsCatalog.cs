@@ -83,6 +83,7 @@ internal static class ProfileBackupSettingsCatalog
             ["AI.WebSearch.BraveApiKey"] = ProfileSettingClassification.Retired,
 
             ["notes_sid_migration"] = ProfileSettingClassification.Derived,
+            ["notes_rows_copy"] = ProfileSettingClassification.Derived,
             // Old backups still hold the blob and declare it in their counts. New ones leave it out.
             ["flashcards.state.v2"] = ProfileSettingClassification.Retired,
             ["flashcards.state.v2.migrated-backup"] = ProfileSettingClassification.Derived,

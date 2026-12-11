@@ -12,7 +12,7 @@ internal sealed class NoteSidMigrationHarness : IAsyncDisposable
 {
     private readonly string _directory;
 
-    public NoteSidMigrationHarness()
+    public NoteSidMigrationHarness(bool blockRows = false)
     {
         _directory = Path.Combine(Path.GetTempPath(), "mnemo-sid-tests", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(_directory);
@@ -20,7 +20,7 @@ internal sealed class NoteSidMigrationHarness : IAsyncDisposable
 
         Logger = new RecordingLogger();
         Storage = new SqliteStorageProvider(Logger, DatabasePath);
-        Store = new NoteCommitStore(Logger, DatabasePath);
+        Store = new NoteCommitStore(Logger, DatabasePath, blockRows: blockRows);
         Notes = new NoteService(Storage, Store, Store, Store);
         LibraryStore = new LibraryStore(Logger, DatabasePath);
         Folders = new NoteFolderService(LibraryStore);

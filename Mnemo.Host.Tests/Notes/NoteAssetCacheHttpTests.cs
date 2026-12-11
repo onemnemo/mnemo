@@ -13,6 +13,7 @@ using Mnemo.Host.Tests.Lifecycle;
 using Mnemo.Host.Web;
 using Mnemo.Infrastructure.Common;
 using Mnemo.Infrastructure.Services;
+using Mnemo.Infrastructure.Services.Notes.Persistence;
 using Xunit;
 
 namespace Mnemo.Host.Tests.Notes;
@@ -49,7 +50,7 @@ public sealed class NoteAssetCacheHttpTests : IAsyncLifetime
         builder.Services.AddSingleton<INoteSidMigrator>(migrator);
         builder.Services.AddSingleton(TestImages.Store());
         builder.Services.AddSingleton(new NoteAssets(
-            new SqliteStorageProvider(logger, Path.Combine(_root.Path, "mnemo.db")), migrator, new ImageFileLocks(), logger, _lock));
+            new SqliteStorageProvider(logger, Path.Combine(_root.Path, "mnemo.db")), new NoteCommitStore(logger, Path.Combine(_root.Path, "mnemo.db")), migrator, new ImageFileLocks(), logger, _lock));
 
         _app = builder.Build();
         _app.UseApiBearerToken(Token, _cookie);
