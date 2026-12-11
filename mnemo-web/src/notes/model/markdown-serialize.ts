@@ -29,6 +29,10 @@ function serializeSpan(span: InlineSpan): string {
   }
 }
 
+function isLineBreak(code: number): boolean {
+  return code === 10 || code === 13;
+}
+
 function serializeTextSpan(span: TextSpan): string {
   if (span.text.length === 0) return '';
 
@@ -36,16 +40,20 @@ function serializeTextSpan(span: TextSpan): string {
   if (style.code) return serializeCodeSpan(span.text);
 
   // A break at either edge sits outside the styling so no run is left unclosed.
-  const [, lead, core, trail] = /^([\r\n]*)([\s\S]*?)([\r\n]*)$/.exec(span.text) ?? [];
-  if (!core) return escapePreservingEmbeddedImages(span.text);
+  const text = span.text;
+  let start = 0;
+  let end = text.length;
+  while (start < end && isLineBreak(text.charCodeAt(start))) start += 1;
+  while (end > start && isLineBreak(text.charCodeAt(end - 1))) end -= 1;
+  if (start === end) return escapePreservingEmbeddedImages(text);
 
-  let out = escapePreservingEmbeddedImages(core);
+  let out = escapePreservingEmbeddedImages(text.slice(start, end));
   if (style.bold && style.italic) out = `***${out}***`;
   else if (style.bold) out = `**${out}**`;
   else if (style.italic) out = `*${out}*`;
   if (style.strikethrough) out = `~~${out}~~`;
   if (style.linkUrl) out = `[${out}](${escapeLinkDestination(style.linkUrl)})`;
-  return escapePreservingEmbeddedImages(lead) + out + escapePreservingEmbeddedImages(trail);
+  return escapePreservingEmbeddedImages(text.slice(0, start)) + out + escapePreservingEmbeddedImages(text.slice(end));
 }
 
 // A newline closes the code span with a hard break and reopens it on the next line.
@@ -118,6 +126,7 @@ export function escapeMarkdownText(text: string): string {
 
 function escapePreservingEmbeddedImages(text: string): string {
   if (text.length === 0) return text;
+  if (!text.includes('![')) return escapeMarkdownText(text);
 
   embeddedImage.lastIndex = 0;
   const matches = [...text.matchAll(embeddedImage)];
