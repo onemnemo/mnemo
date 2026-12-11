@@ -1,89 +1,54 @@
-import { lazy, Suspense, type ReactNode } from "react"
+import type { ReactNode } from "react"
 
 import { DEFAULT_ROUTE, isRouteKey, type RouteKey } from "@/app/route-keys"
 import { canonicalRoute, routeKeyOf, routeParamsOf } from "@/app/tabs/route"
+import { lazyView } from "@/lib/lazy-view"
 import { OverviewRoute } from "@/overview/page/OverviewRoute"
 
 // Overview stays in the entry chunk as the default route. Loaders and components share one import specifier so prefetch warms the same chunk.
 const LOAD = {
-  notes: () => import("@/notes/page/NotesRoute"),
+  notes: () => import("@/notes/page/NotesRoute").then((m) => m.default),
   // Separate chunks so opening a map does not reload the gallery.
-  mindmap: () => import("@/mindmap/page/MindmapRoute").then((m) => ({ default: m.MindmapRoute })),
-  mindmapLibrary: () =>
-    import("@/mindmap/page/MindmapLibraryRoute").then((m) => ({ default: m.MindmapLibraryRoute })),
-  flashcards: () =>
-    import("@/flashcards/library/LibraryPage").then((m) => ({ default: m.LibraryPage })),
-  flashcardBrowse: () =>
-    import("@/flashcards/browse/BrowsePage").then((m) => ({ default: m.BrowsePage })),
-  flashcardDeck: () => import("@/flashcards/deck/DeckPage").then((m) => ({ default: m.DeckPage })),
-  flashcardSession: () =>
-    import("@/flashcards/session/SessionRoute").then((m) => ({ default: m.SessionRoute })),
-  flashcardTest: () => import("@/flashcards/test/TestPage").then((m) => ({ default: m.TestPage })),
-  trash: () => import("@/pages/TrashRoute").then((m) => ({ default: m.TrashRoute })),
+  mindmap: () => import("@/mindmap/page/MindmapRoute").then((m) => m.MindmapRoute),
+  mindmapLibrary: () => import("@/mindmap/page/MindmapLibraryRoute").then((m) => m.MindmapLibraryRoute),
+  flashcards: () => import("@/flashcards/library/LibraryPage").then((m) => m.LibraryPage),
+  flashcardBrowse: () => import("@/flashcards/browse/BrowsePage").then((m) => m.BrowsePage),
+  flashcardDeck: () => import("@/flashcards/deck/DeckPage").then((m) => m.DeckPage),
+  flashcardSession: () => import("@/flashcards/session/SessionRoute").then((m) => m.SessionRoute),
+  flashcardTest: () => import("@/flashcards/test/TestPage").then((m) => m.TestPage),
+  trash: () => import("@/pages/TrashRoute").then((m) => m.TrashRoute),
+}
+
+function Blank() {
+  return <div className="min-h-full" />
 }
 
 const PAGE = {
-  notes: lazy(LOAD.notes),
-  mindmap: lazy(LOAD.mindmap),
-  mindmapLibrary: lazy(LOAD.mindmapLibrary),
-  flashcards: lazy(LOAD.flashcards),
-  flashcardBrowse: lazy(LOAD.flashcardBrowse),
-  flashcardDeck: lazy(LOAD.flashcardDeck),
-  flashcardSession: lazy(LOAD.flashcardSession),
-  flashcardTest: lazy(LOAD.flashcardTest),
-  trash: lazy(LOAD.trash),
+  notes: lazyView(LOAD.notes, Blank),
+  mindmap: lazyView(LOAD.mindmap, Blank),
+  mindmapLibrary: lazyView(LOAD.mindmapLibrary, Blank),
+  flashcards: lazyView(LOAD.flashcards, Blank),
+  flashcardBrowse: lazyView(LOAD.flashcardBrowse, Blank),
+  flashcardDeck: lazyView(LOAD.flashcardDeck, Blank),
+  flashcardSession: lazyView(LOAD.flashcardSession, Blank),
+  flashcardTest: lazyView(LOAD.flashcardTest, Blank),
+  trash: lazyView(LOAD.trash, Blank),
 }
 
 type PageRenderer = (params: readonly string[]) => ReactNode
 
 const PAGES: Record<RouteKey, PageRenderer> = {
   overview: () => <OverviewRoute />,
-  notes: (p) => (
-    <Suspense fallback={<div className="min-h-full" />}>
-      <PAGE.notes noteId={p[0]} />
-    </Suspense>
-  ),
+  notes: (p) => <PAGE.notes noteId={p[0]} />,
   // One key with two pages because a second key would make every link pick one.
   mindmap: (p) =>
-    p[0] ? (
-      <Suspense fallback={<div className="min-h-full" />}>
-        <PAGE.mindmap key={p[0]} mapId={p[0]} />
-      </Suspense>
-    ) : (
-      <Suspense fallback={<div className="min-h-full" />}>
-        <PAGE.mindmapLibrary />
-      </Suspense>
-    ),
-  flashcards: () => (
-    <Suspense fallback={<div className="min-h-full" />}>
-      <PAGE.flashcards />
-    </Suspense>
-  ),
-  "flashcard-browse": () => (
-    <Suspense fallback={<div className="min-h-full" />}>
-      <PAGE.flashcardBrowse />
-    </Suspense>
-  ),
-  "flashcard-deck": (p) => (
-    <Suspense fallback={<div className="min-h-full" />}>
-      <PAGE.flashcardDeck deckId={p[0]} />
-    </Suspense>
-  ),
-  "flashcard-session": (p) => (
-    <Suspense fallback={<div className="min-h-full" />}>
-      <PAGE.flashcardSession deckId={p[0]} mode={p[1]} scope={p[2]} />
-    </Suspense>
-  ),
-  "flashcard-test": (p) => (
-    <Suspense fallback={<div className="min-h-full" />}>
-      <PAGE.flashcardTest deckId={p[0]} />
-    </Suspense>
-  ),
-  trash: () => (
-    <Suspense fallback={<div className="min-h-full" />}>
-      <PAGE.trash />
-    </Suspense>
-  ),
+    p[0] ? <PAGE.mindmap key={p[0]} mapId={p[0]} /> : <PAGE.mindmapLibrary />,
+  flashcards: () => <PAGE.flashcards />,
+  "flashcard-browse": () => <PAGE.flashcardBrowse />,
+  "flashcard-deck": (p) => <PAGE.flashcardDeck deckId={p[0]} />,
+  "flashcard-session": (p) => <PAGE.flashcardSession deckId={p[0]} mode={p[1]} scope={p[2]} />,
+  "flashcard-test": (p) => <PAGE.flashcardTest deckId={p[0]} />,
+  trash: () => <PAGE.trash />,
 }
 
 // Keys absent here are already loaded.

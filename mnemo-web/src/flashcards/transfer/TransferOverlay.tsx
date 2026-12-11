@@ -1,25 +1,19 @@
-import { lazy, Suspense } from "react"
 import { createPortal } from "react-dom"
 
 import { DIALOG_WIDTH_CLASS } from "@/components/ui/dialog-size"
 import { Skeleton } from "@/components/ui/skeleton"
+import { lazyView } from "@/lib/lazy-view"
 
 import { useTransfer } from "./store"
 
-const TransferDialog = lazy(() =>
-  import("./TransferDialog").then((m) => ({ default: m.TransferDialog })),
-)
+const TransferDialog = lazyView(() => import("./TransferDialog").then((m) => m.TransferDialog), TransferShell)
 
 export function TransferOverlay() {
   const target = useTransfer((state) => state.target)
   const close = useTransfer((state) => state.close)
 
   if (!target) return null
-  return (
-    <Suspense fallback={<TransferShell />}>
-      <TransferDialog target={target} onClose={close} />
-    </Suspense>
-  )
+  return <TransferDialog target={target} onClose={close} />
 }
 
 /** Portalled by hand. The body has a fixed height because an unsized body collapses. */

@@ -1,14 +1,12 @@
-import { lazy, Suspense } from "react"
 import { createPortal } from "react-dom"
 
 import { DIALOG_WIDTH_CLASS, DIALOG_XL_HEIGHT_CLASS } from "@/components/ui/dialog-size"
 import { Skeleton } from "@/components/ui/skeleton"
+import { lazyView } from "@/lib/lazy-view"
 
 import { useCardTypeManager } from "./store"
 
-const CardTypeManager = lazy(() =>
-  import("./CardTypeManager").then((m) => ({ default: m.CardTypeManager })),
-)
+const CardTypeManager = lazyView(() => import("./CardTypeManager").then((m) => m.CardTypeManager), CardTypeManagerShell)
 
 export function CardTypeOverlay() {
   const open = useCardTypeManager((state) => state.open)
@@ -17,11 +15,7 @@ export function CardTypeOverlay() {
 
   if (!open) return null
   // Keyed on the type so reopening starts from stored types and drops closed edits.
-  return (
-    <Suspense fallback={<CardTypeManagerShell />}>
-      <CardTypeManager key={initialTypeId ?? "all"} initialTypeId={initialTypeId} onClose={close} />
-    </Suspense>
-  )
+  return <CardTypeManager key={initialTypeId ?? "all"} initialTypeId={initialTypeId} onClose={close} />
 }
 
 // The body needs a definite height.

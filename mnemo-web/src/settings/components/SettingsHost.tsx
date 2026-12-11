@@ -1,14 +1,9 @@
-import { lazy, Suspense } from "react"
-
+import { lazyView } from "@/lib/lazy-view"
 import { useSettingsDialog } from "@/settings/dialog-store"
 
-const SettingsDialog = lazy(() => import("./SettingsDialog").then((m) => ({ default: m.SettingsDialog })))
+const SettingsDialog = lazyView(() => import("./SettingsDialog").then((m) => m.SettingsDialog))
 
 export function SettingsHost() {
   const open = useSettingsDialog((s) => s.open)
-  return open ? (
-    <Suspense fallback={null}>
-      <SettingsDialog />
-    </Suspense>
-  ) : null
+  return open ? <SettingsDialog /> : null
 }

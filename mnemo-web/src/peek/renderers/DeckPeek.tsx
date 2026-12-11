@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query"
-import { lazy, Suspense, useCallback, useEffect, useRef } from "react"
+import { useCallback, useEffect, useRef } from "react"
 
 import type { DeckSummaryDto } from "@/api/types"
 import { AppIcon } from "@/components/icon/AppIcon"
@@ -13,6 +13,7 @@ import { useCardEditor } from "@/flashcards/editor/store"
 import { useSession } from "@/flashcards/session/store"
 import { formatCount, pluralKey } from "@/i18n/plural"
 import { useT } from "@/i18n/useT"
+import { lazyView } from "@/lib/lazy-view"
 
 import { closePeekForItem } from "../store"
 import { openFullFromPeek } from "../usePeekSubject"
@@ -20,9 +21,7 @@ import { useDeckCardsPaged } from "./deck-cards-query"
 import { DeckPeekCard } from "./DeckPeekCard"
 import { setPeekStudy, useDeckStudy } from "./deck-study"
 
-const SessionPage = lazy(() =>
-  import("@/flashcards/session/SessionPage").then((m) => ({ default: m.SessionPage })),
-)
+const SessionPage = lazyView(() => import("@/flashcards/session/SessionPage").then((m) => m.SessionPage))
 
 // Distance from the list end at which the next page is asked for.
 const LOAD_AHEAD = "240px"
@@ -76,9 +75,7 @@ export function DeckPeek({ deckId }: { deckId: string }) {
   if (studying) {
     return (
       <div className="flex min-h-0 flex-1 flex-col">
-        <Suspense fallback={null}>
-          <SessionPage deckId={deckId} mode="review" scope="due" embedded={{ onExit: leaveStudy }} />
-        </Suspense>
+        <SessionPage deckId={deckId} mode="review" scope="due" embedded={{ onExit: leaveStudy }} />
       </div>
     )
   }

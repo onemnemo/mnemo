@@ -1,16 +1,14 @@
-import { lazy, Suspense } from "react"
 import { createPortal } from "react-dom"
 
 import { NESTED_MODAL_CLASS } from "@/components/ui/nested-modal"
 import { Skeleton } from "@/components/ui/skeleton"
+import { lazyView } from "@/lib/lazy-view"
 import { cn } from "@/lib/utils"
 import { DIALOG_XL_STYLE } from "@/components/ui/dialog-size"
 
 import { useReviewSettings } from "./store"
 
-const ReviewSettings = lazy(() =>
-  import("./ReviewSettings").then((m) => ({ default: m.ReviewSettings })),
-)
+const ReviewSettings = lazyView(() => import("./ReviewSettings").then((m) => m.ReviewSettings), ReviewSettingsShell)
 
 export function ReviewSettingsOverlay() {
   const target = useReviewSettings((state) => state.target)
@@ -18,11 +16,7 @@ export function ReviewSettingsOverlay() {
 
   if (!target) return null
   // Keyed on the deck. Reopening from another deck rebuilds the drafts.
-  return (
-    <Suspense fallback={<ReviewSettingsShell />}>
-      <ReviewSettings key={target.deckId ?? "no-deck"} target={target} onClose={close} />
-    </Suspense>
-  )
+  return <ReviewSettings key={target.deckId ?? "no-deck"} target={target} onClose={close} />
 }
 
 // Portalled by hand. No Radix dialog mounts until the content arrives.

@@ -1,6 +1,5 @@
-import { lazy, Suspense } from "react"
-
 import { useTransfer } from "@/flashcards/transfer/store"
+import { lazyView } from "@/lib/lazy-view"
 import { useMindmapTransfer } from "@/mindmap/transfer/store"
 import { useNoteTransfer } from "@/notes/transfer/store"
 
@@ -8,11 +7,9 @@ import { subtreeItemIds } from "./subtree"
 import { folderChain } from "./tree-model"
 import type { LibraryFolder, LibraryItem, LibraryKind } from "./types"
 
-const NoteOverlay = lazy(() =>
-  import("@/notes/transfer/NoteTransferOverlay").then((m) => ({ default: m.NoteTransferOverlay })),
-)
-const MindmapOverlay = lazy(() =>
-  import("@/mindmap/transfer/MindmapTransferOverlay").then((m) => ({ default: m.MindmapTransferOverlay })),
+const NoteOverlay = lazyView(() => import("@/notes/transfer/NoteTransferOverlay").then((m) => m.NoteTransferOverlay))
+const MindmapOverlay = lazyView(() =>
+  import("@/mindmap/transfer/MindmapTransferOverlay").then((m) => m.MindmapTransferOverlay),
 )
 
 export function LibraryTransferOverlays() {
@@ -20,16 +17,8 @@ export function LibraryTransferOverlays() {
   const map = useMindmapTransfer((state) => state.target)
   return (
     <>
-      {note ? (
-        <Suspense fallback={null}>
-          <NoteOverlay />
-        </Suspense>
-      ) : null}
-      {map ? (
-        <Suspense fallback={null}>
-          <MindmapOverlay />
-        </Suspense>
-      ) : null}
+      {note ? <NoteOverlay /> : null}
+      {map ? <MindmapOverlay /> : null}
     </>
   )
 }
