@@ -16,8 +16,6 @@ public static class CardEndpoints
     private const int DefaultPageSize = 50;
     private const int MaxPageSize = 200;
 
-    private const int TagScanPageSize = 500;
-
     public static void MapFlashcardCards(this IEndpointRouteBuilder endpoints)
     {
         MapQueries(endpoints);
@@ -99,34 +97,18 @@ public static class CardEndpoints
             string deckId,
             IFlashcardCardService cards,
             CancellationToken cancellationToken) =>
-            await SweepTagsAsync(cards, deckId, cancellationToken).ConfigureAwait(false));
+            await ListTagsAsync(cards, deckId, cancellationToken).ConfigureAwait(false));
 
         endpoints.MapGet("/api/card-tags", async (
             IFlashcardCardService cards,
             CancellationToken cancellationToken) =>
-            await SweepTagsAsync(cards, null, cancellationToken).ConfigureAwait(false));
+            await ListTagsAsync(cards, null, cancellationToken).ConfigureAwait(false));
     }
 
-    private static async Task<List<string>> SweepTagsAsync(IFlashcardCardService cards, string? deckId, CancellationToken cancellationToken)
+    private static async Task<List<string>> ListTagsAsync(IFlashcardCardService cards, string? deckId, CancellationToken cancellationToken)
     {
-        var tags = new SortedSet<string>(StringComparer.CurrentCultureIgnoreCase);
-        for (var offset = 0; ; offset += TagScanPageSize)
-        {
-            var page = await cards
-                .ListCardsAsync(new FlashcardCardQuery(deckId, Offset: offset, Limit: TagScanPageSize), cancellationToken)
-                .ConfigureAwait(false);
-
-            foreach (var view in page.Items)
-            {
-                foreach (var tag in view.Card.Tags)
-                    tags.Add(tag);
-            }
-
-            if (offset + TagScanPageSize >= page.TotalCount)
-                break;
-        }
-
-        return tags.ToList();
+        var tags = await cards.ListTagsAsync(deckId, cancellationToken).ConfigureAwait(false);
+        return new SortedSet<string>(tags, StringComparer.CurrentCultureIgnoreCase).ToList();
     }
 
     private static void MapCardCrud(IEndpointRouteBuilder endpoints)

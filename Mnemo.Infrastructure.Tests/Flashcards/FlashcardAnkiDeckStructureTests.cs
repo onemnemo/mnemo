@@ -441,6 +441,9 @@ public sealed class FlashcardAnkiDeckStructureTests
         public Task<FlashcardCardPage> ListCardsAsync(FlashcardCardQuery query, CancellationToken cancellationToken = default) =>
             _inner.ListCardsAsync(query, cancellationToken);
 
+        public Task<IReadOnlyList<string>> ListTagsAsync(string? deckId, CancellationToken cancellationToken = default) =>
+            _inner.ListTagsAsync(deckId, cancellationToken);
+
         public Task<Flashcard?> GetCardAsync(string cardId, CancellationToken cancellationToken = default) =>
             _inner.GetCardAsync(cardId, cancellationToken);
 

@@ -5,6 +5,10 @@ namespace Mnemo.Core.Services;
 public interface IFlashcardCardService
 {
     Task<FlashcardCardPage> ListCardsAsync(FlashcardCardQuery query, CancellationToken cancellationToken = default);
+
+    /// <summary>The tags used by a deck's cards, or by every card when no deck is given. Each is listed once.</summary>
+    Task<IReadOnlyList<string>> ListTagsAsync(string? deckId, CancellationToken cancellationToken = default);
+
     Task<Flashcard?> GetCardAsync(string cardId, CancellationToken cancellationToken = default);
 
     Task<Flashcard> CreateCardAsync(FlashcardCardDraft draft, CancellationToken cancellationToken = default);

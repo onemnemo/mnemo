@@ -28,6 +28,9 @@ public interface ICardRepository
     Task<FlashcardDeckCardCounts> GetCountsAsync(SqliteConnection conn, string deckId, CancellationToken cancellationToken);
     Task<FlashcardCardPage> GetPageAsync(SqliteConnection conn, FlashcardCardQuery query, DateTimeOffset now, CancellationToken cancellationToken);
 
+    /// <summary>Reads only the tags, so a large deck does not load all of its cards.</summary>
+    Task<IReadOnlyList<string>> ListTagsAsync(SqliteConnection conn, string? deckId, CancellationToken cancellationToken);
+
     Task<IReadOnlyList<FlashcardView>> GetActiveViewsAsync(SqliteConnection conn, string deckId, IReadOnlyList<int>? fsrsStates, DateTimeOffset? dueOnOrBefore, int limit, DateTimeOffset? notBuriedAt, CancellationToken cancellationToken);
     Task<IReadOnlyList<Flashcard>> SearchAsync(SqliteConnection conn, string text, FlashcardSearchScope scope, int limit, CancellationToken cancellationToken);
 
@@ -126,6 +129,21 @@ public sealed class CardRepository : ICardRepository
         var active = reader.IsDBNull(1) ? 0 : reader.GetInt32(1);
         var suspended = reader.IsDBNull(2) ? 0 : reader.GetInt32(2);
         return new FlashcardDeckCardCounts(total, active, suspended);
+    }
+
+    public async Task<IReadOnlyList<string>> ListTagsAsync(SqliteConnection conn, string? deckId, CancellationToken cancellationToken)
+    {
+        await using var cmd = conn.CreateCommand();
+        var inDeck = string.IsNullOrWhiteSpace(deckId) ? string.Empty : " AND c.DeckId = $deck";
+        cmd.CommandText = $"SELECT DISTINCT c.TagsJson FROM FlashcardCards c WHERE {Live}{inDeck} ORDER BY c.TagsJson;";
+        if (inDeck.Length > 0)
+            cmd.Parameters.AddWithValue("$deck", deckId);
+
+        var tags = new HashSet<string>(StringComparer.Ordinal);
+        await using var reader = await cmd.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            tags.UnionWith(FlashcardSqlMap.ReadTags(reader.GetString(0), _logger, "the tag list"));
+        return tags.ToList();
     }
 
     public async Task<FlashcardCardPage> GetPageAsync(SqliteConnection conn, FlashcardCardQuery query, DateTimeOffset now, CancellationToken cancellationToken)
