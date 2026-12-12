@@ -132,6 +132,38 @@ function shownItems(items: readonly LibraryItem[], filter: LibraryFilter): Libra
   return items.filter((item) => kinds.includes(item.kind))
 }
 
+export interface ShownInTree {
+  items: readonly LibraryItem[]
+  /** For each note left out, the nearest note above it that is drawn. */
+  standIn: ReadonlyMap<string, string>
+}
+
+const ALL_SHOWN: ReadonlyMap<string, string> = new Map()
+
+/** Leaves out the rows of databases and the notes under them. They are opened from their database. */
+export function withoutRows(items: readonly LibraryItem[]): ShownInTree {
+  if (!items.some((item) => item.databaseId)) return { items, standIn: ALL_SHOWN }
+  const notes = new Map(items.filter((item) => item.kind === "note").map((item) => [item.id, item]))
+  const standIn = new Map<string, string>()
+  const hidden = new Set<string>()
+  for (const note of notes.values()) {
+    let above: string | null = null
+    let under = false
+    const seen = new Set<string>()
+    for (let at: LibraryItem | undefined = note; at && !seen.has(at.id); at = at.parentNoteId ? notes.get(at.parentNoteId) : undefined) {
+      seen.add(at.id)
+      if (at.databaseId) {
+        under = true
+        above = null
+      } else above ??= at.id
+    }
+    if (!under) continue
+    hidden.add(note.id)
+    if (above) standIn.set(note.id, above)
+  }
+  return { items: items.filter((item) => item.kind !== "note" || !hidden.has(item.id)), standIn }
+}
+
 // Sorted so every caller breaks a loop in the same place.
 export function noteHierarchyOf(
   items: readonly LibraryItem[],

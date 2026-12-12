@@ -42,4 +42,13 @@ describe('overview rows', () => {
     expect(recentRows(rows, 3).map((row) => row.id)).toEqual(['d9', 'd7', 'd5']);
     expect(recentRows(rows.slice(0, 2), 3)).toHaveLength(2);
   });
+
+  it('leaves out database rows and keeps a note under one', () => {
+    const rows = buildOverviewRows(
+      [note('host', { folderId: 'f' }), note('row', { parentNoteId: 'host', databaseId: 'db' }), note('sub', { parentNoteId: 'row' })],
+      [{ id: 'f', name: 'Folder', parentId: null, order: 0 }],
+      'Untitled',
+    );
+    expect(rows.map((row) => [row.id, row.folderName])).toEqual([['host', 'Folder'], ['sub', 'Folder']]);
+  });
 });

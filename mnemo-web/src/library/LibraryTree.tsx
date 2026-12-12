@@ -40,6 +40,7 @@ import {
   itemTreeKey,
   noteHierarchyOf,
   treeKeyOf,
+  withoutRows,
   type TreeRow,
 } from "./tree-model"
 import type { LibraryFilter } from "./types"
@@ -75,6 +76,7 @@ export function LibraryTree({
 
   const data = useLibraryData()
   const { folders, items } = data
+  const { items: shownItems, standIn } = useMemo(() => withoutRows(items), [items])
   const createFolder = useCreateLibraryFolder()
   const renameFolder = useRenameLibraryFolder()
   const applyMove = useApplyLibraryMove()
@@ -82,19 +84,21 @@ export function LibraryTree({
   const notesList = useNotesQuery().data
   const favouriteIds = useMemo(() => new Set((notesList ?? []).filter((n) => n.isFavorite).map((n) => n.id)), [notesList])
 
-  const selection = selectionFromHash(useHashRoute())
-  const hierarchy = useMemo(() => noteHierarchyOf(items, folders), [items, folders])
+  const opened = selectionFromHash(useHashRoute())
+  const host = opened?.kind === "note" ? standIn.get(opened.id) : undefined
+  const selection = opened && host ? { ...opened, id: host } : opened
+  const hierarchy = useMemo(() => noteHierarchyOf(shownItems, folders), [shownItems, folders])
   const { collapsed, expandedNotes, toggleFolder, toggleNote } = useLibraryExpansion({
     selection,
     folders,
-    items,
+    items: shownItems,
     hierarchy,
     loaded: !data.loading && !data.failed,
   })
 
   const rows = useMemo(
-    () => buildLibraryTree({ folders, items, filter, collapsed, expandedNotes }),
-    [folders, items, filter, collapsed, expandedNotes],
+    () => buildLibraryTree({ folders, items: shownItems, filter, collapsed, expandedNotes }),
+    [folders, shownItems, filter, collapsed, expandedNotes],
   )
   const keys = useMemo(() => rows.map(treeKeyOf), [rows])
   const navItems = useMemo<NavItem[]>(
