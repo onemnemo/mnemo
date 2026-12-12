@@ -255,7 +255,7 @@ export function resetRowsCacheForTests(): void {
 
 /**
  * Writes a row a mutation answered with into the cached list and the cached single row. A cache nobody
- * has read is left alone, since a later read fetches it. A held row leaves both.
+ * has read is left alone, since a later read fetches it. A held row leaves the list.
  *
  * `sortKey` has one owner at a time: a cells answer keeps the cached row's `sortKey`, since the host
  * answered it before or after a move that does not change `updatedAt`, and a move answer brings its own.
@@ -279,14 +279,14 @@ export function writeRowToCaches(
   )
 
   if (single === undefined) return
-  if (incoming.held) client.removeQueries({ queryKey: keys.row, exact: true })
-  else client.setQueryData<DatabaseRow>(keys.row, mergeAnswer(single, incoming, takeSortKey))
+  // A held row stays here, since its page may be open.
+  client.setQueryData<DatabaseRow>(keys.row, mergeAnswer(single, incoming, takeSortKey))
 }
 
 /**
  * Writes the rows a batch answered with into the cached list in one pass, and into the cached single
  * rows that exist. Per row the rules of {@link writeRowToCaches} hold: the later `updatedAt` wins, a
- * cells answer keeps the cached `sortKey`, a held row leaves, and every row is noted so a fetch in
+ * cells answer keeps the cached `sortKey`, a held row leaves the list, and every row is noted so a fetch in
  * flight cannot put an older copy back. The list is rebuilt once through a map by note id, not once per row.
  */
 export function writeRowsToCaches(
@@ -322,8 +322,7 @@ export function writeRowsToCaches(
     }
 
     if (single === undefined) continue
-    if (incoming.held) client.removeQueries({ queryKey: singleKey, exact: true })
-    else client.setQueryData<DatabaseRow>(singleKey, mergeAnswer(single, incoming, false))
+    client.setQueryData<DatabaseRow>(singleKey, mergeAnswer(single, incoming, false))
   }
 
   if (!byId) return

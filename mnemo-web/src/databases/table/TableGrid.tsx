@@ -7,7 +7,6 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu"
 import { IconButton } from "@/components/ui/icon-button"
 import { useT } from "@/i18n/useT"
-import { isMac } from "@/keybinds/chord"
 import { openExternally } from "@/lib/external"
 import { NoteScrollerContext } from "@/lib/scroller-context"
 import { cn } from "@/lib/utils"
@@ -20,7 +19,7 @@ import { groupPropertyOf, type ViewGroupResult } from "../view/engine"
 import { newRowCells, newRowClear } from "../view/newRow"
 import { CellEditingContext, type EditorClose, type EditorCommit } from "./cell-editing"
 import { CellEditor } from "./CellEditor"
-import { cellKeyAction, editKindOf, type CellKeyAction } from "./cell-keys"
+import { cellKeyAction, editKindOf, keyInputOf, type CellKeyAction } from "./cell-keys"
 import { CellView } from "./CellView"
 import { freezeGroups } from "./frozen-groups"
 import { linkTarget } from "./link-target"
@@ -202,20 +201,6 @@ const Row = memo(function Row({
   )
   return line
 })
-
-/**
- * A key and its modifiers as the grid reads them. AltGr on Windows (Ctrl+Alt) and Option on a Mac type
- * characters such as "@" on many layouts, so a printable key made with them counts as plain typing.
- */
-function keyInputOf(event: KeyboardEvent<HTMLDivElement>) {
-  const typed = event.key.length === 1 && event.altKey && (isMac ? !event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey)
-  return {
-    key: event.key,
-    shift: event.shiftKey,
-    primary: !typed && (isMac ? event.metaKey : event.ctrlKey),
-    other: !typed && (event.altKey || (isMac ? event.ctrlKey : event.metaKey)),
-  }
-}
 
 export function TableGrid({
   databaseId,

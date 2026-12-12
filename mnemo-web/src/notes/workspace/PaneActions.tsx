@@ -15,6 +15,7 @@ import {
   MenuSubMenu,
   MenuTrigger,
 } from '@/components/ui/menu';
+import { useRowTitle } from '@/databases/use-row-title';
 import { tPlural } from '@/i18n/plural';
 import { useDateTimeFormat } from '@/i18n/date-time';
 import { useT } from '@/i18n/useT';
@@ -47,6 +48,7 @@ export function PaneActions({
   const t = useT();
   const nt = (key: string, params?: Record<string, string | number>) => t('Notes', key, params);
   const updateNote = useUpdateNoteMetadata();
+  const renameRow = useRowTitle(note.databaseId ?? '');
   const openPdf = useNotePdf((state) => state.open);
   const formatDateTime = useDateTimeFormat();
 
@@ -87,6 +89,10 @@ export function PaneActions({
     });
     if (next === null) return;
     const trimmed = next.trim();
+    if (note.databaseId) {
+      renameRow(note.id, note.title, trimmed);
+      return;
+    }
     if (!trimmed || trimmed === note.title.trim()) return;
     await updateNote.mutateAsync(metadataUpdateOf(note, { title: trimmed }));
   };

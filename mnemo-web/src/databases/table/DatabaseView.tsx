@@ -22,7 +22,7 @@ import { DatabaseHeader } from "@/notes/editor/blocks/DatabaseBlock"
 import { isMac } from "@/keybinds/chord"
 import { openNoteInPeek } from "@/peek/store"
 
-import { invalidateDatabase, useDatabaseQuery, useRenameDatabase, useSetRowTitle } from "../api"
+import { invalidateDatabase, useDatabaseQuery, useRenameDatabase } from "../api"
 import { useDatabaseRows, useDatabaseSchema, useDatabaseView } from "../hooks"
 import { boardColumns, boardGroupProperty } from "../board/board-layout"
 import type { RowMove } from "./row-drag"
@@ -43,9 +43,10 @@ import { BulkEditMenu } from "./BulkEditMenu"
 import { BulkEditor } from "./BulkEditor"
 import { SelectionBar } from "./SelectionBar"
 import { TableGrid } from "./TableGrid"
-import { attachToast, beginEntry, undo } from "../history"
+import { attachToast, undo } from "../history"
 import { groupLabelText } from "../layout/group-name"
 import { useDatabaseHistory } from "../use-history"
+import { useRowTitle } from "../use-row-title"
 import { useHistoryClaim } from "./history-claim"
 import { historyKey, isTextTarget, type HistoryKeyEvent } from "./history-keys"
 import { writeClipboard } from "./clipboard"
@@ -176,26 +177,11 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
   // A sort the engine skips (its property is gone) leaves the stored order showing.
   const sorted = selected !== undefined && result !== undefined && (selected.sorts?.length ?? 0) > result.inactiveSortIds.length
   const rowActions = useRowActions(databaseId, schema, selected, sorted)
-  const setTitle = useSetRowTitle().mutateAsync
+  const renameRow = useRowTitle(databaseId)
   const renameDatabase = useRenameDatabase().mutate
   const setRowTitle = useCallback(
-    (noteId: string, title: string) => {
-      const before = rows?.find((row) => row.noteId === noteId)?.title
-      if (before === undefined) {
-        void setTitle({ databaseId, noteId, title }).catch(() => undefined)
-        return
-      }
-      if (before === title) return
-      const recorder = beginEntry(databaseId, "Title")
-      setTitle({ databaseId, noteId, title }).then(
-        () => {
-          recorder.add({ kind: "cells", cells: [], titles: [{ noteId, before, after: title }] })
-          recorder.finish()
-        },
-        () => recorder.cancel(),
-      )
-    },
-    [setTitle, databaseId, rows],
+    (noteId: string, title: string) => renameRow(noteId, rows?.find((row) => row.noteId === noteId)?.title, title),
+    [renameRow, rows],
   )
   const openInPage = selected?.openIn === OPEN_AS_PAGE
   const openRow = useCallback(

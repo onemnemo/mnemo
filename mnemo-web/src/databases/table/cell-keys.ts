@@ -3,6 +3,8 @@
  * between cells and the title column stay with `grid-keys.ts`; this covers the other cells' editors.
  */
 
+import { isMac } from "@/keybinds/chord"
+
 import { specOf } from "../model/registry"
 import type { Property } from "../model/schema"
 
@@ -37,6 +39,20 @@ export interface CellKeyInput {
   readonly primary: boolean
   /** Alt, or Ctrl on a Mac. */
   readonly other: boolean
+}
+
+/**
+ * A key and its modifiers as the grid reads them. AltGr on Windows (Ctrl+Alt) and Option on a Mac type
+ * characters such as "@" on many layouts, so a printable key made with them counts as plain typing.
+ */
+export function keyInputOf(event: Pick<KeyboardEvent, "key" | "altKey" | "metaKey" | "ctrlKey" | "shiftKey">): CellKeyInput {
+  const typed = event.key.length === 1 && event.altKey && (isMac ? !event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey)
+  return {
+    key: event.key,
+    shift: event.shiftKey,
+    primary: !typed && (isMac ? event.metaKey : event.ctrlKey),
+    other: !typed && (event.altKey || (isMac ? event.ctrlKey : event.metaKey)),
+  }
 }
 
 /**

@@ -696,14 +696,14 @@ describe("the single row", () => {
     expect(peekedValue(screen)).toBe("same")
   })
 
-  it("is removed when an answer says the row is held", async () => {
+  it("stays and is marked when an answer says the row is held", async () => {
     const host = installHost(base())
     const screen = await openPeek()
     host.rows[0].held = true
 
     await edit(screen, "x")
     await until(() => getPending("d1").length === 0)
-    expect(client.getQueryData(databaseRowKey("d1", "n1"))).toBeUndefined()
+    expect(client.getQueryData<DatabaseRowDto>(databaseRowKey("d1", "n1"))?.held).toBe(true)
   })
 
   it("is read again with the list when a write fails", async () => {

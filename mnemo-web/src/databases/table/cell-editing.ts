@@ -44,6 +44,8 @@ export interface CellEditorProps {
   locale: string
   /** The editor opens under the element rather than over a cell, and stays put if the element goes. */
   beside?: boolean
+  /** The field is as wide as the element it covers, however wide that is. A table cell's field stops growing at 480 px. */
+  wide?: boolean
   /** The character that opened the editor, which replaces the value, or null to start from the value. Empty when an input method opened it: the value shows selected. */
   seed: string | null
   /** Filled with the editor's pending write, which the grid runs once when the editor closes. */

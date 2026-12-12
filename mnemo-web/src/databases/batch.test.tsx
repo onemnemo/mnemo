@@ -228,7 +228,7 @@ describe("writeRowsToCaches", () => {
     expect(updates).toHaveLength(1)
   })
 
-  it("adds created rows in order, removes a held row and updates a cached single row", () => {
+  it("adds created rows in order, drops a held row from the list and updates cached single rows", () => {
     client.setQueryData(keys.rows, [row("a", "a1"), row("c", "c1")])
     client.setQueryData(keys.row("a"), row("a", "a1"))
     client.setQueryData(keys.row("c"), row("c", "c1"))
@@ -237,7 +237,7 @@ describe("writeRowsToCaches", () => {
 
     expect(client.getQueryData<DatabaseRow[]>(keys.rows)!.map((r) => r.noteId)).toEqual(["a", "b"])
     expect(client.getQueryData<DatabaseRow>(keys.row("a"))!.values.p1).toEqual(text("s"))
-    expect(client.getQueryData(keys.row("c"))).toBeUndefined()
+    expect(client.getQueryData<DatabaseRow>(keys.row("c"))?.held).toBe(true)
   })
 
   it("notes every row so a list fetch that began earlier does not put an older copy back", async () => {

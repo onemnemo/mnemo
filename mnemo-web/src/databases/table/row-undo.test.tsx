@@ -12,6 +12,7 @@ import { useI18nStore } from "@/i18n/store"
 import { useToastStore } from "@/stores/toast"
 
 import { databaseKey, databaseRowsKey, rowFromDto } from "../api"
+import { getSnapshot, resetHistoryForTests } from "../history"
 import { resetRowsCacheForTests } from "../rows-cache"
 import { DatabaseView } from "./DatabaseView"
 
@@ -56,6 +57,7 @@ afterEach(() => {
   host.remove()
   client.clear()
   resetRowsCacheForTests()
+  resetHistoryForTests()
   vi.unstubAllGlobals()
   useI18nStore.setState({ bundle: {} })
   useToastStore.setState({ toasts: [] })
@@ -65,19 +67,10 @@ const settle = async () => {
   for (let round = 0; round < 4; round++) await act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)))
 }
 
-it("reads the rows again after the undo restores them", async () => {
+/** Shows the table and takes "Move to Trash" from the row's menu. */
+async function trashRow() {
   client.setQueryData(databaseKey("db"), dto)
   client.setQueryData(databaseRowsKey("db"), [rowFromDto(row)])
-  const entry = { id: "e1", kind: "note", itemId: "r1", title: "Row 1", origin: null, containedCount: 0, batchId: "b1", deletedAt: STAMP, expiresAt: "2027-01-05T08:00:00.0000000+00:00", sourceAvailable: true }
-  const fetchMock = vi.fn((url: string, init?: RequestInit) => {
-    const target = String(url)
-    const method = init?.method ?? "GET"
-    if (method === "GET") return Promise.resolve(json(/\/databases\/db$/.test(target) ? dto : /\/rows$/.test(target) ? [row] : {}))
-    if (/\/rows\/trash$/.test(target)) return Promise.resolve(json({ action: { batchId: "b1", entries: [entry], skippedCount: 0 }, skipped: [] }))
-    if (/\/trash\/batches\/b1\/restore$/.test(target)) return Promise.resolve(json({ restored: 1, pendingCount: 0 }))
-    return Promise.resolve(json({}))
-  })
-  vi.stubGlobal("fetch", fetchMock)
   root = createRoot(host)
   act(() =>
     root!.render(
@@ -88,11 +81,31 @@ it("reads the rows again after the undo restores them", async () => {
       </StrictMode>,
     ),
   )
-
   act(() => host.querySelector<HTMLButtonElement>('[data-row-gutter="r1"] button[aria-label="Drag"]')!.click())
   const trash = [...document.querySelectorAll<HTMLElement>("[role^='menuitem']")].find((el) => el.textContent?.trim() === "Move to Trash")!
   act(() => trash.click())
   await settle()
+}
+
+it("leaves nothing to undo when the row was in the trash already", async () => {
+  vi.stubGlobal("fetch", vi.fn((url: string) => Promise.resolve(json(/\/rows\/trash$/.test(String(url)) ? { action: { batchId: "", entries: [], skippedCount: 0 }, skipped: ["r1"] } : /\/databases\/db$/.test(String(url)) ? dto : []))))
+  await trashRow()
+  expect(getSnapshot("db").canUndo).toBe(false)
+  expect(useToastStore.getState().toasts).toHaveLength(0)
+})
+
+it("reads the rows again after the undo restores them", async () => {
+  const entry = { id: "e1", kind: "note", itemId: "r1", title: "Row 1", origin: null, containedCount: 0, batchId: "b1", deletedAt: STAMP, expiresAt: "2027-01-05T08:00:00.0000000+00:00", sourceAvailable: true }
+  const fetchMock = vi.fn((url: string, init?: RequestInit) => {
+    const target = String(url)
+    const method = init?.method ?? "GET"
+    if (method === "GET") return Promise.resolve(json(/\/databases\/db$/.test(target) ? dto : /\/rows$/.test(target) ? [row] : {}))
+    if (/\/rows\/trash$/.test(target)) return Promise.resolve(json({ action: { batchId: "b1", entries: [entry], skippedCount: 0 }, skipped: [] }))
+    if (/\/trash\/batches\/b1\/restore$/.test(target)) return Promise.resolve(json({ restored: 1, pendingCount: 0 }))
+    return Promise.resolve(json({}))
+  })
+  vi.stubGlobal("fetch", fetchMock)
+  await trashRow()
 
   const toast = useToastStore.getState().toasts[0]
   expect(toast?.primary?.label).toBe("Undo")

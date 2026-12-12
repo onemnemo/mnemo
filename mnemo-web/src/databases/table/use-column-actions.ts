@@ -3,7 +3,6 @@
 import { useQueryClient } from "@tanstack/react-query"
 import { useMemo } from "react"
 
-import type { EditDatabasePropertyDto } from "@/api/types"
 import { useT } from "@/i18n/useT"
 
 import {
@@ -15,14 +14,13 @@ import {
   useEditDatabaseView,
   useEditViewSort,
 } from "../api"
-import { decodeSchema, liveProperties, propertyById, type DatabaseSchema, type Property, type View } from "../model/schema"
+import { decodeSchema, liveProperties, type DatabaseSchema, type Property, type View } from "../model/schema"
 import { clampWidth, insertId, moveAfter, moveId, sortOn, visibleIdsOf, type InsertPlace } from "./column-edits"
-import { defaultStatusOptions, hasLiveOptions } from "./status-options"
+import { defaultStatusOptions } from "./status-options"
+import { usePropertyActions, type PropertyActions } from "./use-property-actions"
 import { isRecord, patchCachedView } from "./view-cache"
 
-export interface ColumnActions {
-  rename: (propertyId: string, name: string) => void
-  changeType: (propertyId: string, type: string) => void
+export interface ColumnActions extends PropertyActions {
   sort: (propertyId: string, direction: "asc" | "desc") => void
   /** Groups by the property, or lifts the grouping when the view already groups by it. */
   group: (property: Property) => void
@@ -31,22 +29,19 @@ export interface ColumnActions {
   hide: (propertyId: string) => void
   show: (propertyId: string) => void
   insert: (place: InsertPlace, name: string, type: string) => void
-  /** Marks the property deleted. Edit properties lists it until it is deleted for good. */
-  remove: (propertyId: string) => void
   restore: (propertyId: string) => void
   removeForGood: (propertyId: string) => void
   /** `onSettled` runs when the host has answered, whether or not it took the width. */
   resize: (propertyId: string, width: number, onSettled?: () => void) => void
   reorder: (propertyId: string, to: number) => void
   setShowIcon: (on: boolean) => void
-  /** Changes the property's settings: number and date formats, decimals, the default status. */
-  settings: (propertyId: string, change: Pick<EditDatabasePropertyDto, "set" | "clear">) => void
 }
 
 /** Null until the schema and a view are there to write against. */
 export function useColumnActions(databaseId: string, schema: DatabaseSchema | undefined, view: View | undefined): ColumnActions | null {
   const t = useT()
   const client = useQueryClient()
+  const propertyActions = usePropertyActions(databaseId, schema)
   const editProperty = useEditDatabaseProperty().mutate
   const editView = useEditDatabaseView(databaseId).mutate
   const addProperty = useAddDatabaseProperty().mutateAsync
@@ -67,12 +62,7 @@ export function useColumnActions(databaseId: string, schema: DatabaseSchema | un
     const stored = (): string[] => (view.visible ? [...view.visible] : visibleIdsOf(view, schema))
 
     return {
-      rename: (propertyId, name) => editProperty({ databaseId, propertyId, set: { name } }),
-      changeType: (propertyId, type) => {
-        const property = propertyById(schema, propertyId)
-        const options = type === "status" && property && !hasLiveOptions(property) ? defaultStatusOptions(t) : undefined
-        editProperty({ databaseId, propertyId, set: { type, ...(options ? { options } : {}) } })
-      },
+      ...propertyActions,
       sort: (propertyId, direction) => {
         const existing = sortOn(view, propertyId)
         if (!existing) addSort({ databaseId, viewId, propertyId, direction })
@@ -119,8 +109,6 @@ export function useColumnActions(databaseId: string, schema: DatabaseSchema | un
           })
           .catch(() => undefined)
       },
-      settings: (propertyId, change) => editProperty({ databaseId, propertyId, ...change }),
-      remove: (propertyId) => editProperty({ databaseId, propertyId, set: { deleted: true } }),
       restore: (propertyId) => editProperty({ databaseId, propertyId, set: { deleted: false } }),
       removeForGood: (propertyId) => deleteProperty({ databaseId, propertyId }),
       resize: (propertyId, width, onSettled) => {
@@ -138,5 +126,5 @@ export function useColumnActions(databaseId: string, schema: DatabaseSchema | un
         editView({ databaseId, viewId, set: { showIcon: on } }, { onError })
       },
     }
-  }, [t, client, databaseId, schema, view, editProperty, editView, addProperty, deleteProperty, addSort, editSort])
+  }, [t, client, databaseId, schema, view, propertyActions, editProperty, editView, addProperty, deleteProperty, addSort, editSort])
 }

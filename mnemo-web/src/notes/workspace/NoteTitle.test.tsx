@@ -84,6 +84,26 @@ describe('NoteTitle', () => {
     expect(el.childNodes.length).toBe(0);
   });
 
+  it('leaves Ctrl+Enter to the page', () => {
+    const onCommit = vi.fn();
+    const el = mount({ title: 'Cells', placeholder: '', onCommit });
+    type(el, '');
+    const event = new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true, cancelable: true });
+    act(() => void el.dispatchEvent(event));
+    expect(event.defaultPrevented).toBe(false);
+    expect(onCommit).not.toHaveBeenCalled();
+    act(() => el.blur());
+    expect(onCommit).toHaveBeenCalledWith('');
+  });
+
+  it('commits once when Enter lets go of the focused field', () => {
+    const onCommit = vi.fn();
+    const el = mount({ title: 'Cells', placeholder: '', onCommit });
+    type(el, 'Cell biology');
+    press(el, 'Enter');
+    expect(onCommit).toHaveBeenCalledTimes(1);
+  });
+
   it('commits on Enter and hands the caret on', () => {
     const onCommit = vi.fn();
     const onEnter = vi.fn();

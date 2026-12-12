@@ -148,6 +148,9 @@ export function NoteTitle({
     if (next !== title.trim()) onCommit(next);
   };
 
+  // Set while Enter lets go of the field, whose text it has already saved.
+  const committed = useRef(false);
+
   // Insert through the browser so the swap is one undo step and saves like any edit.
   const replaceWord = (issue: ProofingIssue, replacement: string) => {
     const el = ref.current;
@@ -183,10 +186,13 @@ export function NoteTitle({
       event.preventDefault();
       return;
     }
-    if (event.key === 'Enter') {
+    // With Ctrl or Cmd, Return is a shortcut of the page or panel around the title.
+    if (event.key === 'Enter' && !event.ctrlKey && !event.metaKey) {
       event.preventDefault();
       commit();
+      committed.current = true;
       ref.current?.blur();
+      committed.current = false;
       onEnter?.();
       return;
     }
@@ -207,7 +213,9 @@ export function NoteTitle({
       suppressContentEditableWarning
       spellCheck={false}
       data-placeholder={placeholder}
-      onBlur={commit}
+      onBlur={() => {
+        if (!committed.current) commit();
+      }}
       onInput={() => {
         const el = ref.current;
         // Deleting everything can leave a <br> behind, which hides the placeholder.

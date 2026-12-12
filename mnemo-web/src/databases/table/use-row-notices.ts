@@ -23,7 +23,7 @@ async function refreshRow(client: QueryClient, databaseId: string, noteId: strin
   } catch (error) {
     // The host answers 404 for a row whose note is in the trash.
     if (!(error instanceof ApiError) || error.status !== 404) return
-    const known = client.getQueryData<DatabaseRow[]>(keys.rows)?.find((row) => row.noteId === noteId)
+    const known = client.getQueryData<DatabaseRow[]>(keys.rows)?.find((row) => row.noteId === noteId) ?? client.getQueryData<DatabaseRow>(keys.row)
     if (known) writeRowToCaches(client, databaseId, { ...known, held: true }, keys, "cells")
   }
 }

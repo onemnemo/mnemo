@@ -192,6 +192,11 @@ export function readCachedNoteEmoji(id: string): string | undefined {
   return queryClient.getQueryData<NoteSummaryDto[]>(noteListKey)?.find((note) => note.id === id)?.emoji ?? undefined
 }
 
+/** The database a note is a row of, as far as the note list is loaded. */
+export function readCachedNoteDatabase(id: string): string | undefined {
+  return queryClient.getQueryData<NoteSummaryDto[]>(noteListKey)?.find((note) => note.id === id)?.databaseId ?? undefined
+}
+
 // Fires on every list write so a card built before the fetch can redraw.
 export function subscribeToNoteList(listener: () => void): () => void {
   return queryClient.getQueryCache().subscribe((event) => {
