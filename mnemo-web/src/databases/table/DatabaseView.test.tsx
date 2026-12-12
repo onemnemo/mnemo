@@ -339,6 +339,36 @@ describe("DatabaseView", () => {
     })
   })
 
+  describe("the open view", () => {
+    const board = { id: "v2", name: "By status", layout: "board", order: "b", group: { propertyId: "st" } }
+    const remount = () => {
+      act(() => root?.unmount())
+      root = null
+      host.replaceChildren()
+      mount()
+    }
+    const selectedTab = () => host.querySelector('[role="tab"][aria-selected="true"]')?.textContent
+    const openBoard = () => act(() => [...host.querySelectorAll<HTMLElement>('[role="tab"]')].find((tab) => tab.textContent === "By status")!.click())
+
+    it("is the one that was open last when the database is mounted again", () => {
+      seed(databaseDto([tableView, board]), [rowDto(1)])
+      mount()
+      expect(selectedTab()).toBe("All")
+      openBoard()
+      remount()
+      expect(selectedTab()).toBe("By status")
+    })
+
+    it("is the first view once the last one is gone", () => {
+      seed(databaseDto([tableView, board]), [rowDto(1)])
+      mount()
+      openBoard()
+      client.setQueryData(databaseKey("db"), databaseDto([tableView]))
+      remount()
+      expect(selectedTab()).toBe("All")
+    })
+  })
+
   it("renames the database from its title when the field is left", async () => {
     seed(databaseDto([tableView]), [rowDto(1)])
     mount()

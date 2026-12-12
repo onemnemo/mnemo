@@ -37,6 +37,7 @@ import { FilterBar, type OpenPill } from "./FilterBar"
 import { itemsOf } from "./filter-model"
 import { pruneSelection } from "./row-select"
 import type { RowOps } from "./row-menu"
+import { readOpenView, writeOpenView } from "./open-view"
 import { planBulk, type BulkEdit } from "./bulk-edit"
 import { BulkEditMenu } from "./BulkEditMenu"
 import { BulkEditor } from "./BulkEditor"
@@ -80,7 +81,7 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
   const client = useQueryClient()
   const language = useI18nStore((state) => state.language)
   const panelId = useId()
-  const [chosenViewId, setChosenViewId] = useState<string | null>(null)
+  const [chosenViewId, setChosenViewId] = useState<string | null>(() => readOpenView(databaseId))
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => readCollapsed(databaseId))
   const [rowSelection, setRowSelection] = useState<ReadonlySet<string>>(NO_ROWS)
   const [pendingEdit, setPendingEdit] = useState<string | null>(null)
@@ -165,11 +166,12 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
   const result = state.result
   const switchView = useCallback((viewId: string) => {
     setChosenViewId(viewId)
+    writeOpenView(databaseId, viewId)
     setRowSelection(NO_ROWS)
     setBulk(null)
     setOpenPill(null)
     setBarHidden(false)
-  }, [])
+  }, [databaseId])
   const clearFilters = useCallback(() => viewActions?.clearFilters(), [viewActions])
   // A sort the engine skips (its property is gone) leaves the stored order showing.
   const sorted = selected !== undefined && result !== undefined && (selected.sorts?.length ?? 0) > result.inactiveSortIds.length
