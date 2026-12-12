@@ -34,14 +34,14 @@ public sealed partial class DatabaseStore : IDatabaseStore
     }
 
     /// <inheritdoc />
-    public event EventHandler<string?>? Committed;
+    public event EventHandler<DatabaseCommit>? Committed;
 
-    /// <summary>Raises <see cref="Committed"/> with the current writer. A failing handler is logged and never fails the write.</summary>
-    private void RaiseCommitted()
+    /// <summary>Raises <see cref="Committed"/> for a database, or for any of them when it is null, with the current writer. A failing handler is logged and never fails the write.</summary>
+    private void RaiseCommitted(string? databaseId)
     {
         try
         {
-            Committed?.Invoke(this, _origin?.Current);
+            Committed?.Invoke(this, new DatabaseCommit(databaseId, _origin?.Current));
         }
         catch (Exception ex)
         {
@@ -396,7 +396,7 @@ public sealed partial class DatabaseStore : IDatabaseStore
             return updated;
         }, cancellationToken).ConfigureAwait(false);
         if (wrote)
-            RaiseCommitted();
+            RaiseCommitted(id);
         return result;
     }
 
@@ -498,7 +498,7 @@ public sealed partial class DatabaseStore : IDatabaseStore
             return updated;
         }, cancellationToken).ConfigureAwait(false);
         if (wrote)
-            RaiseCommitted();
+            RaiseCommitted(result?.DatabaseId);
         return result;
     }
 
@@ -609,7 +609,7 @@ public sealed partial class DatabaseStore : IDatabaseStore
             return DatabaseResult<DatabaseCreated>.Success(new DatabaseCreated(record, made));
         }, cancellationToken).ConfigureAwait(false);
         if (wrote)
-            RaiseCommitted();
+            RaiseCommitted(database.Id);
         return result;
     }
 
@@ -655,7 +655,7 @@ public sealed partial class DatabaseStore : IDatabaseStore
             return DatabaseResult<IReadOnlyList<DatabaseRow>>.Success(made);
         }, cancellationToken).ConfigureAwait(false);
         if (wrote)
-            RaiseCommitted();
+            RaiseCommitted(databaseId);
         return result;
     }
 
@@ -691,7 +691,7 @@ public sealed partial class DatabaseStore : IDatabaseStore
             return DatabaseResult<DatabaseRow>.Success(stored.Row with { SortKey = key });
         }, cancellationToken).ConfigureAwait(false);
         if (wrote)
-            RaiseCommitted();
+            RaiseCommitted(result.Value?.DatabaseId);
         return result;
     }
 

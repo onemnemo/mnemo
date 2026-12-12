@@ -16,11 +16,11 @@ public interface IDatabaseStore
     Task InitializeAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Raised after a write of this store commits and changed something, with the origin of the writer
-    /// when it is known. Not raised for a no-op, a refused write or a rollback, nor for the bookkeeping
+    /// Raised after a write of this store commits and changed something, with the database it changed and
+    /// the origin of the writer when they are known. Not raised for a no-op, a refused write or a rollback, nor for the bookkeeping
     /// a note save does for databases. A handler that throws is logged and never fails the write.
     /// </summary>
-    event EventHandler<string?>? Committed;
+    event EventHandler<DatabaseCommit>? Committed;
 
     /// <summary>The database with this id, or null when there is none.</summary>
     Task<DatabaseRecord?> GetAsync(string id, CancellationToken cancellationToken = default);
@@ -199,3 +199,6 @@ public interface IDatabaseStore
 public sealed record DatabaseRowsChange(
     DatabaseRecord? Record,
     Func<IReadOnlyDictionary<string, CellValue>, IReadOnlyDictionary<string, CellValue>?>? ChangeValues);
+
+/// <summary>A committed database write. The id is null when it may have touched any database, the origin when the writer is unknown.</summary>
+public sealed record DatabaseCommit(string? DatabaseId, string? Origin);

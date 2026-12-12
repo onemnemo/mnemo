@@ -66,6 +66,8 @@ public sealed class DatabaseListTests
         Assert.Equal("db-1", byId["r1"].GetProperty("databaseId").GetString());
         Assert.False(byId["host"].TryGetProperty("databaseId", out _));
         Assert.False(byId["plain"].TryGetProperty("databaseId", out _));
+        Assert.Equal("db-1", (await ReadAsync(await h.Client.GetAsync("/api/notes/r0"))).GetProperty("databaseId").GetString());
+        Assert.False((await ReadAsync(await h.Client.GetAsync("/api/notes/plain"))).TryGetProperty("databaseId", out _));
     }
 
     [Fact]
@@ -83,6 +85,7 @@ public sealed class DatabaseListTests
         Assert.All(notes.EnumerateArray(), n => Assert.False(n.TryGetProperty("databaseId", out _)));
         var warning = Assert.Single(h.Logger.Warnings);
         Assert.DoesNotContain("Secret title", warning);
+        Assert.Equal("Secret title", (await ReadAsync(await h.Client.GetAsync("/api/notes/a"))).GetProperty("title").GetString());
     }
 
     [Fact]

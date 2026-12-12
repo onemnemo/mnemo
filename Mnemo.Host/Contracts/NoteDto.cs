@@ -57,7 +57,8 @@ public sealed record NoteDto(
     string? Emoji,
     string? Cover,
     string? CoverCrop,
-    IReadOnlyList<string> Tags)
+    IReadOnlyList<string> Tags,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? DatabaseId = null)
 {
     public static NoteDto FromModel(Note model) => new(
         model.NoteId,

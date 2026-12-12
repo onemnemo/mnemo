@@ -74,6 +74,8 @@ export interface LibraryChangedEventData {
   origins: string[]
   /** True when some write in the burst named no window, as an AI edit does not. */
   unknown: boolean
+  /** The databases written in the burst, for the "databases" scope. Absent when any of them may have changed. */
+  databaseIds?: string[]
 }
 
 export interface ShutdownEventData {

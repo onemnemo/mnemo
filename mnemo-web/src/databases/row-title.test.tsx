@@ -91,11 +91,12 @@ describe("useSetRowTitle", () => {
     await tick()
 
     const urls = fetchMock.mock.calls.map(([url]) => String(url))
-    expect(urls).toHaveLength(1)
+    expect(urls).toHaveLength(2)
+    expect(urls[1]).toMatch(/\/notes\/a$/)
     expect(urls[0]).toMatch(/\/notes\/a\/title$/)
     expect(urls.some((url) => url.includes("/databases/"))).toBe(false)
-    // invalidateQueries refetches through refetchQueries, so only the list of rows is checked: the library,
-    // the note and the block's short page are read again on purpose.
+    // invalidateQueries refetches through refetchQueries, so only the list of rows is checked: the
+    // block's short page is read again on purpose.
     const rowsKey = databaseRowsKey("db")
     const listRefetches = refetch.mock.calls.filter(([filters]) => {
       const key = filters?.queryKey

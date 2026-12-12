@@ -1,5 +1,6 @@
 using Mnemo.Core.Services;
 using Mnemo.Infrastructure.Services.Databases.Model;
+using Mnemo.Infrastructure.Services.Databases.Persistence;
 using static Mnemo.Infrastructure.Tests.Databases.NoteStoreKit;
 
 namespace Mnemo.Infrastructure.Tests.Databases;
@@ -13,21 +14,30 @@ public sealed class DatabaseCommittedTests
     private sealed class Seen
     {
         private readonly object _gate = new();
-        private readonly List<string?> _origins = [];
+        private readonly List<DatabaseCommit> _commits = [];
 
         public IReadOnlyList<string?> Origins
         {
             get
             {
                 lock (_gate)
-                    return [.. _origins];
+                    return [.. _commits.Select(c => c.Origin)];
             }
         }
 
-        public void Add(string? origin)
+        public IReadOnlyList<string?> Databases
+        {
+            get
+            {
+                lock (_gate)
+                    return [.. _commits.Select(c => c.DatabaseId)];
+            }
+        }
+
+        public void Add(DatabaseCommit commit)
         {
             lock (_gate)
-                _origins.Add(origin);
+                _commits.Add(commit);
         }
     }
 
@@ -39,7 +49,7 @@ public sealed class DatabaseCommittedTests
         Assert.True(created.IsSuccess, created.ErrorMessage);
 
         var seen = new Seen();
-        kit.Databases.Committed += (_, o) => seen.Add(o);
+        kit.Databases.Committed += (_, commit) => seen.Add(commit);
         return (kit, seen, origin);
     }
 
@@ -67,6 +77,7 @@ public sealed class DatabaseCommittedTests
 
         Assert.True(created.IsSuccess);
         Assert.All(seen.Origins, o => Assert.Equal("window-a", o));
+        Assert.Equal<string?[]>(["db-2", "db-1", "db-1", "db-1", "db-1"], [.. seen.Databases]);
     }
 
     [Fact]

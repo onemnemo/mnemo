@@ -23,6 +23,7 @@ import type {
   MoveDatabaseOptionDto,
   MoveDatabaseRowDto,
   MoveViewSortDto,
+  NoteDto,
   SetDatabaseCellsDto,
   SchemaRestoreChange,
   SchemaRestoreResultDto,
@@ -30,13 +31,14 @@ import type {
   TrashDatabaseRowsResultDto,
 } from "@/api/types"
 import { invalidateLibrary } from "@/library/keys"
-import { invalidateNote, invalidateNoteLibrary } from "@/notes/api"
+import { invalidateNote, invalidateNoteLibrary, noteKey } from "@/notes/api"
 
 import { decodeCell, encodeCell, type CellValue } from "./model/cell"
 import { fetchRowMerged, fetchRowsMerged, finishMove, isLaterStamp, startMove, writeRowToCaches, writeRowsToCaches } from "./rows-cache"
 import { assertForwardWithinLimits, assertUndoRowsFit, batchToWire, type BatchRequest } from "./batch"
 import { addPending, addPendingBatch, nextMutationId, settlePending } from "./rows-overlay"
 import { clearHistory } from "./history"
+import { followRowNotes, supersedeRowNote } from "./row-notes"
 import { recordSchemaEdit } from "./history-schema"
 
 // Query keys for one database and what hangs off it. A schema or trash write invalidates the database's
@@ -599,8 +601,7 @@ export function useCreateDatabaseRow() {
     mutationFn: ({ databaseId, ...options }) => createDatabaseRow(databaseId, options),
     onSuccess: (row, args) => {
       // A new row is a note too, so the note lists and the library follow it.
-      invalidateLibrary(client)
-      void invalidateNoteLibrary(client)
+      followRowNotes(client, [row.noteId])
       writeRow(client, args.databaseId, row, "create")
     },
   })
@@ -612,8 +613,7 @@ export function useDuplicateDatabaseRow() {
   return useMutation<DatabaseRow, ApiError, { databaseId: string; noteId: string }>({
     mutationFn: ({ databaseId, noteId }) => duplicateDatabaseRow(databaseId, noteId),
     onSuccess: (row, args) => {
-      invalidateLibrary(client)
-      void invalidateNoteLibrary(client)
+      followRowNotes(client, [row.noteId])
       writeRow(client, args.databaseId, row, "create")
     },
   })
@@ -683,10 +683,8 @@ export async function writeBatchOutcome(client: QueryClient, databaseId: string,
       { rows: databaseRowsKey(databaseId), row: (noteId) => databaseRowKey(databaseId, noteId) },
       "cells",
     )
-    if (outcome.created.length > 0 || outcome.previous.some((entry) => entry.propertyId === "title")) {
-      invalidateLibrary(client)
-      void invalidateNoteLibrary(client)
-    }
+    const renamed = outcome.previous.filter((entry) => entry.propertyId === "title").map((entry) => entry.noteId)
+    followRowNotes(client, [...new Set([...outcome.created, ...renamed])])
     void client.invalidateQueries({ queryKey: [...databaseRowsKey(databaseId), "page"] })
   })
   if (outcome.refetch) await client.refetchQueries({ queryKey: databaseRowsKey(databaseId), exact: true })
@@ -773,6 +771,12 @@ export function useTrashDatabaseRows() {
 
 /** Writes a new title into the cached row, leaving `updatedAt` alone: a title edit does not change it. */
 function writeTitle(client: QueryClient, databaseId: string, noteId: string, title: string, onlyIf?: string): DatabaseRow | undefined {
+  const note = client.getQueryState<NoteDto>(noteKey(noteId))
+  // An open page writes its icon and cover together with the title it holds, so it must hold this one.
+  if (note?.data && note.data.title !== title && (onlyIf === undefined || note.data.title === onlyIf) && !note.isInvalidated) {
+    client.setQueryData<NoteDto>(noteKey(noteId), { ...note.data, title }, { updatedAt: note.dataUpdatedAt })
+  }
+
   const keys = { rows: databaseRowsKey(databaseId), row: databaseRowKey(databaseId, noteId) }
   const current =
     client.getQueryData<DatabaseRow[]>(keys.rows)?.find((row) => row.noteId === noteId) ?? client.getQueryData<DatabaseRow>(keys.row)
@@ -791,16 +795,18 @@ export function useSetRowTitle() {
   const client = useQueryClient()
   return useMutation<void, ApiError, { databaseId: string; noteId: string; title: string }, { previous: string | undefined }>({
     mutationFn: ({ noteId, title }) => setNoteTitle(noteId, title),
-    onMutate: ({ databaseId, noteId, title }) => ({ previous: writeTitle(client, databaseId, noteId, title)?.title }),
+    onMutate: ({ databaseId, noteId, title }) => {
+      supersedeRowNote(noteId)
+      return { previous: writeTitle(client, databaseId, noteId, title)?.title }
+    },
     onSuccess: (_result, args) => {
-      invalidateLibrary(client)
-      void invalidateNoteLibrary(client)
-      void invalidateNote(client, args.noteId)
+      followRowNotes(client, [args.noteId])
       // The block in a note reads a short page of rows under its own key.
       void client.invalidateQueries({ queryKey: [...databaseRowsKey(args.databaseId), "page"] })
     },
     onError: (_error, args, context) => {
       if (context?.previous !== undefined) writeTitle(client, args.databaseId, args.noteId, context.previous, args.title)
+      followRowNotes(client, [args.noteId])
     },
   })
 }

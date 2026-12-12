@@ -35,4 +35,29 @@ internal static class DatabaseRowIds
             return None;
         }
     }
+
+    /// <summary>The database a note is a row of, or null when it is none or the store cannot be read.</summary>
+    public static async Task<string?> ReadOneAsync(
+        IDatabaseStore? databases,
+        ILoggerService? logger,
+        string noteId,
+        CancellationToken cancellationToken)
+    {
+        if (databases is null)
+            return null;
+
+        try
+        {
+            return await databases.GetRowDatabaseIdAsync(noteId, cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            logger?.Warning("Databases", $"The database of a note could not be read: {ex.GetType().Name}.");
+            return null;
+        }
+    }
 }

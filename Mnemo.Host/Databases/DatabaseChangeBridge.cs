@@ -16,7 +16,7 @@ public sealed class DatabaseChangeBridge : IDisposable
         _store.Committed += OnCommitted;
     }
 
-    private void OnCommitted(object? sender, string? origin) => _library.Signal(origin);
+    private void OnCommitted(object? sender, DatabaseCommit commit) => _library.SignalDatabase(commit.DatabaseId, commit.Origin);
 
     public void Dispose()
     {

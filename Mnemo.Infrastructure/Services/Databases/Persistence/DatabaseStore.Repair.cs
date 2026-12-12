@@ -20,6 +20,8 @@ public sealed partial class DatabaseStore
     internal async Task RepairAsync(IProgress<int>? progress, CancellationToken cancellationToken)
     {
         var wrote = false;
+        var looked = 0;
+        var skipped = 0;
         try
         {
             await InitializeAsync(cancellationToken).ConfigureAwait(false);
@@ -30,45 +32,8 @@ public sealed partial class DatabaseStore
             if (Convert.ToInt64(any, CultureInfo.InvariantCulture) == 0)
                 return;
 
-            var looked = 0;
-            var skipped = 0;
-            string? last = null;
-            while (true)
-            {
-                var cursor = last;
-                var (count, next, bad) = await _notes.WriteSharedAsync(async write =>
-                {
-                    var (result, changed) = await CountChangesAsync(write, () => RepairDatabaseBatchAsync(write, cursor)).ConfigureAwait(false);
-                    wrote |= changed;
-                    return result;
-                }, cancellationToken).ConfigureAwait(false);
-                skipped += bad;
-                if (count == 0)
-                    break;
-
-                last = next;
-                looked += count;
-                progress?.Report(looked);
-            }
-
-            last = null;
-            while (true)
-            {
-                var cursor = last;
-                var (count, next, bad) = await _notes.WriteSharedAsync(async write =>
-                {
-                    var (result, changed) = await CountChangesAsync(write, () => RepairRowBatchAsync(write, cursor)).ConfigureAwait(false);
-                    wrote |= changed;
-                    return result;
-                }, cancellationToken).ConfigureAwait(false);
-                skipped += bad;
-                if (count == 0)
-                    break;
-
-                last = next;
-                looked += count;
-                progress?.Report(looked);
-            }
+            await RunBatchesAsync(RepairDatabaseBatchAsync).ConfigureAwait(false);
+            await RunBatchesAsync(RepairRowBatchAsync).ConfigureAwait(false);
 
             if (skipped > 0)
                 _logger.Warning("Databases", $"The database repair skipped {skipped} records whose notes could not be read.");
@@ -93,19 +58,33 @@ public sealed partial class DatabaseStore
         }
 
         if (wrote)
-            RaiseCommitted();
+            RaiseCommitted(null);
+
+        async Task RunBatchesAsync(Func<NoteCommitStore.SharedWrite, string?, Task<(int Count, string? Last, int Skipped)>> repair)
+        {
+            string? last = null;
+            while (true)
+            {
+                var (count, next, bad) = await _notes.WriteSharedAsync(async write =>
+                {
+                    var before = await TotalChangesAsync(write).ConfigureAwait(false);
+                    var result = await repair(write, last).ConfigureAwait(false);
+                    wrote |= await TotalChangesAsync(write).ConfigureAwait(false) != before;
+                    return result;
+                }, cancellationToken).ConfigureAwait(false);
+                skipped += bad;
+                if (count == 0)
+                    break;
+
+                last = next;
+                looked += count;
+                progress?.Report(looked);
+            }
+        }
     }
 
-    /// <summary>Runs a repair batch and reports whether it changed any row, by the connection's change counter.</summary>
-    private static async Task<(T Result, bool Changed)> CountChangesAsync<T>(NoteCommitStore.SharedWrite write, Func<Task<T>> batch)
-    {
-        var before = await TotalChangesAsync(write).ConfigureAwait(false);
-        var result = await batch().ConfigureAwait(false);
-        return (result, await TotalChangesAsync(write).ConfigureAwait(false) != before);
-    }
-
-    private static async Task<long> TotalChangesAsync(NoteCommitStore.SharedWrite write) =>
-        Convert.ToInt64(await SqliteCommands.ScalarAsync(write.Connection, write.Transaction, "SELECT total_changes();", write.CancellationToken).ConfigureAwait(false), CultureInfo.InvariantCulture);
+    private static Task<long> TotalChangesAsync(NoteCommitStore.SharedWrite write) =>
+        SqliteCommands.TotalChangesAsync(write.Connection, write.Transaction, write.CancellationToken);
 
     /// <summary>Sets <c>InHostBody</c> from the host's stored body for the next batch of databases after <paramref name="after"/>.</summary>
     private static async Task<(int Count, string? Last, int Skipped)> RepairDatabaseBatchAsync(NoteCommitStore.SharedWrite write, string? after)
@@ -179,14 +158,14 @@ public sealed partial class DatabaseStore
         await using (var read = write.Connection.CreateCommand())
         {
             read.Transaction = write.Transaction;
-            // Both key casings, as the sid read does. json_extract raises on malformed JSON and would fail the whole batch, so each extract is guarded.
+            // json_extract raises on malformed JSON and would fail the whole batch, so each extract is guarded.
             read.CommandText =
                 """
                 SELECT r.NoteId, r.Title, r.Emoji, r.CreatedAt, r.ModifiedAt, s.Key IS NOT NULL,
-                       CASE WHEN json_valid(s.Value) THEN COALESCE(json_extract(s.Value, '$.Title'), json_extract(s.Value, '$.title')) END,
-                       CASE WHEN json_valid(s.Value) THEN COALESCE(json_extract(s.Value, '$.Emoji'), json_extract(s.Value, '$.emoji')) END,
-                       CASE WHEN json_valid(s.Value) THEN COALESCE(json_extract(s.Value, '$.CreatedAt'), json_extract(s.Value, '$.createdAt')) END,
-                       CASE WHEN json_valid(s.Value) THEN COALESCE(json_extract(s.Value, '$.ModifiedAt'), json_extract(s.Value, '$.modifiedAt')) END,
+                       CASE WHEN json_valid(s.Value) THEN json_extract(s.Value, '$.Title') END,
+                       CASE WHEN json_valid(s.Value) THEN json_extract(s.Value, '$.Emoji') END,
+                       CASE WHEN json_valid(s.Value) THEN json_extract(s.Value, '$.CreatedAt') END,
+                       CASE WHEN json_valid(s.Value) THEN json_extract(s.Value, '$.ModifiedAt') END,
                        COALESCE(json_valid(s.Value), 1)
                 FROM DatabaseRows r
                 LEFT JOIN Storage s ON s.Key = 'note_' || r.NoteId

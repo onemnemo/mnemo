@@ -56,6 +56,7 @@ public sealed class DatabaseChangeBridgeTests
         Assert.Equal("library-changed", type);
         Assert.Equal("databases", data.GetProperty("scope").GetString());
         Assert.True(data.GetProperty("unknown").GetBoolean());
+        Assert.Equal("db-1", Assert.Single(data.GetProperty("databaseIds").EnumerateArray()).GetString());
         Assert.True(await probe.StaysQuietAsync(Quiet));
     }
 
