@@ -5,6 +5,7 @@ import { hueOfTag, useTagColours } from "@/notes/tags/tag-colours"
 import { canOpenInTab, canPeek, type Hit } from "@/search/types"
 
 import type { OpenHow } from "../open-how"
+import { hitTitle } from "./hit-title"
 import { HitIcon } from "./HitIcon"
 import { Marked } from "./Marked"
 import { ROW_TITLE, RowShell } from "./RowShell"
@@ -67,12 +68,12 @@ export function HitRow({ hit, tokens, id, index, active, showTags, onMenuOpenCha
             ))}
           </span>
         ) : (
-          hit.context
+          (hit.place ?? hit.context)
         )
       }
     >
       <span className={ROW_TITLE}>
-        <Marked text={hit.title || t("Notes", "Untitled")} tokens={tokens} />
+        <Marked text={hitTitle(hit, t)} tokens={tokens} />
       </span>
       {snippet ? (
         <span className="truncate text-[12.5px] text-ink-3">

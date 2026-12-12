@@ -3,9 +3,9 @@
 # The hash covers every namespace, key and value, so a changed string moves it too.
 
 culture en
-sha256 d64cf91c3deffff5b8a3241f697171505ed12fb3950e448aa10c07d1bf6b76af
+sha256 87d6213f391c61eeabfcdc1bb9c96f6c82cba557ef54c2d4bab7c398e7f6b0ab
 namespaces 38
-keys 3403
+keys 3404
   App 80
   Common 107
   EmojiPicker 16
@@ -13,7 +13,7 @@ keys 3403
   FlashcardMemory 8
   FlashcardStats 8
   Flashcards 614
-  GlobalSearch 58
+  GlobalSearch 59
   Inbox 31
   Keybinds 186
   Library 43
@@ -46,9 +46,9 @@ keys 3403
   WidgetToday 13
 
 culture de
-sha256 45369d91bd078d8f5e1cd9d834d2dd83733464b0f49936d13afe2685975b70fa
+sha256 be6dadb6b970461c9e3f6075f46d2504deebf6a3b9e778d1dae7d4cd70ba345c
 namespaces 38
-keys 3403
+keys 3404
   App 80
   Common 107
   EmojiPicker 16
@@ -56,7 +56,7 @@ keys 3403
   FlashcardMemory 8
   FlashcardStats 8
   Flashcards 614
-  GlobalSearch 58
+  GlobalSearch 59
   Inbox 31
   Keybinds 186
   Library 43
@@ -89,9 +89,9 @@ keys 3403
   WidgetToday 13
 
 culture es
-sha256 fd16e892904114cf430ae2aa493204408250d78b175bafb126f7bf61360a2447
+sha256 aef2d5a04abccd8c383786c8febc9fcea2a85caf8ce2c97e4c0f95695899cbd8
 namespaces 38
-keys 3403
+keys 3404
   App 80
   Common 107
   EmojiPicker 16
@@ -99,7 +99,7 @@ keys 3403
   FlashcardMemory 8
   FlashcardStats 8
   Flashcards 614
-  GlobalSearch 58
+  GlobalSearch 59
   Inbox 31
   Keybinds 186
   Library 43
@@ -132,9 +132,9 @@ keys 3403
   WidgetToday 13
 
 culture ja
-sha256 2b0d02402866a2afa702df4f03c063dd71f240da78631df5d046b26ec9bf2ddf
+sha256 e40bd31287ced784aad0cc24e3051f3ff26e80a893a80154e12f10b4789d2f54
 namespaces 38
-keys 3403
+keys 3404
   App 80
   Common 107
   EmojiPicker 16
@@ -142,7 +142,7 @@ keys 3403
   FlashcardMemory 8
   FlashcardStats 8
   Flashcards 614
-  GlobalSearch 58
+  GlobalSearch 59
   Inbox 31
   Keybinds 186
   Library 43
@@ -175,9 +175,9 @@ keys 3403
   WidgetToday 13
 
 culture nb
-sha256 a5f81195efdba421dd0e326e7c8a9c59c08e69c85fe96fe6d798b49612d85c8e
+sha256 96d59956605a3b9221cd39fc5243f47e94289aefe6e38d2d5a7c96e618119718
 namespaces 38
-keys 3403
+keys 3404
   App 80
   Common 107
   EmojiPicker 16
@@ -185,7 +185,7 @@ keys 3403
   FlashcardMemory 8
   FlashcardStats 8
   Flashcards 614
-  GlobalSearch 58
+  GlobalSearch 59
   Inbox 31
   Keybinds 186
   Library 43

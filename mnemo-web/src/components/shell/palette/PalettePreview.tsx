@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils"
 import type { CommandEntry } from "@/search/commands"
 import { canOpenInTab, type Hit } from "@/search/types"
 
+import { hitTitle } from "./rows/hit-title"
 import { HitIcon } from "./rows/HitIcon"
 import { Marked } from "./rows/Marked"
 import { useNotePreview, type NotePreview } from "./useNotePreview"
@@ -47,6 +48,7 @@ export function PalettePreview({ hit, command, tokens, decks, canPeek, onPeek, o
         {hit?.kind === "card" ? <CardBody hit={hit} tokens={tokens} /> : null}
         {hit?.kind === "deck" ? <DeckBody hit={hit} deck={decks.find((deck) => deck.id === hit.entityId)} onStudy={onStudy} /> : null}
         {hit?.kind === "map" ? <MapBody hit={hit} tokens={tokens} /> : null}
+        {hit?.kind === "database" ? <DatabaseBody hit={hit} /> : null}
         {!hit && command ? <CommandBody entry={command} /> : null}
       </div>
     </div>
@@ -75,9 +77,24 @@ function Title({ hit }: { hit: Hit }) {
   const t = useT()
   return (
     <h3 className={HEADING}>
-      {hit.kind === "note" && hit.emoji ? <span className="w-6 text-[22px]">{hit.emoji}</span> : <HitIcon hit={hit} size={20} />}
-      <span className="min-w-0 truncate">{hit.title || t("Notes", "Untitled")}</span>
+      {(hit.kind === "note" || hit.kind === "database") && hit.emoji ? <span className="w-6 text-[22px]">{hit.emoji}</span> : <HitIcon hit={hit} size={20} />}
+      <span className="min-w-0 truncate">{hitTitle(hit, t)}</span>
     </h3>
+  )
+}
+
+function Where({ hit }: { hit: Hit }) {
+  const where = hit.place ?? hit.context
+  return where ? <span className={WHERE}>{where}</span> : null
+}
+
+function DatabaseBody({ hit }: { hit: Hit }) {
+  return (
+    <>
+      <Where hit={hit} />
+      <Title hit={hit} />
+      <Edited at={hit.touchedAt} />
+    </>
   )
 }
 
@@ -85,7 +102,7 @@ function NoteBody({ hit, tokens, note }: { hit: Hit; tokens: readonly string[]; 
   const t = useT()
   return (
     <>
-      {hit.context ? <span className={WHERE}>{hit.context}</span> : null}
+      <Where hit={hit} />
       <Title hit={hit} />
       {note.status === "ready" ? (
         <p className="m-0 line-clamp-[14] whitespace-pre-line text-[13.5px] leading-[1.65] text-ink-2">

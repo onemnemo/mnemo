@@ -6,7 +6,7 @@ import { score } from "./score"
 import type { Group, Hit, HitKind } from "./types"
 
 export type ChipKind = EntityKind
-export const CHIPS: readonly ChipKind[] = ["note", "card", "deck", "map"]
+export const CHIPS: readonly ChipKind[] = ["note", "database", "card", "deck", "map"]
 
 export type EditedRange = "today" | "week" | "month"
 export const EDITED_RANGES: readonly EditedRange[] = ["today", "week", "month"]
@@ -129,6 +129,11 @@ export function mergeKind(pool: readonly Hit[], host: readonly Hit[]): Hit[] {
   return [...merged, ...host.filter((hit) => !known.has(hit.id))]
 }
 
+// The Host sends no folder, icon or database, so a page it finds by its text takes them from the pool.
+function withOwn(note: Hit, own: Hit | undefined): Hit {
+  return own ? { ...own, snippet: note.snippet, touchedAt: own.touchedAt ?? note.touchedAt } : note
+}
+
 // A card takes its deck's last studied time because Edited reads that.
 function withDeck(card: Hit, decks: ReadonlyMap<string, Hit>): Hit {
   const deck = card.deckId ? decks.get(card.deckId) : undefined
@@ -142,6 +147,7 @@ export interface SearchInput {
   query: string
   filters: Filters
   now: number
+  hidden?: ReadonlySet<string>
 }
 
 export interface ChipCount {
@@ -151,6 +157,7 @@ export interface ChipCount {
 
 export const NO_COUNTS: Record<ChipKind, ChipCount> = {
   note: { n: null, capped: false },
+  database: { n: null, capped: false },
   card: { n: null, capped: false },
   deck: { n: null, capped: false },
   map: { n: null, capped: false },
@@ -162,15 +169,25 @@ export interface SearchView {
   counts: Record<ChipKind, ChipCount>
 }
 
+// Return opens the first hit, so databases go first when one fits the query as well as the best page.
+function groupOrder(rows: Record<ChipKind, Hit[]>, query: string): readonly ChipKind[] {
+  const needle = query.trim().toLowerCase()
+  const [database, note] = [rows.database[0], rows.note[0]]
+  const first = database && (!note || score(database, needle) >= score(note, needle))
+  return first ? ["database", ...CHIPS.filter((kind) => kind !== "database")] : CHIPS
+}
+
 export function searchView(input: SearchInput): SearchView {
-  const { pool, host, query, filters, now } = input
+  const { pool, host, query, filters, now, hidden } = input
   const tokens = tokensOf(query)
   const matched = poolMatches(pool, query)
   const of = (kind: HitKind) => matched.filter((hit) => hit.kind === kind)
 
+  const found = new Set(host?.hits.filter((hit) => hit.kind === "note").map((hit) => hit.entityId))
+  const notes = new Map(pool.filter((hit) => hit.kind === "note" && found.has(hit.entityId)).map((hit) => [hit.entityId, hit]))
+  const hiddenHits = host?.hits.filter((hit) => hit.kind === "note" && hidden?.has(hit.entityId)).length ?? 0
   const decks = new Map(pool.filter((hit) => hit.kind === "deck").map((hit) => [hit.entityId, hit]))
-  const hostOf = (kind: HitKind) =>
-    (host?.hits ?? []).filter((hit) => hit.kind === kind).map((hit) => (kind === "card" ? withDeck(hit, decks) : hit))
+  const hostOf = (kind: HitKind) => (host?.hits ?? []).filter((hit) => hit.kind === kind)
 
   const cutoff = filters.edited ? editedCutoff(filters.edited, now) : null
   const passes = (hit: Hit): boolean => {
@@ -180,8 +197,12 @@ export function searchView(input: SearchInput): SearchView {
   }
 
   const rows: Record<ChipKind, Hit[]> = {
-    note: mergeKind(of("note"), hostOf("note")).filter(passes),
-    card: hostOf("card").filter(passes),
+    note: mergeKind(
+      of("note"),
+      hostOf("note").filter((hit) => !hidden?.has(hit.entityId)).map((hit) => withOwn(hit, notes.get(hit.entityId))),
+    ).filter(passes),
+    database: of("database").filter(passes),
+    card: hostOf("card").map((hit) => withDeck(hit, decks)).filter(passes),
     deck: of("deck").filter(passes),
     map: mergeKind(of("map"), hostOf("map")).filter(passes),
   }
@@ -190,19 +211,25 @@ export function searchView(input: SearchInput): SearchView {
   const counts = {} as Record<ChipKind, ChipCount>
   for (const kind of CHIPS) {
     const onHand = rows[kind].length
-    const total = host?.totals[kind] ?? 0
+    const total = (host?.totals[kind] ?? 0) - (kind === "note" ? hiddenHits : 0)
     const unknown = kind === "card" && !host
     counts[kind] = {
-      n: unknown ? null : filtered || kind === "deck" ? onHand : Math.max(onHand, total),
+      n: unknown ? null : filtered || kind === "deck" || kind === "database" ? onHand : Math.max(onHand, total),
       capped: kind === "card" && !filtered && Boolean(host && (host.capped.card || total >= HOST_LIMIT)),
     }
   }
 
   const cap = filters.chip ? HOST_LIMIT : GROUP_CAP
   const groups: Group[] = []
-  for (const kind of CHIPS) {
+  for (const kind of groupOrder(rows, query)) {
     if (filters.chip && filters.chip !== kind) continue
-    if (rows[kind].length > 0) groups.push({ key: kind, hits: rows[kind].slice(0, cap) })
+    let hits = rows[kind]
+    if (kind === "note" && !filters.chip) {
+      // A database and the page it fills are one thing to the reader, so only the database is listed.
+      const pages = new Set(rows.database.slice(0, cap).map((hit) => hit.pageNoteId))
+      hits = hits.filter((hit) => !pages.has(hit.entityId))
+    }
+    if (hits.length > 0) groups.push({ key: kind, hits: hits.slice(0, cap) })
   }
   const routes = filters.chip ? [] : of("route").filter(passes).slice(0, ROUTE_CAP)
   if (routes.length > 0) groups.push({ key: "route", hits: routes })
