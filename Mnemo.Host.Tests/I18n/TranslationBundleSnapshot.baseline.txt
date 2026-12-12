@@ -3,10 +3,10 @@
 # The hash covers every namespace, key and value, so a changed string moves it too.
 
 culture en
-sha256 ec0c40e1e98c11ee34cf3f33dd91d312631fda3f2007adbbd27e234018f63d5f
+sha256 d64cf91c3deffff5b8a3241f697171505ed12fb3950e448aa10c07d1bf6b76af
 namespaces 38
-keys 3400
-  App 78
+keys 3403
+  App 80
   Common 107
   EmojiPicker 16
   Errors 77
@@ -19,7 +19,7 @@ keys 3400
   Library 43
   Mindmap 428
   Notes 267
-  NotesEditor 542
+  NotesEditor 543
   Onboarding 43
   Overview 43
   Permissions 6
@@ -46,10 +46,10 @@ keys 3400
   WidgetToday 13
 
 culture de
-sha256 1bd58b9fde509c7465b8706a8fdc38a8fe3640b43c84a720392183d337a5a3b0
+sha256 45369d91bd078d8f5e1cd9d834d2dd83733464b0f49936d13afe2685975b70fa
 namespaces 38
-keys 3400
-  App 78
+keys 3403
+  App 80
   Common 107
   EmojiPicker 16
   Errors 77
@@ -62,7 +62,7 @@ keys 3400
   Library 43
   Mindmap 428
   Notes 267
-  NotesEditor 542
+  NotesEditor 543
   Onboarding 43
   Overview 43
   Permissions 6
@@ -89,10 +89,10 @@ keys 3400
   WidgetToday 13
 
 culture es
-sha256 9c337d86c20479b9a64a1bbd5b21af551738dc56d081077a2492578f74ee6875
+sha256 fd16e892904114cf430ae2aa493204408250d78b175bafb126f7bf61360a2447
 namespaces 38
-keys 3400
-  App 78
+keys 3403
+  App 80
   Common 107
   EmojiPicker 16
   Errors 77
@@ -105,7 +105,7 @@ keys 3400
   Library 43
   Mindmap 428
   Notes 267
-  NotesEditor 542
+  NotesEditor 543
   Onboarding 43
   Overview 43
   Permissions 6
@@ -132,10 +132,10 @@ keys 3400
   WidgetToday 13
 
 culture ja
-sha256 9a0ea97e7444bc0db44eff37976db95e24ba77470c3bea3518df133f6461975c
+sha256 2b0d02402866a2afa702df4f03c063dd71f240da78631df5d046b26ec9bf2ddf
 namespaces 38
-keys 3400
-  App 78
+keys 3403
+  App 80
   Common 107
   EmojiPicker 16
   Errors 77
@@ -148,7 +148,7 @@ keys 3400
   Library 43
   Mindmap 428
   Notes 267
-  NotesEditor 542
+  NotesEditor 543
   Onboarding 43
   Overview 43
   Permissions 6
@@ -175,10 +175,10 @@ keys 3400
   WidgetToday 13
 
 culture nb
-sha256 49205640e5f99e3d956db5b68173372c329054cbb8b9c3385c68982de5064235
+sha256 a5f81195efdba421dd0e326e7c8a9c59c08e69c85fe96fe6d798b49612d85c8e
 namespaces 38
-keys 3400
-  App 78
+keys 3403
+  App 80
   Common 107
   EmojiPicker 16
   Errors 77
@@ -191,7 +191,7 @@ keys 3400
   Library 43
   Mindmap 428
   Notes 267
-  NotesEditor 542
+  NotesEditor 543
   Onboarding 43
   Overview 43
   Permissions 6

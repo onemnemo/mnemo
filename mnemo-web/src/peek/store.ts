@@ -7,7 +7,14 @@ export type PeekPlacement = "overlay" | "docked"
 
 // A card carries its own view since no endpoint serves one card.
 export type PeekItem =
-  | { readonly kind: "note"; readonly id: string }
+  | {
+      readonly kind: "note"
+      readonly id: string
+      /** Set on a row opened from a database view, which the peek can step through. */
+      readonly row?: { readonly databaseId: string; readonly source: string }
+      /** The peek came here from the row before or after, so the next step may follow at once. */
+      readonly stepped?: boolean
+    }
   | { readonly kind: "map"; readonly id: string }
   | { readonly kind: "deck"; readonly id: string }
   | {
@@ -86,6 +93,8 @@ interface PeekState {
 
   openPeek: (item: PeekItem) => void
   replacePeek: (item: PeekItem) => void
+  /** Shows another row of the same view, keeping the way back. */
+  stepPeek: (id: string) => void
   goBack: () => void
   setTitle: (title: string) => void
   closePeek: () => void
@@ -93,6 +102,13 @@ interface PeekState {
   setWidth: (px: number) => void
   setPlacement: (placement: PeekPlacement) => void
   toggleCollapsed: () => void
+}
+
+let flush: (() => void) | null = null
+
+/** Registers what saves the text still being typed in the peek. It runs before the peek shows anything else. */
+export function setPeekFlush(run: (() => void) | null): void {
+  flush = run
 }
 
 export const usePeekStore = create<PeekState>((set, get) => ({
@@ -106,6 +122,7 @@ export const usePeekStore = create<PeekState>((set, get) => ({
   collapsed: readFlag(KEYS.collapsed),
 
   openPeek: (item) => {
+    flush?.()
     set((s) => ({ item, nonce: s.nonce + 1, collapsed: false, back: [], title: "" }))
   },
 
@@ -116,6 +133,7 @@ export const usePeekStore = create<PeekState>((set, get) => ({
       return
     }
     if (sameItem(current, item)) return
+    flush?.()
     set((s) => ({
       item,
       nonce: s.nonce + 1,
@@ -125,10 +143,18 @@ export const usePeekStore = create<PeekState>((set, get) => ({
     }))
   },
 
+  stepPeek: (id) => {
+    const { item } = get()
+    if (item?.kind !== "note" || item.id === id) return
+    flush?.()
+    set((s) => ({ item: { ...item, id, stepped: true }, nonce: s.nonce + 1, title: "" }))
+  },
+
   goBack: () => {
     const { back } = get()
     const last = back[back.length - 1]
     if (!last) return
+    flush?.()
     set((s) => ({ item: last.item, nonce: s.nonce + 1, title: "", back: back.slice(0, -1) }))
   },
 
@@ -136,7 +162,10 @@ export const usePeekStore = create<PeekState>((set, get) => ({
     if (get().title !== title) set({ title })
   },
 
-  closePeek: () => set({ item: null, back: [], title: "" }),
+  closePeek: () => {
+    flush?.()
+    set({ item: null, back: [], title: "" })
+  },
 
   setWidth: (px) => {
     const width = clampPeekWidth(px)
@@ -166,6 +195,11 @@ export function dockedTooNarrow(row: number, width: number): boolean {
 
 export function openNoteInPeek(noteId: string): void {
   usePeekStore.getState().openPeek({ kind: "note", id: noteId })
+}
+
+/** Opens a row from the view `source`, whose rows the peek can then step through. */
+export function openRowInPeek(noteId: string, databaseId: string, source: string): void {
+  usePeekStore.getState().openPeek({ kind: "note", id: noteId, row: { databaseId, source } })
 }
 
 export function followNoteInPeek(noteId: string): void {

@@ -64,6 +64,7 @@ interface ListRowProps {
   locale: string
   showIcon: boolean
   active: boolean
+  peeked: boolean
   selected: boolean
   hovered: boolean
   dragging: boolean
@@ -82,6 +83,7 @@ const ListRow = memo(function ListRow({
   locale,
   showIcon,
   active,
+  peeked,
   selected,
   hovered,
   dragging,
@@ -101,6 +103,7 @@ const ListRow = memo(function ListRow({
       data-row-id={row.noteId}
       aria-selected={selected || undefined}
       data-active={active ? "" : undefined}
+      data-peeked={peeked ? "" : undefined}
       style={{ height: ROW_HEIGHT }}
       onPointerEnter={() => onHover(row.noteId)}
       onPointerLeave={() => onLeave(row.noteId)}
@@ -110,7 +113,7 @@ const ListRow = memo(function ListRow({
       }}
       className={cn(
         "group/row flex cursor-pointer items-center gap-3 rounded-[4px] px-2 text-[15px] select-none",
-        selected ? "bg-accent-wash" : hovered ? "bg-frame-hover" : "hover:bg-frame-hover",
+        selected ? "bg-accent-wash" : peeked ? "bg-frame-active" : hovered ? "bg-frame-hover" : "hover:bg-frame-hover",
         active && "outline-2 -outline-offset-2 outline-accent",
         dragging && "opacity-50",
       )}
@@ -165,6 +168,7 @@ export function ListView({
   editable,
   onSetTitle,
   onOpenRow,
+  peeked,
   ops,
   selection,
   onSelectionChange,
@@ -188,6 +192,8 @@ export function ListView({
   editable: boolean
   onSetTitle: (noteId: string, title: string) => void
   onOpenRow: (noteId: string) => void
+  /** The row open in the side peek, when it was opened from this view. */
+  peeked: string | null
   ops: RowOps | null
   selection: ReadonlySet<string>
   onSelectionChange: (next: ReadonlySet<string>) => void
@@ -246,6 +252,7 @@ export function ListView({
     selection,
     onSelectionChange,
     onOpenRow,
+    peeked,
     onSetTitle,
     titleOf: (rowId) => rowOf.get(rowId)?.title,
     reveal,
@@ -366,6 +373,7 @@ export function ListView({
           locale={locale}
           showIcon={showIcon}
           active={items.active === id}
+          peeked={peeked === id}
           selected={selection.has(id)}
           hovered={gutterOn === id}
           dragging={drag?.id === id}

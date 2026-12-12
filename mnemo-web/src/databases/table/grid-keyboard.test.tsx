@@ -16,7 +16,7 @@ import { resetRowsCacheForTests } from "../rows-cache"
 import { DatabaseView } from "./DatabaseView"
 
 const opened = vi.hoisted(() => ({ peek: vi.fn(), page: vi.fn() }))
-vi.mock("@/peek/store", async (original) => ({ ...(await original<typeof import("@/peek/store")>()), openNoteInPeek: opened.peek }))
+vi.mock("@/peek/store", async (original) => ({ ...(await original<typeof import("@/peek/store")>()), openRowInPeek: opened.peek }))
 vi.mock("@/app/router", async (original) => ({ ...(await original<typeof import("@/app/router")>()), navigateTo: opened.page }))
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -241,7 +241,7 @@ describe("the grid", () => {
     document.body.appendChild(panel)
     clickCell("r2", "qty")
     press("Enter", { ctrlKey: true })
-    expect(opened.peek).toHaveBeenCalledWith("r2")
+    expect(opened.peek).toHaveBeenCalledWith("r2", "db", expect.any(String))
     act(() => panel.focus())
     expect(activeAt()).toEqual([])
     vi.spyOn(grid(), "matches").mockImplementation((selector) => selector === ":focus-visible")
@@ -258,7 +258,7 @@ describe("the grid", () => {
     const open = cell("r2", "title").querySelector<HTMLButtonElement>('button[aria-label="Open"]')!
     act(() => open.focus())
     act(() => open.click())
-    expect(opened.peek).toHaveBeenCalledWith("r2")
+    expect(opened.peek).toHaveBeenCalledWith("r2", "db", expect.any(String))
     act(() => panel.focus())
     vi.spyOn(grid(), "matches").mockImplementation((selector) => selector === ":focus-visible")
     act(() => grid().focus())
@@ -449,7 +449,7 @@ describe("opening a row", () => {
     mount()
     clickCell("r2", "qty")
     press("Enter", { ctrlKey: true })
-    expect(opened.peek).toHaveBeenCalledWith("r2")
+    expect(opened.peek).toHaveBeenCalledWith("r2", "db", expect.any(String))
     expect(opened.page).not.toHaveBeenCalled()
   })
 
@@ -466,7 +466,7 @@ describe("opening a row", () => {
     const button = cell("r3", "title").querySelector<HTMLButtonElement>("button")!
     expect(button.getAttribute("aria-label")).toBe("Open")
     act(() => button.click())
-    expect(opened.peek).toHaveBeenCalledWith("r3")
+    expect(opened.peek).toHaveBeenCalledWith("r3", "db", expect.any(String))
   })
 })
 
@@ -483,7 +483,7 @@ describe("read only", () => {
     press("ArrowDown")
     expect(activeAt()).toEqual(["r2/title"])
     press("Enter", { ctrlKey: true })
-    expect(opened.peek).toHaveBeenCalledWith("r2")
+    expect(opened.peek).toHaveBeenCalledWith("r2", "db", expect.any(String))
     expect(titleRequests()).toHaveLength(0)
   })
 })

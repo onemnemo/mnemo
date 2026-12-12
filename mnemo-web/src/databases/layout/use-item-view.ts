@@ -22,6 +22,8 @@ export interface ItemViewOptions {
   onSelectionChange: (next: ReadonlySet<string>) => void
   onOpenRow: (rowId: string) => void
   onSetTitle: (rowId: string, title: string) => void
+  /** The row open in the side peek, which is the active one while it shows. */
+  peeked: string | null
   titleOf: (rowId: string) => string | undefined
   /** Brings an item into view, mounted or not. */
   reveal: (rowId: string) => void
@@ -144,6 +146,14 @@ export function useItemView(options: ItemViewOptions): ItemView {
     const current = activeRef.current
     if (current !== null && !options.columns.some((column) => column.includes(current))) setActive(null)
   }, [options.columns, setActive])
+
+  // Stepping in the peek takes the active item along.
+  useEffect(() => {
+    const { peeked } = live.current
+    if (peeked === null || live.current.titleOf(peeked) === undefined) return
+    openedFrom.current = peeked
+    if (activeRef.current !== peeked) setActive(peeked)
+  }, [options.peeked, setActive])
 
   useLayoutEffect(() => {
     if (active !== null) live.current.reveal(active)

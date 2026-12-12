@@ -100,6 +100,8 @@ interface RowProps {
   caret: number | null
   hovered: boolean
   selected: boolean
+  /** Open in the side peek. */
+  peeked: boolean
   dragging: boolean
   onHover: (rowId: string) => void
   onLeave: (rowId: string) => void
@@ -125,6 +127,7 @@ const Row = memo(function Row({
   caret,
   hovered,
   selected,
+  peeked,
   dragging,
   onHover,
   onLeave,
@@ -140,13 +143,14 @@ const Row = memo(function Row({
     <div
       role="row"
       data-row-id={row.noteId}
+      data-peeked={peeked ? "" : undefined}
       aria-selected={selected || undefined}
       style={{ height: ROW_HEIGHT }}
       onPointerEnter={() => onHover(row.noteId)}
       onPointerLeave={() => onLeave(row.noteId)}
       className={cn(
         "group/row flex",
-        selected ? "bg-accent-wash" : hovered ? "bg-frame-hover" : "hover:bg-frame-hover",
+        selected ? "bg-accent-wash" : peeked ? "bg-frame-active" : hovered ? "bg-frame-hover" : "hover:bg-frame-hover",
         dragging && "opacity-50",
       )}
     >
@@ -216,6 +220,7 @@ export function TableGrid({
   editable,
   onSetTitle,
   onOpenRow,
+  peeked,
   headerEditing,
   ops,
   selection,
@@ -242,6 +247,8 @@ export function TableGrid({
   editable: boolean
   onSetTitle: (noteId: string, title: string) => void
   onOpenRow: (noteId: string) => void
+  /** The row open in the side peek, when it was opened from this view. */
+  peeked: string | null
   /** What the header writes with; null leaves it plain. */
   headerEditing: HeaderEditing | null
   /** What the row controls do; null leaves the table without them. */
@@ -1086,6 +1093,33 @@ export function TableGrid({
   const editorRow = editorEntry?.kind === "row" ? editorEntry.row : undefined
 
   // The row may not be mounted, so its place comes from its index and the row height.
+  const revealEntry = (entry: number) => {
+    const body = bodyRef.current
+    const scroller = body ? (provided?.current ?? findVerticalScroller(body)) : null
+    if (!body || !scroller) return
+    const bodyTop = body.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop
+    const next = scrollToReveal(bodyTop + entry * ROW_HEIGHT, ROW_HEIGHT, scroller.scrollTop, scroller.clientHeight, ROW_HEIGHT)
+    if (next !== scroller.scrollTop) scroller.scrollTop = next
+  }
+
+  // Stepping in the peek brings its row into view, and focus comes back to that row.
+  const revealRef = useRef(revealEntry)
+  revealRef.current = revealEntry
+  useEffect(() => {
+    const entry = peeked === null ? undefined : entryIndexOf.get(peeked)
+    if (peeked === null || entry === undefined) return
+    const { titleColumnId } = layoutRef.current
+    const columnId = openedFrom.current?.columnId ?? titleColumnId
+    if (columnId !== null) {
+      openedFrom.current = { rowId: peeked, columnId }
+      const { active, editing } = stateRef.current
+      if (active && !editing && active.rowId !== peeked) setGrid({ active: openedFrom.current, editing: false })
+    }
+    revealRef.current(entry)
+    // Only a step moves the view: a row that changes place under an open peek is left where it is.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [peeked])
+
   useLayoutEffect(() => {
     if (activeEntry === undefined || position === null) return
     if (stateRef.current.active === quiet.current) {
@@ -1093,14 +1127,7 @@ export function TableGrid({
       quiet.current = null
       return
     }
-    const body = bodyRef.current
-    if (!body) return
-    const scroller = provided?.current ?? findVerticalScroller(body)
-    if (scroller) {
-      const bodyTop = body.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop
-      const next = scrollToReveal(bodyTop + activeEntry * ROW_HEIGHT, ROW_HEIGHT, scroller.scrollTop, scroller.clientHeight, ROW_HEIGHT)
-      if (next !== scroller.scrollTop) scroller.scrollTop = next
-    }
+    revealEntry(activeEntry)
     const sideways = sidewaysRef.current
     if (sideways) {
       const left = widths.slice(0, position.column).reduce((sum, width) => sum + width, 0)
@@ -1187,6 +1214,7 @@ export function TableGrid({
         tail={tail}
         gridId={gridId}
         activeColumn={activeRowId === id ? activeColumnId : null}
+        peeked={peeked === id}
         editing={grid.editing && activeRowId === id}
         seed={grid.editing && activeRowId === id ? seed : null}
         caret={grid.editing && activeRowId === id ? caret : null}

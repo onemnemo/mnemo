@@ -20,7 +20,7 @@ import { useT } from "@/i18n/useT"
 import { NoteEditableContext } from "@/lib/scroller-context"
 import { DatabaseHeader } from "@/notes/editor/blocks/DatabaseBlock"
 import { isMac } from "@/keybinds/chord"
-import { openNoteInPeek } from "@/peek/store"
+import { openRowInPeek, usePeekStore } from "@/peek/store"
 
 import { invalidateDatabase, useDatabaseQuery, useRenameDatabase } from "../api"
 import { useDatabaseRows, useDatabaseSchema, useDatabaseView } from "../hooks"
@@ -46,6 +46,7 @@ import { TableGrid } from "./TableGrid"
 import { attachToast, undo } from "../history"
 import { groupLabelText } from "../layout/group-name"
 import { useDatabaseHistory } from "../use-history"
+import { useRowOrders } from "../row/row-order"
 import { useRowTitle } from "../use-row-title"
 import { useHistoryClaim } from "./history-claim"
 import { historyKey, isTextTarget, type HistoryKeyEvent } from "./history-keys"
@@ -185,8 +186,8 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
   )
   const openInPage = selected?.openIn === OPEN_AS_PAGE
   const openRow = useCallback(
-    (noteId: string) => (openInPage ? navigateTo(`#/notes/${noteId}`) : openNoteInPeek(noteId)),
-    [openInPage],
+    (noteId: string) => (openInPage ? navigateTo(`#/notes/${noteId}`) : openRowInPeek(noteId, databaseId, panelId)),
+    [openInPage, databaseId, panelId],
   )
 
   const toggleGroup = useCallback(
@@ -277,8 +278,8 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
   )
   const editStarted = useCallback(() => setPendingEdit(null), [])
   const openRowOther = useCallback(
-    (noteId: string) => (openInPage ? openNoteInPeek(noteId) : navigateTo(`#/notes/${noteId}`)),
-    [openInPage],
+    (noteId: string) => (openInPage ? openRowInPeek(noteId, databaseId, panelId) : navigateTo(`#/notes/${noteId}`)),
+    [openInPage, databaseId, panelId],
   )
   const trashRows = useCallback(
     (ids: readonly string[]) => {
@@ -409,6 +410,23 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
     if (!isBoard) return result.groups[0]?.key ?? "all"
     return boardProperty ? (boardColumns(result.groups, boardProperty, new Set(selected?.group?.hidden)).find((column) => column.takesCards)?.key ?? null) : null
   }
+
+  // The row open in the peek, when it was opened from here. The peek steps through the rows as this view shows them.
+  const peeked = usePeekStore((store) => (store.item?.kind === "note" && store.item.row?.source === panelId ? store.item.id : null))
+  const peeking = peeked !== null
+  const peekOrder = useMemo(() => {
+    if (!peeking || !result) return null
+    const groups = isBoard
+      ? boardProperty ? boardColumns(result.groups, boardProperty, hiddenColumns).map((column) => column.group) : []
+      : result.groups.filter((group) => group.key === "all" || !collapsedHere.has(group.key))
+    return [...new Set(groups.flatMap((group) => group.rows.map((row) => row.noteId)))]
+  }, [peeking, result, isBoard, boardProperty, hiddenColumns, collapsedHere])
+  useEffect(() => {
+    if (peekOrder) useRowOrders.getState().publish(panelId, peekOrder)
+  }, [panelId, peekOrder])
+  useEffect(() => {
+    if (peeking) return () => useRowOrders.getState().withdraw(panelId)
+  }, [panelId, peeking])
 
   const bulkProperty = bulk ? editableColumns.find((property) => property.id === bulk.propertyId) : undefined
   const bulkRows = bulk ? rowsOf(bulk.rowIds) : []
@@ -588,6 +606,7 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
               editable={editable}
               onSetTitle={setRowTitle}
               onOpenRow={openRow}
+              peeked={peeked}
               ops={ops}
               selection={rowSelection}
               onSelectionChange={setRowSelection}
@@ -611,6 +630,7 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
               editable={editable}
               onSetTitle={setRowTitle}
               onOpenRow={openRow}
+              peeked={peeked}
               ops={ops}
               selection={rowSelection}
               onSelectionChange={setRowSelection}
@@ -639,6 +659,7 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
               editable={editable}
               onSetTitle={setRowTitle}
               onOpenRow={openRow}
+              peeked={peeked}
               headerEditing={editable && actions ? { view: selected, rows: rows ?? [], actions, onFilter: filterColumn } : null}
               ops={ops}
               selection={rowSelection}

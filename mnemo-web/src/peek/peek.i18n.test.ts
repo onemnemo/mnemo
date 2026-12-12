@@ -10,6 +10,8 @@ const PEEK_KEYS = [
   "PeekDock",
   "PeekFloat",
   "PeekOpenFull",
+  "PeekPrevious",
+  "PeekNext",
   "PeekExpand",
   "PeekDeckCards",
   "PeekTooLongTitle",

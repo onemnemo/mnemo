@@ -20,7 +20,7 @@ import { DatabaseView } from "./DatabaseView"
 
 const hoisted = vi.hoisted(() => ({ undo: vi.fn(), peek: vi.fn(), page: vi.fn() }))
 vi.mock("@/trash/undo", () => ({ useUndoDelete: () => hoisted.undo }))
-vi.mock("@/peek/store", async (original) => ({ ...(await original<typeof import("@/peek/store")>()), openNoteInPeek: hoisted.peek }))
+vi.mock("@/peek/store", async (original) => ({ ...(await original<typeof import("@/peek/store")>()), openRowInPeek: hoisted.peek }))
 vi.mock("@/app/router", async (original) => ({ ...(await original<typeof import("@/app/router")>()), navigateTo: hoisted.page }))
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -334,7 +334,7 @@ describe("row menu", () => {
     act(() => handle("r2").click())
     expect(menuLabels()).toEqual(["Open", "Open in side peek", "Duplicate", "Move to Trash"])
     choose("Open in side peek")
-    expect(hoisted.peek).toHaveBeenCalledWith("r2")
+    expect(hoisted.peek).toHaveBeenCalledWith("r2", "db", expect.any(String))
   })
 
   it("opens from a right click on the row with the same verbs", () => {
