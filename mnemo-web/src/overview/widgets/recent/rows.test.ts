@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest"
 
 import type { DeckSummaryDto, NoteSummaryDto, StatRecordDto } from "@/api/types"
 
+import { buildPlaces } from "@/databases/places"
+
 import { buildRecentRows } from "./rows"
 
 const note = (id: string, title: string, modifiedAt: string) =>
@@ -16,7 +18,7 @@ const deckRecord = (deckId: string, lastPracticed: string) =>
     fields: { last_practiced: { type: "dateTime", value: lastPracticed } },
   }) as unknown as StatRecordDto
 
-const OPTIONS = { limit: 10, untitled: "Untitled" }
+const OPTIONS = { limit: 10, places: buildPlaces([], [], ""), untitled: "Untitled" }
 
 describe("buildRecentRows", () => {
   it("carries a note's emoji as its mark", () => {
@@ -97,5 +99,21 @@ describe("buildRecentRows", () => {
 
   it("ignores an unparseable timestamp instead of ordering it as the epoch", () => {
     expect(buildRecentRows([note("n1", "Krebs", "not a date")], [], [], OPTIONS)).toEqual([])
+  })
+
+  it("names the database of a row and leaves out rows without a name or a live database", () => {
+    const row = (id: string, title: string, databaseId: string) => ({ ...note(id, title, "2026-08-10T09:00:00Z"), databaseId })
+    const rows = buildRecentRows([row("a", "Dune", "books"), row("b", " ", "books"), row("c", "Lost", "gone")], [], [], {
+      ...OPTIONS,
+      places: buildPlaces(
+        [
+          { id: "books", title: "Reading list", placement: "inline", hostNoteId: "host", isLive: true, updatedAt: "" },
+          { id: "gone", title: "Old", placement: "inline", hostNoteId: "trashed", isLive: false, updatedAt: "" },
+        ],
+        [{ id: "host", title: "Home" }],
+        "",
+      ),
+    })
+    expect(rows.map((entry) => [entry.id, entry.context])).toEqual([["a", "Reading list"]])
   })
 })

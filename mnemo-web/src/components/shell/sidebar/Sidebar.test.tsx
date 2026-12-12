@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
   notes: [] as unknown[],
   maps: [] as unknown[],
   setMapFavourite: vi.fn(),
+  places: { nameFor: (_note: unknown): string | undefined => undefined, hides: (_note: unknown) => false },
 }))
 
 vi.mock("@/app/router", () => ({ navigate: mocks.navigate, useHashRoute: () => "#/overview" }))
@@ -39,6 +40,7 @@ vi.mock("@/notes/api", () => ({
   useNotesQuery: () => ({ data: mocks.notes }),
   useUpdateNoteMetadata: () => ({ mutateAsync: mocks.updateNote }),
 }))
+vi.mock("@/databases/places", () => ({ useDatabasePlaces: () => mocks.places }))
 vi.mock("@/stores/palette", () => ({
   usePaletteStore: (select: (s: { toggle: () => void }) => unknown) => select({ toggle: mocks.togglePalette }),
 }))

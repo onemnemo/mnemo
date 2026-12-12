@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest"
 
 import type { NoteFolderDto, NoteSummaryDto } from "@/api/types"
 
+import { buildPlaces } from "@/databases/places"
+
 import { buildRecentNoteRows, folderPath, type RecentNoteOptions } from "./rows"
 
 const NOW = new Date("2026-08-08T12:00:00Z").getTime()
@@ -30,6 +32,7 @@ function options(overrides: Partial<RecentNoteOptions> = {}): RecentNoteOptions 
   return {
     days: 7,
     limit: 5,
+    places: buildPlaces([], [], ""),
     sortBy: "modified",
     now: NOW,
     formatDate: (timestamp) => timestamp,
@@ -152,5 +155,28 @@ describe("buildRecentNoteRows", () => {
     const notes = [note({ id: "a" }), note({ id: "b", modifiedAt: new Date(NOW - 1 * DAY).toISOString() })]
     buildRecentNoteRows(notes, [], options())
     expect(notes.map((n) => n.id)).toEqual(["a", "b"])
+  })
+
+  it("names the database of a row in place of its folder and leaves out rows without a name or a live database", () => {
+    const rows = buildRecentNoteRows(
+      [
+        note({ id: "a", title: "Dune", databaseId: "books", folderId: "child" }),
+        note({ id: "b", title: "", databaseId: "books" }),
+        note({ id: "c", title: "Lost", databaseId: "gone" }),
+      ],
+      folders,
+      options({
+        places: buildPlaces(
+          [
+            { id: "books", title: "Reading list", placement: "inline", hostNoteId: "host", isLive: true, updatedAt: "" },
+            { id: "gone", title: "Old", placement: "inline", hostNoteId: "trashed", isLive: false, updatedAt: "" },
+          ],
+          [{ id: "host", title: "Home" }],
+          "",
+        ),
+      }),
+    )
+    expect(rows.map((row) => [row.noteId, row.context])).toEqual([["a", "Reading list"]])
+    expect(rows[0].meta).toBe(rows[0].date)
   })
 })

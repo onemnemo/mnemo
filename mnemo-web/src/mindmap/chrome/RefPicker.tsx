@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react"
 
 import { AppIcon } from "@/components/icon/AppIcon"
 import { DIALOG_WIDTH_CLASS } from "@/components/ui/dialog-size"
+import { useDatabasePlaces } from "@/databases/places"
 import { useDecksQuery } from "@/flashcards/api"
 import { useT } from "@/i18n/useT"
 import { useNotesQuery } from "@/notes/api"
@@ -28,6 +29,7 @@ export function RefPicker({ target, onPick, onClose }: RefPickerProps) {
 
   const notes = useNotesQuery(target === "note")
   const decks = useDecksQuery(target === "flashcard")
+  const places = useDatabasePlaces(target === "note" ? notes.data : undefined)
 
   useEffect(() => {
     setQuery("")
@@ -35,10 +37,13 @@ export function RefPicker({ target, onPick, onClose }: RefPickerProps) {
 
   const rows = useMemo((): Row[] => {
     if (target === "note") {
-      return (notes.data ?? []).map((note) => ({
-        id: note.id,
-        label: note.title.trim() || t("Mindmap", "RefUntitled"),
-      }))
+      return (notes.data ?? [])
+        .filter((note) => !places.hides(note))
+        .map((note) => ({
+          id: note.id,
+          label: note.title.trim() || t("Mindmap", "RefUntitled"),
+          badge: places.nameFor(note),
+        }))
     }
     if (target === "flashcard") {
       return (decks.data ?? []).map((deck) => ({
@@ -49,7 +54,7 @@ export function RefPicker({ target, onPick, onClose }: RefPickerProps) {
       }))
     }
     return []
-  }, [decks.data, notes.data, t, target])
+  }, [decks.data, notes.data, places, t, target])
 
   const needle = query.trim().toLowerCase()
   const shown = needle ? rows.filter((row) => row.label.toLowerCase().includes(needle)) : rows
@@ -100,7 +105,7 @@ export function RefPicker({ target, onPick, onClose }: RefPickerProps) {
                       />
                       <span className="min-w-0 flex-1 truncate">{row.label}</span>
                       {row.badge ? (
-                        <span className="shrink-0 text-caption text-muted-foreground">{row.badge}</span>
+                        <span className="max-w-[45%] shrink-0 truncate text-caption text-muted-foreground">{row.badge}</span>
                       ) : null}
                     </button>
                   </li>

@@ -30,7 +30,7 @@ export function RecentNotesWidget({ instance, manifest, renderColumns }: WidgetP
         framedEmpty
       >
         {notes.rows.slice(0, STRIP_CARDS).map((row) => (
-          <ItemCard key={row.noteId} glyph={glyph(row.emoji, 20)} title={row.title} meta={row.date} href={`#/notes/${row.noteId}`} />
+          <ItemCard key={row.noteId} glyph={glyph(row.emoji, 20)} title={row.title} context={row.context} meta={row.date} href={`#/notes/${row.noteId}`} />
         ))}
       </CardStrip>
     )
@@ -55,6 +55,7 @@ export function RecentNotesWidget({ instance, manifest, renderColumns }: WidgetP
               key={row.noteId}
               glyph={glyph(row.emoji, 16)}
               title={row.title}
+              context={row.context}
               meta={renderColumns >= 2 && tall ? row.meta : row.date}
               href={`#/notes/${row.noteId}`}
             />

@@ -172,11 +172,14 @@ export function Meter({ percent, className }: { percent: number; className?: str
 export function ItemRow({
   glyph,
   title,
+  context,
   meta,
   href,
 }: {
   glyph?: ReactNode
   title: string
+  /** Where the item is, after the title. */
+  context?: string
   meta?: string
   href?: string
 }) {
@@ -187,7 +190,10 @@ export function ItemRow({
   const content = (
     <>
       {glyph && <span className="grid size-4 shrink-0 place-items-center text-[14px] leading-none text-ink-3">{glyph}</span>}
-      <span className="min-w-0 flex-1 truncate font-medium text-ink">{title}</span>
+      <span className="min-w-0 flex-1 truncate font-medium text-ink">
+        {title}
+        {context && <span className="ml-2 text-[12.5px] font-normal text-ink-3">{context}</span>}
+      </span>
       {meta && <span className="ml-1 shrink-0 text-[12.5px] tabular-nums text-ink-3">{meta}</span>}
     </>
   )
@@ -205,11 +211,13 @@ export function ItemRow({
 export function ItemCard({
   glyph,
   title,
+  context,
   meta,
   href,
 }: {
   glyph: ReactNode
   title: string
+  context?: string
   meta?: string
   href: string
 }) {
@@ -226,7 +234,12 @@ export function ItemCard({
     >
       <span className="grid size-5 shrink-0 place-items-center text-[18px] leading-none text-ink-2">{glyph}</span>
       <span className="line-clamp-2 flex-1 text-[14px] font-[550] leading-[1.35] text-ink">{title}</span>
-      {meta && <span className="truncate text-[12.5px] text-ink-3">{meta}</span>}
+      {(context || meta) && (
+        <span className="flex min-w-0 gap-2 text-[12.5px] text-ink-3">
+          {context && <span className="min-w-0 truncate">{context}</span>}
+          {meta && <span className={context ? "ml-auto shrink-0" : "truncate"}>{meta}</span>}
+        </span>
+      )}
     </RouteLink>
   )
 }

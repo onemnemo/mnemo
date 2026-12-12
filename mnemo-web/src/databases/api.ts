@@ -13,7 +13,6 @@ import type {
   CellPreviousDto,
   DatabaseBatchResultDto,
   DatabaseDto,
-  DatabaseListItemDto,
   DatabaseRowDto,
   EditDatabaseOptionDto,
   EditDatabasePropertyDto,
@@ -40,13 +39,13 @@ import { addPending, addPendingBatch, nextMutationId, settlePending } from "./ro
 import { clearHistory } from "./history"
 import { followRowNotes, supersedeRowNote } from "./row-notes"
 import { recordSchemaEdit } from "./history-schema"
+import { databaseListKey, databasesKey } from "./list"
+
+export { databaseListKey, databasesKey, fetchDatabases } from "./list"
 
 // Query keys for one database and what hangs off it. A schema or trash write invalidates the database's
 // whole key, so its record, its row list and every cached row refetch together. Creating, editing and
 // moving a row write the answer into the row caches instead.
-export const databasesKey = ["databases"] as const
-/** The list of every database. It sits under {@link databasesKey}, apart from any one database's key. */
-export const databaseListKey = [...databasesKey, "list"] as const
 export const databaseKey = (id: string) => [...databasesKey, "database", id] as const
 export const databaseRowsKey = (id: string) => [...databaseKey(id), "rows"] as const
 /** A row page sits under the rows key, so a write to the database refetches it with the rest. */
@@ -126,11 +125,6 @@ const rowPath = (id: string, noteId: string) => `${path(id)}/rows/${encodeURICom
 
 export function fetchDatabase(id: string): Promise<DatabaseDto> {
   return apiFetch<DatabaseDto>(path(id))
-}
-
-/** Every database, newest edit first, without its properties or views. */
-export function fetchDatabases(): Promise<DatabaseListItemDto[]> {
-  return apiFetch<DatabaseListItemDto[]>("/databases")
 }
 
 /**
@@ -487,17 +481,6 @@ export function databaseQueryOptions(id: string | undefined) {
 
 export function useDatabaseQuery(id: string | undefined) {
   return useQuery(databaseQueryOptions(id))
-}
-
-export function databaseListQueryOptions() {
-  return queryOptions<DatabaseListItemDto[], ApiError>({
-    queryKey: databaseListKey,
-    queryFn: fetchDatabases,
-  })
-}
-
-export function useDatabaseListQuery() {
-  return useQuery(databaseListQueryOptions())
 }
 
 export function databaseRowsQueryOptions(id: string | undefined) {

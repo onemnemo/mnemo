@@ -14,6 +14,7 @@ import type {
   NoteSummaryDto,
   UpdateNoteMetadataDto,
 } from "@/api/types"
+import { databaseListKey } from "@/databases/list"
 import { invalidateLibrary } from "@/library/keys"
 import { movesNote, syncNoteEmptiness, syncNoteMetadata } from "@/notes/metadata-cache"
 import { blocksJsonText } from "@/notes/model/wire"
@@ -56,6 +57,8 @@ export async function refreshNotesAfterImport(client: QueryClient): Promise<void
 
 /** Refetches the tree and the summaries, leaving the bodies of open notes to their own editors. */
 export function invalidateNoteLibrary(client: QueryClient): Promise<void> {
+  // A database is hidden and shown with its host note, and a page database takes that note's title.
+  void client.invalidateQueries({ queryKey: databaseListKey })
   return client.invalidateQueries({ queryKey: notesKey, predicate: (query) => query.queryKey[1] !== "note" })
 }
 

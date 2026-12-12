@@ -37,8 +37,8 @@ describe("library sync", () => {
   it("refetches the notes tree and summaries but not note bodies", () => {
     libraryChanged("notes", "another-window")
 
-    expect(invalidated()).toEqual([["library"], ["notes"]])
-    const options = invalidate.mock.calls[1][0] as { predicate: (query: { queryKey: unknown[] }) => boolean }
+    expect(invalidated()).toEqual([["library"], ["databases", "list"], ["notes"]])
+    const options = invalidate.mock.calls[2][0] as { predicate: (query: { queryKey: unknown[] }) => boolean }
     expect(options.predicate({ queryKey: ["notes", "list"] })).toBe(true)
     expect(options.predicate({ queryKey: ["notes", "folders"] })).toBe(true)
     expect(options.predicate({ queryKey: ["notes", "note", "n"] })).toBe(false)
@@ -98,7 +98,7 @@ describe("library sync", () => {
   it("refetches for a write whose origin is unknown, as an AI edit is", () => {
     libraryChanged("notes", null)
 
-    expect(invalidated()).toEqual([["library"], ["notes"]])
+    expect(invalidated()).toEqual([["library"], ["databases", "list"], ["notes"]])
   })
 
   it("refetches when one writer in a burst is another window or unnamed", () => {
@@ -108,7 +108,7 @@ describe("library sync", () => {
       data: { scope: "notes", origins: [getPageOrigin()], unknown: true },
     })
 
-    expect(invalidated()).toEqual([["library"], ["notes"], ["library"], ["notes"]])
+    expect(invalidated()).toEqual([["library"], ["databases", "list"], ["notes"], ["library"], ["databases", "list"], ["notes"]])
   })
 
   it("reads everything again after the event stream reconnects", () => {
