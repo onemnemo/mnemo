@@ -25,6 +25,7 @@ export function buildRows(entries: readonly SlashEntry[], translate: (key: strin
       group: GROUP_LABEL_KEY[entry.group],
       tile: { icon: entry.icon },
       label,
+      description,
       aside: entry.hint && !NOT_TYPED.has(entry.hint) ? entry.hint : '',
       // The keys keep the English names findable.
       candidates: searchCandidates([

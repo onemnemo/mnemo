@@ -76,18 +76,19 @@ export function FolderRow({
       onKeyActivate={keyOpens(() => onToggle(folder.id))}
       onDoubleClick={rename.open}
       leading={
-        <span
-          aria-hidden
-          className={cn(MARK, "transition-transform ease-[var(--ease-out)]", row.expanded && "rotate-90")}
-          style={{ transitionDuration: "var(--duration-turn)" }}
-        >
-          <AppIcon name="common/chevron-right" size={15} />
+        <span aria-hidden className={MARK}>
+          <AppIcon name={row.expanded ? "folder-open" : "folder"} size={16} className="group-hover:hidden group-focus-visible:hidden" />
+          <AppIcon
+            name="common/chevron-right"
+            size={15}
+            className={cn("hidden group-hover:inline-flex group-focus-visible:inline-flex", row.expanded && "rotate-90")}
+          />
         </span>
       }
       label={folder.name}
       trailing={
         <span className="grid shrink-0 grid-cols-1 items-center justify-items-end">
-          <em className="col-start-1 row-start-1 min-w-5 pr-1 text-right text-[12.5px] font-normal not-italic tabular-nums text-ink-3 group-hover:invisible">
+          <em className="col-start-1 row-start-1 min-w-5 pr-1 text-right text-[12px] font-normal not-italic tabular-nums text-ink-3 group-hover:invisible">
             {row.count}
           </em>
           <span

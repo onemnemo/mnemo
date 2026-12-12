@@ -8,7 +8,7 @@ import { dialog } from "@/stores/dialog"
 import { subtreeItemIds } from "./subtree"
 import { exportFolderOf, importIntoFolder } from "./transfer"
 import type { LibraryFilter, LibraryFolder, LibraryItem, LibraryKind } from "./types"
-import { KIND_ORDER } from "./types"
+import { filterKinds } from "./types"
 
 export interface FolderActions {
   kinds: readonly LibraryKind[]
@@ -16,10 +16,6 @@ export interface FolderActions {
   importInto: (kind: LibraryKind, folder: LibraryFolder) => void
   exportFrom: (kind: LibraryKind, folder: LibraryFolder) => void
   hasItems: (kind: LibraryKind, folderId: string) => boolean
-}
-
-export function kindsOf(filter: LibraryFilter): readonly LibraryKind[] {
-  return filter === "all" ? KIND_ORDER : [filter]
 }
 
 export function useFolderActions({
@@ -60,7 +56,7 @@ export function useFolderActions({
   }
 
   return {
-    kinds: kindsOf(filter),
+    kinds: filterKinds(filter),
     create: (kind, folderId) => void create(kind, folderId),
     importInto: (kind, folder) => importIntoFolder(kind, folder, folders),
     exportFrom: (kind, folder) => exportFolderOf(kind, folder, folders, items),

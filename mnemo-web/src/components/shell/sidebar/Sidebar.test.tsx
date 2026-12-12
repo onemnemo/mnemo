@@ -4,6 +4,7 @@ import { act, StrictMode } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import { NAVIGATION_KEY } from "./navigation"
 import { Sidebar } from "./Sidebar"
 
 const mocks = vi.hoisted(() => ({
@@ -44,7 +45,6 @@ vi.mock("@/trash/api", () => ({ useTrashCountQuery: () => ({ data: { count: mock
 vi.mock("@/stores/palette", () => ({
   usePaletteStore: (select: (s: { toggle: () => void }) => unknown) => select({ toggle: mocks.togglePalette }),
 }))
-vi.mock("@/components/brand/BrandLogo", () => ({ BrandLogo: () => <span /> }))
 vi.mock("@/components/ui/tooltip", () => ({ Tooltip: ({ children }: { children: React.ReactNode }) => <>{children}</> }))
 vi.mock("@/profile/ProfileMark", () => ({ ProfileMark: () => <span /> }))
 vi.mock("@/profile/useProfileIdentity", () => ({ useProfileIdentity: () => ({ name: "Ada", colour: "", pictureUrl: null }) }))
@@ -72,6 +72,7 @@ const button = (label: string) =>
   )!
 
 beforeEach(() => {
+  localStorage.setItem(NAVIGATION_KEY, JSON.stringify({ layout: "list", hidden: [] }))
   host = document.createElement("div")
   document.body.append(host)
   root = createRoot(host)
@@ -85,35 +86,115 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount())
   host.remove()
+  localStorage.removeItem(NAVIGATION_KEY)
 })
 
 describe("Sidebar", () => {
+  it("starts with a dropdown and collapses it to a single destination when only notes are visible", () => {
+    localStorage.removeItem(NAVIGATION_KEY)
+    show("overview")
+    expect(button("ModesLabel, AllItems").getAttribute("aria-haspopup")).toBe("menu")
+    act(() => button("Customize").click())
+    const toggle = (name: string) => document.querySelector<HTMLButtonElement>(`[role=switch][aria-label="${name}"]`)!
+    act(() => toggle("Flashcards").click())
+    expect(mocks.tree).toHaveBeenLastCalledWith(["note", "map"])
+    act(() => toggle("Mindmap").click())
+    expect(toggle("Notes").disabled).toBe(true)
+    act(() => document.querySelector<HTMLButtonElement>('[aria-label="Close"]')!.click())
+    show("flashcards")
+    expect(mocks.tree).toHaveBeenLastCalledWith("note")
+    expect(button("Mindmap")).toBeUndefined()
+    expect(button("Flashcards")).toBeUndefined()
+    expect(button("Study")).toBeUndefined()
+    show("overview")
+    const current = host.querySelectorAll('button[aria-current="page"]')
+    expect(current).toHaveLength(1)
+    expect(current[0].textContent).toContain("ModeHome")
+    expect(JSON.parse(localStorage.getItem(NAVIGATION_KEY)!)).toEqual({ layout: "dropdown", hidden: ["decks", "maps"] })
+  })
+
+  it("previews the chosen layout in the sidebar while its controls stay open", () => {
+    localStorage.removeItem(NAVIGATION_KEY)
+    show("notes")
+    act(() => button("Customize").click())
+    const panel = document.querySelector('[role="dialog"][aria-label="Customize"]')!
+    const layouts = panel.querySelectorAll<HTMLButtonElement>('[role="radio"]')
+    act(() => layouts[1].click())
+    expect(selected()).toBe("Notes")
+    expect(layouts[1].getAttribute("aria-checked")).toBe("true")
+    act(() => layouts[2].click())
+    expect(selected()).toBe("ModeNotes")
+    expect(JSON.parse(localStorage.getItem(NAVIGATION_KEY)!).layout).toBe("compact")
+    act(() => layouts[0].click())
+    expect(button("ModesLabel, Notes").getAttribute("aria-haspopup")).toBe("menu")
+    expect(panel.isConnected).toBe(true)
+    expect(mocks.navigate).not.toHaveBeenCalled()
+  })
+
+  it("restores the compact row and moves its only visible label past hidden modules", () => {
+    localStorage.setItem(NAVIGATION_KEY, JSON.stringify({ layout: "compact", hidden: ["decks"] }))
+    show("notes")
+    expect(host.querySelector('[role="radiogroup"]')?.getAttribute("aria-orientation")).toBe("horizontal")
+    expect(tabs().map((tab) => tab.getAttribute("aria-label"))).toEqual(["ModeHome", "ModeNotes", "ModeMaps"])
+    expect(tabs().map((tab) => tab.textContent?.trim())).toEqual(["", "ModeNotes", ""])
+    act(() => {
+      tabs()[1].dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }))
+    })
+    expect(tabs().map((tab) => tab.textContent?.trim())).toEqual(["", "", "ModeMaps"])
+    expect(document.activeElement).toBe(tabs()[2])
+    expect(mocks.tree).toHaveBeenLastCalledWith("map")
+    expect(mocks.navigate).toHaveBeenCalledWith("mindmap")
+  })
+
+  it("leaves the new page action and favourites out when notes are hidden", () => {
+    localStorage.setItem(NAVIGATION_KEY, JSON.stringify({ hidden: ["notes"] }))
+    show("notes")
+    expect(button("NewPage")).toBeUndefined()
+    expect(mocks.tree).toHaveBeenLastCalledWith(["deck", "map"])
+    act(() => button("Import").click())
+    expect(mocks.openImport).toHaveBeenCalledWith("decks")
+  })
+
+  it("recovers from invalid preferences without hiding every module", () => {
+    localStorage.setItem(NAVIGATION_KEY, JSON.stringify({ hidden: ["notes", "maps", "decks"] }))
+    show("overview")
+    expect(mocks.tree).toHaveBeenLastCalledWith("all")
+  })
+
+  it("keeps the combined library when opening a page after choosing all items", () => {
+    show("notes")
+    act(() => button("AllItems").click())
+    show("overview")
+    show("mindmap")
+    expect(mocks.tree).toHaveBeenLastCalledWith("all")
+  })
+
   it("lists the four modes and filters the tree by the one the route belongs to", () => {
     show("notes")
-    expect(tabs().map((tab) => tab.getAttribute("aria-label"))).toEqual(["ModeHome", "ModeNotes", "ModeDecks", "ModeMaps"])
-    expect(selected()).toBe("ModeNotes")
+    expect(tabs().map((tab) => tab.getAttribute("aria-label"))).toEqual(["AllItems", "Notes", "Flashcards", "Mindmap"])
+    expect(selected()).toBe("Notes")
     expect(host.querySelector('[data-testid="tree"]')!.textContent).toBe("note")
   })
 
   it("shows the whole tree on Home", () => {
     show("overview")
-    expect(selected()).toBe("ModeHome")
+    expect(selected()).toBe("AllItems")
     expect(host.querySelector('[data-testid="tree"]')!.textContent).toBe("all")
   })
 
   it("opens the module page and filters when a mode is chosen", () => {
     show("overview")
-    act(() => button("ModeMaps").click())
+    act(() => button("Mindmap").click())
     expect(mocks.navigate).toHaveBeenCalledWith("mindmap")
     expect(host.querySelector('[data-testid="tree"]')!.textContent).toBe("map")
-    act(() => button("ModeDecks").click())
+    act(() => button("Flashcards").click())
     expect(mocks.navigate).toHaveBeenLastCalledWith("flashcards")
   })
 
   it("keeps the mode on a page that belongs to none", () => {
     show("notes")
     show("trash")
-    expect(selected()).toBe("ModeNotes")
+    expect(selected()).toBe("Notes")
   })
 
   it("is a radio group with one tab stop that moves with the arrows, Home and End", () => {
@@ -122,12 +203,12 @@ describe("Sidebar", () => {
     act(() => {
       tabs()[0].dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true, cancelable: true }))
     })
-    expect(selected()).toBe("ModeMaps")
+    expect(selected()).toBe("Mindmap")
     expect(mocks.navigate).toHaveBeenLastCalledWith("mindmap")
     act(() => {
       tabs()[3].dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true, cancelable: true }))
     })
-    expect(selected()).toBe("ModeHome")
+    expect(selected()).toBe("AllItems")
     expect(mocks.navigate).toHaveBeenLastCalledWith("overview")
   })
 
@@ -137,7 +218,7 @@ describe("Sidebar", () => {
     act(() => {
       tabs()[0].dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }))
     })
-    expect(selected()).toBe("ModeNotes")
+    expect(selected()).toBe("Notes")
     expect(document.activeElement).toBe(tabs()[1])
     act(() => {
       tabs()[1].dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true, cancelable: true }))
@@ -145,7 +226,7 @@ describe("Sidebar", () => {
     act(() => {
       tabs()[0].dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true, cancelable: true }))
     })
-    expect(selected()).toBe("ModeMaps")
+    expect(selected()).toBe("Mindmap")
   })
 
   it("opens the command palette from the search row", () => {

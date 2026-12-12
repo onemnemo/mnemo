@@ -19,7 +19,12 @@ export interface LibraryItem {
   icon?: string | null
 }
 
-export type LibraryFilter = "all" | LibraryKind
+export type LibraryFilter = "all" | LibraryKind | readonly LibraryKind[]
+
+export function filterKinds(filter: LibraryFilter): readonly LibraryKind[] {
+  if (filter === "all") return KIND_ORDER
+  return typeof filter === "string" ? [filter] : filter
+}
 
 export const KIND_ORDER: readonly LibraryKind[] = ["note", "deck", "map"]
 

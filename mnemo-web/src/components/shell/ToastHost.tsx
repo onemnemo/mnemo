@@ -6,10 +6,9 @@ import { cn } from "@/lib/utils"
 import { Z_LAYERS } from "@/lib/z-layers"
 import { type Toast, type ToastType, useToastStore } from "@/stores/toast"
 
-// Info gets a dot so its text lines up with toasts that have an icon.
-const GLYPH: Record<ToastType, { icon: string | null; className: string; spin?: boolean }> = {
-  info: { icon: null, className: "" },
-  success: { icon: "check", className: "text-ink" },
+const GLYPH: Record<ToastType, { icon: string; className: string; spin?: boolean }> = {
+  info: { icon: "info", className: "text-accent-ink" },
+  success: { icon: "check", className: "text-accent-fg" },
   warning: { icon: "triangle-alert", className: "text-[var(--state-learn)]" },
   action: { icon: "circle-alert", className: "text-danger" },
   progress: { icon: "loader-circle", className: "text-ink-3", spin: true },
@@ -17,7 +16,6 @@ const GLYPH: Record<ToastType, { icon: string | null; className: string; spin?: 
 
 function Glyph({ type }: { type: ToastType }) {
   const glyph = GLYPH[type] ?? GLYPH.info
-  if (!glyph.icon) return <span className="size-1.5 rounded-full bg-ink-3" />
   return (
     <AppIcon
       name={glyph.icon}
@@ -79,21 +77,21 @@ function ToastRow({ toast, paused }: { toast: Toast; paused: boolean }) {
         transitionDuration: "var(--duration-normal)",
       }}
     >
-      <div className="min-h-0 overflow-hidden pt-2">
+      <div className={cn("min-h-0 pt-2", leaving && "overflow-hidden")}>
         <div
           role="status"
           className={cn(
             "animate-toast-in group/toast pointer-events-auto relative flex items-start gap-2.5",
-            "overflow-hidden rounded-pop bg-surface-float py-2 pl-3 pr-2 shadow-pop transition-transform",
+            "overflow-hidden rounded-pop bg-surface-float py-3 pl-3 pr-2 shadow-pop transition-transform",
             leaving && "scale-[0.97]",
           )}
           style={{ transitionDuration: "var(--duration-normal)" }}
         >
-          <span className="mt-[3px] grid size-4 shrink-0 place-items-center">
+          <span className={cn("grid size-7 shrink-0 place-items-center rounded-full", toast.type === "success" ? "bg-accent" : "bg-frame-hover")}>
             <Glyph type={toast.type} />
           </span>
 
-          <div className="min-w-0 flex-1 py-px">
+          <div className="min-w-0 flex-1 self-center py-px">
             <p className="text-[13.5px] font-medium leading-[18px] text-ink">{toast.title}</p>
             {toast.description && <p className="mt-0.5 text-[12.5px] leading-[17px] text-ink-3">{toast.description}</p>}
           </div>
@@ -112,7 +110,7 @@ function ToastRow({ toast, paused }: { toast: Toast; paused: boolean }) {
               <button
                 type="button"
                 onClick={() => runAction(toast.primary!)}
-                className="h-7 rounded-lg px-2.5 text-[12.5px] font-medium text-ink transition-colors hover:bg-frame-hover"
+                className="h-7 rounded-lg bg-frame-hover px-2.5 text-[12.5px] font-medium text-ink transition-colors hover:bg-frame-active"
               >
                 {toast.primary.label}
               </button>

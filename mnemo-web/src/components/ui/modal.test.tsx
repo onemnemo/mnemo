@@ -199,9 +199,10 @@ describe("Modal escape", () => {
     escape()
     expect(closed).toBe(0)
 
-    menu.remove()
+    menu.toggleAttribute("data-hidden", true)
     escape()
     expect(closed).toBe(1)
+    menu.remove()
   })
 
   // The note editor keeps its slash menu mounted while hidden, and a hidden layer is not open.

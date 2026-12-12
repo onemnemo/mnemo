@@ -1,5 +1,6 @@
 import type { IconName } from '@/components/icon/icon-registry';
 import { getIconMarkup } from '@/components/icon/icon-registry';
+import './block-preview.css';
 
 const ROOT = 'notes-slash-menu';
 
@@ -12,6 +13,7 @@ export interface MenuRow {
   readonly group: string;
   readonly tile: MenuTile;
   readonly label: string;
+  readonly description?: string;
   readonly aside?: string;
   readonly match?: string;
 }
@@ -79,10 +81,19 @@ export function createMenuView(
   const empty = element('div', `${ROOT}-empty`, translate('NoSuggestions'));
   empty.setAttribute('data-hidden', '');
 
+  const preview = element('div', `${ROOT}-preview`);
+  const sample = element('div', `${ROOT}-sample`);
+  const caption = element('div', `${ROOT}-caption`);
+  if (root.dataset.variant === 'blocks') {
+    preview.setAttribute('aria-hidden', 'true');
+    preview.append(element('div', `${ROOT}-preview-title`, translate('BlockPreview')), sample, caption);
+    root.append(preview);
+  }
   root.append(list, empty);
   document.body.appendChild(root);
 
   let rowElements: HTMLElement[] = [];
+  let rendered: readonly MenuRow[] = [];
 
   function select(index: number): void {
     rowElements.forEach((el, i) => {
@@ -91,6 +102,15 @@ export function createMenuView(
       el.setAttribute('aria-selected', String(current));
     });
     const selected = rowElements[index];
+    const row = rendered[index];
+    if (preview.parentNode) {
+      root.toggleAttribute('data-preview', !!row?.description);
+      if (row?.description && sample.dataset.block !== row.key) {
+        sample.dataset.block = row.key;
+        sample.replaceChildren(tile(row.tile), element('i', ''), element('i', ''), element('i', ''));
+        caption.textContent = row.description;
+      }
+    }
     // jsdom has no scrollIntoView so the call is guarded.
     if (selected && typeof selected.scrollIntoView === 'function') {
       selected.scrollIntoView({ block: 'nearest' });
@@ -115,6 +135,7 @@ export function createMenuView(
     onPick: (i: number) => void,
     onHover: (i: number) => void,
   ): void {
+    rendered = rows;
     list.replaceChildren();
     let lastGroup: string | null = null;
     rowElements = rows.map((row, i) => {

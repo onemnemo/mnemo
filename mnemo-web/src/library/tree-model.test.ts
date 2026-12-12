@@ -20,6 +20,16 @@ function build(folders: LibraryFolder[], items: LibraryItem[], filter: LibraryFi
 
 const keys = (rows: TreeRow[]) => rows.map(treeKeyOf)
 
+it("counts only visible modules but warns about hidden contents before deleting a folder", () => {
+  const folders = [folder("f"), folder("g")]
+  const items = [item("n", "note", "f"), item("d", "deck", "f"), item("m", "map", "f"), item("x", "deck", "g")]
+  const filter: LibraryFilter = ["note", "map"]
+  const rows = build(folders, items, filter)
+  expect(keys(rows)).toEqual(["folder:f", "note:n", "map:m"])
+  expect(rows[0]).toMatchObject({ count: 2 })
+  expect(hiddenKindCounts("f", folders, items, filter)).toEqual({ deck: 1 })
+})
+
 describe("order inside a folder", () => {
   it("draws folders first, then pages, then decks, then maps", () => {
     const rows = build(
