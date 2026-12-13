@@ -17,6 +17,7 @@ export interface TransferTarget {
   direction: "import" | "export" | "both"
   scope: TransferScope | null
   destination?: ImportDestination | null
+  dropped?: readonly File[]
 }
 
 interface TransferState {

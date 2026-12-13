@@ -1,5 +1,7 @@
 import { create } from "zustand"
 
+import type { Root } from "@/components/transfer/folder-walk"
+
 export interface NoteTransferScope {
   label: string
   noteIds: string[]
@@ -16,6 +18,7 @@ export interface NoteTransferTarget {
   direction: "import" | "export" | "both"
   scope: NoteTransferScope | null
   destination?: NoteImportDestination | null
+  dropped?: readonly Root[]
 }
 
 interface NoteTransferState {

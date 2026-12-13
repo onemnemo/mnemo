@@ -3,6 +3,10 @@ import { effectiveFolderId, effectiveParentId } from "@/library/tree-model"
 
 export const INSERT_BAND = 0.25
 
+/** Where a row's content starts and how far each level moves it. */
+export const ROW_INSET = 8
+export const ROW_INDENT = 14
+
 export interface Point {
   x: number
   y: number
@@ -25,6 +29,8 @@ export interface TreeDragHandle {
   id: string
   label: string
   itemKind?: LibraryKind
+  // Every row the drag takes when more than one is selected.
+  group?: readonly TreeDragHandle[]
 }
 
 export interface MeasuredRow {
@@ -38,7 +44,7 @@ export interface MeasuredRow {
   box: Box
 }
 
-export type DropMode = "into" | "above" | "below" | "root"
+export type DropMode = "into" | "above" | "below" | "root" | "trash"
 
 export interface TreeDropTarget {
   mode: DropMode

@@ -23,6 +23,7 @@ export function TreeNav({
   onToggle,
   items,
   onFocusRow,
+  onExtend,
   isDrawn,
   children,
 }: {
@@ -32,6 +33,7 @@ export function TreeNav({
   onToggle: (kind: string, id: string) => void
   items: readonly NavItem[]
   onFocusRow: (key: string) => void
+  onExtend?: (from: string, to: string) => void
   isDrawn: (key: string) => boolean
   children: ReactNode
 }) {
@@ -93,6 +95,7 @@ export function TreeNav({
     event.preventDefault()
     if (action.type === "focus") {
       onFocusRow(action.key)
+      if (event.shiftKey && from) onExtend?.(from, action.key)
     } else {
       onToggle(target.dataset.rowKind ?? "", target.dataset.rowId ?? "")
     }
@@ -103,6 +106,7 @@ export function TreeNav({
       <div
         role="tree"
         aria-label={label}
+        aria-multiselectable={onExtend ? true : undefined}
         tabIndex={tabKey !== null && !isDrawn(tabKey) ? 0 : undefined}
         ref={treeRef}
         className="outline-none"

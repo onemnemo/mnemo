@@ -24,6 +24,7 @@ import { ExportFormatList } from "@/components/transfer/ExportFormatList"
 import { TransferShell, type TransferDirection } from "@/components/transfer/TransferShell"
 import { AddButton } from "@/components/transfer/AddButton"
 import { useImportPicker } from "@/components/transfer/useImportPicker"
+import { useDroppedFiles } from "@/components/transfer/useDroppedFiles"
 import { announceImport, useImportQueue } from "@/components/transfer/useImportQueue"
 import { dropRoots, pickedFolder, walkDrop } from "@/components/transfer/folder-walk"
 import type { PickedFile } from "@/components/transfer/import-queue"
@@ -130,6 +131,8 @@ function NoteTransfer({ target, onClose }: { target: NoteTransferTarget; onClose
     const roots = dropRoots(data)
     addWalked((images) => walkDrop(roots, accepts, images))
   })
+
+  useDroppedFiles(target.dropped, formatsReady, (roots) => addWalked((images) => walkDrop(roots, accepts, images)))
 
   const count = readyNoteCount(queue)
   const itemPhrase = useItemPhrase("Notes")

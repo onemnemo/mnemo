@@ -1,6 +1,6 @@
 import { MAX_QUEUED, type PickedFile } from "./import-queue"
 
-type Root = FileSystemEntry | File
+export type Root = FileSystemEntry | File
 
 /** Read during the drop event since the browser hands out entries only while it is live. */
 export function dropRoots(data: DataTransfer): Root[] {

@@ -4,6 +4,7 @@ import { act, createRef, StrictMode } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import { useDropZone } from "./drop-zone"
 import { LibraryTree } from "./LibraryTree"
 import type { LibraryFilter, LibraryFolder, LibraryItem } from "./types"
 
@@ -22,6 +23,11 @@ const mocks = vi.hoisted(() => ({
   exportFrom: vi.fn(),
   peekDeck: vi.fn(),
   peekMap: vi.fn(),
+  deleteNote: vi.fn(),
+  deleteDeck: vi.fn(),
+  deleteMap: vi.fn(),
+  move: vi.fn(),
+  importDropped: vi.fn(),
 }))
 
 vi.mock("./api", () => ({
@@ -29,7 +35,7 @@ vi.mock("./api", () => ({
   useCreateLibraryFolder: () => ({ mutateAsync: mocks.createFolder }),
   useDeleteLibraryFolder: () => ({ mutateAsync: mocks.deleteFolder }),
   useRenameLibraryFolder: () => ({ mutateAsync: vi.fn() }),
-  useApplyLibraryMove: () => ({ isPending: false, mutate: vi.fn() }),
+  useApplyLibraryMove: () => ({ isPending: false, mutate: mocks.move }),
 }))
 vi.mock("@/app/router", () => ({ navigate: mocks.navigate, useHashRoute: () => mocks.hash }))
 vi.mock("@/i18n/useT", () => ({ useT: () => (ns: string, key: string, params?: Record<string, string | number>) => `${ns}.${key}${params ? JSON.stringify(params) : ""}` }))
@@ -40,15 +46,15 @@ vi.mock("@/notes/api", () => ({
   readNoteSummary: vi.fn(),
   useNotesQuery: () => ({ data: [] }),
   useCreateNote: () => ({ mutateAsync: vi.fn() }),
-  useDeleteNote: () => ({ mutateAsync: vi.fn() }),
+  useDeleteNote: () => ({ mutateAsync: mocks.deleteNote }),
   useDuplicateNote: () => ({ mutateAsync: vi.fn() }),
   useUpdateNoteMetadata: () => ({ mutateAsync: vi.fn() }),
 }))
 vi.mock("@/notes/transfer/store", () => ({ useNoteTransfer: (select: (s: { open: unknown }) => unknown) => select({ open: vi.fn() }) }))
 vi.mock("@/mindmap/transfer/store", () => ({ useMindmapTransfer: (select: (s: { open: unknown }) => unknown) => select({ open: vi.fn() }) }))
-vi.mock("@/flashcards/api", () => ({ useDecksQuery: () => ({ data: [] }), useCreateDeck: () => ({ mutateAsync: mocks.createDeck }) }))
-vi.mock("@/mindmap/api", () => ({ useCreateMindmap: () => ({ mutateAsync: mocks.createMap }) }))
-vi.mock("./transfer", () => ({ importIntoFolder: mocks.importInto, exportFolderOf: mocks.exportFrom }))
+vi.mock("@/flashcards/api", () => ({ useDecksQuery: () => ({ data: [] }), useCreateDeck: () => ({ mutateAsync: mocks.createDeck }), useDeleteDeck: () => ({ mutateAsync: mocks.deleteDeck }) }))
+vi.mock("@/mindmap/api", () => ({ useCreateMindmap: () => ({ mutateAsync: mocks.createMap }), useDeleteMindmap: () => ({ mutateAsync: mocks.deleteMap }) }))
+vi.mock("./transfer", () => ({ importIntoFolder: mocks.importInto, exportFolderOf: mocks.exportFrom, importDropped: mocks.importDropped }))
 vi.mock("@/flashcards/library/components/useDeckMenuEntries", () => ({ useDeckMenuEntries: () => [] }))
 vi.mock("@/mindmap/library/useLibraryActions", () => ({ useLibraryActions: () => ({}) }))
 vi.mock("@/peek/store", () => ({
@@ -87,7 +93,7 @@ function show(filter: LibraryFilter) {
     root.render(
       <StrictMode>
         <div ref={scroller}>
-          <LibraryTree filter={filter} scrollRef={scroller} />
+          <LibraryTree filter={filter} scrollRef={scroller} fileAreaRef={scroller} />
         </div>
       </StrictMode>,
     )
@@ -230,6 +236,159 @@ describe("LibraryTree", () => {
     show("note")
     await deleteFolderFromMenu("folder:bio")
     expect(mocks.deleteFolder).toHaveBeenCalledWith("bio")
+  })
+
+  describe("selecting several rows", () => {
+    const picked = () =>
+      Array.from(host.querySelectorAll<HTMLElement>('[aria-selected="true"]'), (element) => element.dataset.treeKey)
+    const click = (key: string, init: MouseEventInit = {}) =>
+      act(() => {
+        row(key)!.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, ...init }))
+      })
+    const press = async (key: string, pressed: string, init: KeyboardEventInit = {}) =>
+      act(async () => {
+        row(key)!.dispatchEvent(new KeyboardEvent("keydown", { key: pressed, bubbles: true, cancelable: true, ...init }))
+      })
+
+    beforeEach(() => {
+      setData(folders, items)
+      mocks.deleteNote.mockResolvedValue({ batchId: "n", entries: [] })
+      mocks.deleteDeck.mockResolvedValue({ batchId: "d", entries: [] })
+      mocks.deleteFolder.mockResolvedValue({ batchId: "f", entries: [] })
+    })
+
+    it("adds and removes a row with Ctrl and opens nothing", () => {
+      show("all")
+      click("note:n1", { ctrlKey: true })
+      click("deck:d2", { ctrlKey: true })
+      expect(picked()).toEqual(["note:n1", "deck:d2"])
+      click("note:n1", { ctrlKey: true })
+      expect(picked()).toEqual(["deck:d2"])
+      expect(mocks.navigate).not.toHaveBeenCalled()
+    })
+
+    it("selects a range with Shift and clears it with Escape or a plain click", () => {
+      show("all")
+      click("note:n1")
+      click("map:m1", { shiftKey: true })
+      expect(picked()).toEqual(["note:n1", "deck:d1", "map:m1"])
+      act(() => void window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })))
+      expect(picked()).toEqual([])
+      click("map:m1", { shiftKey: true })
+      click("deck:d2")
+      expect(picked()).toEqual([])
+      expect(mocks.navigate).toHaveBeenLastCalledWith("flashcard-deck", "d2")
+    })
+
+    it("grows the selection with Shift and the arrow keys", async () => {
+      show("all")
+      act(() => row("note:n1")!.focus())
+      await press("note:n1", "ArrowDown", { shiftKey: true })
+      await press("deck:d1", "ArrowDown", { shiftKey: true })
+      expect(picked()).toEqual(["note:n1", "deck:d1", "map:m1"])
+      await press("map:m1", "ArrowUp", { shiftKey: true })
+      expect(picked()).toEqual(["note:n1", "deck:d1"])
+    })
+
+    it("moves the selection to the trash with Delete and offers one undo", async () => {
+      show("all")
+      click("note:n1", { ctrlKey: true })
+      click("deck:d1", { ctrlKey: true })
+      click("folder:art", { ctrlKey: true })
+      click("deck:d2", { ctrlKey: true })
+      await press("deck:d2", "Delete")
+      expect(mocks.deleteNote).toHaveBeenCalledWith("n1")
+      expect(mocks.deleteDeck.mock.calls).toEqual([["d1"]])
+      expect(mocks.deleteFolder).toHaveBeenCalledWith("art")
+      expect(mocks.undo).toHaveBeenCalledOnce()
+      expect(mocks.undo.mock.calls[0][0]).toHaveLength(3)
+      expect(picked()).toEqual([])
+    })
+
+    it("deletes once when Delete is pressed again before the first has finished", async () => {
+      let finish!: (value: unknown) => void
+      mocks.deleteNote.mockReturnValue(new Promise((resolve) => (finish = resolve)))
+      show("all")
+      click("note:n1", { ctrlKey: true })
+      await press("note:n1", "Delete")
+      await press("note:n1", "Delete")
+      await act(async () => finish({ batchId: "n", entries: [] }))
+      expect(mocks.deleteNote).toHaveBeenCalledOnce()
+      expect(mocks.undo).toHaveBeenCalledOnce()
+    })
+
+    it("does nothing on Delete without a selection", async () => {
+      show("all")
+      await press("note:n1", "Delete")
+      expect(mocks.deleteNote).not.toHaveBeenCalled()
+    })
+
+    it("keeps the undo for what was deleted before a failure", async () => {
+      mocks.deleteDeck.mockRejectedValue(new Error("offline"))
+      show("all")
+      click("note:n1", { ctrlKey: true })
+      click("deck:d1", { ctrlKey: true })
+      await press("deck:d1", "Delete")
+      expect(mocks.undo).toHaveBeenCalledWith([{ batchId: "n", entries: [] }])
+    })
+
+    it("swaps the row menu for the selection's own and drops the selection on another row", () => {
+      show("all")
+      const menu = (key: string) => {
+        act(() => void row(key)!.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })))
+        return Array.from(document.querySelectorAll("[role='menuitem']"), (el) => el.textContent)
+      }
+      click("note:n1", { ctrlKey: true })
+      click("deck:d1", { ctrlKey: true })
+      expect(menu("note:n1")).toEqual(["Library.ClearSelection", "2 MoveItemsToTrash"])
+      expect(picked()).toHaveLength(2)
+      menu("folder:art")
+      expect(picked()).toEqual([])
+    })
+
+    it("drops rows a filter hides from the selection", async () => {
+      show("all")
+      click("note:n1", { ctrlKey: true })
+      click("deck:d1", { ctrlKey: true })
+      show("deck")
+      await press("deck:d1", "Delete")
+      expect(mocks.deleteNote).not.toHaveBeenCalled()
+      expect(mocks.deleteDeck).toHaveBeenCalledWith("d1")
+    })
+  })
+
+  describe("files dragged in from outside", () => {
+    const page = new File(["x"], "page.md")
+    const drag = (type: string, key: string | null, types = ["Files"]) => {
+      const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: 5, clientY: 5 })
+      Object.defineProperty(event, "dataTransfer", {
+        value: { types, items: [{ kind: "file", getAsFile: () => page }], files: [page], dropEffect: "none" },
+      })
+      act(() => void (key ? row(key)! : scroller.current!).dispatchEvent(event))
+      return event
+    }
+
+    it("imports into the folder under the pointer and at the top level elsewhere", () => {
+      setData(folders, items)
+      show("all")
+      expect(drag("dragover", "note:n1").defaultPrevented).toBe(true)
+      expect(useDropZone.getState()).toMatchObject({ zone: "import", over: false })
+      expect(document.body.textContent).toContain("1 Files")
+      drag("drop", "note:n1")
+      expect(mocks.importDropped).toHaveBeenCalledWith([page], folders[0], folders, "all")
+      expect(useDropZone.getState().zone).toBeNull()
+      drag("dragover", null)
+      expect(useDropZone.getState()).toMatchObject({ zone: "import", over: true })
+      drag("drop", null)
+      expect(mocks.importDropped).toHaveBeenLastCalledWith([page], null, folders, "all")
+    })
+
+    it("ignores an image dragged out of a page", () => {
+      setData(folders, items)
+      show("all")
+      expect(drag("dragover", "note:n1", ["text/html", "Files"]).defaultPrevented).toBe(false)
+      expect(useDropZone.getState().zone).toBeNull()
+    })
   })
 
   it("shows the failure instead of an empty tree", () => {

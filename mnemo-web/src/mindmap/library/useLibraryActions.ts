@@ -5,7 +5,7 @@ import {
   useLibraryData,
   useRenameLibraryFolder,
 } from "@/library/api"
-import { useRemoveFolder } from "@/library/folder-removal"
+import { useRemoveFolder } from "@/library/removal"
 import { exportFolderOf, importIntoFolder } from "@/library/transfer"
 import type { LibraryFolder } from "@/library/types"
 import { dialog } from "@/stores/dialog"

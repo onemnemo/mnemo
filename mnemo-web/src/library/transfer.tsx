@@ -1,3 +1,4 @@
+import type { Root } from "@/components/transfer/folder-walk"
 import { useTransfer } from "@/flashcards/transfer/store"
 import { lazyView } from "@/lib/lazy-view"
 import { useMindmapTransfer } from "@/mindmap/transfer/store"
@@ -5,7 +6,7 @@ import { useNoteTransfer } from "@/notes/transfer/store"
 
 import { subtreeItemIds } from "./subtree"
 import { folderChain } from "./tree-model"
-import type { LibraryFolder, LibraryItem, LibraryKind } from "./types"
+import { filterKinds, type LibraryFilter, type LibraryFolder, type LibraryItem, type LibraryKind } from "./types"
 
 const NoteOverlay = lazyView(() => import("@/notes/transfer/NoteTransferOverlay").then((m) => m.NoteTransferOverlay))
 const MindmapOverlay = lazyView(() =>
@@ -72,6 +73,37 @@ function folderPath(folder: LibraryFolder, folders: readonly LibraryFolder[]): s
 
 export function importIntoFolder(kind: LibraryKind, folder: LibraryFolder, folders: readonly LibraryFolder[]): void {
   TRANSFER[kind].open({ folderId: folder.id, label: folderPath(folder, folders) })
+}
+
+const DECK_FILE = /\.(apkg|colpkg|csv)$/i
+const PACKAGE_FILE = /\.mnemo$/i
+
+/** The kind on screen takes the drop when it reads every file. Anything else goes to the import for all. */
+export function kindOfDrop(roots: readonly Root[], filter: LibraryFilter): LibraryKind {
+  for (const root of roots) {
+    if (!(root instanceof File) || /\.md$/i.test(root.name)) return "note"
+    if (DECK_FILE.test(root.name)) return "deck"
+  }
+  const kinds = filterKinds(filter)
+  return kinds.length === 1 && roots.some((root) => PACKAGE_FILE.test(root.name)) ? kinds[0] : "note"
+}
+
+export function importDropped(
+  roots: readonly Root[],
+  folder: LibraryFolder | null,
+  folders: readonly LibraryFolder[],
+  filter: LibraryFilter,
+): void {
+  if (roots.length === 0) return
+  const destination = folder ? { folderId: folder.id, label: folderPath(folder, folders) } : undefined
+  const kind = kindOfDrop(roots, filter)
+  if (kind === "note") {
+    useNoteTransfer.getState().open({ direction: "import", scope: null, destination, dropped: roots })
+    return
+  }
+  const dropped = roots.filter((root): root is File => root instanceof File)
+  const { open } = kind === "deck" ? useTransfer.getState() : useMindmapTransfer.getState()
+  open({ direction: "import", scope: null, destination, dropped })
 }
 
 export function exportFolderOf(

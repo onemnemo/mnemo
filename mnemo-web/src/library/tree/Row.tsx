@@ -1,3 +1,4 @@
+import { useContext, useState } from "react"
 import type { KeyboardEvent, MouseEvent, ReactNode } from "react"
 
 import { tabs } from "@/app/tabs/store"
@@ -5,6 +6,8 @@ import { useWarmOnHover } from "@/app/useWarmOnHover"
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu"
 import { FOCUS_INSET } from "@/components/ui/interaction"
 import { cn } from "@/lib/utils"
+import { togglesPick, TreePicksContext } from "@/library/picks"
+import { PicksMenu } from "@/library/PicksMenu"
 import { routeOfItem } from "@/library/selection"
 import type { LibraryKind } from "@/library/types"
 import type { TreeDrag } from "@/library/useLibraryDrag"
@@ -62,6 +65,11 @@ export function Row({
 }) {
   const tabIndex = useTabStop(treeKey)
   const route = rowKind !== "folder" && itemKind ? routeOfItem(itemKind, id).join("/") : null
+  const picks = useContext(TreePicksContext)
+  const picked = picks.covered.has(treeKey)
+  // Held from the open so the menu does not change while it fades out.
+  const [menuForPicks, setMenuForPicks] = useState(false)
+  const dragged = handle !== null && (drag.sourceKey === treeKey || (drag.handle?.group !== undefined && picked))
   const warm = useWarmOnHover(editing ? null : route)
 
   return (
@@ -69,7 +77,7 @@ export function Row({
       <ContextMenuTrigger asChild>
         <div
           role="treeitem"
-          aria-selected={selected}
+          aria-selected={picks.count > 0 ? picked : selected}
           aria-level={depth + 1}
           aria-posinset={position?.pos}
           aria-setsize={position?.size}
@@ -89,28 +97,47 @@ export function Row({
           }}
           onClick={(event) => {
             if (editing || (handle && drag.suppressClick(treeKey))) return
+            if (picks.click(event, treeKey)) return event.currentTarget.focus()
             onActivate(event)
           }}
-          onMouseDown={(event) => route && event.button === 1 && event.preventDefault()}
+          onMouseDown={(event) => {
+            // Shift would otherwise select the text between the two clicks.
+            if ((route && event.button === 1) || (event.shiftKey && !editing)) event.preventDefault()
+          }}
+          onContextMenu={() => {
+            setMenuForPicks(picked && picks.count > 1)
+            if (!picked) picks.clear()
+          }}
           onAuxClick={(event) => {
             if (!route || event.button !== 1) return
             event.preventDefault()
             tabs.openInBackground(route)
           }}
-          onDoubleClick={onDoubleClick}
+          onDoubleClick={(event) => !event.shiftKey && !togglesPick(event) && onDoubleClick?.()}
           onKeyDown={(event) => {
             if (editing) return
-            onKeyActivate(event)
+            if (event.key === " " && event.ctrlKey) {
+              event.preventDefault()
+              picks.toggle(treeKey)
+            } else if (event.key === "Delete" && picks.count > 0) {
+              event.preventDefault()
+              picks.remove()
+            } else onKeyActivate(event)
           }}
           style={{
             paddingLeft: 8 + depth * INDENT,
-            opacity: handle && drag.sourceKey === treeKey ? 0.35 : undefined,
+            opacity: dragged ? 0.35 : undefined,
             transitionDuration: "var(--duration-instant)",
           }}
           className={cn(
             "group relative flex h-[30px] w-full cursor-pointer items-center gap-[9px] rounded-md pr-1.5 text-[14px] transition-colors",
             FOCUS_INSET,
-            selected ? "bg-frame-active font-medium text-ink" : "text-ink-2 hover:bg-frame-hover",
+            selected && "font-medium",
+            picked
+              ? "bg-[color-mix(in_oklab,var(--accent)_14%,transparent)] text-ink"
+              : selected
+                ? "bg-frame-active text-ink"
+                : "text-ink-2 hover:bg-frame-hover",
           )}
         >
           {leading}
@@ -122,7 +149,7 @@ export function Row({
           {trailing}
         </div>
       </ContextMenuTrigger>
-      <ContextMenuContent opensDialog={opensDialog}>{menu}</ContextMenuContent>
+      <ContextMenuContent opensDialog={opensDialog}>{menuForPicks ? <PicksMenu /> : menu}</ContextMenuContent>
     </ContextMenu>
   )
 }
