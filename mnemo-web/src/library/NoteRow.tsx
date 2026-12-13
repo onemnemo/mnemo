@@ -1,12 +1,14 @@
 import { useContext } from "react"
 
+import { describeError } from "@/api/error-copy"
 import { navigate } from "@/app/router"
 import { ContextMenuItem } from "@/components/ui/context-menu"
 import { useInlineEditor } from "@/components/ui/useInlineEditor"
 import { useT } from "@/i18n/useT"
-import { readNoteSummary, useUpdateNoteMetadata } from "@/notes/api"
+import { createChildNote, readNoteSummary, useUpdateNoteMetadata } from "@/notes/api"
 import { metadataUpdateOf } from "@/notes/note-metadata"
 import { openNoteInPeek } from "@/peek/store"
+import { toast } from "@/stores/toast"
 import { ChildToggle } from "@/library/tree/ChildToggle"
 import { NoteMark } from "@/library/tree/NoteMark"
 import { RenameInput } from "@/library/tree/RenameInput"
@@ -52,6 +54,16 @@ export function NoteRow({
 
   const open = (alt: boolean) => (alt ? openNoteInPeek(item.id) : navigate("notes", item.id))
 
+  const addChild = async () => {
+    try {
+      const id = await createChildNote(item.id)
+      if (!row.expanded) onToggleNote(item.id)
+      navigate("notes", id)
+    } catch (error) {
+      toast.warning(describeError(t, error) ?? t("Errors", "RequestFailed"))
+    }
+  }
+
   const commit = async (value: string) => {
     rename.close()
     const trimmed = value.trim()
@@ -86,6 +98,7 @@ export function NoteRow({
         />
       }
       label={title}
+      add={{ label: t("Library", "AddPageInside"), run: () => void addChild() }}
       opensDialog={rename.opensEditor}
       menu={
         <NoteMenuItems

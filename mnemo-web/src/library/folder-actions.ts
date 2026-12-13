@@ -12,7 +12,7 @@ import { filterKinds } from "./types"
 
 export interface FolderActions {
   kinds: readonly LibraryKind[]
-  create: (kind: LibraryKind, folderId: string) => void
+  create: (kind: LibraryKind, folderId: string | null) => void
   importInto: (kind: LibraryKind, folder: LibraryFolder) => void
   exportFrom: (kind: LibraryKind, folder: LibraryFolder) => void
   hasItems: (kind: LibraryKind, folderId: string) => boolean
@@ -32,7 +32,7 @@ export function useFolderActions({
   const createDeck = useCreateDeck()
   const { newMap } = useNewMap()
 
-  const create = async (kind: LibraryKind, folderId: string) => {
+  const create = async (kind: LibraryKind, folderId: string | null) => {
     if (kind === "note") {
       const created = await createNote.mutateAsync({ folderId })
       navigate("notes", created.id)

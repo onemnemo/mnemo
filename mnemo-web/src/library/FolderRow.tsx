@@ -16,6 +16,7 @@ import { MARK, keyOpens } from "@/library/tree/row-parts"
 import type { TreeDrag } from "@/library/useLibraryDrag"
 
 import type { FolderActions } from "./folder-actions"
+import { NewMenuContent } from "./NewMenuItems"
 import type { FolderRowModel } from "./tree-model"
 import type { LibraryKind } from "./types"
 
@@ -86,21 +87,20 @@ export function FolderRow({
         </span>
       }
       label={folder.name}
-      trailing={
-        <span
-          role="button"
-          aria-label={lt(CREATE_KEY[primary])}
-          title={lt(CREATE_KEY[primary])}
-          onClick={(event) => {
-            event.stopPropagation()
-            actions.create(primary, folder.id)
-          }}
-          onPointerDown={(event) => event.stopPropagation()}
-          className="invisible grid size-5 shrink-0 place-items-center rounded text-ink-3 hover:bg-frame-active hover:text-ink group-hover:visible"
-        >
-          <AppIcon name={CREATE_ICON[primary]} size={14} />
-        </span>
-      }
+      add={{
+        label: lt("New"),
+        menu: (
+          <NewMenuContent
+            align="end"
+            kinds={kinds}
+            importKinds={kinds}
+            inFolder={folder.name}
+            create={(kind) => actions.create(kind, folder.id)}
+            newFolder={() => onNewFolder(folder.id)}
+            importKind={(kind) => actions.importInto(kind, folder)}
+          />
+        ),
+      }}
       opensDialog={rename.opensEditor}
       menu={
         <>

@@ -10,13 +10,13 @@ export function SidebarBrand({
   hovered,
   docked = false,
   onToggle,
-  onNewPage,
+  newMenu,
   children,
 }: {
   hovered: boolean
   docked?: boolean
   onToggle: () => void
-  onNewPage?: () => void
+  newMenu?: (className: string) => React.ReactNode
   children?: React.ReactNode
 }) {
   const t = useT()
@@ -42,18 +42,7 @@ export function SidebarBrand({
 
       {children}
 
-      {onNewPage && (
-        <button
-          type="button"
-          onClick={onNewPage}
-          aria-label={t("Sidebar", "NewPage")}
-          title={t("Sidebar", "NewPage")}
-          className={ICON_BUTTON}
-          style={{ transitionDuration: "var(--duration-fast)" }}
-        >
-          <AppIcon name="notes/compose" size={16} />
-        </button>
-      )}
+      {newMenu?.(ICON_BUTTON)}
     </div>
   )
 }

@@ -30,3 +30,8 @@ export function filterKinds(filter: LibraryFilter): readonly LibraryKind[] {
 export const KIND_ORDER: readonly LibraryKind[] = ["note", "deck", "map"]
 
 export const KIND_ICON: Record<LibraryKind, string> = { note: "notes/page", deck: "square-stack", map: "network" }
+
+export function primaryFirst(kinds: readonly LibraryKind[], primary: LibraryKind | null): LibraryKind[] {
+  if (!primary || !kinds.includes(primary)) return [...kinds]
+  return [primary, ...kinds.filter((kind) => kind !== primary)]
+}
