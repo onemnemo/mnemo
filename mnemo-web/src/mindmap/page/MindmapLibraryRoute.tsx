@@ -4,13 +4,13 @@ import { navigate } from "@/app/router"
 import { Button } from "@/components/ui/button"
 import { EmptyState } from "@/components/ui/empty-state"
 import { useT } from "@/i18n/useT"
+import { usePublishTrail, type Crumb } from "@/nav/trail"
 
 import { useLibraryData } from "@/library/api"
 import { TreeDragLayer } from "@/library/tree/TreeDragLayer"
 import { folderSubtreeIds, foldersForFilter } from "@/library/tree-model"
 
 import { useMindmapLibrary, useMindmapTemplates } from "../api"
-import { Breadcrumb } from "../library/components/Breadcrumb"
 import { FolderCard } from "../library/components/FolderCard"
 import { ModuleHomePage } from "@/components/module-home/ModuleHomePage"
 import { ModuleHomeSection } from "@/components/module-home/ModuleHomeSection"
@@ -24,7 +24,7 @@ import { buildShelf, folderCard, folderNames, recentMaps, resolveFolderId } from
 import { useLibraryView } from "../library/store"
 import { useDueByMap } from "../library/useDueByMap"
 import { useLibraryActions } from "../library/useLibraryActions"
-import { useMapDrag } from "../library/useMapDrag"
+import { DROP_ATTRIBUTE, useMapDrag } from "../library/useMapDrag"
 
 const RECENT_COUNT = 3
 
@@ -59,6 +59,23 @@ export function MindmapLibraryRoute() {
   // Resolved again because a folder deleted elsewhere falls back to the root.
   const folderId = resolveFolderId(folders, requestedFolderId)
   const atRoot = folderId === null
+
+  // Inside a folder the page bar shows the path, and each crumb above the current folder opens it.
+  const rootLabel = mm("Title")
+  const trail = useMemo<Crumb[]>(() => {
+    const root: Crumb = { label: rootLabel, icon: "network" }
+    if (atRoot) return [root]
+    const last = shelf.crumbs.length - 1
+    return [
+      { ...root, onSelect: () => openFolder(null), data: { [DROP_ATTRIBUTE]: "" } },
+      ...shelf.crumbs.map((crumb, index) => ({
+        label: crumb.name,
+        onSelect: index === last ? undefined : () => openFolder(crumb.id),
+        data: { [DROP_ATTRIBUTE]: crumb.id ?? "" },
+      })),
+    ]
+  }, [atRoot, openFolder, rootLabel, shelf.crumbs])
+  usePublishTrail(trail, { showOnHome: !atRoot })
 
   const recents = useMemo(() => recentMaps(entries, RECENT_COUNT), [entries])
   const names = useMemo(() => folderNames(entries, folders), [entries, folders])
@@ -131,10 +148,6 @@ export function MindmapLibraryRoute() {
   return (
     <div className="min-h-full">
       <ModuleHomePage>
-        {atRoot ? null : (
-          <Breadcrumb crumbs={shelf.crumbs} onOpen={openFolder} />
-        )}
-
         <LibraryHeader
           folder={currentFolder}
           mapCount={entries.length}

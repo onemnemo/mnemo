@@ -6,7 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { LibraryFolder, LibraryItem } from "@/library/types"
 
-import { Breadcrumb } from "./components/Breadcrumb"
+import { Breadcrumbs } from "@/components/shell/topbar/Breadcrumbs"
+
 import { FolderCard } from "./components/FolderCard"
 import { MapCard } from "./components/MapCard"
 import type { FolderCardModel, MapCardModel } from "./shelf"
@@ -63,7 +64,14 @@ function Page({ inFolder = false }: { inFolder?: boolean }) {
   const drag = useMapDrag()
   return (
     <div>
-      {inFolder ? <Breadcrumb crumbs={[{ id: "f1", name: "One" }]} onOpen={() => {}} /> : null}
+      {inFolder ? (
+        <Breadcrumbs
+          crumbs={[
+            { label: "Mindmaps", onSelect: () => {}, data: { [DROP_ATTRIBUTE]: "" } },
+            { label: "One", data: { [DROP_ATTRIBUTE]: "f1" } },
+          ]}
+        />
+      ) : null}
       <FolderCard folder={folder("f1", "One")} templates={[]} defaultTemplateId="" actions={actions} drag={drag} onOpen={() => {}} />
       <FolderCard folder={folder("f2", "Two")} templates={[]} defaultTemplateId="" actions={actions} drag={drag} onOpen={() => {}} />
       <MapCard map={map("m1", "Nerves")} templates={[]} defaultTemplateId="" due={0} actions={actions} drag={drag} onOpen={onOpenMap} />

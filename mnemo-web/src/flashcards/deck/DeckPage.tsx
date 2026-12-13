@@ -9,6 +9,8 @@ import { EmptyState } from "@/components/ui/empty-state"
 import { CardMovePicker, type MoveChoice } from "@/flashcards/components/CardMovePicker"
 import { deckOptions } from "@/flashcards/editor/deck-options"
 import { useT } from "@/i18n/useT"
+import { useLibraryData } from "@/library/api"
+import { usePublishTrail } from "@/nav/trail"
 import { toast } from "@/stores/toast"
 import { useUndoDelete } from "@/trash/undo"
 
@@ -32,6 +34,7 @@ import type { CardRowActions } from "./components/CardRow"
 import { DeckHeader } from "./components/DeckHeader"
 import { CardTableSkeleton, DeckHeaderSkeleton, DeckToolbarSkeleton } from "./components/DeckSkeleton"
 import { DeckToolbar } from "./components/DeckToolbar"
+import { deckTrailCrumbs } from "./trail"
 import { SelectionBar } from "./components/SelectionBar"
 import { useDeckView } from "./store"
 import { useIntroductionDays } from "./useIntroductionDays"
@@ -71,6 +74,13 @@ export function DeckPage({ deckId }: { deckId?: string }) {
 
   const id = deckId ?? ""
   const deck = useDeckQuery(id)
+  const library = useLibraryData()
+  const deckName = deck.data?.name ?? ""
+  const trail = useMemo(
+    () => deckTrailCrumbs({ deckId: id, name: deckName, folders: library.folders, items: library.items }),
+    [id, deckName, library.folders, library.items],
+  )
+  usePublishTrail(trail)
   const decks = useDecksQuery()
   const folders = useFoldersQuery()
   const tags = useCardTagsQuery(id)
@@ -182,15 +192,6 @@ export function DeckPage({ deckId }: { deckId?: string }) {
     <div className="relative flex h-full flex-col">
       <div ref={scrollRef} className="scroll-thin min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto max-w-[1080px] px-8 pt-6 pb-20">
-          <button
-            type="button"
-            onClick={() => navigate("flashcards")}
-            className="-ml-1.5 flex h-7 items-center gap-1.5 rounded-md px-1.5 text-[12.5px] text-ink-3 transition-colors hover:bg-frame-hover hover:text-ink"
-          >
-            <AppIcon name="arrow-left" size={14} strokeWidth={1.8} />
-            {fc("AllDecks")}
-          </button>
-
           {deck.isError ? (
             <div className="mx-auto flex max-w-[360px] flex-col items-center gap-3 py-16 text-center">
               <div className="grid size-14 place-items-center rounded-xl bg-canvas text-ink-icon shadow-[0_0_0_1px_var(--line)]">

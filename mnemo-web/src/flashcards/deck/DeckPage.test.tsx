@@ -77,6 +77,7 @@ vi.mock("@/app/router", () => ({ navigate: vi.fn(), useHashRoute: () => "" }))
 vi.mock("@/i18n/useT", () => ({ useT: () => (_ns: string, key: string) => key }))
 // The undo toast needs a query cache this test does not mount.
 vi.mock("@/trash/undo", () => ({ useUndoDelete: () => vi.fn() }))
+vi.mock("@/library/api", () => ({ useLibraryData: () => ({ folders: [], items: [] }) }))
 
 let container: HTMLDivElement
 let root: Root

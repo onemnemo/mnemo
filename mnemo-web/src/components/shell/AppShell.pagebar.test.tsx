@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { AppShell } from "./AppShell"
 
-const mocks = vi.hoisted(() => ({ hash: "#/notes/x" }))
+const mocks = vi.hoisted(() => ({ hash: "#/notes/x", showOnHome: false }))
 
 vi.mock("@/app/router", () => ({ useHashRoute: () => mocks.hash, navigateTo: vi.fn() }))
 vi.mock("@/app/routes", () => ({
@@ -29,7 +29,7 @@ vi.mock("@/nav/store", () => ({
   navItemForRoute: () => null,
 }))
 vi.mock("@/nav/icons", () => ({ navIcon: () => null }))
-vi.mock("@/nav/trail", () => ({ useTrail: () => null }))
+vi.mock("@/nav/trail", () => ({ useTrail: () => null, useTrailShowsOnHome: () => mocks.showOnHome }))
 vi.mock("@/stores/shell", () => {
   const state = { sidebarCollapsed: false, toggleSidebar: vi.fn(), setSidebarCollapsed: vi.fn() }
   const useShellStore = (selector: (s: typeof state) => unknown) => selector(state)
@@ -43,6 +43,7 @@ let container: HTMLElement
 let root: Root
 
 beforeEach(() => {
+  mocks.showOnHome = false
   container = document.createElement("div")
   document.body.appendChild(container)
   root = createRoot(container)
@@ -72,6 +73,12 @@ describe("the page bar in the shell", () => {
   it.each(["#/notes", "#/flashcards", "#/mindmap"])("is hidden on the module home %s", (hash) => {
     show(hash)
     expect(container.textContent).not.toContain("crumbs")
+  })
+
+  it("shows on a module home when the page asks for it", () => {
+    mocks.showOnHome = true
+    show("#/mindmap")
+    expect(container.textContent).toContain("crumbs")
   })
 
   it.each(["#/notes/x", "#/mindmap/x", "#/flashcard-deck/x", "#/trash"])("stays on %s", (hash) => {

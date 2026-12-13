@@ -51,7 +51,7 @@ export function Breadcrumbs({ crumbs }: { crumbs: Crumb[] }) {
 
         const className = cn(
           "flex min-w-0 items-center gap-1.5 overflow-hidden rounded-[5px] px-1 py-[3px] text-[13px] transition-colors",
-          last ? "font-medium text-ink" : cn("shrink text-ink-3", crumb.href && "hover:bg-frame-hover hover:text-ink"),
+          last ? "font-medium text-ink" : cn("shrink text-ink-3", (crumb.href || crumb.onSelect) && "hover:bg-frame-hover hover:text-ink"),
         )
 
         return (
@@ -59,12 +59,16 @@ export function Breadcrumbs({ crumbs }: { crumbs: Crumb[] }) {
             {index > 0 && <Separator />}
             {crumb.editable && last && titleEdit ? (
               <TitleCrumb label={crumb.label} edit={titleEdit} className={className} />
+            ) : crumb.onSelect && !last ? (
+              <button type="button" onClick={crumb.onSelect} title={crumb.label} className={className} {...crumb.data} style={{ transitionDuration: "var(--duration-fast)" }}>
+                {content}
+              </button>
             ) : crumb.href && !last ? (
-              <RouteLink to={crumb.href} title={crumb.label} className={className} style={{ transitionDuration: "var(--duration-fast)" }}>
+              <RouteLink to={crumb.href} title={crumb.label} className={className} {...crumb.data} style={{ transitionDuration: "var(--duration-fast)" }}>
                 {content}
               </RouteLink>
             ) : (
-              <span title={crumb.label} className={className}>
+              <span title={crumb.label} className={className} {...crumb.data}>
                 {content}
               </span>
             )}

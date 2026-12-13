@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils"
 import { useT } from "@/i18n/useT"
 import { activeNavRoute, navItemForRoute, useNavCategories } from "@/nav/store"
 import { navIcon } from "@/nav/icons"
-import { useTrail, type Crumb } from "@/nav/trail"
+import { useTrail, useTrailShowsOnHome, type Crumb } from "@/nav/trail"
 import { PEEK_BAR_INSET } from "@/peek/bar-inset"
 import { SidePeek } from "@/peek/SidePeek"
 import { useSettingValue } from "@/settings/store"
@@ -30,13 +30,14 @@ export function AppShell() {
   const t = useT()
   const categories = useNavCategories()
   const published = useTrail()
+  const showOnHome = useTrailShowsOnHome()
   const collapsed = useShellStore((s) => s.sidebarCollapsed)
   const edgeEnabled = useSettingValue("Appearance.EdgeReveal", true)
   const edge = useEdgeReveal({ enabled: edgeEnabled, collapsed })
 
   // Memoised on the hash so a shell re-render lets React skip the page.
   const resolved = useMemo(() => resolveRoute(hash), [hash])
-  const hasBar = !isTransientRoute(resolved.key) && !isModuleHome(resolved.key, resolved.params)
+  const hasBar = !isTransientRoute(resolved.key) && (showOnHome || !isModuleHome(resolved.key, resolved.params))
   const activeRoute = activeNavRoute(categories, resolved.key)
   const activeItem = navItemForRoute(categories, activeRoute)
 
