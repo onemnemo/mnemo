@@ -3,9 +3,9 @@
 # The hash covers every namespace, key and value, so a changed string moves it too.
 
 culture en
-sha256 c9e7fc1ef1d4538b3f6d536cba81b61ffafed442e670c2530365343e8a520767
+sha256 d36adb16e626924126fea570cb8ab9be88eeb05587a50dbf0945cda208a0b300
 namespaces 37
-keys 2948
+keys 2949
   App 78
   Common 107
   EmojiPicker 14
@@ -26,7 +26,7 @@ keys 2948
   RecentDecks 8
   RecentNotes 8
   Settings 315
-  Sidebar 31
+  Sidebar 32
   StudyGoals 14
   Topbar 22
   TransferWarnings 115
@@ -45,9 +45,9 @@ keys 2948
   WidgetToday 13
 
 culture de
-sha256 82f1c2a7cef7c5b955ffba63080421a8940b9a4d06b2f52070b6ef7c250783fd
+sha256 1ee39be37f1945946508b419cc17ad2a887501c59e85acfec6ae3f63a059c8dc
 namespaces 37
-keys 2948
+keys 2949
   App 78
   Common 107
   EmojiPicker 14
@@ -68,7 +68,7 @@ keys 2948
   RecentDecks 8
   RecentNotes 8
   Settings 315
-  Sidebar 31
+  Sidebar 32
   StudyGoals 14
   Topbar 22
   TransferWarnings 115
@@ -87,9 +87,9 @@ keys 2948
   WidgetToday 13
 
 culture es
-sha256 5d1b02c2bd64324408a6bc16efce5604279b80e34ffeca3727d7c3f35650272b
+sha256 fff66262a1267d489e540bdb8c19f38665774e33d0fd2260bb463cf0ff22b982
 namespaces 37
-keys 2948
+keys 2949
   App 78
   Common 107
   EmojiPicker 14
@@ -110,7 +110,7 @@ keys 2948
   RecentDecks 8
   RecentNotes 8
   Settings 315
-  Sidebar 31
+  Sidebar 32
   StudyGoals 14
   Topbar 22
   TransferWarnings 115
@@ -129,9 +129,9 @@ keys 2948
   WidgetToday 13
 
 culture ja
-sha256 5591c172acdafd4d2498b98899adf3da3f009941bfc25cb343970eabb24011e5
+sha256 68edfcfe8e25d0fb4f579ea4027cbeb2e43e9fdf133405db184ba2d512fff967
 namespaces 37
-keys 2948
+keys 2949
   App 78
   Common 107
   EmojiPicker 14
@@ -152,7 +152,7 @@ keys 2948
   RecentDecks 8
   RecentNotes 8
   Settings 315
-  Sidebar 31
+  Sidebar 32
   StudyGoals 14
   Topbar 22
   TransferWarnings 115
@@ -171,9 +171,9 @@ keys 2948
   WidgetToday 13
 
 culture nb
-sha256 52e7d7dd17fb0815723ae99f42c6102bac1883f65b513923b4526359ce013be9
+sha256 4bfb22736e7ddc624501c688c73c465ee90bf4b35dac5e1d16d08f30e4537265
 namespaces 37
-keys 2948
+keys 2949
   App 78
   Common 107
   EmojiPicker 14
@@ -194,7 +194,7 @@ keys 2948
   RecentDecks 8
   RecentNotes 8
   Settings 315
-  Sidebar 31
+  Sidebar 32
   StudyGoals 14
   Topbar 22
   TransferWarnings 115

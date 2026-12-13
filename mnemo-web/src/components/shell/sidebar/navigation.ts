@@ -3,7 +3,7 @@ import type { LibraryFilter, LibraryKind } from "@/library/types"
 export type Mode = "home" | "notes" | "decks" | "maps"
 
 export const COMPACT_LABELS: Record<Mode, string> = {
-  home: "ModeHome",
+  home: "ModeAll",
   notes: "ModeNotes",
   decks: "ModeDecks",
   maps: "ModeMaps",
@@ -40,14 +40,14 @@ export interface Preferences {
 export const NAVIGATION_KEY = "mnemo.shell.navigation"
 
 export function readNavigation(): Preferences {
-  const defaults: Preferences = { layout: "dropdown", hidden: [] }
+  const defaults: Preferences = { layout: "compact", hidden: [] }
   try {
     const saved = JSON.parse(localStorage.getItem(NAVIGATION_KEY) ?? "null")
     if (!Array.isArray(saved?.hidden)) return defaults
     const modules = MODES.slice(1)
     const hidden = modules.filter(({ value }) => saved.hidden.includes(value)).map(({ value }) => value)
     return {
-      layout: saved.layout === "list" || saved.layout === "compact" ? saved.layout : "dropdown",
+      layout: saved.layout === "list" || saved.layout === "dropdown" ? saved.layout : "compact",
       hidden: hidden.length < modules.length ? hidden : [],
     }
   } catch {
@@ -62,5 +62,5 @@ export function navigation(mode: Mode, hidden: readonly Mode[]) {
   const filter: LibraryFilter = active.filter === "all" && hidden.length > 0
     ? modules.flatMap(({ filter }) => filter === "all" ? [] : [filter])
     : active.filter
-  return { entries, active, filter, first: modules[0] }
+  return { entries, active, filter }
 }

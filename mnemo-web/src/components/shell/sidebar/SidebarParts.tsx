@@ -23,7 +23,7 @@ export function SidebarSearch({
       type="button"
       onClick={onOpen}
       className={cn(
-        "mt-1 flex h-8 w-full shrink-0 items-center gap-[9px] rounded-md px-2 text-[14px] text-ink-2",
+        "group/search mt-1 flex h-8 w-full shrink-0 items-center gap-[9px] rounded-md px-2 text-[14px] text-ink-2",
         "transition-colors hover:bg-frame-hover hover:text-ink",
         FOCUS_INSET,
       )}
@@ -32,7 +32,7 @@ export function SidebarSearch({
       <AppIcon name="search" size={16} className="text-ink-3" />
       <span className="flex-1 text-left">{label}</span>
       {chord && (
-        <span className="flex gap-1 text-[11.5px] text-ink-3">
+        <span className="flex gap-1 text-[11.5px] text-ink-3 opacity-0 transition-opacity duration-[var(--duration-fast)] group-hover/search:opacity-100 group-focus-visible/search:opacity-100">
           {formatChordParts(chord).map((key, index) => <kbd key={index} className="font-sans">{key}</kbd>)}
         </span>
       )}
@@ -64,7 +64,7 @@ export function SidebarDropdown<T extends string>({ value, modes, label, onChang
           type="button"
           aria-label={`${label}, ${current.label}`}
           className={cn(
-            "flex h-8 min-w-0 flex-1 items-center gap-[9px] rounded-md px-2 text-[14px] font-medium text-ink",
+            "flex h-8 w-full min-w-0 items-center gap-[9px] rounded-md pl-2 pr-9 text-[14px] font-medium text-ink",
             "transition-colors hover:bg-frame-hover data-[state=open]:bg-frame-active",
             FOCUS_INSET,
           )}
@@ -106,7 +106,7 @@ export function SidebarModes<T extends string>({
       role="radiogroup"
       aria-label={label}
       aria-orientation={compact ? "horizontal" : "vertical"}
-      className={compact ? "flex min-w-0 flex-1 items-center gap-px" : "mb-2 flex flex-col gap-px"}
+      className={compact ? "flex min-w-0 items-center gap-px pr-8" : "mb-2 flex flex-col gap-px"}
     >
       {modes.map((mode) => {
         const on = mode.value === value

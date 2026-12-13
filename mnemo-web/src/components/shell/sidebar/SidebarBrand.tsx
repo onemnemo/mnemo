@@ -26,7 +26,7 @@ export function SidebarBrand({
       {/* The title bar draws the lights instead while the sidebar is folded away. */}
       {docked ? <TrafficLights /> : null}
 
-      <AppIcon name="branding/mnemo-mark" width={24} height={19} className="pointer-events-none mx-1.5 text-ink dark:text-white" />
+      <AppIcon name="branding/mnemo-mark" width={20} height={16} className="pointer-events-none ml-1 mr-1.5 text-ink dark:text-white" />
 
       <button
         type="button"
