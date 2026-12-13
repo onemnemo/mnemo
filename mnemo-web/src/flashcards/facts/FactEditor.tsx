@@ -79,9 +79,15 @@ export function FactEditor({ target, onClose }: { target: CardEditorTarget; onCl
     baseline.current = snapshotFactDraft(next)
   }, [loaded])
 
+  // Closing alone looked like the click did nothing, so the reason is shown first.
+  const loadFailedTitle = fc("CardEditorLoadErrorMessage")
+  const warnedLoadFailure = useRef(false)
   useEffect(() => {
-    if (fact.isError) onClose()
-  }, [fact.isError, onClose])
+    if (!fact.isError) return
+    if (!warnedLoadFailure.current) toast.warning(loadFailedTitle)
+    warnedLoadFailure.current = true
+    onClose()
+  }, [fact.isError, onClose, loadFailedTitle])
 
   const latestDraft = useRef(draft)
   latestDraft.current = draft
