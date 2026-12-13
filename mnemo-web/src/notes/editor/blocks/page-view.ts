@@ -15,7 +15,7 @@ function referenceOf(node: PMNode): string {
 
 function drawNeutralMark(mark: HTMLSpanElement): void {
   mark.removeAttribute('data-emoji');
-  mark.innerHTML = getIconMarkup('common/file-text') ?? '';
+  mark.innerHTML = getIconMarkup('notes/page') ?? '';
 }
 
 export function pageBlockView(

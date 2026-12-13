@@ -10,7 +10,7 @@ import { WidgetError, WidgetLoading } from "../states"
 import { useRecentNotes } from "./useRecentNotes"
 
 const glyph = (emoji: string | null, size: number): ReactNode =>
-  emoji ?? <AppIcon name="file-text" size={size} strokeWidth={1.6} />
+  emoji ?? <AppIcon name="notes/page" size={size} strokeWidth={1.6} />
 
 export function RecentNotesWidget({ instance, manifest, renderColumns }: WidgetProps) {
   const title = useWidgetTitle(manifest)

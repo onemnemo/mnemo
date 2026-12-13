@@ -20,6 +20,18 @@ function draw(options?: Parameters<typeof createMenuView>[2]): HTMLElement {
 }
 
 describe('the menu view', () => {
+  it('previews the current block and clears the panel when filtering leaves no rows', () => {
+    const view = createMenuView((key) => key, 'List');
+    const blocks = rows.map((row) => ({ ...row, description: row.label }));
+    view.render(blocks, 0, () => undefined, () => undefined);
+    expect(view.root.querySelector('[data-block="Quote"]')).toBeTruthy();
+    view.select(1);
+    expect(view.root.querySelector('.notes-slash-menu-caption')?.textContent).toBe('Text');
+    view.render([], 0, () => undefined, () => undefined);
+    expect(view.root.hasAttribute('data-preview')).toBe(false);
+    expect(draw({ variant: 'symbols' }).querySelector('.notes-slash-menu-preview')).toBeNull();
+  });
+
   it('draws the aside only on the row that has one', () => {
     const asides = [...draw().querySelectorAll('.notes-slash-menu-row-aside')].map((el) => el.textContent);
     expect(asides).toEqual(['>']);

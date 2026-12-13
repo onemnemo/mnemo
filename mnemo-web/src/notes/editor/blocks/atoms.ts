@@ -128,7 +128,7 @@ export function pageBlock(deps: BlockDeps): AnyBlockModule {
         {
           label: 'Page',
           description: 'PageDescription',
-          icon: 'common/file-text',
+          icon: 'notes/page',
           keywords: ['subpage', 'nested', 'note', 'link'],
           group: 'insert',
           insert: insertPageBlock,

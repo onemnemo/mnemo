@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest"
 
 import type { NoteDto, NoteSummaryDto } from "@/api/types"
 
-import { movesNote, syncNoteMetadata } from "./metadata-cache"
+import { movesNote, syncNoteEmptiness, syncNoteMetadata } from "./metadata-cache"
 
 const summary = (patch: Partial<NoteSummaryDto> = {}): NoteSummaryDto => ({
   id: "n1",
@@ -50,6 +50,32 @@ describe("movesNote", () => {
 
   it("is true when the note is not in the cached list, so nothing is assumed", () => {
     expect(movesNote(undefined, write())).toBe(true)
+  })
+})
+
+describe("syncNoteEmptiness", () => {
+  const listKey = ["notes", "list"] as const
+  const text = (value: string) => ({ type: "Text", spans: [{ kind: "text", text: value }] })
+  const sync = (isEmpty: boolean, blocks: unknown[]) => {
+    const client = new QueryClient()
+    client.setQueryData(listKey, [summary({ isEmpty })])
+    const changed = syncNoteEmptiness(client, listKey, "n1", blocks)
+    return [changed, client.getQueryData<NoteSummaryDto[]>(listKey)![0].isEmpty]
+  }
+
+  it("marks a page as written once its blank line holds text, and empty again once cleared", () => {
+    expect(sync(true, [text("Hi")])).toEqual([true, false])
+    expect(sync(false, [text(" ")])).toEqual([true, true])
+  })
+
+  it("leaves the list alone while the answer stays the same", () => {
+    expect(sync(false, [text("Hi"), text("")])).toEqual([false, false])
+    expect(sync(true, [text("")])).toEqual([false, true])
+  })
+
+  it("counts a block without text as content", () => {
+    expect(sync(true, [{ type: "Divider", spans: [] }])).toEqual([true, false])
+    expect(sync(true, [{ type: "Text", spans: [{ kind: "equation", latex: "x" }] }])).toEqual([true, false])
   })
 })
 

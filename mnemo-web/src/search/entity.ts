@@ -3,7 +3,7 @@ import type { Hit, HitKind } from "./types"
 export type EntityKind = Exclude<HitKind, "route">
 
 export const ITEM_ICON: Record<EntityKind, string> = {
-  note: "common/file-text",
+  note: "notes/page",
   card: "rectangle-horizontal",
   deck: "square-stack",
   map: "network",

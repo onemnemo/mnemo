@@ -87,6 +87,6 @@ describe("ToastHost stacking", () => {
 
     const status = container.querySelector('[role="status"]')
     expect(status).not.toBeNull()
-    expect(status?.firstElementChild?.querySelector("svg")).toBeNull()
+    expect(status?.firstElementChild?.querySelector("svg")).toBeTruthy()
   })
 })

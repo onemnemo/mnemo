@@ -78,6 +78,10 @@ function App() {
     usePaletteStore.getState().openIn("commands")
   }), [])
 
+  useEffect(() => registerKeybindAction("global.settings", () => {
+    openSettings()
+  }), [])
+
   useEffect(() => registerKeybindAction("global.quick-actions", () => {
     openSettings("Keyboard")
   }), [])

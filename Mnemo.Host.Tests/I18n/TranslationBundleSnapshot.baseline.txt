@@ -3,9 +3,9 @@
 # The hash covers every namespace, key and value, so a changed string moves it too.
 
 culture en
-sha256 9acce97a81bcfd2d666c58ff1981ea1121520b034b9e6420b5f61f11c64bea4e
+sha256 dbdbeaa344c99de646f1ef48ba6d384ebf8cdbd02204bdb99f7022d3acaff48f
 namespaces 37
-keys 2942
+keys 2951
   App 78
   Common 107
   EmojiPicker 14
@@ -15,18 +15,18 @@ keys 2942
   Flashcards 612
   GlobalSearch 58
   Inbox 31
-  Keybinds 184
+  Keybinds 186
   Library 28
   Mindmap 425
   Notes 253
-  NotesEditor 242
+  NotesEditor 243
   Onboarding 33
   Overview 43
   Permissions 6
   RecentDecks 8
   RecentNotes 8
   Settings 315
-  Sidebar 26
+  Sidebar 32
   StudyGoals 14
   Topbar 22
   TransferWarnings 115
@@ -45,9 +45,9 @@ keys 2942
   WidgetToday 13
 
 culture de
-sha256 64b0fd08434330c31816e736f2d6a449b991fa45af2edb659997a7fab1d1dd5a
+sha256 9b1e8a3f873772d73997ad562b1863372768d7cbba28f2309fdb9581e2575607
 namespaces 37
-keys 2942
+keys 2951
   App 78
   Common 107
   EmojiPicker 14
@@ -57,18 +57,18 @@ keys 2942
   Flashcards 612
   GlobalSearch 58
   Inbox 31
-  Keybinds 184
+  Keybinds 186
   Library 28
   Mindmap 425
   Notes 253
-  NotesEditor 242
+  NotesEditor 243
   Onboarding 33
   Overview 43
   Permissions 6
   RecentDecks 8
   RecentNotes 8
   Settings 315
-  Sidebar 26
+  Sidebar 32
   StudyGoals 14
   Topbar 22
   TransferWarnings 115
@@ -87,9 +87,9 @@ keys 2942
   WidgetToday 13
 
 culture es
-sha256 91ac937c1ab3a8d6d66148de88116a5d9bf23d521ef394c8a3ef2938fde69ee0
+sha256 617839eb3d3448abeed8d1e5573db4f66322b3abcd29397c979b66be99e5668d
 namespaces 37
-keys 2942
+keys 2951
   App 78
   Common 107
   EmojiPicker 14
@@ -99,18 +99,18 @@ keys 2942
   Flashcards 612
   GlobalSearch 58
   Inbox 31
-  Keybinds 184
+  Keybinds 186
   Library 28
   Mindmap 425
   Notes 253
-  NotesEditor 242
+  NotesEditor 243
   Onboarding 33
   Overview 43
   Permissions 6
   RecentDecks 8
   RecentNotes 8
   Settings 315
-  Sidebar 26
+  Sidebar 32
   StudyGoals 14
   Topbar 22
   TransferWarnings 115
@@ -129,9 +129,9 @@ keys 2942
   WidgetToday 13
 
 culture ja
-sha256 4188f7a2bf418060eeabcc55910f3d5ef712696957f9b896a567da9af994c713
+sha256 f65a2701c692b583fed633fb1f850af4b3f1e3765aae75d5d40709ce3a4fd07a
 namespaces 37
-keys 2942
+keys 2951
   App 78
   Common 107
   EmojiPicker 14
@@ -141,18 +141,18 @@ keys 2942
   Flashcards 612
   GlobalSearch 58
   Inbox 31
-  Keybinds 184
+  Keybinds 186
   Library 28
   Mindmap 425
   Notes 253
-  NotesEditor 242
+  NotesEditor 243
   Onboarding 33
   Overview 43
   Permissions 6
   RecentDecks 8
   RecentNotes 8
   Settings 315
-  Sidebar 26
+  Sidebar 32
   StudyGoals 14
   Topbar 22
   TransferWarnings 115
@@ -171,9 +171,9 @@ keys 2942
   WidgetToday 13
 
 culture nb
-sha256 1fd7c8f98179637b0cb970fa6854ca0df389c2aaaca7722b161685bcf81bbd80
+sha256 873b53ce28a506717a8340205b547ee8f603823ef1f86cabf0b7af2549f850d4
 namespaces 37
-keys 2942
+keys 2951
   App 78
   Common 107
   EmojiPicker 14
@@ -183,18 +183,18 @@ keys 2942
   Flashcards 612
   GlobalSearch 58
   Inbox 31
-  Keybinds 184
+  Keybinds 186
   Library 28
   Mindmap 425
   Notes 253
-  NotesEditor 242
+  NotesEditor 243
   Onboarding 33
   Overview 43
   Permissions 6
   RecentDecks 8
   RecentNotes 8
   Settings 315
-  Sidebar 26
+  Sidebar 32
   StudyGoals 14
   Topbar 22
   TransferWarnings 115

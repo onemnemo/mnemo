@@ -30,7 +30,18 @@ public sealed partial class NoteCommitStore : INoteSummaryStore
             json_extract(Value, '$.Emoji') AS Emoji,
             json_extract(Value, '$.Cover') AS Cover,
             json_extract(Value, '$.CoverCrop') AS CoverCrop,
-            json_extract(Value, '$.Tags') AS Tags
+            json_extract(Value, '$.Tags') AS Tags,
+            CASE json_type(Value, '$.Blocks')
+                WHEN 'array' THEN json_array_length(Value, '$.Blocks')
+                WHEN 'object' THEN COALESCE(json_extract(Value, '$.Blocks.Rows'), 0)
+                ELSE 0 END AS BlockCount,
+            CASE
+                WHEN json_type(Value, '$.Blocks') = 'array' AND json_array_length(Value, '$.Blocks') = 1 THEN json_extract(Value, '$.Blocks')
+                -- A note with block rows keeps its one block in NoteBlocks.
+                WHEN json_type(Value, '$.Blocks') = 'object' AND json_extract(Value, '$.Blocks.Rows') = 1
+                    THEN (SELECT json_array(json(b.Value)) FROM NoteBlocks AS b WHERE b.NoteId = substr(Key, 6))
+                END AS OnlyBlock,
+            COALESCE(trim(json_extract(Value, '$.Content'), char(9, 10, 11, 12, 13, 32)), '') <> '' AS HasLegacyContent
         FROM Storage
         WHERE Key IN (SELECT value FROM json_each($keys))
         """;
@@ -51,6 +62,9 @@ public sealed partial class NoteCommitStore : INoteSummaryStore
     private const int CoverColumn = 12;
     private const int CoverCropColumn = 13;
     private const int TagsColumn = 14;
+    private const int BlockCountColumn = 15;
+    private const int OnlyBlockColumn = 16;
+    private const int HasLegacyContentColumn = 17;
 
     public async Task<IReadOnlyList<NoteSummary>> ReadSummariesAsync(
         IReadOnlyList<string> noteIds,
@@ -126,8 +140,18 @@ public sealed partial class NoteCommitStore : INoteSummaryStore
             ReadOptional(reader, EmojiColumn),
             ReadOptional(reader, CoverColumn),
             ReadOptional(reader, CoverCropColumn),
-            ReadTags(reader, TagsColumn));
+            ReadTags(reader, TagsColumn),
+            ReadIsEmpty(reader));
     }
+
+    private static bool ReadIsEmpty(SqliteDataReader reader) => reader.GetInt32(BlockCountColumn) switch
+    {
+        0 => !reader.GetBoolean(HasLegacyContentColumn),
+        // A damaged note whose one row is missing. Not empty, so it is not hidden as a blank page.
+        1 when reader.IsDBNull(OnlyBlockColumn) => false,
+        1 => NoteSummary.IsEmptyBody(null, JsonSerializer.Deserialize<List<Block>>(reader.GetString(OnlyBlockColumn))),
+        _ => false,
+    };
 
     private static string? ReadOptional(SqliteDataReader reader, int ordinal) =>
         reader.IsDBNull(ordinal) ? null : reader.GetString(ordinal);

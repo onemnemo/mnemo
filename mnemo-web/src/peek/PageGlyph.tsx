@@ -4,7 +4,7 @@ import type { PeekItem } from "./store"
 
 export type PeekKind = PeekItem["kind"]
 
-const GLYPH = { note: "common/file-text", card: "layers", map: "common/sitemap", deck: "square-stack" } as const
+const GLYPH = { note: "notes/page", card: "layers", map: "common/sitemap", deck: "square-stack" } as const
 
 export function PageGlyph({
   emoji,

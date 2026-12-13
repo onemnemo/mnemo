@@ -136,7 +136,7 @@ export function NotesOverview() {
         {empty ? (
           <EmptyState
             className="mt-12"
-            icon="common/file-text"
+            icon="notes/page"
             title={nt('ListEmptyTitle')}
             description={nt('ListEmptyDescription')}
             action={

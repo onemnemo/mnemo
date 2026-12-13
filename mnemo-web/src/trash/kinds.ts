@@ -8,7 +8,7 @@ interface TrashKind {
 
 // Lookups fall back rather than throw since the server decides which kinds exist.
 const KINDS: Record<string, TrashKind> = {
-  note: { icon: "common/file-text", labelKey: "KindNote", pluralKey: "KindPluralNote" },
+  note: { icon: "notes/page", labelKey: "KindNote", pluralKey: "KindPluralNote" },
   mindmap: { icon: "sidebar/mindmap", labelKey: "KindMindmap", pluralKey: "KindPluralMindmap" },
   deck: { icon: "sidebar/flashcard", labelKey: "KindDeck", pluralKey: "KindPluralDeck" },
   card: { icon: "square-stack", labelKey: "KindCard", pluralKey: "KindPluralCard" },

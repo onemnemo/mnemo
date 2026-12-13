@@ -44,8 +44,8 @@ export function FavouritesSection() {
             <div
               key={note.id}
               className={cn(
-                "group flex h-[30px] items-center rounded-md pl-2 pr-1 text-[14px] font-medium transition-colors duration-[var(--duration-instant)]",
-                current ? "bg-frame-active text-ink" : "text-ink-2 hover:bg-frame-hover",
+                "group flex h-[30px] items-center rounded-md pl-2 pr-1 text-[14px] transition-colors duration-[var(--duration-instant)] hover:bg-frame-hover",
+                current ? "text-ink" : "text-ink-2",
               )}
             >
               <FavouriteOpen note={note} current={current} label={note.title.trim() || nt("Untitled")} />
@@ -94,7 +94,7 @@ function FavouriteOpen({ note, current, label }: { note: NoteSummaryDto; current
         className={cn("flex h-full min-w-0 flex-1 items-center gap-[9px] rounded-md text-left", FOCUS_INSET)}
       >
         <span className="grid size-4 shrink-0 place-items-center text-ink-3">
-          <NoteMark icon={note.emoji} />
+          <NoteMark icon={note.emoji} empty={note.isEmpty} />
         </span>
         <span className="min-w-0 flex-1 truncate">{label}</span>
       </button>

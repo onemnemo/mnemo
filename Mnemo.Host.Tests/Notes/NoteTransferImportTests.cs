@@ -347,7 +347,7 @@ public sealed class NoteTransferImportTests : IAsyncDisposable
 
         public Task<IReadOnlyList<NoteSummary>> GetAllNoteSummariesAsync() =>
             Task.FromResult<IReadOnlyList<NoteSummary>>(Ids
-                .Select(id => new NoteSummary(id, id, 1, id, null, null, 0, false, DateTime.UnixEpoch, DateTime.UnixEpoch, null, null, null, []))
+                .Select(id => new NoteSummary(id, id, 1, id, null, null, 0, false, DateTime.UnixEpoch, DateTime.UnixEpoch, null, null, null, [], true))
                 .ToList());
 
         public Task<IEnumerable<Note>> GetAllNotesAsync() => throw new NotSupportedException();

@@ -1,13 +1,12 @@
 import { buildNoteHierarchy, type NoteHierarchy } from "@/library/tree/note-hierarchy"
 
-import { KIND_ORDER, type LibraryFilter, type LibraryFolder, type LibraryItem, type LibraryKind } from "./types"
+import { filterKinds, KIND_ORDER, type LibraryFilter, type LibraryFolder, type LibraryItem, type LibraryKind } from "./types"
 
 export interface FolderRowModel {
   kind: "folder"
   id: string
   depth: number
   folder: LibraryFolder
-  count: number
   expanded: boolean
 }
 
@@ -117,7 +116,7 @@ function addCounts(nodes: FolderNode[], seen = new Set<string>()): KindCounts {
 export function folderShows(counts: KindCounts, filter: LibraryFilter): boolean {
   if (filter === "all") return true
   const total = counts.note + counts.deck + counts.map
-  return counts[filter] > 0 || total === 0
+  return total === 0 || filterKinds(filter).some((kind) => counts[kind] > 0)
 }
 
 export interface BuildLibraryTreeOptions {
@@ -129,7 +128,8 @@ export interface BuildLibraryTreeOptions {
 }
 
 function shownItems(items: readonly LibraryItem[], filter: LibraryFilter): LibraryItem[] {
-  return filter === "all" ? [...items] : items.filter((item) => item.kind === filter)
+  const kinds = filterKinds(filter)
+  return items.filter((item) => kinds.includes(item.kind))
 }
 
 // Sorted so every caller breaks a loop in the same place.
@@ -186,7 +186,6 @@ export function buildLibraryTree({ folders, items, filter, collapsed, expandedNo
         id: node.folder.id,
         depth,
         folder: node.folder,
-        count: filter === "all" ? node.counts.note + node.counts.deck + node.counts.map : node.counts[filter],
         expanded,
       })
       if (!expanded) continue
@@ -224,8 +223,9 @@ export function hiddenKindCounts(
   const subtree = folderSubtreeIds(folderId, folders)
   const known = new Set(folders.map((folder) => folder.id))
   const out: Partial<KindCounts> = {}
+  const visible = filterKinds(filter)
   for (const item of items) {
-    if (item.kind === filter) continue
+    if (visible.includes(item.kind)) continue
     const folder = effectiveFolderId(item, known)
     if (folder === null || !subtree.has(folder)) continue
     out[item.kind] = (out[item.kind] ?? 0) + 1

@@ -63,5 +63,5 @@ public sealed class NoteExportScopeTests
     }
 
     private static NoteSummary Summary(string id, string? folderId = null, string? parentNoteId = null) =>
-        new(id, id, 1, id, folderId, parentNoteId, 0, false, DateTime.UnixEpoch, DateTime.UnixEpoch, null, null, null, []);
+        new(id, id, 1, id, folderId, parentNoteId, 0, false, DateTime.UnixEpoch, DateTime.UnixEpoch, null, null, null, [], true);
 }

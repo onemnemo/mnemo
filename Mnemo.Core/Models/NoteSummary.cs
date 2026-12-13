@@ -19,7 +19,8 @@ public sealed record NoteSummary(
     string? Emoji,
     string? Cover,
     string? CoverCrop,
-    IReadOnlyList<string> Tags)
+    IReadOnlyList<string> Tags,
+    bool IsEmpty)
 {
     /// <summary>Any other way of producing a summary must agree with it field for field.</summary>
     public static NoteSummary FromNote(Note note)
@@ -39,6 +40,15 @@ public sealed record NoteSummary(
             note.Emoji,
             note.Cover,
             note.CoverCrop,
-            note.Tags is null ? [] : [.. note.Tags]);
+            note.Tags is null ? [] : [.. note.Tags],
+            IsEmptyBody(note.Content, note.Blocks));
     }
+
+    /// <summary>A new page holds one blank text block. Extra blank lines count as content so a listing never reads a long body.</summary>
+    public static bool IsEmptyBody(string? content, IReadOnlyList<Block>? blocks) => blocks switch
+    {
+        null or { Count: 0 } => string.IsNullOrWhiteSpace(content),
+        [{ Type: BlockType.Text, UnknownType: null, Children: null or { Count: 0 } } only] => string.IsNullOrWhiteSpace(only.Content),
+        _ => false,
+    };
 }

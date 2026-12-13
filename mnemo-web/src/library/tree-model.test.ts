@@ -20,6 +20,15 @@ function build(folders: LibraryFolder[], items: LibraryItem[], filter: LibraryFi
 
 const keys = (rows: TreeRow[]) => rows.map(treeKeyOf)
 
+it("shows only visible modules but warns about hidden contents before deleting a folder", () => {
+  const folders = [folder("f"), folder("g")]
+  const items = [item("n", "note", "f"), item("d", "deck", "f"), item("m", "map", "f"), item("x", "deck", "g")]
+  const filter: LibraryFilter = ["note", "map"]
+  const rows = build(folders, items, filter)
+  expect(keys(rows)).toEqual(["folder:f", "note:n", "map:m"])
+  expect(hiddenKindCounts("f", folders, items, filter)).toEqual({ deck: 1 })
+})
+
 describe("order inside a folder", () => {
   it("draws folders first, then pages, then decks, then maps", () => {
     const rows = build(
@@ -68,7 +77,7 @@ describe("order inside a folder", () => {
       expandedNotes: new Set(),
     })
     expect(keys(rows)).toEqual(["folder:f"])
-    expect(rows[0]).toMatchObject({ expanded: false, count: 1 })
+    expect(rows[0]).toMatchObject({ expanded: false })
   })
 })
 
@@ -95,17 +104,6 @@ describe("the kind filter", () => {
   it("hides a folder that holds only other kinds and keeps empty ones", () => {
     const rows = build(folders, items, "map")
     expect(keys(rows)).toEqual(["folder:empty", "folder:mix", "map:m1", "map:loose"])
-  })
-
-  it("counts only the shown kind in each folder", () => {
-    const rows = build(folders, items, "note")
-    expect(rows.find((row) => row.kind === "folder" && row.id === "mix")).toMatchObject({ count: 1 })
-    expect(rows.find((row) => row.kind === "folder" && row.id === "bio")).toMatchObject({ count: 1 })
-  })
-
-  it("counts everything under All, nested folders included", () => {
-    const rows = build(folders, items)
-    expect(rows.find((row) => row.kind === "folder" && row.id === "bio")).toMatchObject({ count: 2 })
   })
 })
 

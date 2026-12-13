@@ -11,7 +11,7 @@ import { COLUMNS, OVERVIEW_ROW_STRIDE } from './overview-table-layout';
 import { PageRow } from './PageRow';
 
 const HEADERS: readonly { key: string; icon: IconName }[] = [
-  { key: 'OverviewColName', icon: 'common/file-text' },
+  { key: 'OverviewColName', icon: 'notes/page' },
   { key: 'OverviewColFolder', icon: 'common/folder' },
   { key: 'OverviewColTags', icon: 'tag' },
   { key: 'OverviewColEdited', icon: 'clock' },

@@ -91,7 +91,7 @@ describe('blockIcon', () => {
       'notes/quote',
       'notes/divider',
       'notes/callout',
-      'common/file-text',
+      'notes/page',
       'notes/code',
     ]);
   });

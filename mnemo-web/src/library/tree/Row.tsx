@@ -108,9 +108,9 @@ export function Row({
             transitionDuration: "var(--duration-instant)",
           }}
           className={cn(
-            "group relative flex h-[30px] w-full cursor-pointer items-center gap-[9px] rounded-md pr-1.5 text-[14px] font-medium transition-colors",
+            "group relative flex h-[30px] w-full cursor-pointer items-center gap-[9px] rounded-md pr-1.5 text-[14px] transition-colors",
             FOCUS_INSET,
-            selected ? "bg-frame-active text-ink" : "text-ink-2 hover:bg-frame-hover",
+            selected ? "bg-frame-active font-medium text-ink" : "text-ink-2 hover:bg-frame-hover",
           )}
         >
           {leading}

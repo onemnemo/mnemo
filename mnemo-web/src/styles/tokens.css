@@ -344,9 +344,8 @@
     0 4px 14px oklch(0.2 0 0 / 0.08),
     0 18px 44px oklch(0.2 0 0 / 0.12);
   --e-pop:
-    0 0 0 1px oklch(0.2 0 0 / 0.08),
-    0 4px 14px oklch(0.2 0 0 / 0.08),
-    0 18px 44px oklch(0.2 0 0 / 0.12);
+    0 0 0 1px var(--line),
+    0 6px 20px oklch(0.2 0 0 / 0.11);
   --e-float: var(--e-pop);
   --e-lift:
     0 0 0 1px oklch(0.2 0 0 / 0.08),
@@ -535,9 +534,8 @@
     0 4px 14px oklch(0 0 0 / 0.3),
     0 18px 44px oklch(0 0 0 / 0.42);
   --e-pop:
-    0 0 0 1px oklch(1 0 0 / 0.09),
-    0 4px 14px oklch(0 0 0 / 0.3),
-    0 18px 44px oklch(0 0 0 / 0.42);
+    0 0 0 1px var(--line),
+    0 6px 20px oklch(0 0 0 / 0.28);
   --e-float: var(--e-pop);
   --e-lift:
     inset 0 1px 0 oklch(1 0 0 / 0.07),

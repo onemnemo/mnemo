@@ -11,7 +11,7 @@ public sealed record LibraryFolderDto(string Id, string Name, string? ParentId, 
 public sealed record SaveLibraryFolderDto(string? Name, string? ParentId, int? Order);
 
 /// <summary>Each item is a note or a deck or a map. Only pages have a parent page and an icon.</summary>
-public sealed record LibraryItemDto(string Id, string Kind, string Title, string? FolderId, int Order, string? ParentNoteId, string? Icon = null);
+public sealed record LibraryItemDto(string Id, string Kind, string Title, string? FolderId, int Order, string? ParentNoteId, string? Icon = null, bool IsEmpty = false);
 
 /// <summary>Sent with status 503 while folders are closed.</summary>
 public sealed record LibraryMigratingDto(string Error, string Message, string? Failure, string? SnapshotPath);

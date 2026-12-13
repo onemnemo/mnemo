@@ -668,6 +668,8 @@ export interface NoteSummaryDto {
   // Opaque JSON. Parse it with parseCoverCrop.
   coverCrop: string | null
   tags: string[]
+  // Only the list sends it. A note body does not.
+  isEmpty?: boolean
 }
 
 export interface NoteDto extends NoteSummaryDto {

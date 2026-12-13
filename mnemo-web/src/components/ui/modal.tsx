@@ -212,7 +212,7 @@ function layerOpenOutside(surface: HTMLElement | null): boolean {
   const layers = document.querySelectorAll<HTMLElement>('[role="dialog"],[role="menu"],[role="listbox"]')
   const own = Number(surface?.dataset.openOrder ?? 0)
   return [...layers].some((layer) => {
-    if (surface?.contains(layer)) return false
+    if (surface?.contains(layer) || layer.closest("[data-hidden], [hidden]")) return false
     if (typeof layer.checkVisibility === "function" && !layer.checkVisibility()) return false
     const order = layer.dataset.openOrder
     return order === undefined || Number(order) > own
