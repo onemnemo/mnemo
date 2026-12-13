@@ -39,10 +39,7 @@ export function SessionTopbar({
       {session && !hideChip && (
         <span
           title={cram ? fc("StudyChipNoScheduleTip") : undefined}
-          className={cn(
-            "shrink-0 rounded-md px-1.5 py-0.5 text-[11.5px] font-medium whitespace-nowrap",
-            cram ? "bg-state-learn-wash text-state-learn" : "bg-canvas-sunken text-ink-2",
-          )}
+          className="shrink-0 rounded-md bg-canvas-sunken px-1.5 py-0.5 text-[11.5px] font-medium whitespace-nowrap text-ink-2"
         >
           {fc(cram ? "StudyModeChipCram" : "StudyModeChipReview")}
         </span>
