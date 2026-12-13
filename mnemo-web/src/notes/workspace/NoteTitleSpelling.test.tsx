@@ -238,7 +238,7 @@ describe('NoteTitle spelling', () => {
     expect(painted('mnemo-title-proof-error')).toEqual(['recieve']);
   });
 
-  it('puts the marks back when an emptied field falls back to the saved title', () => {
+  it('leaves no marks when the field is emptied and saved', () => {
     render({ proofing: proofingOf([issue('recieve')]) });
     const el = heading();
     el.focus();
@@ -248,7 +248,7 @@ describe('NoteTitle spelling', () => {
     });
     expect(highlights.size).toBe(0);
     act(() => el.blur());
-    expect(painted('mnemo-title-proof-error')).toEqual(['recieve']);
+    expect(highlights.size).toBe(0);
   });
 
   it('opens a long press on a flagged word and ignores one off it', () => {

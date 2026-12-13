@@ -72,10 +72,11 @@ function Edited({ at }: { at: number | undefined }) {
 }
 
 function Title({ hit }: { hit: Hit }) {
+  const t = useT()
   return (
     <h3 className={HEADING}>
       {hit.kind === "note" && hit.emoji ? <span className="w-6 text-[22px]">{hit.emoji}</span> : <HitIcon hit={hit} size={20} />}
-      <span className="min-w-0 truncate">{hit.title}</span>
+      <span className="min-w-0 truncate">{hit.title || t("Notes", "Untitled")}</span>
     </h3>
   )
 }

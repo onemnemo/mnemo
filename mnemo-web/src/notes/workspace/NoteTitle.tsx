@@ -144,11 +144,7 @@ export function NoteTitle({
     const el = ref.current;
     if (!el) return;
     const next = (el.textContent ?? '').trim();
-    if (next === '') {
-      el.textContent = title;
-      paint();
-      return;
-    }
+    if (next === '') el.replaceChildren();
     if (next !== title.trim()) onCommit(next);
   };
 
@@ -212,11 +208,16 @@ export function NoteTitle({
       spellCheck={false}
       data-placeholder={placeholder}
       onBlur={commit}
-      onInput={paint}
+      onInput={() => {
+        const el = ref.current;
+        // Deleting everything can leave a <br> behind, which hides the placeholder.
+        if (el && el.textContent === '' && el.firstChild) el.replaceChildren();
+        paint();
+      }}
       onKeyDown={onKeyDown}
       className={cn(
-        'mt-1 cursor-text text-[2.5rem] font-bold leading-[1.15] tracking-[-0.03em] text-ink outline-none',
-        'empty:before:pointer-events-none empty:before:text-ink-3 empty:before:content-[attr(data-placeholder)]',
+        'mt-1 cursor-text text-[2.5rem] font-bold leading-[1.15] tracking-[-0.03em] outline-none',
+        'text-ink empty:before:pointer-events-none empty:before:text-ink-4 empty:before:content-[attr(data-placeholder)]',
         className,
       )}
     />

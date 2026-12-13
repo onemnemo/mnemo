@@ -115,7 +115,7 @@ public sealed class NoteMetadataHttpTests
     }
 
     [Fact]
-    public async Task ATitleThatIsOnlyWhitespaceIsRefused()
+    public async Task ATitleThatIsOnlyWhitespaceIsSavedEmpty()
     {
         await using var h = new NoteContentHttpHarness();
         await h.StartAsync();
@@ -134,9 +134,8 @@ public sealed class NoteMetadataHttpTests
             tags = Array.Empty<string>(),
         }));
 
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Equal("invalid_name", Parse<ErrorDto>(await response.Content.ReadAsStringAsync()).Error);
-        Assert.Equal("Kept", (await ReadNoteAsync(h, note.Id)).Title);
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Equal(string.Empty, (await ReadNoteAsync(h, note.Id)).Title);
     }
 
     private static async Task<NoteDto> CreateNoteAsync(NoteContentHttpHarness h, string title)

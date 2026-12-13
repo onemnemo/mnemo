@@ -39,6 +39,7 @@ export const TrashRow = memo(function TrashRow({
   onPurge: (entry: TrashEntryDto) => void
 }) {
   const t = useT()
+  const title = entry.title || t("Notes", "Untitled")
   const language = useI18nStore((state) => state.language)
   const reasonId = useId()
 
@@ -63,7 +64,7 @@ export const TrashRow = memo(function TrashRow({
       <span role="cell" className="grid self-stretch">
         <SelectStrip onToggle={() => onToggle(entry.id)} className="">
           <Checkbox
-            label={t("Trash", "SelectRowFormat", { 0: entry.title })}
+            label={t("Trash", "SelectRowFormat", { 0: title })}
             checked={selected}
             onToggle={() => onToggle(entry.id)}
             className={cn(!selected && STRIP_HOVER, !selected && !anySelected && SHOWS_ON_HOVER)}
@@ -75,7 +76,7 @@ export const TrashRow = memo(function TrashRow({
           <AppIcon name={kindIcon(entry.kind)} size={17} strokeWidth={1.6} className="text-ink-3" />
         </span>
         <span className="flex min-w-0 flex-col leading-[1.3]">
-          <span className="truncate">{entry.title}</span>
+          <span className="truncate">{title}</span>
           {contained ? <small className="truncate text-[12.5px] font-normal text-ink-3">{contained}</small> : null}
         </span>
       </span>
