@@ -87,23 +87,18 @@ export function FolderRow({
       }
       label={folder.name}
       trailing={
-        <span className="grid shrink-0 grid-cols-1 items-center justify-items-end">
-          <em className="col-start-1 row-start-1 min-w-5 pr-1 text-right text-[12px] font-normal not-italic tabular-nums text-ink-3 group-hover:invisible">
-            {row.count}
-          </em>
-          <span
-            role="button"
-            aria-label={lt(CREATE_KEY[primary])}
-            title={lt(CREATE_KEY[primary])}
-            onClick={(event) => {
-              event.stopPropagation()
-              actions.create(primary, folder.id)
-            }}
-            onPointerDown={(event) => event.stopPropagation()}
-            className="invisible col-start-1 row-start-1 grid size-5 place-items-center rounded text-ink-3 hover:bg-frame-active hover:text-ink group-hover:visible"
-          >
-            <AppIcon name={CREATE_ICON[primary]} size={14} />
-          </span>
+        <span
+          role="button"
+          aria-label={lt(CREATE_KEY[primary])}
+          title={lt(CREATE_KEY[primary])}
+          onClick={(event) => {
+            event.stopPropagation()
+            actions.create(primary, folder.id)
+          }}
+          onPointerDown={(event) => event.stopPropagation()}
+          className="invisible grid size-5 shrink-0 place-items-center rounded text-ink-3 hover:bg-frame-active hover:text-ink group-hover:visible"
+        >
+          <AppIcon name={CREATE_ICON[primary]} size={14} />
         </span>
       }
       opensDialog={rename.opensEditor}

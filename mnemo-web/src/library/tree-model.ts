@@ -7,7 +7,6 @@ export interface FolderRowModel {
   id: string
   depth: number
   folder: LibraryFolder
-  count: number
   expanded: boolean
 }
 
@@ -187,7 +186,6 @@ export function buildLibraryTree({ folders, items, filter, collapsed, expandedNo
         id: node.folder.id,
         depth,
         folder: node.folder,
-        count: filterKinds(filter).reduce((sum, kind) => sum + node.counts[kind], 0),
         expanded,
       })
       if (!expanded) continue
