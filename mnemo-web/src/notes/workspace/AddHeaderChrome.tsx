@@ -12,27 +12,30 @@ const CHROME_BUTTON =
   'flex items-center gap-1.5 rounded-md px-1.5 py-1 text-[13px] text-ink-3 hover:bg-frame-hover hover:text-ink';
 
 // A :hover rule on the pane would restyle every block of the note each time the pointer enters or leaves it.
-function usePointerInside(ref: RefObject<HTMLElement | null>): boolean {
+function usePointerInside(refs: readonly RefObject<HTMLElement | null>[]): boolean {
   const [inside, setInside] = useState(false);
   useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
+    const els = refs.map((ref) => ref.current).filter((el): el is HTMLElement => el !== null);
+    if (els.length === 0) return;
     // A note opened under a still pointer gets no enter event.
-    setInside(el.matches(':hover'));
-    const onEnter = () => setInside(true);
-    const onLeave = () => setInside(false);
-    el.addEventListener('pointerenter', onEnter);
-    el.addEventListener('pointerleave', onLeave);
+    const update = () => setInside(els.some((el) => el.matches(':hover')));
+    update();
+    for (const el of els) {
+      el.addEventListener('pointerenter', update);
+      el.addEventListener('pointerleave', update);
+    }
     return () => {
-      el.removeEventListener('pointerenter', onEnter);
-      el.removeEventListener('pointerleave', onLeave);
+      for (const el of els) {
+        el.removeEventListener('pointerenter', update);
+        el.removeEventListener('pointerleave', update);
+      }
     };
-  }, [ref]);
+  }, [refs]);
   return inside;
 }
 
 export function AddHeaderChrome({
-  paneRef,
+  headRefs,
   cover,
   coverCrop,
   hasIcon,
@@ -40,8 +43,8 @@ export function AddHeaderChrome({
   onIcon,
   measureBandAspect,
 }: {
-  /** The buttons show while the pointer is over this element. */
-  paneRef: RefObject<HTMLElement | null>;
+  /** The buttons show while the pointer is over one of these elements. */
+  headRefs: readonly RefObject<HTMLElement | null>[];
   cover: string | null;
   coverCrop: string | null;
   hasIcon: boolean;
@@ -53,13 +56,13 @@ export function AddHeaderChrome({
   const t = useT();
   const nt = (key: string) => t('Notes', key);
   const coverSet = hasCover(cover);
-  const paneHovered = usePointerInside(paneRef);
+  const headHovered = usePointerInside(headRefs);
 
   return (
     <div
       className={cn(
-        'mt-3 flex h-7 items-center gap-1 transition-opacity duration-150 hover:opacity-100 has-[button:focus-visible]:opacity-100',
-        paneHovered ? 'opacity-100' : 'opacity-0',
+        'mt-3 flex h-7 items-center gap-1 transition-opacity duration-150 hover:opacity-100 has-[button:focus-visible]:opacity-100 has-[[data-state=open]]:opacity-100',
+        headHovered ? 'opacity-100' : 'opacity-0',
       )}
     >
       <EmojiPickerPopover value={null} label={nt('AddIcon')} onChange={onIcon}>
