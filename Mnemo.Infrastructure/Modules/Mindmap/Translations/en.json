@@ -239,7 +239,6 @@
     "LinkCount_other": "{count} links",
     "MapCountsFormat": "{0}, {1}",
     "StarterTitle": "Pick a style",
-    "StarterLine": "Or start typing. You can restyle the map any time.",
     "RenameMap": "Rename map",
     "FindCountFormat": "{0} of {1}",
     "FindNoMatches": "No matches",

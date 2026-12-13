@@ -237,7 +237,6 @@
     "LinkCount_other": "{count} 件のリンク",
     "MapCountsFormat": "{0}、{1}",
     "StarterTitle": "スタイルを選ぶ",
-    "StarterLine": "またはそのまま入力を始めてください。マップのスタイルはいつでも変更できます。",
     "RenameMap": "マップの名前を変更",
     "FindCountFormat": "{0} / {1}",
     "FindNoMatches": "一致なし",
