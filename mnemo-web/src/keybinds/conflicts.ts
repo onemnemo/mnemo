@@ -3,9 +3,13 @@ import type { Keybind } from "./types"
 // Computed here because the catalog API has no conflicts endpoint.
 export function findConflicts(keybinds: readonly Keybind[]): Map<string, string[]> {
   const globalOwners = new Map<string, string[]>()
+  const typingOwners = new Map<string, string[]>()
   for (const action of keybinds) {
     if (!action.enabled || action.scope !== "Global") continue
-    for (const chord of chordsOf(action)) push(globalOwners, chord, action.actionId)
+    for (const chord of chordsOf(action)) {
+      push(globalOwners, chord, action.actionId)
+      if (action.allowedDuringTextCapture) push(typingOwners, chord, action.actionId)
+    }
   }
 
   const conflicts = new Map<string, string[]>()
@@ -25,7 +29,9 @@ export function findConflicts(keybinds: readonly Keybind[]): Map<string, string[
 
       // Globals fire over the top of a local action so it must clear them.
       if (action.scope === "Global") continue
-      for (const owner of globalOwners.get(chord) ?? []) {
+      // Editor actions only run while typing so a global that yields to typing never meets them.
+      const owners = action.namespace === "editor" ? typingOwners : globalOwners
+      for (const owner of owners.get(chord) ?? []) {
         push(conflicts, action.actionId, owner)
         push(conflicts, owner, action.actionId)
       }

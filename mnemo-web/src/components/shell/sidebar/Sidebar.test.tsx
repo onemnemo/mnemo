@@ -35,6 +35,7 @@ vi.mock("@/notes/api", () => ({
 vi.mock("@/stores/palette", () => ({
   usePaletteStore: (select: (s: { toggle: () => void }) => unknown) => select({ toggle: mocks.togglePalette }),
 }))
+vi.mock("@/trash/api", () => ({ useTrashCountQuery: () => ({ data: undefined }) }))
 vi.mock("@/components/ui/tooltip", () => ({ Tooltip: ({ children }: { children: React.ReactNode }) => <>{children}</> }))
 vi.mock("@/profile/ProfileMark", () => ({ ProfileMark: () => <span /> }))
 vi.mock("@/profile/useProfileIdentity", () => ({ useProfileIdentity: () => ({ name: "Ada", colour: "", pictureUrl: null }) }))

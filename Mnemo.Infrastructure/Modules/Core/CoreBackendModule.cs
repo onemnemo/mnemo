@@ -67,6 +67,26 @@ public sealed class CoreBackendModule : IModule
             ]
         });
 
+        // The notes editor uses the same chord for subscript so this one yields while typing.
+        registry.Register(new KeybindActionDefinition
+        {
+            ActionId = "global.settings",
+            Namespace = "global",
+            Scope = KeybindScope.Global,
+            Module = "core",
+            DisplayLabelKey = "global.settings",
+            DisplayDescriptionKey = "global.settings.description",
+            DisplayCategoryKey = "category.general",
+            Bindings =
+            [
+                new KeybindBindingEntry
+                {
+                    Kind = KeybindBindingKind.Chord,
+                    Chord = CanonicalKeyGestureCodec.ParseChord("Primary+OemComma")
+                }
+            ]
+        });
+
         registry.Register(new KeybindActionDefinition
         {
             ActionId = "global.quick-actions",

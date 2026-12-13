@@ -41,6 +41,15 @@ public sealed class CorePaletteKeybindManifestTests
     }
 
     [Fact]
+    public void SettingsOpensOnCtrlCommaAndYieldsWhileTyping()
+    {
+        var definition = Core().Single(d => d.ActionId == "global.settings");
+
+        Assert.Equal("Primary+OemComma", CanonicalKeyGestureCodec.ToCanonicalString(definition.Bindings.Single().Chord!.Value));
+        Assert.False(definition.AllowedDuringTextCapture);
+    }
+
+    [Fact]
     public void NoModuleChordClashesWithAnotherAction()
     {
         var registry = new Registry();

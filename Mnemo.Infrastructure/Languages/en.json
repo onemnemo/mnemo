@@ -1344,6 +1344,8 @@
     "category.general": "General",
     "global.search": "Global search",
     "global.search.description": "Open search across the workspace.",
+    "global.settings": "Settings",
+    "global.settings.description": "Open settings.",
     "global.commands": "Action palette",
     "global.commands.description": "Open the palette in actions mode.",
     "global.quick-actions": "Keyboard shortcuts",

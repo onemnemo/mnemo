@@ -164,8 +164,8 @@ export function Sidebar({ activeRoute, collapsed, onToggle, floating = false, sh
           </SidebarSection>
         </OverlayScrollArea>
 
-        <div className="mt-2 pt-1.5">
-          <ProfileRow />
+        <div className="pt-2">
+          <ProfileRow mode={active.value} />
         </div>
       </div>
     </nav>

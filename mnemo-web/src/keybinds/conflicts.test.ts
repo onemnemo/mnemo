@@ -6,14 +6,14 @@ import type { Keybind, KeybindScope } from "./types"
 function action(
   actionId: string,
   chord: string | null,
-  { scope = "Local" as KeybindScope, namespace = "editor", enabled = true } = {},
+  { scope = "Local" as KeybindScope, namespace = "editor", enabled = true, typing = false } = {},
 ): Keybind {
   return {
     actionId,
     namespace,
     scope,
     enabled,
-    allowedDuringTextCapture: false,
+    allowedDuringTextCapture: typing,
     toggleOnRepeat: false,
     bindings: chord ? [{ kind: "Chord", chord }] : [],
     isOverridden: false,
@@ -41,11 +41,17 @@ describe("findConflicts", () => {
 
   it("flags a local action against a global one, which fires over the top of it", () => {
     const conflicts = findConflicts([
-      action("global.search", "Primary+K", { scope: "Global", namespace: "global" }),
+      action("global.search", "Primary+K", { scope: "Global", namespace: "global", typing: true }),
       action("editor.thing", "Primary+K", { namespace: "editor" }),
     ])
     expect(conflicts.get("editor.thing")).toEqual(["global.search"])
     expect(conflicts.get("global.search")).toEqual(["editor.thing"])
+  })
+
+  it("leaves an editor action alone when the global one yields to typing", () => {
+    const settings = action("global.settings", "Primary+OemComma", { scope: "Global", namespace: "global" })
+    expect(findConflicts([settings, action("editor.subscript", "Primary+OemComma")]).size).toBe(0)
+    expect(findConflicts([settings, action("map.thing", "Primary+OemComma", { namespace: "mindmap" })]).size).toBe(2)
   })
 
   it("ignores a disabled action, since it answers to nothing", () => {

@@ -1344,6 +1344,8 @@
     "category.general": "Allgemein",
     "global.search": "Globale Suche",
     "global.search.description": "Suche in der gesamten Arbeitsumgebung öffnen.",
+    "global.settings": "Einstellungen",
+    "global.settings.description": "Die Einstellungen öffnen.",
     "global.commands": "Aktionspalette",
     "global.commands.description": "Die Palette im Aktionsmodus öffnen.",
     "global.quick-actions": "Schnellaktionen",

@@ -3,9 +3,9 @@
 # The hash covers every namespace, key and value, so a changed string moves it too.
 
 culture en
-sha256 d36adb16e626924126fea570cb8ab9be88eeb05587a50dbf0945cda208a0b300
+sha256 dbdbeaa344c99de646f1ef48ba6d384ebf8cdbd02204bdb99f7022d3acaff48f
 namespaces 37
-keys 2949
+keys 2951
   App 78
   Common 107
   EmojiPicker 14
@@ -15,7 +15,7 @@ keys 2949
   Flashcards 612
   GlobalSearch 58
   Inbox 31
-  Keybinds 184
+  Keybinds 186
   Library 28
   Mindmap 425
   Notes 253
@@ -45,9 +45,9 @@ keys 2949
   WidgetToday 13
 
 culture de
-sha256 1ee39be37f1945946508b419cc17ad2a887501c59e85acfec6ae3f63a059c8dc
+sha256 9b1e8a3f873772d73997ad562b1863372768d7cbba28f2309fdb9581e2575607
 namespaces 37
-keys 2949
+keys 2951
   App 78
   Common 107
   EmojiPicker 14
@@ -57,7 +57,7 @@ keys 2949
   Flashcards 612
   GlobalSearch 58
   Inbox 31
-  Keybinds 184
+  Keybinds 186
   Library 28
   Mindmap 425
   Notes 253
@@ -87,9 +87,9 @@ keys 2949
   WidgetToday 13
 
 culture es
-sha256 fff66262a1267d489e540bdb8c19f38665774e33d0fd2260bb463cf0ff22b982
+sha256 617839eb3d3448abeed8d1e5573db4f66322b3abcd29397c979b66be99e5668d
 namespaces 37
-keys 2949
+keys 2951
   App 78
   Common 107
   EmojiPicker 14
@@ -99,7 +99,7 @@ keys 2949
   Flashcards 612
   GlobalSearch 58
   Inbox 31
-  Keybinds 184
+  Keybinds 186
   Library 28
   Mindmap 425
   Notes 253
@@ -129,9 +129,9 @@ keys 2949
   WidgetToday 13
 
 culture ja
-sha256 68edfcfe8e25d0fb4f579ea4027cbeb2e43e9fdf133405db184ba2d512fff967
+sha256 f65a2701c692b583fed633fb1f850af4b3f1e3765aae75d5d40709ce3a4fd07a
 namespaces 37
-keys 2949
+keys 2951
   App 78
   Common 107
   EmojiPicker 14
@@ -141,7 +141,7 @@ keys 2949
   Flashcards 612
   GlobalSearch 58
   Inbox 31
-  Keybinds 184
+  Keybinds 186
   Library 28
   Mindmap 425
   Notes 253
@@ -171,9 +171,9 @@ keys 2949
   WidgetToday 13
 
 culture nb
-sha256 4bfb22736e7ddc624501c688c73c465ee90bf4b35dac5e1d16d08f30e4537265
+sha256 873b53ce28a506717a8340205b547ee8f603823ef1f86cabf0b7af2549f850d4
 namespaces 37
-keys 2949
+keys 2951
   App 78
   Common 107
   EmojiPicker 14
@@ -183,7 +183,7 @@ keys 2949
   Flashcards 612
   GlobalSearch 58
   Inbox 31
-  Keybinds 184
+  Keybinds 186
   Library 28
   Mindmap 425
   Notes 253

@@ -1344,6 +1344,8 @@
     "category.general": "Generelt",
     "global.search": "Globalt søk",
     "global.search.description": "Åpne søk i hele arbeidsområdet.",
+    "global.settings": "Innstillinger",
+    "global.settings.description": "Åpne innstillingene.",
     "global.commands": "Handlingspalett",
     "global.commands.description": "Åpne paletten i handlingsmodus.",
     "global.quick-actions": "Hurtighandlinger",
