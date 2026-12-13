@@ -91,7 +91,7 @@ public static class LibraryTreeEndpoints
             var items = new List<LibraryItemDto>();
 
             foreach (var note in await notes.GetAllNoteSummariesAsync().ConfigureAwait(false))
-                items.Add(new LibraryItemDto(note.NoteId, "note", note.Title, note.FolderId, note.Order, note.ParentNoteId, note.Emoji));
+                items.Add(new LibraryItemDto(note.NoteId, "note", note.Title, note.FolderId, note.Order, note.ParentNoteId, note.Emoji, note.IsEmpty));
 
             foreach (var deck in await decks.ListDeckHeadersAsync(cancellationToken).ConfigureAwait(false))
                 items.Add(new LibraryItemDto(deck.Id, "deck", deck.Name, deck.FolderId, deck.SortOrder, null, null));

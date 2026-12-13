@@ -17,6 +17,6 @@ export const LIBRARY_CATEGORIES: readonly LibraryCategory[] = [
   { id: "all", labelKey: "CategoryAll", icon: "layout-grid" },
   { id: "study", labelKey: "CategoryStudy", icon: "graduation-cap" },
   { id: "cards", labelKey: "CategoryCards", icon: "square-stack" },
-  { id: "notes", labelKey: "CategoryNotes", icon: "file-text" },
+  { id: "notes", labelKey: "CategoryNotes", icon: "notes/page" },
   { id: "community", labelKey: "CategoryCommunity", icon: "store" },
 ]

@@ -17,7 +17,8 @@ public sealed record NoteSummaryDto(
     string? Emoji,
     string? Cover,
     string? CoverCrop,
-    IReadOnlyList<string> Tags)
+    IReadOnlyList<string> Tags,
+    bool IsEmpty)
 {
     public static NoteSummaryDto FromSummary(NoteSummary model) => new(
         model.NoteId,
@@ -33,7 +34,8 @@ public sealed record NoteSummaryDto(
         model.Emoji,
         model.Cover,
         model.CoverCrop,
-        model.Tags);
+        model.Tags,
+        model.IsEmpty);
 }
 
 /// <summary>A null Blocks means the note predates the block editor so the reader falls back to Content.</summary>

@@ -1,5 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query"
 
+import { parseBlocks } from "@/notes/model/wire"
 import type { NoteDto, NoteSummaryDto, UpdateNoteMetadataDto } from "@/api/types"
 
 // The fields a metadata write can change. Ver, sid and the body are left out because a metadata write
@@ -22,6 +23,27 @@ function metadataOf(summary: NoteSummaryDto): MetadataFields {
     order: summary.order,
     modifiedAt: summary.modifiedAt,
   }
+}
+
+/** Agrees with IsEmptyBody in Mnemo.Core/Models/NoteSummary.cs. */
+function isEmptyBody(blocks: unknown[]): boolean {
+  if (blocks.length > 1) return false
+  const [only] = parseBlocks(blocks)
+  if (!only) return true
+  return (
+    only.type === "Text" && !only.children?.length && only.spans.every((span) => span.kind === "text" && !span.text.trim())
+  )
+}
+
+/** Saves skip the list, so its page icon is corrected here. Returns whether it changed. */
+export function syncNoteEmptiness(client: QueryClient, listKey: readonly unknown[], id: string, blocks: unknown[]): boolean {
+  const cached = client.getQueryData<NoteSummaryDto[]>(listKey)?.find((note) => note.id === id)
+  const isEmpty = isEmptyBody(blocks)
+  if (!cached || cached.isEmpty === undefined || cached.isEmpty === isEmpty) return false
+  client.setQueryData<NoteSummaryDto[]>(listKey, (list) => list?.map((note) => (note.id === id ? { ...note, isEmpty } : note)), {
+    updatedAt: client.getQueryState(listKey)?.dataUpdatedAt,
+  })
+  return true
 }
 
 /** Whether a metadata write moves the note. A move reshapes folders, order and breadcrumbs. */

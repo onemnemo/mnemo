@@ -17,7 +17,7 @@ import type { RecentRow } from "./rows"
 
 function glyphFor(row: RecentRow, size: number): ReactNode {
   return (
-    row.icon ?? <AppIcon name={row.kind === "note" ? "file-text" : "square-stack"} size={size} strokeWidth={1.6} />
+    row.icon ?? <AppIcon name={row.kind === "note" ? "notes/page" : "square-stack"} size={size} strokeWidth={1.6} />
   )
 }
 

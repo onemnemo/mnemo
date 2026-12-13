@@ -15,7 +15,7 @@ import type {
   UpdateNoteMetadataDto,
 } from "@/api/types"
 import { invalidateLibrary } from "@/library/keys"
-import { movesNote, syncNoteMetadata } from "@/notes/metadata-cache"
+import { movesNote, syncNoteEmptiness, syncNoteMetadata } from "@/notes/metadata-cache"
 import { blocksJsonText } from "@/notes/model/wire"
 import type { TrashActionDto } from "@/trash/types"
 
@@ -306,6 +306,7 @@ async function commitAndCache(
     client.setQueryData<NoteDto>(noteKey(id), (previous) =>
       previous && blocks ? { ...previous, blocks, ver: result.ver, modifiedAt } : previous,
     )
+    if (blocks && syncNoteEmptiness(client, noteListKey, id, blocks)) invalidateLibrary(client)
     // Setting the data cleared the stale mark. Restoring it makes an open note read again after the save.
     if (unsure) void client.invalidateQueries({ queryKey: noteKey(id), exact: true })
   } else {

@@ -129,7 +129,7 @@ export function NotePeek({ noteId, refresh, head }: { noteId: string; refresh: n
     return (
       <EmptyState
         className="mt-10"
-        icon="common/file-text"
+        icon="notes/page"
         title={t("App", "PeekTooLongTitle")}
         description={t("App", "PeekTooLongDescription")}
         action={

@@ -9,7 +9,7 @@ describe("entityHit", () => {
       kind: "note",
       entityId: "n1",
       title: "Cells",
-      icon: "common/file-text",
+      icon: "notes/page",
       href: "#/notes/n1",
     })
     expect(entityHit("deck", "d1", "Bio").href).toBe("#/flashcard-deck/d1")

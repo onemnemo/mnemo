@@ -18,7 +18,7 @@ export function StartRow({ variant, columns, framed = false }: StartRowProps) {
   const { run } = useCommandRunner()
 
   const starts = [
-    { title: t(NS, "StartNote"), icon: "file-text", onSelect: () => run("new-page") },
+    { title: t(NS, "StartNote"), icon: "notes/page", onSelect: () => run("new-page") },
     { title: t("Library", "NewDeck"), icon: "square-stack", onSelect: () => run("new-deck") },
     { title: t(NS, "StartMap"), icon: "network", onSelect: () => run("new-map") },
     { title: t("Sidebar", "Import"), icon: "download", onSelect: () => openImport("home") },

@@ -94,7 +94,7 @@ function FavouriteOpen({ note, current, label }: { note: NoteSummaryDto; current
         className={cn("flex h-full min-w-0 flex-1 items-center gap-[9px] rounded-md text-left", FOCUS_INSET)}
       >
         <span className="grid size-4 shrink-0 place-items-center text-ink-3">
-          <NoteMark icon={note.emoji} />
+          <NoteMark icon={note.emoji} empty={note.isEmpty} />
         </span>
         <span className="min-w-0 flex-1 truncate">{label}</span>
       </button>

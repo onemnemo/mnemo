@@ -55,7 +55,7 @@ export function TagMenu({
       >
         {nt('TagRename')}
       </MenuItem>
-      <MenuSubMenu label={nt('TagPages')} icon="file-text" hint={String(pages.length)}>
+      <MenuSubMenu label={nt('TagPages')} icon="notes/page" hint={String(pages.length)}>
         {pages.map((page) => (
           <MenuItem key={page.id} onSelect={() => navigate('notes', page.id)}>
             {page.title.trim() || nt('Untitled')}

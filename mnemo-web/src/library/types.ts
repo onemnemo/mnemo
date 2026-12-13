@@ -17,6 +17,7 @@ export interface LibraryItem {
   order: number
   parentNoteId: string | null
   icon?: string | null
+  isEmpty?: boolean
 }
 
 export type LibraryFilter = "all" | LibraryKind | readonly LibraryKind[]
@@ -28,4 +29,4 @@ export function filterKinds(filter: LibraryFilter): readonly LibraryKind[] {
 
 export const KIND_ORDER: readonly LibraryKind[] = ["note", "deck", "map"]
 
-export const KIND_ICON: Record<LibraryKind, string> = { note: "common/file-text", deck: "square-stack", map: "network" }
+export const KIND_ICON: Record<LibraryKind, string> = { note: "notes/page", deck: "square-stack", map: "network" }

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Mnemo.Core.Models;
+using Mnemo.Core.Services;
 
 namespace Mnemo.Infrastructure.Tests.Notes;
 
@@ -35,6 +36,82 @@ public sealed class NoteSummaryProjectionTests
 
         Assert.Equal(["geology", "exam", "unicode aeiou"], summaries.Single(s => s.NoteId == tagged.NoteId).Tags);
         Assert.Empty(summaries.Single(s => s.NoteId != tagged.NoteId).Tags);
+    }
+
+    [Fact]
+    public async Task A_note_is_empty_until_its_body_holds_something()
+    {
+        await using var h = new NoteSidMigrationHarness();
+        await SeedBodyAsync("never opened", null);
+        await SeedBodyAsync("no blocks", []);
+        await SeedBodyAsync("one blank line", [new Block { Spans = [InlineSpan.Plain("  ")] }]);
+        await SeedBodyAsync("one written line", [new Block { Spans = [InlineSpan.Plain("Hello")] }]);
+        await SeedBodyAsync("only a divider", [new Block { Type = BlockType.Divider }]);
+        await SeedBodyAsync("legacy text", null, "old markdown");
+
+        var summaries = await h.Notes.GetAllNoteSummariesAsync();
+        var whole = (await h.Notes.GetAllNotesAsync()).Select(NoteSummary.FromNote).ToList();
+
+        Assert.Equal(
+            ["never opened", "no blocks", "one blank line"],
+            summaries.Where(s => s.IsEmpty).Select(s => s.Title).Order());
+        Assert.Equal(whole.Select(Describe), summaries.Select(Describe));
+
+        Task<Note> SeedBodyAsync(string title, List<Block>? blocks, string content = "") => h.SeedAsync(new Note
+        {
+            Title = title,
+            Blocks = blocks,
+            Content = content,
+            CreatedAt = Utc(2025, 1, 1),
+            ModifiedAt = Utc(2025, 1, 1),
+        });
+    }
+
+    [Fact]
+    public async Task A_note_with_block_rows_is_empty_only_when_its_rows_are()
+    {
+        await using var h = new NoteSidMigrationHarness(blockRows: true);
+        await PutBodyAsync("one blank line", [new Block { Spans = [InlineSpan.Plain("  ")] }]);
+        await PutBodyAsync("one written line", [new Block { Spans = [InlineSpan.Plain("Hello")] }]);
+        await PutBodyAsync("two lines", [new Block { Spans = [InlineSpan.Plain("")] }, new Block { Spans = [InlineSpan.Plain("")] }]);
+        Assert.Equal(3L, await CountRowNotesAsync());
+
+        var summaries = await h.Notes.GetAllNoteSummariesAsync();
+        var whole = (await h.Notes.GetAllNotesAsync()).Select(NoteSummary.FromNote).ToList();
+
+        Assert.Equal(["one blank line"], summaries.Where(s => s.IsEmpty).Select(s => s.Title));
+        Assert.Equal(whole.OrderBy(s => s.NoteId).Select(Describe), summaries.OrderBy(s => s.NoteId).Select(Describe));
+
+        async Task PutBodyAsync(string title, List<Block> blocks) =>
+            Assert.Equal(NoteCommitOutcome.Applied, (await h.Store.PutAsync(new Note { Title = title, Blocks = blocks })).Outcome);
+
+        async Task<long> CountRowNotesAsync()
+        {
+            await using var connection = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={h.DatabasePath};Pooling=False");
+            await connection.OpenAsync();
+            await using var cmd = connection.CreateCommand();
+            cmd.CommandText = "SELECT COUNT(*) FROM NoteBlockOrder;";
+            return (long)(await cmd.ExecuteScalarAsync())!;
+        }
+    }
+
+    [Fact]
+    public async Task A_note_whose_one_block_row_is_missing_does_not_break_the_list()
+    {
+        await using var h = new NoteSidMigrationHarness(blockRows: true);
+        Assert.Equal(NoteCommitOutcome.Applied, (await h.Store.PutAsync(new Note { Title = "damaged", Blocks = [new Block { Spans = [InlineSpan.Plain("Hello")] }] })).Outcome);
+        Assert.Equal(NoteCommitOutcome.Applied, (await h.Store.PutAsync(new Note { Title = "fine", Blocks = [new Block { Spans = [InlineSpan.Plain("")] }] })).Outcome);
+        await using (var connection = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={h.DatabasePath};Pooling=False"))
+        {
+            await connection.OpenAsync();
+            await using var cmd = connection.CreateCommand();
+            cmd.CommandText = "DELETE FROM NoteBlocks WHERE NoteId = (SELECT substr(Key, 6) FROM Storage WHERE Key LIKE 'note\\_%' ESCAPE '\\' AND json_extract(Value, '$.Title') = 'damaged');";
+            Assert.Equal(1, await cmd.ExecuteNonQueryAsync());
+        }
+
+        var summaries = await h.Notes.GetAllNoteSummariesAsync();
+
+        Assert.Equal([("damaged", false), ("fine", true)], summaries.OrderBy(s => s.Title).Select(s => (s.Title, s.IsEmpty)));
     }
 
     [Fact]
@@ -218,7 +295,8 @@ public sealed class NoteSummaryProjectionTests
         summary.Emoji ?? "<none>",
         summary.Cover ?? "<none>",
         summary.CoverCrop ?? "<none>",
-        string.Join(",", summary.Tags));
+        string.Join(",", summary.Tags),
+        summary.IsEmpty);
 
     private static DateTime Utc(int year, int month, int day) => new(year, month, day, 12, 0, 0, DateTimeKind.Utc);
 }

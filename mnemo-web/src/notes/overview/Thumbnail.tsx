@@ -17,7 +17,7 @@ export function Thumbnail({ row }: { row: OverviewRow }) {
     >
       {url ? <img src={url} alt="" draggable={false} className="absolute inset-0 size-full object-cover" /> : null}
       <span className="relative scale-125">
-        <NoteMark icon={row.icon} />
+        <NoteMark icon={row.icon} empty={row.isEmpty} />
       </span>
     </span>
   );
