@@ -16,11 +16,18 @@ release takes in the sections of its own betas and release candidates.
 
 ## Unreleased
 
+## 0.9.6
+
+Version 0.9.6 fixes three bugs and makes a long note faster to select and delete. The data format is unchanged, so a profile opened in 0.9.6 still opens in 0.9.5.
+
+### Changed
+
+- **Notes.** Selecting or deleting all the blocks of a long note was slow. The editor now handles them in one step instead of one block at a time.
+
 ### Fixed
 
 - **Notes.** A note larger than 30 MB could not be saved. Every save of it failed. Such a note now saves.
 - **Notes.** The spell check never finished on a note with more than 20,000 paragraphs. It kept starting over from the top. It now finishes.
-- **Notes.** Selecting or deleting all the blocks of a long note was slow. The editor now handles them in one step instead of one block at a time.
 - **App.** While a note was open, Escape did not close a dialog. It now does.
 
 ## 0.9.5
