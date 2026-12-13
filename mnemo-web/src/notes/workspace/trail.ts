@@ -21,12 +21,7 @@ export function notesTrailCrumbs({
   const note = noteId ? notes.find((n) => n.id === noteId) : undefined;
   if (!note) return [{ label: rootLabel, icon: NOTES_ICON }];
 
-  const root: Crumb = { label: rootLabel, icon: NOTES_ICON, href: '#/notes' };
-  const segments = buildBreadcrumb({ note, notes, folders, untitled });
-  const rest = segments.map<Crumb>((seg, index) => {
-    const last = index === segments.length - 1;
-    if (seg.kind === 'note' && !last) return { label: seg.label, href: `#/notes/${seg.id}` };
-    return { label: seg.label };
-  });
-  return [root, ...rest];
+  return buildBreadcrumb({ note, notes, folders, untitled }).map<Crumb>((seg) =>
+    seg.kind === 'note' && !seg.current ? { label: seg.title, href: `#/notes/${seg.id}` } : { label: seg.title },
+  );
 }

@@ -184,7 +184,7 @@ export function NoteSurface({
     <div ref={paneRef} className="relative flex h-full min-h-0 flex-col">
       <PageBarSlot slot="meta">
         <SaveStateIndicator state={saveState} autosave={autosave} onReload={onReload} onSave={save} />
-        <span className="whitespace-nowrap text-[13px] tabular-nums text-ink-3">
+        <span className="whitespace-nowrap text-[12.5px] tabular-nums text-ink-3">
           {nt('EditedFormat', { 0: formatRelative(note.modifiedAt, Date.now(), t) })}
         </span>
       </PageBarSlot>

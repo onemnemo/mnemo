@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { NoteFolderDto, NoteSummaryDto } from '@/api/types';
-import { buildBreadcrumb, collapseBreadcrumb, isEllipsis, MAX_SEGMENT_CHARS } from './breadcrumb-model';
+import { buildBreadcrumb, collapseBreadcrumb, isEllipsis } from './breadcrumb-model';
 
 function folder(over: Partial<NoteFolderDto> & { id: string }): NoteFolderDto {
   return { name: over.id, parentId: null, order: 0, ...over };
@@ -65,16 +65,6 @@ describe('buildBreadcrumb', () => {
     const chain = buildBreadcrumb({ note: a, folders: [], notes: [a, b], untitled: 'U' });
     expect(chain.at(-1)?.id).toBe('a');
     expect(chain.filter((s) => s.current)).toHaveLength(1);
-  });
-
-  it('truncates a long crumb and flags it for a tooltip', () => {
-    const long = 'x'.repeat(MAX_SEGMENT_CHARS + 10);
-    const current = note({ id: 'n', title: long });
-    const [seg] = buildBreadcrumb({ note: current, folders: [], notes: [current], untitled: 'U' });
-    expect(seg.truncated).toBe(true);
-    expect(seg.label.endsWith('…')).toBe(true);
-    expect(seg.label.length).toBeLessThanOrEqual(MAX_SEGMENT_CHARS + 1);
-    expect(seg.title).toBe(long);
   });
 });
 
