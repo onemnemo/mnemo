@@ -5,7 +5,7 @@ import { COMMIT_DISTANCE, DRAG_START_THRESHOLD, usePointerDrag, type Point } fro
 import { useApplyLibraryMove, useLibraryData, type LibraryMovePlan } from "@/library/api"
 import { planLibraryMove } from "@/library/plan"
 import type { Box, TreeDragHandle, TreeDropTarget } from "@/library/tree/geometry"
-import type { TreeDrag } from "@/library/useLibraryDrag"
+import { CHIP_OFFSET, type TreeDrag } from "@/library/useLibraryDrag"
 import { toast } from "@/stores/toast"
 
 export const DROP_ATTRIBUTE = "data-drop-folder"
@@ -73,7 +73,7 @@ export function useMapDrag(): TreeDrag {
   const drag = usePointerDrag<TreeDragHandle, TreeDropTarget, LibraryMovePlan>({
     getKey: (handle) => handle.key,
     ignorePressWithin: `[${NO_DRAG_ATTRIBUTE}]`,
-    ghost: { offset: { x: 20, y: 14 }, tiltDeg: -1.5 },
+    ghost: { offset: CHIP_OFFSET },
     startThreshold: DRAG_START_THRESHOLD,
     commitDistance: COMMIT_DISTANCE,
     sameTarget,

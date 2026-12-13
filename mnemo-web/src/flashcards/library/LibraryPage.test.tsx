@@ -39,7 +39,7 @@ vi.mock("@/library/api", () => ({
   useCreateLibraryFolder: () => ({ mutateAsync: vi.fn() }),
   useApplyLibraryMove: () => ({ isPending: false, mutate: vi.fn() }),
 }))
-vi.mock("@/library/folder-removal", () => ({ useRemoveFolder: () => vi.fn() }))
+vi.mock("@/library/removal", () => ({ useRemoveFolder: () => vi.fn() }))
 vi.mock("@/library/useLibraryDrag", () => ({ useLibraryDrag: () => ({}) }))
 vi.mock("@/library/tree/TreeDragLayer", () => ({ TreeDragLayer: () => null }))
 vi.mock("@/library/transfer", () => ({ exportFolderOf: vi.fn(), importIntoFolder: vi.fn() }))

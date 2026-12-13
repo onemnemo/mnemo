@@ -3,8 +3,8 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { navigate } from "@/app/router"
 import type { EdgeRevealSheetProps } from "@/components/shell/sidebar/useEdgeReveal"
 import { FavouritesSection } from "@/components/shell/sidebar/FavouritesSection"
-import { ProfileRow } from "@/components/shell/sidebar/ProfileRow"
 import { SidebarBrand } from "@/components/shell/sidebar/SidebarBrand"
+import { SidebarFoot } from "@/components/shell/sidebar/SidebarFoot"
 import { useNewPage } from "@/components/shell/useNewPage"
 import {
   SidebarModes,
@@ -164,9 +164,7 @@ export function Sidebar({ activeRoute, collapsed, onToggle, floating = false, sh
           </SidebarSection>
         </OverlayScrollArea>
 
-        <div className="pt-2">
-          <ProfileRow mode={active.value} />
-        </div>
+        <SidebarFoot mode={active.value} />
       </div>
     </nav>
   )

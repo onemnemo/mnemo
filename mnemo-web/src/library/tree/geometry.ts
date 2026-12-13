@@ -25,6 +25,8 @@ export interface TreeDragHandle {
   id: string
   label: string
   itemKind?: LibraryKind
+  // Every row the drag takes when more than one is selected.
+  group?: readonly TreeDragHandle[]
 }
 
 export interface MeasuredRow {
@@ -38,7 +40,7 @@ export interface MeasuredRow {
   box: Box
 }
 
-export type DropMode = "into" | "above" | "below" | "root"
+export type DropMode = "into" | "above" | "below" | "root" | "trash"
 
 export interface TreeDropTarget {
   mode: DropMode

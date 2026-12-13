@@ -1,47 +1,41 @@
 import { useLayoutEffect } from "react"
 import { createPortal } from "react-dom"
 
-import { AppIcon } from "@/components/icon/AppIcon"
-
+import { tPlural } from "@/i18n/plural"
+import { useT } from "@/i18n/useT"
 import { KIND_ICON } from "@/library/types"
 import type { TreeDrag } from "@/library/useLibraryDrag"
 
+import { DragChip, FolderHighlight } from "./DragChip"
+
 // Portalled to the body so the pane overflow clip cannot cut it off.
 export function TreeDragLayer({ handle, target, ghostRef, placeGhost }: TreeDrag) {
+  const t = useT()
   useLayoutEffect(() => {
     if (handle) placeGhost()
   })
 
   if (!handle) return null
+  const count = handle.group?.length ?? 1
+  const overTrash = target?.mode === "trash"
 
   return createPortal(
     <div className="pointer-events-none fixed inset-0 z-[999]">
-      {target?.highlight ? (
-        <div
-          className="absolute rounded-md border"
-          style={{
-            ...target.highlight,
-            borderColor: "var(--accent)",
-            background: "color-mix(in srgb, var(--accent) 16%, transparent)",
-          }}
-        />
-      ) : null}
+      {target?.highlight ? <FolderHighlight box={target.highlight} /> : null}
 
       {target?.line ? (
-        <div className="absolute rounded-full" style={{ ...target.line, background: "var(--accent)" }} />
+        <div className="absolute rounded-full bg-accent" style={target.line}>
+          <span className="absolute -left-[3px] -top-0.5 size-1.5 rounded-full border-[1.5px] border-accent bg-frame" />
+        </div>
       ) : null}
 
-      <div
-        ref={ghostRef}
-        className="absolute left-0 top-0 flex max-w-[240px] items-center gap-2 rounded-lg border border-line bg-surface-float px-3 py-1.5 shadow-pop"
-      >
-        <AppIcon
-          name={handle.kind === "folder" ? "common/folder" : KIND_ICON[handle.itemKind ?? "note"]}
-          size={13}
-          className="shrink-0 text-ink-3"
-        />
-        <span className="min-w-0 truncate text-[12.5px] font-medium text-ink">{handle.label}</span>
-      </div>
+      <DragChip
+        chipRef={ghostRef}
+        icon={count > 1 ? "layers" : handle.kind === "folder" ? "common/folder" : KIND_ICON[handle.itemKind ?? "note"]}
+        label={count > 1 ? tPlural(t, "Library", "Items", count) : handle.label}
+        small={overTrash}
+        iconClassName={overTrash ? "text-danger-ink" : undefined}
+      />
     </div>,
     document.body,
   )

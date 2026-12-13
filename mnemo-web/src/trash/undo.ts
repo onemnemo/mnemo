@@ -14,29 +14,36 @@ export function useUndoDelete() {
   const invalidate = useTrashInvalidator()
 
   return useCallback(
-    (action: TrashActionDto) => {
-      const [first, ...rest] = action.entries
+    (deleted: TrashActionDto | readonly TrashActionDto[]) => {
+      const actions = "batchId" in deleted ? [deleted] : deleted
+      const entries = actions.flatMap((action) => action.entries)
+      const first = entries[0]
       // Nothing was taken so there is nothing to undo.
       if (!first) return
 
       invalidate()
 
       const undo = async () => {
-        try {
-          const result = await restoreBatch(action.batchId)
-          invalidate()
-          // A pending entry means the batch changed after the delete.
-          if (result.pendingCount > 0) toast.warning(t("Trash", "UndoIncomplete"))
-        } catch {
-          toast.warning(t("Trash", "UndoFailed"))
+        let pending = 0
+        let failed = 0
+        for (const action of actions) {
+          try {
+            pending += (await restoreBatch(action.batchId)).pendingCount
+          } catch {
+            failed++
+          }
         }
+        // A pending entry means the batch changed after the delete.
+        if (failed === actions.length) toast.warning(t("Trash", "UndoFailed"))
+        else if (pending + failed > 0) toast.warning(t("Trash", "UndoIncomplete"))
+        invalidate()
       }
 
       const days = retentionDays(first)
       toast.action(
-        rest.length === 0
+        entries.length === 1
           ? t("Trash", "DeletedOneFormat", { 0: first.title })
-          : t("Trash", "DeletedManyFormat", { 0: action.entries.length }),
+          : t("Trash", "DeletedManyFormat", { 0: entries.length }),
         {
           description: tPlural(t, "Trash", "KeptForDays", days),
           // Longer than the default so a mistake can be noticed.

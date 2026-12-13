@@ -1,10 +1,11 @@
-import { useCallback } from "react"
+import { useCallback, useRef } from "react"
 import type { PointerEvent as ReactPointerEvent, RefObject } from "react"
 
 import { usePointerDrag, DRAG_START_THRESHOLD, COMMIT_DISTANCE } from "@/lib/dnd/usePointerDrag"
 import type { Point } from "@/lib/dnd/usePointerDrag"
 import { resolveTreeDrop, type Box, type MeasuredRow, type TreeDragHandle, type TreeDropTarget } from "./tree/geometry"
 
+import { overZone } from "./drop-zone"
 import type { LibraryFolder, LibraryKind } from "./types"
 
 export interface TreeDrag {
@@ -17,9 +18,8 @@ export interface TreeDrag {
   suppressClick: (key: string) => boolean
 }
 
-const GHOST_OFFSET_X = 20
-const GHOST_OFFSET_Y = 14
-const GHOST_TILT_DEG = -1.5
+// The chip sits below and to the right so the row under the cursor stays readable.
+export const CHIP_OFFSET = { x: -12, y: -8 }
 
 // Read on each move so a scroll under a held pointer measures the right box.
 function measureRows(surface: HTMLElement): MeasuredRow[] {
@@ -63,6 +63,7 @@ export function useLibraryDrag<TPlan>({
   onDrop,
   retarget,
   fullRows,
+  trash = false,
 }: {
   surfaceRef: RefObject<HTMLElement | null>
   scrollRef: RefObject<HTMLElement | null>
@@ -70,11 +71,17 @@ export function useLibraryDrag<TPlan>({
   plan: (handle: TreeDragHandle, target: TreeDropTarget) => TPlan | null
   onDrop: (planned: TPlan) => void
   fullRows?: (surface: Box, sample: Box) => readonly MeasuredRow[]
+  // Set where the foot of the sidebar can show the Trash zone.
+  trash?: boolean
   retarget?: (target: TreeDropTarget, context: { rows: readonly MeasuredRow[]; surface: Box; source: TreeDragHandle }) => TreeDropTarget | null
 }): TreeDrag {
+  const overTrash = useRef(false)
+
   // Read fresh on every move because a refetch can replace the folders mid drag.
   const resolve = useCallback(
     (pointer: Point, source: TreeDragHandle): TreeDropTarget | null => {
+      overTrash.current = trash && overZone("trash", pointer)
+      if (overTrash.current) return { mode: "trash", parentId: null }
       const surface = surfaceRef.current
       if (!surface) return null
       const rect = surface.getBoundingClientRect()
@@ -90,20 +97,19 @@ export function useLibraryDrag<TPlan>({
       })
       return target && retarget ? retarget(target, { rows, surface: box, source }) : target
     },
-    [surfaceRef, folders, retarget, fullRows],
+    [surfaceRef, folders, retarget, fullRows, trash],
   )
 
   return usePointerDrag<TreeDragHandle, TreeDropTarget, TPlan>({
     getKey: (handle) => handle.key,
     ignorePressWithin: "button, input",
-    ghost: { offset: { x: GHOST_OFFSET_X, y: GHOST_OFFSET_Y }, tiltDeg: GHOST_TILT_DEG },
+    ghost: { offset: CHIP_OFFSET },
     startThreshold: DRAG_START_THRESHOLD,
     commitDistance: COMMIT_DISTANCE,
-    autoScroll: { container: () => scrollRef.current },
+    autoScroll: { container: () => (overTrash.current ? null : scrollRef.current) },
     sameTarget,
     resolve,
     plan,
     onDrop,
   })
-
 }

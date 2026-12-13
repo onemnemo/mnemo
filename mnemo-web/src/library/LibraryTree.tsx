@@ -8,7 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { useT } from "@/i18n/useT"
 import { TreeDragLayer } from "@/library/tree/TreeDragLayer"
 import { TreeNav } from "@/library/tree/TreeNav"
-import type { TreeDragHandle } from "@/library/tree/geometry"
+import type { TreeDragHandle, TreeDropTarget } from "@/library/tree/geometry"
 import { RenamingContext } from "@/library/tree/renaming"
 import { modelMeasuredRows, rowPositions } from "@/library/tree/row-model"
 import { ROW_STRIDE, useRowWindow } from "@/library/tree/useRowWindow"
@@ -20,16 +20,19 @@ import {
   useCreateLibraryFolder,
   useLibraryData,
   useRenameLibraryFolder,
+  type LibraryMovePlan,
 } from "./api"
 import { useNotesQuery } from "@/notes/api"
 import { useLibraryExpansion } from "./expansion"
 import { useFolderActions } from "./folder-actions"
-import { useRemoveFolder } from "./folder-removal"
+import { useDropZone } from "./drop-zone"
 import { FolderRow } from "./FolderRow"
 import { KindRow } from "./KindRow"
 import { NoteRow } from "./NoteRow"
 import { FavouriteIdsContext } from "./favourite-ids"
-import { planLibraryMove } from "./plan"
+import { TreePicksContext, type TreePicks } from "./picks"
+import { planLibraryMoves } from "./plan"
+import { useRemoveFolder, useRemoveItems } from "./removal"
 import { selectionFromHash } from "./selection"
 import {
   buildLibraryTree,
@@ -39,7 +42,21 @@ import {
   type TreeRow,
 } from "./tree-model"
 import type { LibraryFilter } from "./types"
-import { useLibraryDrag } from "./useLibraryDrag"
+import { useLibraryDrag, type TreeDrag } from "./useLibraryDrag"
+import { usePicks } from "./usePicks"
+
+// Match the padding and indent in Row.
+const LINE_INSET = 8
+const ROW_INDENT = 14
+
+type DropPlan = { move: LibraryMovePlan } | { trash: readonly TreeDragHandle[] }
+
+function handleOf(row: TreeRow, untitled: string): TreeDragHandle {
+  const key = treeKeyOf(row)
+  return row.kind === "folder"
+    ? { key, kind: "folder", id: row.id, label: row.folder.name }
+    : { key, kind: "note", itemKind: row.item.kind, id: row.id, label: row.item.title.trim() || untitled }
+}
 
 export function LibraryTree({
   filter,
@@ -142,22 +159,77 @@ export function LibraryTree({
     [rows],
   )
 
-  const drag = useLibraryDrag({
+  const picks = usePicks({ rows, keys, openKey: selectedKey })
+  const pickedHandles = picks.outermost.map((row) => handleOf(row, t("Notes", "Untitled")))
+  const removeItems = useRemoveItems({ filter, folders, items })
+  const removing = useRef(false)
+  // A second Delete during the first would show an Undo that restores nothing.
+  const removePicked = async () => {
+    if (removing.current) return
+    removing.current = true
+    try {
+      if (await removeItems(pickedHandles)) picks.clear()
+    } finally {
+      removing.current = false
+    }
+  }
+
+  // The line starts where a row at that depth starts.
+  const indentLine = useCallback(
+    (target: TreeDropTarget): TreeDropTarget => {
+      if (!target.line) return target
+      const inset = LINE_INSET + (rows.find((row) => row.id === target.refId)?.depth ?? 0) * ROW_INDENT
+      return { ...target, line: { ...target.line, left: target.line.left + inset, width: target.line.width - inset } }
+    },
+    [rows],
+  )
+
+  const baseDrag = useLibraryDrag<DropPlan>({
+    trash: true,
+    retarget: indentLine,
     surfaceRef,
     scrollRef,
     folders,
     fullRows,
     // While a move settles there is nothing to plan against.
     plan: (handle: TreeDragHandle, target) => {
+      const handles = handle.group ?? [handle]
+      if (target.mode === "trash") return { trash: handles }
       if (applyMove.isPending) return null
-      const planned = planLibraryMove(handle, target, { folders, items })
-      return planned.folderWrites.length === 0 && planned.itemMoves.length === 0 ? null : planned
+      const move = planLibraryMoves(handles, target, { folders, items })
+      return move.folderWrites.length === 0 && move.itemMoves.length === 0 ? null : { move }
     },
-    onDrop: (planned) =>
-      applyMove.mutate(planned, {
+    onDrop: (planned) => {
+      picks.clear()
+      if ("trash" in planned) return void removeItems(planned.trash)
+      applyMove.mutate(planned.move, {
         onError: () => toast.warning(lt("MoveErrorTitle"), { description: lt("MoveErrorMessage") }),
-      }),
+      })
+    },
   })
+  const drag: TreeDrag = {
+    ...baseDrag,
+    press: (event, handle) => {
+      const grouped = picks.covered.has(handle.key) && pickedHandles.length > 1
+      baseDrag.press(event, grouped ? { ...handle, group: pickedHandles } : handle)
+    },
+  }
+
+  const zone = drag.handle !== null ? "trash" : null
+  const overZone = drag.target?.mode === "trash"
+  useEffect(() => {
+    useDropZone.getState().show(zone, overZone)
+  }, [zone, overZone])
+  useEffect(() => () => useDropZone.getState().show(null), [])
+
+  const treePicks: TreePicks = {
+    covered: picks.covered,
+    count: pickedHandles.length,
+    click: picks.click,
+    toggle: picks.toggle,
+    clear: picks.clear,
+    remove: () => void removePicked(),
+  }
 
   const addFolder = (parentId: string | null) =>
     void createFolder.mutateAsync({ name: lt("NewFolder"), parentId })
@@ -224,6 +296,7 @@ export function LibraryTree({
 
   return (
     <FavouriteIdsContext.Provider value={favouriteIds}>
+      <TreePicksContext.Provider value={treePicks}>
       <RenamingContext.Provider value={setRenamingKey}>
       <div>
         {data.failed ? (
@@ -254,6 +327,7 @@ export function LibraryTree({
                 fallbackKey={selectedKey && indexOfKey.has(selectedKey) ? selectedKey : (keys[0] ?? null)}
                 onToggle={toggleRow}
                 onFocusRow={focusRow}
+                onExtend={picks.extendByKey}
                 isDrawn={(key) => {
                   const index = indexOfKey.get(key)
                   return index !== undefined && ((index >= start && index < end) || index === pinnedIndex)
@@ -283,6 +357,7 @@ export function LibraryTree({
         <TreeDragLayer {...drag} />
       </div>
       </RenamingContext.Provider>
+      </TreePicksContext.Provider>
     </FavouriteIdsContext.Provider>
   )
 }

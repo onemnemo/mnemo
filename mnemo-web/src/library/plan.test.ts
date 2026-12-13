@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { planAppendMove, planLibraryMove } from "./plan"
+import { planAppendMove, planLibraryMove, planLibraryMoves } from "./plan"
 import type { TreeDragHandle } from "./tree/geometry"
 import type { LibraryFolder, LibraryItem } from "./types"
 
@@ -115,5 +115,56 @@ describe("append moves", () => {
   it("moves a deck to the root with a single write", () => {
     const plan = planAppendMove(itemHandle("deck", "d1"), { mode: "root", parentId: null }, { folders, items })
     expect(plan.itemMoves).toEqual([{ kind: "deck", id: "d1", folderId: null, order: 1 }])
+  })
+})
+
+describe("moving several rows", () => {
+  const folders = [folder("f", null, 0), folder("g", null, 1), folder("inner", "f", 0)]
+  const notes = ["a", "b", "c", "d", "e"].map((id, order) => item(id, "note", null, order))
+  const order = (plan: ReturnType<typeof planLibraryMoves>) => {
+    const moved = new Map(plan.itemMoves.map((move) => [move.id, move.order]))
+    return notes
+      .map(({ id, order: was }) => ({ id, at: moved.get(id) ?? was }))
+      .sort((x, y) => x.at - y.at)
+      .map(({ id }) => id)
+      .join("")
+  }
+  const move = (ids: string[], mode: "above" | "below", refId: string) =>
+    planLibraryMoves(ids.map((id) => itemHandle("note", id)), { mode, parentId: null, refId }, { folders, items: notes })
+
+  it("keeps their order above and below the row they land beside", () => {
+    expect(order(move(["a", "c"], "above", "e"))).toBe("bdace")
+    expect(order(move(["a", "c"], "below", "d"))).toBe("bdace")
+    expect(order(move(["d", "e"], "above", "a"))).toBe("deabc")
+  })
+
+  it("lands beside the nearest row that stays when dropped on one of its own", () => {
+    expect(order(move(["b", "d"], "below", "b"))).toBe("abdce")
+    expect(order(move(["d", "e"], "below", "e"))).toBe("abcde")
+    expect(move(["b"], "below", "b").itemMoves).toEqual([])
+  })
+
+  it("moves pages, decks and folders into one folder", () => {
+    const items = [...notes, item("k", "deck", null, 0)]
+    const plan = planLibraryMoves(
+      [folderHandle("g"), itemHandle("note", "b"), itemHandle("note", "a"), itemHandle("deck", "k")],
+      { mode: "into", parentId: "f" },
+      { folders, items },
+    )
+    expect(plan.folderWrites).toEqual([{ id: "g", name: "g", parentId: "f", order: 1 }])
+    expect(plan.itemMoves).toEqual([
+      { kind: "note", id: "b", folderId: "f", order: 0 },
+      { kind: "note", id: "a", folderId: "f", order: 1 },
+      { kind: "deck", id: "k", folderId: "f", order: 0 },
+    ])
+  })
+
+  it("moves nothing when one of the folders would land inside itself", () => {
+    const plan = planLibraryMoves(
+      [itemHandle("note", "a"), folderHandle("f")],
+      { mode: "into", parentId: "inner" },
+      { folders, items: notes },
+    )
+    expect(plan).toEqual({ folderWrites: [], itemMoves: [] })
   })
 })

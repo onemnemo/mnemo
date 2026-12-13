@@ -8,6 +8,11 @@ import type { FolderWrite, ItemMove, LibraryMovePlan } from "./api"
 import { compareFolders, compareItems, effectiveFolderId, effectiveParentId } from "./tree-model"
 import type { LibraryFolder, LibraryItem } from "./types"
 
+interface LibraryData {
+  folders: readonly LibraryFolder[]
+  items: readonly LibraryItem[]
+}
+
 const EMPTY: LibraryMovePlan = { folderWrites: [], itemMoves: [] }
 
 function insertAt<T>(list: readonly T[], item: T, index: number): T[] {
@@ -29,7 +34,7 @@ function insertionIndex(siblings: readonly { id: string }[], target: TreeDropTar
 export function planAppendMove(
   handle: TreeDragHandle,
   target: TreeDropTarget,
-  data: { folders: readonly LibraryFolder[]; items: readonly LibraryItem[] },
+  data: LibraryData,
 ): LibraryMovePlan {
   if (handle.kind === "folder") return EMPTY
   const known = new Set(data.folders.map((folder) => folder.id))
@@ -42,11 +47,91 @@ export function planAppendMove(
   return { folderWrites: [], itemMoves: [{ kind: item.kind, id: item.id, folderId: destination, order: last + 1 }] }
 }
 
+function refSiblings(target: TreeDropTarget, data: LibraryData): { id: string; key: string }[] {
+  const known = new Set(data.folders.map((folder) => folder.id))
+  if (known.has(target.refId ?? "")) {
+    return data.folders
+      .filter((folder) => effectiveParentId(folder, known) === target.parentId)
+      .sort(compareFolders)
+      .map(({ id }) => ({ id, key: `folder:${id}` }))
+  }
+  const ref = data.items.find((item) => item.id === target.refId)
+  return data.items
+    .filter((item) => item.kind === ref?.kind && !item.parentNoteId && effectiveFolderId(item, known) === target.parentId)
+    .sort(compareItems)
+    .map(({ id, kind }) => ({ id, key: `${kind}:${id}` }))
+}
+
+// A drop beside a row that is itself moving lands beside its nearest sibling that stays.
+function steadyTarget(target: TreeDropTarget, moving: ReadonlySet<string>, data: LibraryData): TreeDropTarget {
+  if (target.mode !== "above" && target.mode !== "below") return target
+  const siblings = refSiblings(target, data)
+  const at = siblings.findIndex((sibling) => sibling.id === target.refId)
+  if (at < 0 || !moving.has(siblings[at].key)) return target
+  const stays = (sibling: { key: string }) => !moving.has(sibling.key)
+  const next = siblings.slice(at).find(stays)
+  if (next) return { ...target, mode: "above", refId: next.id }
+  const previous = siblings.slice(0, at).reverse().find(stays)
+  return previous ? { ...target, mode: "below", refId: previous.id } : { mode: "into", parentId: target.parentId }
+}
+
+// Each row is planned against the result of the one before so the group keeps its order.
+export function planLibraryMoves(
+  handles: readonly TreeDragHandle[],
+  target: TreeDropTarget,
+  data: LibraryData,
+): LibraryMovePlan {
+  const known = new Set(data.folders.map((folder) => folder.id))
+  const destination = target.mode === "root" ? null : target.parentId
+  const illegal = handles.some(
+    ({ kind, id }) =>
+      kind === "folder" &&
+      destination !== null &&
+      (destination === id || isFolderDescendant(destination, id, data.folders)),
+  )
+  if (illegal) return EMPTY
+
+  const folderById = new Map(data.folders.map((folder) => [folder.id, folder]))
+  const itemByKey = new Map(data.items.map((item) => [`${item.kind}:${item.id}`, item]))
+  const folders = new Map(folderById)
+  const items = new Map(itemByKey)
+  const folderWrites = new Map<string, FolderWrite>()
+  const itemMoves = new Map<string, ItemMove>()
+  let at = steadyTarget(target, new Set(handles.map((handle) => handle.key)), data)
+
+  for (const handle of handles) {
+    const step = planLibraryMove(handle, at, { folders: [...folders.values()], items: [...items.values()] })
+    for (const write of step.folderWrites) {
+      folderWrites.set(write.id, write)
+      folders.set(write.id, { ...folders.get(write.id)!, parentId: write.parentId, order: write.order ?? 0 })
+    }
+    for (const move of step.itemMoves) {
+      const key = `${move.kind}:${move.id}`
+      itemMoves.set(key, move)
+      items.set(key, { ...items.get(key)!, folderId: move.folderId, order: move.order })
+    }
+    const sameKind = handle.kind === "folder" ? folders.has(at.refId ?? "") : items.has(`${handle.itemKind}:${at.refId}`)
+    if (at.mode === "below" && sameKind) at = { ...at, refId: handle.id }
+  }
+
+  // A later step can put a row back where it started.
+  return {
+    folderWrites: [...folderWrites.values()].filter((write) => {
+      const was = folderById.get(write.id)!
+      return effectiveParentId(was, known) !== write.parentId || was.order !== write.order
+    }),
+    itemMoves: [...itemMoves.values()].filter((move) => {
+      const was = itemByKey.get(`${move.kind}:${move.id}`)!
+      return effectiveFolderId(was, known) !== move.folderId || (move.kind !== "map" && was.order !== move.order)
+    }),
+  }
+}
+
 // Hidden folders are included so they keep their order relative to each other.
 export function planLibraryMove(
   handle: TreeDragHandle,
   target: TreeDropTarget,
-  data: { folders: readonly LibraryFolder[]; items: readonly LibraryItem[] },
+  data: LibraryData,
 ): LibraryMovePlan {
   const known = new Set(data.folders.map((folder) => folder.id))
   const destination = target.mode === "root" ? null : target.parentId
