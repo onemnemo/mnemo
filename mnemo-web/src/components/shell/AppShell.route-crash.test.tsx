@@ -44,7 +44,7 @@ vi.mock("@/nav/store", () => ({
   navItemForRoute: () => null,
 }))
 vi.mock("@/nav/icons", () => ({ navIcon: () => null }))
-vi.mock("@/nav/trail", () => ({ useTrail: () => null }))
+vi.mock("@/nav/trail", () => ({ useTrail: () => null, useTrailShowsOnHome: () => false }))
 
 vi.mock("@/stores/shell", () => {
   const state = { sidebarCollapsed: false, toggleSidebar: vi.fn(), setSidebarCollapsed: vi.fn() }

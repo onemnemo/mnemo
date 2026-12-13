@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 
 import type { CardViewDto } from "@/api/types"
-import { navigate } from "@/app/router"
-import { AppIcon } from "@/components/icon/AppIcon"
 import { EmptyState } from "@/components/ui/empty-state"
 import { Skeleton } from "@/components/ui/skeleton"
 import { formatCount, pluralKey } from "@/i18n/plural"
 import { useT } from "@/i18n/useT"
+import { usePublishTrail } from "@/nav/trail"
 import { toast } from "@/stores/toast"
 import { useUndoDelete } from "@/trash/undo"
 
@@ -37,6 +36,7 @@ import { useBrowseView } from "./store"
 export function BrowsePage() {
   const t = useT()
   const fc = (key: string, params?: Record<string, string | number>) => t("Flashcards", key, params)
+  usePublishTrail([{ label: fc("Title"), href: "#/flashcards" }, { label: fc("BrowseTitle") }])
   const undo = useUndoDelete()
 
   const search = useBrowseView((s) => s.search)
@@ -145,16 +145,7 @@ export function BrowsePage() {
     <div className="relative flex h-full flex-col">
       <div className="scroll-thin min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto max-w-[1080px] px-8 pt-6 pb-20">
-          <button
-            type="button"
-            onClick={() => navigate("flashcards")}
-            className="-ml-1.5 flex h-7 items-center gap-1.5 rounded-md px-1.5 text-[12.5px] text-ink-3 transition-colors hover:bg-frame-hover hover:text-ink"
-          >
-            <AppIcon name="arrow-left" size={14} strokeWidth={1.8} />
-            {fc("BackToLibrary")}
-          </button>
-
-          <header className="mt-2">
+          <header>
             <h1 className="text-[22px] font-semibold tracking-[-0.02em] text-ink">{fc("BrowseTitle")}</h1>
             <p className="mt-0.5 text-[12.5px] text-ink-2">
               {fc(pluralKey({ one: "DeckCardCountOne", many: "DeckCardCountMany" }, page?.totalCount ?? 0), {

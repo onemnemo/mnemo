@@ -101,8 +101,9 @@ describe("MapPageBar", () => {
   it("publishes the folder path and the title, which opens the rename", () => {
     const all = props()
     show(all)
-    expect(container.querySelector("nav")?.textContent).toBe("Psychology/Memory")
-    const title = container.querySelector<HTMLButtonElement>("nav button")!
+    expect(container.querySelector("nav")?.textContent).toBe("Title/Psychology/Memory")
+    const buttons = container.querySelectorAll<HTMLButtonElement>("nav button")
+    const title = buttons[buttons.length - 1]
     expect(title.textContent).toBe("Memory")
     act(() => title.click())
     expect(all.rename.start).toHaveBeenCalled()

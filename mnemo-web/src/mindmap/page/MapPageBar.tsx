@@ -1,5 +1,7 @@
 import { useMemo } from "react"
 
+import { navigate } from "@/app/router"
+
 import { AppIcon } from "@/components/icon/AppIcon"
 import { PageBarSlot } from "@/components/shell/pagebar/page-bar-slots"
 import { tPlural } from "@/i18n/plural"
@@ -10,6 +12,7 @@ import { usePublishTrail } from "@/nav/trail"
 import { usePublishTitleEdit } from "@/nav/trail-title"
 
 import { useMapFavourite, useMindmap } from "../api"
+import { useLibraryView } from "../library/store"
 import { barIconButton } from "@/components/shell/pagebar/bar-button"
 import { keepCanvasFocus } from "../chrome/keep-canvas-focus"
 import { FindPageBarField } from "../find/FindPageBarField"
@@ -43,6 +46,11 @@ export interface MapPageBarProps {
   find: MindmapFind
 }
 
+function openLibraryAt(folderId: string | null) {
+  useLibraryView.getState().openFolder(folderId)
+  navigate("mindmap")
+}
+
 export function MapPageBar({
   mapId,
   title,
@@ -71,6 +79,7 @@ export function MapPageBar({
         items,
         rootLabel: t("Mindmap", "Title"),
         untitled: t("Mindmap", "UntitledMap"),
+        openFolder: openLibraryAt,
       }),
     [mapId, title, folders, items, t],
   )
