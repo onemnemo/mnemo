@@ -3,8 +3,10 @@ import type { KeyboardEvent, MouseEvent, ReactNode } from "react"
 
 import { tabs } from "@/app/tabs/store"
 import { useWarmOnHover } from "@/app/useWarmOnHover"
+import { AppIcon } from "@/components/icon/AppIcon"
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu"
 import { FOCUS_INSET } from "@/components/ui/interaction"
+import { useT } from "@/i18n/useT"
 import { cn } from "@/lib/utils"
 import { togglesPick, TreePicksContext } from "@/library/picks"
 import { PicksMenu } from "@/library/PicksMenu"
@@ -37,7 +39,7 @@ export function Row({
   leading,
   label,
   title,
-  trailing,
+  add,
   menu,
   opensDialog,
 }: {
@@ -59,10 +61,11 @@ export function Row({
   leading: ReactNode
   label: string
   title?: string
-  trailing?: ReactNode
+  add?: { label: string; run: () => void }
   menu: ReactNode
   opensDialog?: () => boolean
 }) {
+  const t = useT()
   const tabIndex = useTabStop(treeKey)
   const route = rowKind !== "folder" && itemKind ? routeOfItem(itemKind, id).join("/") : null
   const picks = useContext(TreePicksContext)
@@ -130,7 +133,7 @@ export function Row({
             transitionDuration: "var(--duration-instant)",
           }}
           className={cn(
-            "group relative flex h-[30px] w-full cursor-pointer items-center gap-[9px] rounded-md pr-1.5 text-[14px] transition-colors",
+            "group relative flex h-[30px] w-full cursor-pointer items-center gap-[9px] rounded-md pr-1 text-[14px] transition-colors",
             FOCUS_INSET,
             selected && "font-medium",
             picked
@@ -146,10 +149,54 @@ export function Row({
               {label}
             </span>
           )}
-          {trailing}
+          {editing ? null : (
+            <span className="hidden shrink-0 gap-px group-focus-within:flex group-hover:flex group-data-[state=open]:flex">
+              <RowAction
+                label={t("Library", "MoreActions")}
+                run={(button) => openMenuAt(button)}
+              >
+                <AppIcon name="common/ellipsis" size={14} />
+              </RowAction>
+              {add ? (
+                <RowAction label={add.label} run={add.run}>
+                  <AppIcon name="plus" size={14} />
+                </RowAction>
+              ) : null}
+            </span>
+          )}
         </div>
       </ContextMenuTrigger>
       <ContextMenuContent opensDialog={opensDialog}>{menuForPicks ? <PicksMenu /> : menu}</ContextMenuContent>
     </ContextMenu>
+  )
+}
+
+// The row's own context menu, opened under the button so both show the same items.
+function openMenuAt(button: HTMLElement) {
+  const row = button.closest<HTMLElement>("[role='treeitem']")
+  if (!row) return
+  const box = button.getBoundingClientRect()
+  row.dispatchEvent(
+    new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: box.left, clientY: box.bottom + 4, button: 2 }),
+  )
+}
+
+function RowAction({ label, run, children }: { label: string; run: (button: HTMLElement) => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      tabIndex={-1}
+      aria-label={label}
+      title={label}
+      onPointerDown={(event) => event.stopPropagation()}
+      onClick={(event) => {
+        event.stopPropagation()
+        run(event.currentTarget)
+      }}
+      onDoubleClick={(event) => event.stopPropagation()}
+      className="grid size-[22px] place-items-center rounded-[5px] text-ink-3 hover:bg-frame-active hover:text-ink"
+    >
+      {children}
+    </button>
   )
 }

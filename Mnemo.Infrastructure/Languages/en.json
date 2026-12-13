@@ -1760,6 +1760,8 @@
     "NewPage": "New page",
     "NewFolder": "New folder",
     "NewFolderInside": "New folder inside",
+    "MoreActions": "More actions",
+    "AddPageInside": "Add a page inside",
     "Rename": "Rename",
     "DeleteFolder": "Delete folder",
     "Pages_one": "{count} page",

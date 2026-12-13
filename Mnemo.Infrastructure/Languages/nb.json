@@ -1760,6 +1760,8 @@
     "NewPage": "Ny side",
     "NewFolder": "Ny mappe",
     "NewFolderInside": "Ny mappe inni",
+    "MoreActions": "Flere handlinger",
+    "AddPageInside": "Legg til en side inni",
     "Rename": "Endre navn",
     "DeleteFolder": "Slett mappe",
     "Pages_one": "{count} side",

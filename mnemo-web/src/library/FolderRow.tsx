@@ -86,21 +86,7 @@ export function FolderRow({
         </span>
       }
       label={folder.name}
-      trailing={
-        <span
-          role="button"
-          aria-label={lt(CREATE_KEY[primary])}
-          title={lt(CREATE_KEY[primary])}
-          onClick={(event) => {
-            event.stopPropagation()
-            actions.create(primary, folder.id)
-          }}
-          onPointerDown={(event) => event.stopPropagation()}
-          className="invisible grid size-5 shrink-0 place-items-center rounded text-ink-3 hover:bg-frame-active hover:text-ink group-hover:visible"
-        >
-          <AppIcon name={CREATE_ICON[primary]} size={14} />
-        </span>
-      }
+      add={{ label: lt(CREATE_KEY[primary]), run: () => actions.create(primary, folder.id) }}
       opensDialog={rename.opensEditor}
       menu={
         <>

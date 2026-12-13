@@ -28,6 +28,7 @@ const mocks = vi.hoisted(() => ({
   deleteMap: vi.fn(),
   move: vi.fn(),
   importDropped: vi.fn(),
+  createChild: vi.fn(),
 }))
 
 vi.mock("./api", () => ({
@@ -44,6 +45,7 @@ vi.mock("@/trash/undo", () => ({ useUndoDelete: () => mocks.undo }))
 vi.mock("@/stores/dialog", () => ({ dialog: { confirm: mocks.confirm, prompt: mocks.prompt } }))
 vi.mock("@/notes/api", () => ({
   readNoteSummary: vi.fn(),
+  createChildNote: mocks.createChild,
   useNotesQuery: () => ({ data: [] }),
   useCreateNote: () => ({ mutateAsync: vi.fn() }),
   useDeleteNote: () => ({ mutateAsync: mocks.deleteNote }),
@@ -53,7 +55,7 @@ vi.mock("@/notes/api", () => ({
 vi.mock("@/notes/transfer/store", () => ({ useNoteTransfer: (select: (s: { open: unknown }) => unknown) => select({ open: vi.fn() }) }))
 vi.mock("@/mindmap/transfer/store", () => ({ useMindmapTransfer: (select: (s: { open: unknown }) => unknown) => select({ open: vi.fn() }) }))
 vi.mock("@/flashcards/api", () => ({ useDecksQuery: () => ({ data: [] }), useCreateDeck: () => ({ mutateAsync: mocks.createDeck }), useDeleteDeck: () => ({ mutateAsync: mocks.deleteDeck }) }))
-vi.mock("@/mindmap/api", () => ({ useCreateMindmap: () => ({ mutateAsync: mocks.createMap }), useDeleteMindmap: () => ({ mutateAsync: mocks.deleteMap }) }))
+vi.mock("@/mindmap/api", () => ({ useCreateMindmap: () => ({ mutateAsync: mocks.createMap }), useDeleteMindmap: () => ({ mutateAsync: mocks.deleteMap }), useMapFavourite: () => ({ favourite: false, toggle: vi.fn() }) }))
 vi.mock("./transfer", () => ({ importIntoFolder: mocks.importInto, exportFolderOf: mocks.exportFrom, importDropped: mocks.importDropped }))
 vi.mock("@/flashcards/library/components/useDeckMenuEntries", () => ({ useDeckMenuEntries: () => [] }))
 vi.mock("@/mindmap/library/useLibraryActions", () => ({ useLibraryActions: () => ({}) }))
@@ -491,6 +493,35 @@ describe("LibraryTree", () => {
     expect(mocks.prompt).not.toHaveBeenCalled()
     expect(mocks.createMap).toHaveBeenCalledWith({ title: expect.any(String), folderId: "bio" })
     expect(mocks.navigate).toHaveBeenCalledWith("mindmap", "m9")
+  })
+
+  it("opens the row menu from the more button and leaves the row unopened", () => {
+    setData(folders, items)
+    show("all")
+    const more = row("map:m1")!.querySelector<HTMLButtonElement>('button[aria-label="Library.MoreActions"]')!
+    expect(more.tabIndex).toBe(-1)
+    act(() => more.click())
+    expect(document.querySelector("[role='menu']")).not.toBeNull()
+    expect(mocks.navigate).not.toHaveBeenCalled()
+  })
+
+  it("offers a plus on folders and pages but not on decks and maps", () => {
+    setData(folders, items)
+    show("all")
+    const plus = (key: string) => row(key)!.querySelectorAll("button").length === 2
+    expect(plus("folder:bio")).toBe(true)
+    expect(plus("note:n1")).toBe(true)
+    expect(plus("deck:d1")).toBe(false)
+    expect(plus("map:m1")).toBe(false)
+  })
+
+  it("adds a page inside a page from its plus and opens it", async () => {
+    mocks.createChild.mockResolvedValue("n9")
+    setData(folders, items)
+    show("all")
+    await act(async () => row("note:n1")!.querySelector<HTMLButtonElement>('button[aria-label="Library.AddPageInside"]')!.click())
+    expect(mocks.createChild).toHaveBeenCalledWith("n1")
+    expect(mocks.navigate).toHaveBeenCalledWith("notes", "n9")
   })
 
 

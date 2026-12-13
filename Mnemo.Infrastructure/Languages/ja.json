@@ -1741,6 +1741,8 @@
     "NewPage": "新しいページ",
     "NewFolder": "新しいフォルダ",
     "NewFolderInside": "中に新しいフォルダ",
+    "MoreActions": "その他の操作",
+    "AddPageInside": "中にページを追加",
     "Rename": "名前を変更",
     "DeleteFolder": "フォルダを削除",
     "Pages_other": "{count} ページ",
