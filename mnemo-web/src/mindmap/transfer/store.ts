@@ -15,6 +15,7 @@ export interface MindmapTransferTarget {
   direction: "import" | "export" | "both"
   scope: MindmapTransferScope | null
   destination?: MindmapImportDestination | null
+  dropped?: readonly File[]
 }
 
 interface MindmapTransferState {

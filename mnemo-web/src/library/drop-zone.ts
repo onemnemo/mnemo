@@ -1,6 +1,6 @@
 import { create } from "zustand"
 
-export type DropZone = "trash"
+export type DropZone = "trash" | "import"
 
 interface DropZoneState {
   zone: DropZone | null

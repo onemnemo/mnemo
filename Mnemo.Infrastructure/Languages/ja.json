@@ -1755,6 +1755,8 @@
     "ClearSelection": "選択を解除",
     "Items_other": "{count} 件",
     "MoveItemsToTrash_other": "{count} 件をゴミ箱に移動",
+    "ReleaseToImport": "放してインポート",
+    "Files_other": "{count} ファイル",
     "MoveErrorTitle": "移動できませんでした",
     "MoveErrorMessage": "一部の項目が移動されていない可能性があります。もう一度お試しください。",
     "LoadFailedTitle": "ライブラリを読み込めませんでした",

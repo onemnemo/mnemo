@@ -22,6 +22,7 @@ import { ExportFormatList } from "@/components/transfer/ExportFormatList"
 import { TransferShell, type TransferDirection } from "@/components/transfer/TransferShell"
 import { AddButton } from "@/components/transfer/AddButton"
 import { useImportPicker } from "@/components/transfer/useImportPicker"
+import { useDroppedFiles } from "@/components/transfer/useDroppedFiles"
 import { announceImport, useImportQueue } from "@/components/transfer/useImportQueue"
 import { useConflictChoice, useExportFormat, useFormatsErrorToast, useItemPhrase, useResetConflict } from "@/components/transfer/useTransferDialog"
 import { useT } from "@/i18n/useT"
@@ -84,6 +85,8 @@ export function TransferDialog({ target, onClose }: { target: TransferTarget; on
   const dropCount = useFileDropCount(direction === "import", locked, (data) =>
     imports.add(Array.from(data.files, (file) => ({ file, path: "" }))),
   )
+
+  useDroppedFiles(target.dropped, formatsReady, (files) => imports.add(files.map((file) => ({ file, path: "" }))))
 
   const cardCount = readyCardCount(queue)
   const itemPhrase = useItemPhrase("Flashcards")

@@ -8,7 +8,8 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { useT } from "@/i18n/useT"
 import { TreeDragLayer } from "@/library/tree/TreeDragLayer"
 import { TreeNav } from "@/library/tree/TreeNav"
-import type { TreeDragHandle, TreeDropTarget } from "@/library/tree/geometry"
+import { FileDragLayer } from "@/library/tree/FileDragLayer"
+import { subtreeBox, type TreeDragHandle, type TreeDropTarget } from "@/library/tree/geometry"
 import { RenamingContext } from "@/library/tree/renaming"
 import { modelMeasuredRows, rowPositions } from "@/library/tree/row-model"
 import { ROW_STRIDE, useRowWindow } from "@/library/tree/useRowWindow"
@@ -44,6 +45,7 @@ import {
 import type { LibraryFilter } from "./types"
 import { useLibraryDrag, type TreeDrag } from "./useLibraryDrag"
 import { usePicks } from "./usePicks"
+import { useTreeFileDrop } from "./useTreeFileDrop"
 
 // Match the padding and indent in Row.
 const LINE_INSET = 8
@@ -61,9 +63,12 @@ function handleOf(row: TreeRow, untitled: string): TreeDragHandle {
 export function LibraryTree({
   filter,
   scrollRef,
+  fileAreaRef,
 }: {
   filter: LibraryFilter
   scrollRef: RefObject<HTMLElement | null>
+  // Files dropped anywhere in this element are imported.
+  fileAreaRef?: RefObject<HTMLElement | null>
 }) {
   const t = useT()
   const lt = (key: string, params?: Record<string, string | number>) => t("Library", key, params)
@@ -215,8 +220,20 @@ export function LibraryTree({
     },
   }
 
-  const zone = drag.handle !== null ? "trash" : null
-  const overZone = drag.target?.mode === "trash"
+  const fileDrop = useTreeFileDrop({
+    areaRef: fileAreaRef,
+    folders,
+    filter,
+    folderBox: (folderId) => {
+      const surface = surfaceRef.current?.getBoundingClientRect()
+      const row = surfaceRef.current?.querySelector("[data-tree-key]")?.getBoundingClientRect()
+      const index = rows.findIndex((candidate) => candidate.kind === "folder" && candidate.id === folderId)
+      return surface && row && index >= 0 ? subtreeBox(fullRows(surface, row), index) : null
+    },
+  })
+
+  const zone = drag.handle !== null ? "trash" : fileDrop.files ? "import" : null
+  const overZone = zone === "trash" ? drag.target?.mode === "trash" : fileDrop.files?.folderId === null
   useEffect(() => {
     useDropZone.getState().show(zone, overZone)
   }, [zone, overZone])
@@ -355,6 +372,7 @@ export function LibraryTree({
           </>
         )}
         <TreeDragLayer {...drag} />
+        <FileDragLayer {...fileDrop} clipRef={scrollRef} />
       </div>
       </RenamingContext.Provider>
       </TreePicksContext.Provider>

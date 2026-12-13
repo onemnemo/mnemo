@@ -67,6 +67,7 @@ export function Sidebar({ activeRoute, collapsed, onToggle, floating = false, sh
   }
 
   const scrollRef = useRef<HTMLDivElement>(null)
+  const areaRef = useRef<HTMLDivElement>(null)
   const [hovered, setHovered] = useState(false)
   const searchChord = useShortcutChord("global.search")
   const togglePalette = usePaletteStore((s) => s.toggle)
@@ -117,7 +118,7 @@ export function Sidebar({ activeRoute, collapsed, onToggle, floating = false, sh
             }
       }
     >
-      <div className="flex h-full flex-col px-2.5 pb-2" style={{ width: "var(--sidebar-w)" }}>
+      <div ref={areaRef} className="flex h-full flex-col px-2.5 pb-2" style={{ width: "var(--sidebar-w)" }}>
         <SidebarBrand
           hovered={hovered}
           docked={!collapsed}
@@ -160,7 +161,7 @@ export function Sidebar({ activeRoute, collapsed, onToggle, floating = false, sh
           {filterKinds(filter).includes("note") && <FavouritesSection />}
 
           <SidebarSection label={sectionLabel}>
-            <LibraryTree filter={filter} scrollRef={scrollRef} />
+            <LibraryTree filter={filter} scrollRef={scrollRef} fileAreaRef={areaRef} />
           </SidebarSection>
         </OverlayScrollArea>
 

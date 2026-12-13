@@ -4,6 +4,7 @@ import { act, createRef, StrictMode } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import { useDropZone } from "./drop-zone"
 import { LibraryTree } from "./LibraryTree"
 import type { LibraryFilter, LibraryFolder, LibraryItem } from "./types"
 
@@ -26,6 +27,7 @@ const mocks = vi.hoisted(() => ({
   deleteDeck: vi.fn(),
   deleteMap: vi.fn(),
   move: vi.fn(),
+  importDropped: vi.fn(),
 }))
 
 vi.mock("./api", () => ({
@@ -52,7 +54,7 @@ vi.mock("@/notes/transfer/store", () => ({ useNoteTransfer: (select: (s: { open:
 vi.mock("@/mindmap/transfer/store", () => ({ useMindmapTransfer: (select: (s: { open: unknown }) => unknown) => select({ open: vi.fn() }) }))
 vi.mock("@/flashcards/api", () => ({ useDecksQuery: () => ({ data: [] }), useCreateDeck: () => ({ mutateAsync: mocks.createDeck }), useDeleteDeck: () => ({ mutateAsync: mocks.deleteDeck }) }))
 vi.mock("@/mindmap/api", () => ({ useCreateMindmap: () => ({ mutateAsync: mocks.createMap }), useDeleteMindmap: () => ({ mutateAsync: mocks.deleteMap }) }))
-vi.mock("./transfer", () => ({ importIntoFolder: mocks.importInto, exportFolderOf: mocks.exportFrom }))
+vi.mock("./transfer", () => ({ importIntoFolder: mocks.importInto, exportFolderOf: mocks.exportFrom, importDropped: mocks.importDropped }))
 vi.mock("@/flashcards/library/components/useDeckMenuEntries", () => ({ useDeckMenuEntries: () => [] }))
 vi.mock("@/mindmap/library/useLibraryActions", () => ({ useLibraryActions: () => ({}) }))
 vi.mock("@/peek/store", () => ({
@@ -91,7 +93,7 @@ function show(filter: LibraryFilter) {
     root.render(
       <StrictMode>
         <div ref={scroller}>
-          <LibraryTree filter={filter} scrollRef={scroller} />
+          <LibraryTree filter={filter} scrollRef={scroller} fileAreaRef={scroller} />
         </div>
       </StrictMode>,
     )
@@ -352,6 +354,40 @@ describe("LibraryTree", () => {
       await press("deck:d1", "Delete")
       expect(mocks.deleteNote).not.toHaveBeenCalled()
       expect(mocks.deleteDeck).toHaveBeenCalledWith("d1")
+    })
+  })
+
+  describe("files dragged in from outside", () => {
+    const page = new File(["x"], "page.md")
+    const drag = (type: string, key: string | null, types = ["Files"]) => {
+      const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: 5, clientY: 5 })
+      Object.defineProperty(event, "dataTransfer", {
+        value: { types, items: [{ kind: "file", getAsFile: () => page }], files: [page], dropEffect: "none" },
+      })
+      act(() => void (key ? row(key)! : scroller.current!).dispatchEvent(event))
+      return event
+    }
+
+    it("imports into the folder under the pointer and at the top level elsewhere", () => {
+      setData(folders, items)
+      show("all")
+      expect(drag("dragover", "note:n1").defaultPrevented).toBe(true)
+      expect(useDropZone.getState()).toMatchObject({ zone: "import", over: false })
+      expect(document.body.textContent).toContain("1 Files")
+      drag("drop", "note:n1")
+      expect(mocks.importDropped).toHaveBeenCalledWith([page], folders[0], folders, "all")
+      expect(useDropZone.getState().zone).toBeNull()
+      drag("dragover", null)
+      expect(useDropZone.getState()).toMatchObject({ zone: "import", over: true })
+      drag("drop", null)
+      expect(mocks.importDropped).toHaveBeenLastCalledWith([page], null, folders, "all")
+    })
+
+    it("ignores an image dragged out of a page", () => {
+      setData(folders, items)
+      show("all")
+      expect(drag("dragover", "note:n1", ["text/html", "Files"]).defaultPrevented).toBe(false)
+      expect(useDropZone.getState().zone).toBeNull()
     })
   })
 
