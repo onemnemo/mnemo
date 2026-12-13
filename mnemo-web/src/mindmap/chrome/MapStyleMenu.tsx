@@ -79,7 +79,6 @@ export function MapStyleMenu({
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <button type="button" {...keepCanvasFocus} className={barButton()}>
-          <AppIcon name="common/sitemap" size={15} className="text-ink-icon" />
           {t("Mindmap", "MapStyle")}
         </button>
       </PopoverTrigger>

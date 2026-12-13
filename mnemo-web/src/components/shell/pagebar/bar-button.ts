@@ -9,5 +9,5 @@ const BASE = cn(
   FOCUS,
 )
 
-export const barButton = (className?: string) => cn(BASE, "px-2 text-[13.5px]", className)
+export const barButton = (className?: string) => cn(BASE, "px-2 text-[13px] text-ink-2", className)
 export const barIconButton = (className?: string) => cn(BASE, "w-7 justify-center", className)

@@ -287,13 +287,12 @@ describe("focus", () => {
 })
 
 describe("the close button", () => {
-  it("leaves an inactive title its full width and keeps the active tab its own slot", () => {
+  it("is hidden and takes no press on an inactive tab until the tab is hovered", () => {
     mount("a")
-    const slot = (id: string) =>
-      container.querySelector<HTMLElement>(`[data-tab-id="${id}"] button[aria-label="CloseTabFormat"]`)!.parentElement!
-    expect(slot("b").className).toContain("absolute")
-    expect(slot("b").className).toContain("opacity-0")
-    expect(slot("a").className).not.toContain("absolute")
+    const close = (id: string) =>
+      container.querySelector<HTMLElement>(`[data-tab-id="${id}"] button[aria-label="CloseTabFormat"]`)!.className.split(" ")
+    expect(close("b")).toEqual(expect.arrayContaining(["opacity-0", "pointer-events-none", "group-hover/tab:opacity-100"]))
+    expect(close("a")).not.toContain("opacity-0")
   })
 })
 

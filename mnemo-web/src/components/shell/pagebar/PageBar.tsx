@@ -11,7 +11,7 @@ export function PageBar({ crumbs }: { crumbs: Crumb[] }) {
   const actionsRef = useCallback((element: HTMLElement | null) => setSlot("actions", element), [setSlot])
 
   return (
-    <div className="flex shrink-0 items-center gap-2 bg-canvas pl-3 pr-2.5" style={{ height: PAGE_BAR_HEIGHT }}>
+    <div className="flex shrink-0 items-center gap-2 bg-canvas px-3" style={{ height: PAGE_BAR_HEIGHT }}>
       <Breadcrumbs crumbs={crumbs} />
       <div ref={metaRef} className="flex shrink-0 items-center gap-2" />
       <div ref={actionsRef} className="flex shrink-0 items-center gap-0.5" />

@@ -1,6 +1,5 @@
 import { useMemo, useState } from "react"
 
-import { AppIcon } from "@/components/icon/AppIcon"
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/components/ui/menu"
 import { useI18nStore } from "@/i18n/store"
 import { useT } from "@/i18n/useT"
@@ -45,9 +44,8 @@ export function ExportMenu({ onExport, onCopyImage, onMoreFormats, pictureSize, 
           disabled={!canExport}
           title={t("Mindmap", "ExportMap")}
           aria-label={t("Mindmap", "ExportMap")}
-          className={barButton()}
+          className={barButton("mr-1")}
         >
-          <AppIcon name="common/download" size={15} className="text-ink-icon" />
           {t("Mindmap", "Export")}
         </button>
       </MenuTrigger>

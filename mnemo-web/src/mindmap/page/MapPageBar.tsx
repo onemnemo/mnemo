@@ -17,7 +17,6 @@ import type { MindmapFind } from "../find/useMindmapFind"
 import { ExportMenu, type ExportMenuProps } from "../chrome/ExportMenu"
 import { MapStyleMenu, type MapStyleMenuProps } from "../chrome/MapStyleMenu"
 import { edgeKind, elementKind } from "../model/document"
-import { Hairline } from "./Hairline"
 import { MapMenu } from "./MapMenu"
 import { mapTrailCrumbs } from "./trail"
 
@@ -87,7 +86,7 @@ export function MapPageBar({
     <>
       <PageBarSlot slot="meta">
         {modifiedAt ? (
-          <span className="whitespace-nowrap text-[13px] tabular-nums text-ink-3">
+          <span className="whitespace-nowrap text-[12.5px] tabular-nums text-ink-3">
             {t("Notes", "EditedFormat", { 0: formatRelative(modifiedAt, Date.now(), t) })}
           </span>
         ) : null}
@@ -97,7 +96,6 @@ export function MapPageBar({
           <FindPageBarField find={find} />
         ) : (
           <>
-            <Hairline />
             <button
               type="button"
               {...keepCanvasFocus}
@@ -116,16 +114,14 @@ export function MapPageBar({
               onClick={editor.redo}
               title={editor.redoLabel ?? mm("RedoTooltip")}
               aria-label={mm("Redo")}
-              className={barIconButton()}
+              className={barIconButton("mr-2.5")}
             >
               <AppIcon name="common/undo" size={16} className="-scale-x-100" />
             </button>
-            <Hairline />
             <MapStyleMenu {...styleMenu} />
             <ExportMenu {...exportMenu} />
           </>
         )}
-        <Hairline />
         <MapMenu
           mapId={mapId}
           modifiedAt={modifiedAt}

@@ -3,16 +3,12 @@ import type { NoteFolderDto, NoteSummaryDto } from '@/api/types';
 import { storedAncestors } from '@/library/tree/note-hierarchy';
 import { folderChain } from '@/library/tree-model';
 
-export const MAX_SEGMENT_CHARS = 28;
-
 export const MAX_VISIBLE_ITEMS = 4;
 
 export interface BreadcrumbSegment {
   kind: 'folder' | 'note';
   id: string;
   title: string;
-  label: string;
-  truncated: boolean;
   current: boolean;
 }
 
@@ -23,13 +19,8 @@ export interface EllipsisPiece {
 
 export type BreadcrumbPiece = BreadcrumbSegment | EllipsisPiece;
 
-function truncate(title: string): { label: string; truncated: boolean } {
-  if (title.length <= MAX_SEGMENT_CHARS) return { label: title, truncated: false };
-  return { label: `${title.slice(0, MAX_SEGMENT_CHARS).trimEnd()}…`, truncated: true };
-}
-
 function segment(kind: 'folder' | 'note', id: string, title: string, current: boolean): BreadcrumbSegment {
-  return { kind, id, title, ...truncate(title), current };
+  return { kind, id, title, current };
 }
 
 export interface BuildBreadcrumbOptions {

@@ -9,14 +9,18 @@ import { TitleCrumb } from "./TitleCrumb"
 
 const ELLIPSIS = "…"
 
-// The root and the last two crumbs survive since people navigate by them.
+// Always keeps the first crumb and the last two because people navigate by them.
 function collapse(crumbs: Crumb[]): Array<Crumb | null> {
   if (crumbs.length <= 4) return crumbs
   return [crumbs[0], null, ...crumbs.slice(-2)]
 }
 
 function Separator() {
-  return <AppIcon name="chevron-right" size={14} strokeWidth={2} className="shrink-0 text-ink-3/70" />
+  return (
+    <span aria-hidden className="shrink-0 px-0.5 text-[13px] text-ink-4">
+      /
+    </span>
+  )
 }
 
 export function Breadcrumbs({ crumbs }: { crumbs: Crumb[] }) {
@@ -33,21 +37,21 @@ export function Breadcrumbs({ crumbs }: { crumbs: Crumb[] }) {
           return (
             <div key="ellipsis" className="flex shrink-0 items-center gap-0.5">
               <Separator />
-              <span className="px-1.5 py-1 text-[14px] text-ink-3">{ELLIPSIS}</span>
+              <span className="px-1 py-[3px] text-[13px] text-ink-3">{ELLIPSIS}</span>
             </div>
           )
         }
 
         const content = (
           <>
-            {crumb.icon && <AppIcon name={crumb.icon} size={16} className="shrink-0 text-ink-icon" />}
+            {crumb.icon && <AppIcon name={crumb.icon} size={14} className="shrink-0 text-ink-icon" />}
             <span className={cn("truncate", !last && "min-w-[2.5rem]")}>{crumb.label}</span>
           </>
         )
 
         const className = cn(
-          "flex min-w-0 items-center gap-1.5 overflow-hidden rounded-md px-1.5 py-1 text-[14px] tracking-[-0.008em] transition-colors",
-          last ? "font-medium text-ink" : "shrink text-ink-2 hover:bg-frame-hover hover:text-ink",
+          "flex min-w-0 items-center gap-1.5 overflow-hidden rounded-[5px] px-1 py-[3px] text-[13px] transition-colors",
+          last ? "font-medium text-ink" : cn("shrink text-ink-3", crumb.href && "hover:bg-frame-hover hover:text-ink"),
         )
 
         return (

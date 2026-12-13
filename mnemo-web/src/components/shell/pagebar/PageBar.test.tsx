@@ -34,7 +34,7 @@ const crumbs = [
 describe("PageBar", () => {
   it("shows the trail alone when no page publishes anything", () => {
     act(() => root.render(<PageBar crumbs={crumbs} />))
-    expect(container.querySelector("nav")?.textContent).toBe("NotesAnatomy")
+    expect(container.querySelector("nav")?.textContent).toBe("Notes/Anatomy")
     expect((container.firstElementChild as HTMLElement).style.height).toBe("44px")
   })
 
@@ -50,7 +50,7 @@ describe("PageBar", () => {
     )
     const bar = container.firstElementChild as HTMLElement
     const text = [...bar.children].map((child) => child.textContent)
-    expect(text).toEqual(["NotesAnatomy", "meta", "menu"])
+    expect(text).toEqual(["Notes/Anatomy", "meta", "menu"])
   })
 
   it("empties the slots when the page unmounts", () => {

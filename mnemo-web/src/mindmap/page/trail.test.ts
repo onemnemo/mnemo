@@ -10,11 +10,10 @@ const items = [{ id: "m", kind: "map" as const, title: "Cells", folderId: "b", o
 const base = { folders, items, rootLabel: "Mindmaps", untitled: "Untitled map" }
 
 describe("mapTrailCrumbs", () => {
-  it("walks the folders from the root down to the map", () => {
+  it("walks the folders down to the map", () => {
     const crumbs = mapTrailCrumbs({ ...base, mapId: "m", title: "Cells" })
-    expect(crumbs.map((crumb) => crumb.label)).toEqual(["Mindmaps", "Science", "Biology", "Cells"])
-    expect(crumbs[0].href).toBe("#/mindmap")
-    expect(crumbs[3].editable).toBe(true)
+    expect(crumbs.map((crumb) => crumb.label)).toEqual(["Science", "Biology", "Cells"])
+    expect(crumbs[2].editable).toBe(true)
   })
 
   it("names a blank title and stops at a folder loop", () => {
@@ -29,7 +28,7 @@ describe("mapTrailCrumbs", () => {
       mapId: "m",
       title: " ",
     })
-    expect(crumbs.map((crumb) => crumb.label)).toEqual(["Mindmaps", "B", "A", "Untitled map"])
+    expect(crumbs.map((crumb) => crumb.label)).toEqual(["B", "A", "Untitled map"])
   })
 
   it("is the module alone with no map", () => {

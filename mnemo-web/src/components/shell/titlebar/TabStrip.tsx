@@ -269,34 +269,35 @@ export function TabStrip({
                 title={tab.parents?.length ? [...tab.parents, tab.title].join(" / ") : undefined}
                 style={{ opacity: drag.sourceKey === tab.id ? 0.35 : undefined }}
                 className={cn(
-                  "no-drag group/tab relative flex h-[34px] w-[190px] min-w-[120px] flex-[0_1_auto] cursor-pointer items-center gap-2 rounded-t-lg pl-3 pr-1.5 text-[13px] font-medium transition-colors",
+                  "no-drag group/tab relative flex h-[34px] w-[190px] min-w-[120px] flex-[0_1_auto] cursor-pointer items-center gap-2 rounded-t-lg pl-3 pr-[7px] text-[13px] transition-colors duration-[var(--duration-fast)]",
                   FOCUS_INSET,
-                  active ? "bg-canvas text-ink" : "text-ink-2 hover:bg-frame-hover focus-visible:bg-frame-hover",
+                  active
+                    ? "bg-canvas font-medium text-ink"
+                    : "text-ink-3 hover:bg-[color-mix(in_oklab,var(--frame-hover)_65%,transparent)] hover:text-ink focus-visible:text-ink",
                 )}
               >
-                <TabGlyph tab={tab} />
-                <span className="min-w-0 flex-1 truncate">{tab.title}</span>
+                <TabGlyph tab={tab} className={active ? "text-ink-2" : undefined} />
+                <span className="min-w-0 flex-1 overflow-hidden whitespace-nowrap [mask-image:linear-gradient(to_right,#000_calc(100%_-_10px),transparent)]">
+                  {tab.title}
+                </span>
                 {canClose ? (
-                  <span
+                  <button
+                    type="button"
+                    tabIndex={-1}
+                    aria-label={nt("CloseTabFormat", { 0: tab.title })}
+                    onClick={(event) => {
+                      event.stopPropagation()
+                      onClose(tab.id)
+                    }}
                     className={cn(
-                      active
-                        ? "flex shrink-0"
-                        : "pointer-events-none absolute inset-y-0 right-0 flex items-center rounded-tr-lg bg-gradient-to-l from-frame-hover from-60% to-transparent pl-6 pr-1.5 opacity-0 transition-opacity group-hover/tab:pointer-events-auto group-hover/tab:opacity-100 group-focus-visible/tab:pointer-events-auto group-focus-visible/tab:opacity-100",
+                      "grid size-5 shrink-0 place-items-center rounded-[5px] text-ink-3 transition duration-[var(--duration-fast)] hover:bg-frame-active hover:text-ink",
+                      // Without pointer events a tap on the hidden button selects the tab.
+                      !active &&
+                        "pointer-events-none opacity-0 group-hover/tab:pointer-events-auto group-hover/tab:opacity-100 group-focus-visible/tab:pointer-events-auto group-focus-visible/tab:opacity-100",
                     )}
                   >
-                    <button
-                      type="button"
-                      tabIndex={-1}
-                      aria-label={nt("CloseTabFormat", { 0: tab.title })}
-                      onClick={(event) => {
-                        event.stopPropagation()
-                        onClose(tab.id)
-                      }}
-                      className="grid size-[22px] shrink-0 place-items-center rounded-md text-ink-3 hover:bg-frame-active hover:text-ink"
-                    >
-                      <AppIcon name="x" size={13} />
-                    </button>
-                  </span>
+                    <AppIcon name="x" size={12} strokeWidth={2.25} />
+                  </button>
                 ) : null}
               </div>
             </TabContextMenu>
@@ -345,7 +346,7 @@ export function TabStrip({
           type="button"
           aria-label={tt("NewTab")}
           onClick={onAdd}
-          className="mb-[3px] grid size-7 shrink-0 place-items-center rounded-md text-ink-2 outline-none transition-colors hover:bg-frame-hover hover:text-ink focus-visible:bg-frame-hover"
+          className="mb-[3px] grid size-7 shrink-0 place-items-center rounded-md text-ink-4 outline-none transition-colors duration-[var(--duration-fast)] group-hover/bar:text-ink-3 hover:bg-frame-hover hover:text-ink! focus-visible:bg-frame-hover focus-visible:text-ink!"
         >
           <AppIcon name="plus" size={16} />
         </button>

@@ -17,11 +17,10 @@ export function mapTrailCrumbs({
   rootLabel: string
   untitled: string
 }): Crumb[] {
-  const root: Crumb = { label: rootLabel, icon: "network", href: "#/mindmap" }
-  if (!mapId) return [root]
+  if (!mapId) return [{ label: rootLabel, icon: "network" }]
 
   const folderId = items.find((item) => item.kind === "map" && item.id === mapId)?.folderId ?? null
-  const path: Crumb[] = folderChain(folderId, folders).map((folder) => ({ label: folder.name, icon: "common/folder" }))
+  const path: Crumb[] = folderChain(folderId, folders).map((folder) => ({ label: folder.name }))
 
-  return [root, ...path, { label: title?.trim() || untitled, editable: true }]
+  return [...path, { label: title?.trim() || untitled, editable: true }]
 }

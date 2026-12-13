@@ -14,7 +14,7 @@ import { useShortcutChord } from "@/keybinds/store"
 import { onTitlebarPointerDown } from "@/lib/window"
 import { openNoteInPeek } from "@/peek/store"
 
-const TITLE_BUTTON = "size-7 rounded-md text-ink-3 hover:bg-frame-active disabled:opacity-40 disabled:hover:bg-transparent"
+const TITLE_BUTTON = "size-7 rounded-md text-ink-3 disabled:pointer-events-none disabled:text-ink-4"
 
 interface TitleBarProps {
   collapsed: boolean
@@ -54,7 +54,7 @@ export function TitleBar({ collapsed, onExpand }: TitleBarProps) {
   return (
     <header
       onPointerDown={onTitlebarPointerDown}
-      className="drag-region flex shrink-0 items-stretch bg-frame pl-2"
+      className="group/bar drag-region flex shrink-0 items-stretch bg-frame pl-2"
       style={{ height: "var(--topbar-h)" }}
     >
       {collapsed ? <TrafficLights /> : null}
