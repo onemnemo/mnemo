@@ -126,8 +126,8 @@ function proseMirror(): HTMLElement {
 }
 
 function headerPadding(): string {
-  const column = container.querySelector('div.px-14') as HTMLElement;
-  return column.classList.contains('pt-0') ? 'pt-0' : 'pt-10';
+  const head = container.querySelector('div.px-14 > [data-note-head]') as HTMLElement;
+  return head.classList.contains('pt-0') ? 'pt-0' : 'pt-10';
 }
 
 function button(label: string): HTMLButtonElement | null {

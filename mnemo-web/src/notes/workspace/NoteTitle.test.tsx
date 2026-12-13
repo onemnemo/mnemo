@@ -43,6 +43,17 @@ describe('NoteTitle', () => {
     expect(el.getAttribute('data-placeholder')).toBe('Untitled note');
   });
 
+  it('leaves a stored "Untitled" as real text', () => {
+    const el = mount({ title: 'Untitled', placeholder: 'Untitled', onCommit: () => {} });
+    expect(el.textContent).toBe('Untitled');
+  });
+
+  it('shows only the placeholder for an empty title', () => {
+    const el = mount({ title: '', placeholder: 'Untitled', onCommit: () => {} });
+    expect(el.textContent).toBe('');
+    expect(el.className).toContain('empty:before:text-ink-4');
+  });
+
   it('commits the trimmed text on blur, and only when it changed', () => {
     const onCommit = vi.fn();
     const el = mount({ title: 'Cells', placeholder: '', onCommit });
@@ -54,13 +65,23 @@ describe('NoteTitle', () => {
     expect(onCommit).toHaveBeenCalledWith('Cell biology');
   });
 
-  it('puts the saved title back instead of committing an empty one', () => {
+  it('commits an empty title when the name is cleared', () => {
     const onCommit = vi.fn();
     const el = mount({ title: 'Cells', placeholder: '', onCommit });
     type(el, '   ');
     act(() => el.blur());
-    expect(onCommit).not.toHaveBeenCalled();
-    expect(el.textContent).toBe('Cells');
+    expect(onCommit).toHaveBeenCalledWith('');
+    expect(el.childNodes.length).toBe(0);
+  });
+
+  it('drops the leftover <br> when the last character is deleted', () => {
+    const el = mount({ title: 'C', placeholder: '', onCommit: () => {} });
+    act(() => {
+      el.focus();
+      el.replaceChildren(document.createElement('br'));
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    expect(el.childNodes.length).toBe(0);
   });
 
   it('commits on Enter and hands the caret on', () => {

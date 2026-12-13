@@ -245,7 +245,7 @@ export function NotePdfExport({ target, onClose }: { target: NotePdfTarget; onCl
       maxHeight="min(820px, 92vh)"
       className="h-[min(820px,92vh)]"
       title={nt("PdfExportTitle")}
-      subtitle={target.title}
+      subtitle={target.title.trim() || nt("Untitled")}
       closeLabel={common("Close")}
       surface={{
         onKeyDown: (event) => {

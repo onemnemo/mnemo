@@ -42,6 +42,7 @@ interface HitRowProps {
 }
 
 export function HitRow({ hit, tokens, id, index, active, showTags, onMenuOpenChange, onMenuClosed, onHover, onPick }: HitRowProps) {
+  const t = useT()
   const colours = useTagColours()
   const snippet = hit.kind === "card" ? undefined : hit.snippet
   return (
@@ -71,7 +72,7 @@ export function HitRow({ hit, tokens, id, index, active, showTags, onMenuOpenCha
       }
     >
       <span className={ROW_TITLE}>
-        <Marked text={hit.title} tokens={tokens} />
+        <Marked text={hit.title || t("Notes", "Untitled")} tokens={tokens} />
       </span>
       {snippet ? (
         <span className="truncate text-[12.5px] text-ink-3">
