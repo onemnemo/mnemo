@@ -32,16 +32,11 @@ function set(state: EditorState, selection: BlockSelection): EditorState {
   return state.apply(state.tr.setMeta(blockSelectionKey, { type: 'set', selection }));
 }
 
-function decorationCount(state: EditorState): number {
-  return getBlockSelection(state).decorations.find().length;
-}
-
 describe('block-selection plugin reducer', () => {
-  it('a set meta stores the selection and paints one decoration per block', () => {
+  it('a set meta stores the selection', () => {
     const { state, registry } = three();
     const next = set(state, selectAll(orderedSids(state.doc, registry)));
     expect(getBlockSelection(next).selected.size).toBe(3);
-    expect(decorationCount(next)).toBe(3);
   });
 
   it('a clear meta empties the selection', () => {
@@ -49,7 +44,6 @@ describe('block-selection plugin reducer', () => {
     const selected = set(state, selectAll(orderedSids(state.doc, registry)));
     const cleared = selected.apply(selected.tr.setMeta(blockSelectionKey, { type: 'clear' }));
     expect(getBlockSelection(cleared).selected.size).toBe(0);
-    expect(decorationCount(cleared)).toBe(0);
   });
 
   it('a document change drops the selection', () => {
@@ -71,7 +65,6 @@ describe('block-selection plugin reducer', () => {
     const selected = set(state, selectAll(orderedSids(state.doc, registry)));
     const stillSelected = selected.apply(selected.tr.setMeta('unrelated-view-only', true));
     expect(getBlockSelection(stillSelected).selected.size).toBe(3);
-    expect(decorationCount(stillSelected)).toBe(3);
   });
 });
 
@@ -185,11 +178,10 @@ describe('buildDeleteSelected outermost coverage', () => {
 });
 
 describe('selectSingle through the plugin', () => {
-  it('a single-block set paints exactly one decoration', () => {
+  it('a single-block set holds only that block', () => {
     const { state, registry } = three();
     const order = orderedSids(state.doc, registry);
     const next = set(state, selectSingle(order[1]));
     expect(getBlockSelection(next).selected).toEqual(new Set([order[1]]));
-    expect(decorationCount(next)).toBe(1);
   });
 });

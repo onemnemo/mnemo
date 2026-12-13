@@ -1,5 +1,5 @@
 import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from 'prosemirror-state';
-import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
+import type { EditorView } from 'prosemirror-view';
 import type { Node as PMNode } from 'prosemirror-model';
 
 import type { BlockRegistry } from '../editor/registry/build';
@@ -15,23 +15,14 @@ import {
 import { buildDeleteSelected } from './delete-selected';
 import { selectAllStage, selectBlockContent } from './select-all';
 
-export interface BlockSelectionPluginState extends BlockSelection {
-  readonly decorations: DecorationSet;
-}
-
 type BlockSelectionMeta =
   | { readonly type: 'set'; readonly selection: BlockSelection }
   | { readonly type: 'clear' };
 
-export const blockSelectionKey = new PluginKey<BlockSelectionPluginState>('notes-block-selection');
+export const blockSelectionKey = new PluginKey<BlockSelection>('notes-block-selection');
 
-const EMPTY: BlockSelectionPluginState = {
-  ...EMPTY_SELECTION,
-  decorations: DecorationSet.empty,
-};
-
-export function getBlockSelection(state: EditorState): BlockSelectionPluginState {
-  return blockSelectionKey.getState(state) ?? EMPTY;
+export function getBlockSelection(state: EditorState): BlockSelection {
+  return blockSelectionKey.getState(state) ?? EMPTY_SELECTION;
 }
 
 /** A live text range is collapsed in the same transaction so both selections are never active at once. */
@@ -53,35 +44,11 @@ export function clearBlockSelection(view: EditorView): void {
   view.dispatch(view.state.tr.setMeta(blockSelectionKey, { type: 'clear' } satisfies BlockSelectionMeta));
 }
 
-const positionCache = new WeakMap<PMNode, Map<string, { pos: number; size: number }>>();
-
-function positionsOf(doc: PMNode, registry: BlockRegistry): Map<string, { pos: number; size: number }> {
-  const cached = positionCache.get(doc);
-  if (cached) return cached;
-  const map = new Map<string, { pos: number; size: number }>();
-  for (const entry of selectableEntries(doc, registry)) {
-    map.set(entry.sid, { pos: entry.pos, size: entry.node.nodeSize });
-  }
-  positionCache.set(doc, map);
-  return map;
-}
-
-function decorationsFor(doc: PMNode, registry: BlockRegistry, selected: ReadonlySet<string>): DecorationSet {
-  if (selected.size === 0) return DecorationSet.empty;
-  const positions = positionsOf(doc, registry);
-  const decos: Decoration[] = [];
-  for (const sid of selected) {
-    const at = positions.get(sid);
-    if (at) decos.push(Decoration.node(at.pos, at.pos + at.size, { class: 'notes-block-selected' }));
-  }
-  return DecorationSet.create(doc, decos);
-}
-
-const listeners = new WeakMap<EditorView, Set<(state: BlockSelectionPluginState) => void>>();
+const listeners = new WeakMap<EditorView, Set<(state: BlockSelection) => void>>();
 
 export function subscribeBlockSelection(
   view: EditorView,
-  listener: (state: BlockSelectionPluginState) => void,
+  listener: (state: BlockSelection) => void,
 ): () => void {
   const set = listeners.get(view) ?? new Set();
   set.add(listener);
@@ -91,7 +58,7 @@ export function subscribeBlockSelection(
   };
 }
 
-function notify(view: EditorView, state: BlockSelectionPluginState): void {
+function notify(view: EditorView, state: BlockSelection): void {
   const set = listeners.get(view);
   if (!set) return;
   for (const listener of set) listener(state);
@@ -118,33 +85,26 @@ function isSelectAll(event: KeyboardEvent): boolean {
   return !event.shiftKey && !event.altKey;
 }
 
-export function blockSelectionPlugin(registry: BlockRegistry): Plugin<BlockSelectionPluginState> {
-  return new Plugin<BlockSelectionPluginState>({
+export function blockSelectionPlugin(registry: BlockRegistry): Plugin<BlockSelection> {
+  return new Plugin<BlockSelection>({
     key: blockSelectionKey,
     state: {
-      init: () => EMPTY,
-      apply(tr, old, _oldState, newState): BlockSelectionPluginState {
+      init: () => EMPTY_SELECTION,
+      apply(tr, old): BlockSelection {
         const meta = tr.getMeta(blockSelectionKey) as BlockSelectionMeta | undefined;
 
-        if (meta?.type === 'set') {
-          return {
-            ...meta.selection,
-            decorations: decorationsFor(newState.doc, registry, meta.selection.selected),
-          };
-        }
+        // A new object each time, so a selection kept through a document change still reaches the listeners.
+        if (meta?.type === 'set') return { ...meta.selection };
         if (meta?.type === 'clear') {
-          return EMPTY;
+          return EMPTY_SELECTION;
         }
 
         if (old.selected.size === 0) return old;
-        if (tr.docChanged || tr.selectionSet) return EMPTY;
+        if (tr.docChanged || tr.selectionSet) return EMPTY_SELECTION;
         return old;
       },
     },
     props: {
-      decorations(this: Plugin<BlockSelectionPluginState>, state) {
-        return this.getState(state)?.decorations ?? DecorationSet.empty;
-      },
       handleKeyDown(view, event) {
         const selection = getBlockSelection(view.state);
 

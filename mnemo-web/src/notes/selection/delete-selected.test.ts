@@ -77,4 +77,22 @@ describe('buildDeleteSelected against a table', () => {
     expect(row.childCount).toBe(3);
     expect(row.textContent).toBe('ab');
   });
+
+  it('deletes a run of neighbours in one step and leaves the block between two runs', async () => {
+    const { EditorState } = await import('prosemirror-state');
+    const doc = docOf(...['s1', 's2', 's3', 's4', 's5'].map((sid) => para(sid, sid)));
+    const tr = buildDeleteSelected(EditorState.create({ schema, doc }), registry, new Set(['s1', 's2', 's4', 's5']))!;
+    expect(tr.steps).toHaveLength(2);
+    expect(tr.doc.childCount).toBe(1);
+    expect(tr.doc.textContent).toBe('s3');
+  });
+
+  it('deletes every block and leaves one empty paragraph', async () => {
+    const { EditorState } = await import('prosemirror-state');
+    const doc = docOf(...['s1', 's2', 's3'].map((sid) => para(sid, sid)));
+    const tr = buildDeleteSelected(EditorState.create({ schema, doc }), registry, new Set(['s1', 's2', 's3']))!;
+    expect(tr.doc.childCount).toBe(1);
+    expect(tr.doc.child(0).type.name).toBe('paragraph');
+    expect(tr.doc.textContent).toBe('');
+  });
 });

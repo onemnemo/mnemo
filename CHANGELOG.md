@@ -20,6 +20,7 @@ release takes in the sections of its own betas and release candidates.
 
 - **Notes.** A note larger than 30 MB could not be saved. Every save of it failed. Such a note now saves.
 - **Notes.** The spell check never finished on a note with more than 20,000 paragraphs. It kept starting over from the top. It now finishes.
+- **Notes.** Selecting or deleting all the blocks of a long note was slow. The editor now handles them in one step instead of one block at a time.
 
 ## 0.9.5
 

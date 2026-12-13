@@ -53,13 +53,24 @@ export function coveredBlockRanges(
   return planDeletions(doc, -1, registry, selected);
 }
 
+/** Each delete copies the list of blocks, so a run of neighbours goes in one. */
+function joinAdjacent(ranges: readonly Range[]): Range[] {
+  const out: Range[] = [];
+  for (const range of ranges) {
+    const last = out[out.length - 1];
+    if (last && last.to === range.from) out[out.length - 1] = { from: last.from, to: range.to };
+    else out.push(range);
+  }
+  return out;
+}
+
 export function buildDeleteSelected(
   state: EditorState,
   registry: BlockRegistry,
   selected: ReadonlySet<string>,
 ): Transaction | null {
   if (selected.size === 0) return null;
-  const ranges = coveredBlockRanges(state.doc, registry, selected);
+  const ranges = joinAdjacent(coveredBlockRanges(state.doc, registry, selected));
   if (ranges.length === 0) return null;
 
   const tr = state.tr;
