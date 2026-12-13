@@ -76,9 +76,10 @@ export function DeckPage({ deckId }: { deckId?: string }) {
   const deck = useDeckQuery(id)
   const library = useLibraryData()
   const deckName = deck.data?.name ?? ""
+  const rootLabel = fc("Title")
   const trail = useMemo(
-    () => deckTrailCrumbs({ deckId: id, name: deckName, folders: library.folders, items: library.items }),
-    [id, deckName, library.folders, library.items],
+    () => deckTrailCrumbs({ deckId: id, name: deckName, folders: library.folders, items: library.items, rootLabel }),
+    [id, deckName, library.folders, library.items, rootLabel],
   )
   usePublishTrail(trail)
   const decks = useDecksQuery()
