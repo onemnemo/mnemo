@@ -33,6 +33,10 @@ vi.mock("@/library/api", () => ({
   useApplyLibraryMove: () => ({ isPending: false, mutate: state.mutate }),
 }))
 vi.mock("../page/MindmapThumbnail", () => ({ MindmapThumbnail: () => <span data-thumb /> }))
+vi.mock("@/mindmap/api", async (original) => ({
+  ...(await original<typeof import("@/mindmap/api")>()),
+  useMapFavourite: () => ({ favourite: false, toggle: vi.fn() }),
+}))
 vi.mock("../transfer/store", () => ({
   useMindmapTransfer: (select: (s: { open: unknown }) => unknown) => select({ open: vi.fn() }),
 }))

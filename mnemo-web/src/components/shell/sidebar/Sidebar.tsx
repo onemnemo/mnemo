@@ -158,7 +158,7 @@ export function Sidebar({ activeRoute, collapsed, onToggle, floating = false, sh
               onSelect={() => chooseMode("home")}
             />
           )}
-          {filterKinds(filter).includes("note") && <FavouritesSection />}
+          {filterKinds(filter).some((kind) => kind === "note" || kind === "map") && <FavouritesSection kinds={filterKinds(filter)} />}
 
           <SidebarSection label={sectionLabel}>
             <LibraryTree filter={filter} scrollRef={scrollRef} fileAreaRef={areaRef} />

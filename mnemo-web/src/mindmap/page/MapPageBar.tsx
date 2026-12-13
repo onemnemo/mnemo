@@ -9,7 +9,7 @@ import { useLibraryData } from "@/library/api"
 import { usePublishTrail } from "@/nav/trail"
 import { usePublishTitleEdit } from "@/nav/trail-title"
 
-import { useMindmap } from "../api"
+import { useMapFavourite, useMindmap } from "../api"
 import { barIconButton } from "@/components/shell/pagebar/bar-button"
 import { keepCanvasFocus } from "../chrome/keep-canvas-focus"
 import { FindPageBarField } from "../find/FindPageBarField"
@@ -57,6 +57,7 @@ export function MapPageBar({
   const t = useT()
   const mm = (key: string) => t("Mindmap", key)
   const { folders, items } = useLibraryData()
+  const star = useMapFavourite(mapId)
   const doc = useMindmap(mapId || null).data
   const nodeCount = useMemo(() => (doc?.elements ?? []).filter((element) => elementKind(element) === "node").length, [doc])
   const linkCount = useMemo(() => (doc?.edges ?? []).filter((edge) => edgeKind(edge) === "link").length, [doc])
@@ -122,6 +123,17 @@ export function MapPageBar({
             <ExportMenu {...exportMenu} />
           </>
         )}
+        <button
+          type="button"
+          {...keepCanvasFocus}
+          aria-label={t("Notes", "Favourite")}
+          title={star.favourite ? t("Notes", "Unfavourite") : t("Notes", "Favourite")}
+          aria-pressed={star.favourite}
+          onClick={star.toggle}
+          className={barIconButton(star.favourite ? "text-tone-amber hover:text-tone-amber" : undefined)}
+        >
+          <AppIcon name={star.favourite ? "common/star-filled" : "common/star"} size={16} />
+        </button>
         <MapMenu
           mapId={mapId}
           modifiedAt={modifiedAt}

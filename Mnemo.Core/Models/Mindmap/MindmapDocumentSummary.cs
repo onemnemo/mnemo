@@ -16,4 +16,6 @@ public sealed record MindmapDocumentSummary
     public string Sid { get; init; } = string.Empty;
 
     public string? FolderId { get; init; }
+
+    public bool IsFavorite { get; init; }
 }

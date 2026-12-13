@@ -12,7 +12,7 @@ import type { MindmapFind } from "../find/useMindmapFind"
 import { MapPageBar, type MapPageBarProps } from "./MapPageBar"
 
 vi.mock("@/i18n/useT", () => ({ useT: () => (_ns: string, key: string) => key }))
-const mocks = vi.hoisted(() => ({ navigate: vi.fn(), remove: vi.fn() }))
+const mocks = vi.hoisted(() => ({ navigate: vi.fn(), remove: vi.fn(), favourite: false, toggleFavourite: vi.fn() }))
 vi.mock("@/app/router", () => ({ navigate: mocks.navigate }))
 vi.mock("@/app/RouteLink", () => ({
   RouteLink: ({ children }: { children: React.ReactNode }) => <a>{children}</a>,
@@ -26,6 +26,7 @@ vi.mock("@/library/api", () => ({
 vi.mock("../api", () => ({
   useDuplicateMindmap: () => ({ mutateAsync: vi.fn() }),
   useMindmap: () => ({ data: { elements: [], edges: [] } }),
+  useMapFavourite: () => ({ favourite: mocks.favourite, toggle: mocks.toggleFavourite }),
 }))
 vi.mock("../library/useLibraryActions", () => ({
   useLibraryActions: () => ({ fileMap: vi.fn(), deleteMap: mocks.remove }),
@@ -131,6 +132,22 @@ describe("MapPageBar", () => {
     const press = new MouseEvent("mousedown", { bubbles: true, cancelable: true })
     undo.dispatchEvent(press)
     expect(press.defaultPrevented).toBe(true)
+  })
+
+  it("stars the map from the bar", () => {
+    mocks.favourite = false
+    show(props())
+    const star = container.querySelector<HTMLButtonElement>('button[aria-label="Favourite"]')!
+    expect(star.getAttribute("aria-pressed")).toBe("false")
+    act(() => star.click())
+    expect(mocks.toggleFavourite).toHaveBeenCalledOnce()
+  })
+
+  it("shows a starred map as pressed", () => {
+    mocks.favourite = true
+    show(props())
+    expect(container.querySelector('button[aria-label="Favourite"]')!.getAttribute("aria-pressed")).toBe("true")
+    mocks.favourite = false
   })
 
   it("lists the map menu rows in order with the counts footer", () => {

@@ -19,6 +19,7 @@ export interface LibraryMenuSeparator {
 export type LibraryMenuEntry = LibraryMenuItem | LibraryMenuSeparator
 
 export interface MapMenuHandlers {
+  readonly favourite?: { readonly on: boolean; readonly toggle: () => void }
   readonly peek: () => void
   readonly rename: () => void
   readonly duplicate: () => void
@@ -36,7 +37,20 @@ export interface FolderMenuHandlers {
 export function mapMenuItems({ t, on }: { t: TranslateFn; on: MapMenuHandlers }): readonly LibraryMenuEntry[] {
   const mm = (key: string) => t("Mindmap", key)
 
+  const star: LibraryMenuEntry[] = on.favourite
+    ? [
+        {
+          kind: "item",
+          id: "favourite",
+          label: on.favourite.on ? t("Notes", "Unfavourite") : t("Notes", "Favourite"),
+          icon: on.favourite.on ? "common/star-filled" : "common/star",
+          run: on.favourite.toggle,
+        },
+      ]
+    : []
+
   return [
+    ...star,
     { kind: "item", id: "peek", label: t("App", "PeekOpenInSidePeek"), icon: "common/panel-right", run: on.peek },
     { kind: "item", id: "rename", label: mm("Rename"), icon: "flyout/rename", run: on.rename },
     { kind: "item", id: "duplicate", label: mm("Duplicate"), icon: "common/copy", run: on.duplicate },

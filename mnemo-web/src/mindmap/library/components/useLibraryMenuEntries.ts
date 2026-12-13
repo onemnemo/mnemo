@@ -1,4 +1,5 @@
 import { useT } from "@/i18n/useT"
+import { useMapFavourite } from "@/mindmap/api"
 import { useMindmapTransfer } from "@/mindmap/transfer/store"
 import { openMapInPeek } from "@/peek/store"
 
@@ -9,11 +10,13 @@ import type { LibraryActions } from "../useLibraryActions"
 export function useMapMenuEntries(map: MapCardModel, actions: LibraryActions): readonly LibraryMenuEntry[] {
   const t = useT()
   const openTransfer = useMindmapTransfer((state) => state.open)
+  const star = useMapFavourite(map.id)
   const title = map.title || t("Mindmap", "UntitledMap")
 
   return mapMenuItems({
     t,
     on: {
+      favourite: { on: star.favourite, toggle: star.toggle },
       peek: () => openMapInPeek(map.id),
       rename: () => void actions.renameMap(map.id, map.title),
       duplicate: () => void actions.duplicateMap(map.id),

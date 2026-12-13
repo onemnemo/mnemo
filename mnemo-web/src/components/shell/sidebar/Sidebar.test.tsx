@@ -14,6 +14,8 @@ const mocks = vi.hoisted(() => ({
   createNote: vi.fn(),
   updateNote: vi.fn(),
   notes: [] as unknown[],
+  maps: [] as unknown[],
+  setMapFavourite: vi.fn(),
 }))
 
 vi.mock("@/app/router", () => ({ navigate: mocks.navigate, useHashRoute: () => "#/overview" }))
@@ -35,7 +37,10 @@ vi.mock("@/notes/api", () => ({
 vi.mock("@/stores/palette", () => ({
   usePaletteStore: (select: (s: { toggle: () => void }) => unknown) => select({ toggle: mocks.togglePalette }),
 }))
-vi.mock("@/trash/api", () => ({ useTrashCountQuery: () => ({ data: undefined }) }))
+vi.mock("@/mindmap/api", () => ({
+  useMindmapListQuery: () => ({ data: mocks.maps }),
+  useSetMapFavourite: () => ({ mutate: mocks.setMapFavourite }),
+}))
 vi.mock("@/components/ui/tooltip", () => ({ Tooltip: ({ children }: { children: React.ReactNode }) => <>{children}</> }))
 vi.mock("@/profile/ProfileMark", () => ({ ProfileMark: () => <span /> }))
 vi.mock("@/profile/useProfileIdentity", () => ({ useProfileIdentity: () => ({ name: "Ada", colour: "", pictureUrl: null }) }))
@@ -69,6 +74,7 @@ beforeEach(() => {
   root = createRoot(host)
   vi.clearAllMocks()
   mocks.notes = []
+  mocks.maps = []
 })
 
 afterEach(() => {
@@ -245,6 +251,34 @@ describe("Sidebar", () => {
     const rows = host.querySelectorAll('[role="group"][aria-label="Favourites"] button:not([aria-label])')
     expect(rows[0].querySelector("[data-note-icon]")?.textContent).toBe("\u{1F9EC}")
     expect(rows[1].querySelector("[data-note-icon]")).toBeNull()
+  })
+
+  it("lists favourite maps with the pages by edit time and unstars one", () => {
+    mocks.notes = [
+      { id: "n1", title: "Page", isFavorite: true, modifiedAt: "2026-01-01", folderId: null, parentNoteId: null, order: 0, emoji: null, cover: null, coverCrop: null, tags: [] },
+    ]
+    mocks.maps = [
+      { id: "m1", title: "Map", isFavorite: true, modifiedAt: "2026-02-01" },
+      { id: "m2", title: "Plain map", modifiedAt: "2026-03-01" },
+    ]
+    show("overview")
+    const group = host.querySelector('[role="group"][aria-label="Favourites"]')!
+    expect([...group.querySelectorAll("button:not([aria-label])")].map((b) => b.textContent)).toEqual(["Map", "Page"])
+    act(() => (group.querySelector("button:not([aria-label])") as HTMLButtonElement).click())
+    expect(mocks.navigate).toHaveBeenCalledWith("mindmap", "m1")
+    act(() => (group.querySelector('button[aria-label="Unfavourite"]') as HTMLButtonElement).click())
+    expect(mocks.setMapFavourite).toHaveBeenCalledWith({ id: "m1", isFavorite: false })
+  })
+
+  it("keeps favourite maps when notes are hidden", () => {
+    localStorage.setItem(NAVIGATION_KEY, JSON.stringify({ hidden: ["notes"] }))
+    mocks.notes = [
+      { id: "n1", title: "Page", isFavorite: true, modifiedAt: "2026-01-01", folderId: null, parentNoteId: null, order: 0, emoji: null, cover: null, coverCrop: null, tags: [] },
+    ]
+    mocks.maps = [{ id: "m1", title: "Map", isFavorite: true, modifiedAt: "2026-02-01" }]
+    show("mindmap")
+    const group = host.querySelector('[role="group"][aria-label="Favourites"]')!
+    expect([...group.querySelectorAll("button:not([aria-label])")].map((b) => b.textContent)).toEqual(["Map"])
   })
 
   it("draws no Favourites section without a favourite", () => {

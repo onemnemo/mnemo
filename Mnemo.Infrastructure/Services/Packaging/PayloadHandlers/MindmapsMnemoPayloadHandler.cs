@@ -63,6 +63,7 @@ public sealed class MindmapsMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPa
             {
                 Id = entry.Document.Id,
                 FolderId = entry.FolderId,
+                IsFavorite = entry.IsFavorite,
                 Json = MindmapDocumentSerializer.Serialize(entry.Document),
             });
         }
@@ -236,6 +237,10 @@ public sealed class MindmapsMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPa
             {
                 await _mindmaps.MoveToFolderAsync(document.Id, folderId, cancellationToken).ConfigureAwait(false);
             }
+
+            // Replace keeps the id. A star the package does not have is removed too.
+            if (map.IsFavorite || policy == ImportConflictPolicy.Replace)
+                await _mindmaps.SetFavoriteAsync(document.Id, map.IsFavorite, cancellationToken).ConfigureAwait(false);
 
             result.ImportedCount++;
         }
@@ -492,6 +497,7 @@ public sealed class MindmapsMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPa
                                          CREATE TABLE IF NOT EXISTS Maps (
                                              MapId TEXT PRIMARY KEY,
                                              FolderId TEXT NULL,
+                                             IsFavorite INTEGER NOT NULL DEFAULT 0,
                                              Json TEXT NOT NULL
                                          );
                                          CREATE TABLE IF NOT EXISTS Folders (
@@ -511,9 +517,10 @@ public sealed class MindmapsMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPa
                 {
                     using var insert = connection.CreateCommand();
                     insert.Transaction = tx;
-                    insert.CommandText = "INSERT OR REPLACE INTO Maps (MapId, FolderId, Json) VALUES ($id, $folder, $json)";
+                    insert.CommandText = "INSERT OR REPLACE INTO Maps (MapId, FolderId, IsFavorite, Json) VALUES ($id, $folder, $favorite, $json)";
                     insert.Parameters.AddWithValue("$id", map.Id);
                     insert.Parameters.AddWithValue("$folder", (object?)map.FolderId ?? DBNull.Value);
+                    insert.Parameters.AddWithValue("$favorite", map.IsFavorite ? 1 : 0);
                     insert.Parameters.AddWithValue("$json", map.Json);
                     insert.ExecuteNonQuery();
                 }
@@ -564,7 +571,11 @@ public sealed class MindmapsMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPa
 
             using (var cmd = connection.CreateCommand())
             {
-                cmd.CommandText = "SELECT MapId, FolderId, Json FROM Maps";
+                // Packages written before maps had favourites have no IsFavorite column.
+                var hasFavorite = HasColumn(connection, "Maps", "IsFavorite");
+                cmd.CommandText = hasFavorite
+                    ? "SELECT MapId, FolderId, Json, IsFavorite FROM Maps"
+                    : "SELECT MapId, FolderId, Json FROM Maps";
                 using var reader = cmd.ExecuteReader();
                 while (reader.Read())
                 {
@@ -573,6 +584,7 @@ public sealed class MindmapsMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPa
                         Id = reader.GetString(0),
                         FolderId = reader.IsDBNull(1) ? null : reader.GetString(1),
                         Json = reader.GetString(2),
+                        IsFavorite = hasFavorite && !reader.IsDBNull(3) && reader.GetInt64(3) != 0,
                     });
                 }
             }
@@ -612,6 +624,14 @@ public sealed class MindmapsMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPa
         }
     }
 
+    private static bool HasColumn(SqliteConnection connection, string table, string column)
+    {
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = $"SELECT 1 FROM pragma_table_info('{table}') WHERE name = $column";
+        cmd.Parameters.AddWithValue("$column", column);
+        return cmd.ExecuteScalar() is not null;
+    }
+
     private sealed class MindmapSnapshot
     {
         public List<MapSnapshotDto> Maps { get; } = new();
@@ -626,6 +646,8 @@ public sealed class MindmapsMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPa
         public string Id { get; set; } = string.Empty;
 
         public string? FolderId { get; set; }
+
+        public bool IsFavorite { get; set; }
 
         public string Json { get; set; } = string.Empty;
     }

@@ -234,12 +234,15 @@ export interface MindmapDocumentSummary {
   title: string
   revision?: number
   modifiedAt?: string
+  folderId?: string | null
+  isFavorite?: boolean
 }
 
 export interface MindmapLibraryEntry {
   document: MindmapDocument
   folderId?: string | null
   linkedDeckIds?: string[]
+  isFavorite?: boolean
 }
 
 export type BranchColorMode = "none" | "byBranch"

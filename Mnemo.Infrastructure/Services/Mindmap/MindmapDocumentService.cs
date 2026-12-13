@@ -426,6 +426,20 @@ public sealed class MindmapDocumentService : IMindmapService
         }
     }
 
+    public async Task<Result> SetFavoriteAsync(string mapId, bool isFavorite, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            await _store.SetFavoriteAsync(mapId, isFavorite, cancellationToken).ConfigureAwait(false);
+            return Result.Success();
+        }
+        catch (Exception ex)
+        {
+            _logger.Error("Mindmap", $"Failed to change the favourite on mindmap '{mapId}'.", ex);
+            return Result.Failure("Failed to change the favourite on the mindmap.", ex);
+        }
+    }
+
     public async Task<Result<MindmapEditResult>> ApplyAsync(
         string mapId,
         long expectedRevision,

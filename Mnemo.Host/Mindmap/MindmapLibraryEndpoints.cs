@@ -41,6 +41,22 @@ public static class MindmapLibraryEndpoints
                 ? Results.NoContent()
                 : Error(moved.ErrorMessage, $"Mindmap '{id}' could not be filed.");
         }).RequireLibraryReady();
+
+        endpoints.MapPut("/api/mindmaps/{id}/favorite", async (
+            string id,
+            HttpRequest request,
+            IMindmapService maps,
+            CancellationToken cancellationToken) =>
+        {
+            var (ok, body, error) = await MindmapJson.ReadAsync<FavoriteMindmapDto>(request.Body, cancellationToken).ConfigureAwait(false);
+            if (!ok)
+                return error!;
+
+            var set = await maps.SetFavoriteAsync(id, body!.IsFavorite, cancellationToken).ConfigureAwait(false);
+            return set.IsSuccess
+                ? Results.NoContent()
+                : Error(set.ErrorMessage, $"Mindmap '{id}' could not be changed.");
+        }).RequireLibraryReady();
     }
 
     private static IResult Error(string? detail, string fallback) =>

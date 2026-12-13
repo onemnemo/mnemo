@@ -113,7 +113,7 @@ public sealed partial class MindmapStore : IMindmapStore, IAsyncDisposable
         await ApplyPragmasAsync(connection, isWriter: false, cancellationToken).ConfigureAwait(false);
 
         await using var cmd = connection.CreateCommand();
-        cmd.CommandText = "SELECT Id, Title, Revision, ModifiedAt, Sid, FolderId FROM Mindmaps WHERE TrashId IS NULL ORDER BY ModifiedAt DESC, Id;";
+        cmd.CommandText = "SELECT Id, Title, Revision, ModifiedAt, Sid, FolderId, IsFavorite FROM Mindmaps WHERE TrashId IS NULL ORDER BY ModifiedAt DESC, Id;";
 
         var results = new List<MindmapDocumentSummary>();
         await using var reader = await cmd.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
@@ -131,6 +131,7 @@ public sealed partial class MindmapStore : IMindmapStore, IAsyncDisposable
                 ModifiedAt = ReadDate(reader, 3),
                 Sid = reader.IsDBNull(4) ? string.Empty : reader.GetString(4),
                 FolderId = reader.IsDBNull(5) ? null : reader.GetString(5),
+                IsFavorite = !reader.IsDBNull(6) && reader.GetInt64(6) != 0,
             });
         }
 
@@ -201,7 +202,7 @@ public sealed partial class MindmapStore : IMindmapStore, IAsyncDisposable
         await ApplyPragmasAsync(connection, isWriter: false, cancellationToken).ConfigureAwait(false);
 
         await using var cmd = connection.CreateCommand();
-        cmd.CommandText = "SELECT Doc, FolderId, LinkedDecksJson, Id, Sid FROM Mindmaps WHERE TrashId IS NULL;";
+        cmd.CommandText = "SELECT Doc, FolderId, LinkedDecksJson, Id, Sid, IsFavorite FROM Mindmaps WHERE TrashId IS NULL;";
 
         var entries = new List<MindmapLibraryEntry>();
         await using var reader = await cmd.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
@@ -218,6 +219,7 @@ public sealed partial class MindmapStore : IMindmapStore, IAsyncDisposable
                 FolderId = reader.IsDBNull(1) ? null : reader.GetString(1),
                 LinkedDeckIds = reader.IsDBNull(2) ? Array.Empty<string>() : ParseDeckIds(reader.GetString(2)),
                 Sid = reader.IsDBNull(4) ? string.Empty : reader.GetString(4),
+                IsFavorite = !reader.IsDBNull(5) && reader.GetInt64(5) != 0,
             });
         }
 
@@ -283,6 +285,17 @@ public sealed partial class MindmapStore : IMindmapStore, IAsyncDisposable
             cmd.CommandText = "UPDATE Mindmaps SET FolderId = $folder WHERE Id = $id AND TrashId IS NULL;";
             cmd.Parameters.AddWithValue("$id", mapId);
             cmd.Parameters.AddWithValue("$folder", (object?)folderId ?? DBNull.Value);
+            await cmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }, cancellationToken);
+
+    public Task SetFavoriteAsync(string mapId, bool isFavorite, CancellationToken cancellationToken = default) =>
+        WriteAsync(async (writer, tx) =>
+        {
+            await using var cmd = writer.CreateCommand();
+            cmd.Transaction = tx;
+            cmd.CommandText = "UPDATE Mindmaps SET IsFavorite = $favorite WHERE Id = $id AND TrashId IS NULL;";
+            cmd.Parameters.AddWithValue("$id", mapId);
+            cmd.Parameters.AddWithValue("$favorite", isFavorite ? 1 : 0);
             await cmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         }, cancellationToken);
 
@@ -503,6 +516,9 @@ public sealed partial class MindmapStore : IMindmapStore, IAsyncDisposable
         if (!await SqliteCommands.ColumnExistsAsync(writer, null, "Mindmaps", "Sid", cancellationToken).ConfigureAwait(false))
             await SqliteCommands.ExecuteAsync(writer, MindmapStoreSchema.AddMapSidColumnSql, cancellationToken).ConfigureAwait(false);
         await SqliteCommands.ExecuteAsync(writer, MindmapStoreSchema.MapSidIndexSql, cancellationToken).ConfigureAwait(false);
+
+        if (!await SqliteCommands.ColumnExistsAsync(writer, null, "Mindmaps", "IsFavorite", cancellationToken).ConfigureAwait(false))
+            await SqliteCommands.ExecuteAsync(writer, MindmapStoreSchema.AddFavoriteColumnSql, cancellationToken).ConfigureAwait(false);
 
         await using var insert = writer.CreateCommand();
         insert.CommandText = "INSERT OR IGNORE INTO MindmapSchemaVersion (Version, AppliedAt) VALUES ($v, $at);";
