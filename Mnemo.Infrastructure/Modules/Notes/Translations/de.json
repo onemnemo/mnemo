@@ -70,6 +70,7 @@
     "Breadcrumb": "Pfad",
     "BreadcrumbMore": "Verborgenen Pfad anzeigen",
     "IndexChip": "Gliederung",
+    "IndexRead": "Gliederung, {0}% gelesen",
     "IndexEmpty": "Noch keine Überschriften",
     "WordCount_one": "{count} Wort",
     "WordCount_other": "{count} Wörter",

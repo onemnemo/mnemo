@@ -16,6 +16,7 @@
     "Breadcrumb": "Brødsmulesti",
     "BreadcrumbMore": "Vis skjult sti",
     "IndexChip": "Indeks",
+    "IndexRead": "Indeks, {0} % lest",
     "IndexEmpty": "Ingen overskrifter ennå",
     "WordCount_one": "{count} ord",
     "WordCount_other": "{count} ord",

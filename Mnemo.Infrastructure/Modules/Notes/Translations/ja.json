@@ -68,6 +68,7 @@
     "Breadcrumb": "パンくずリスト",
     "BreadcrumbMore": "省略されたパスを表示",
     "IndexChip": "目次",
+    "IndexRead": "目次、{0}% 読了",
     "IndexEmpty": "見出しがまだありません",
     "WordCount_other": "{count} 語",
     "EditedFormat": "最終編集：{0}",

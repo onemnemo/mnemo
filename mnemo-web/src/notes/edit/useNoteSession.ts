@@ -18,6 +18,8 @@ export interface UseNoteSessionResult {
   readonly view: EditorView | null;
   readonly save: () => void;
   readonly status: () => NoteStatus | null;
+  /** Calls back after each change to the open note. */
+  readonly subscribe: (listener: () => void) => () => void;
 }
 
 export function useNoteSession(options: UseNoteSessionOptions): UseNoteSessionResult {
@@ -98,5 +100,11 @@ export function useNoteSession(options: UseNoteSessionOptions): UseNoteSessionRe
 
   const status = useCallback(() => sessionRef.current?.authority.status() ?? null, []);
 
-  return { ref, saveState, view, save, status };
+  // Stable, and bound to whichever session is open when it is called.
+  const subscribe = useCallback(
+    (listener: () => void): (() => void) => sessionRef.current?.subscribe(() => listener()) ?? (() => {}),
+    [],
+  );
+
+  return { ref, saveState, view, save, status, subscribe };
 }

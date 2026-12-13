@@ -188,6 +188,7 @@
     "Breadcrumb": "Ruta de navegación",
     "BreadcrumbMore": "Mostrar la ruta oculta",
     "IndexChip": "Índice",
+    "IndexRead": "Índice, {0}% leído",
     "IndexEmpty": "Aún no hay encabezados",
     "WordCount_one": "{count} palabra",
     "WordCount_other": "{count} palabras",

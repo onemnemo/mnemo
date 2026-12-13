@@ -145,6 +145,7 @@
     "Breadcrumb": "Breadcrumb",
     "BreadcrumbMore": "Show hidden path",
     "IndexChip": "Index",
+    "IndexRead": "Index, {0}% read",
     "IndexEmpty": "No headings yet",
     "WordCount_one": "{count} word",
     "WordCount_other": "{count} words",
