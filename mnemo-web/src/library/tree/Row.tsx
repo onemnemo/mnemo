@@ -1,10 +1,11 @@
 import { useContext, useState } from "react"
-import type { KeyboardEvent, MouseEvent, ReactNode } from "react"
+import type { ComponentProps, KeyboardEvent, MouseEvent, PointerEvent, ReactNode, SyntheticEvent } from "react"
 
 import { tabs } from "@/app/tabs/store"
 import { useWarmOnHover } from "@/app/useWarmOnHover"
 import { AppIcon } from "@/components/icon/AppIcon"
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu"
+import { Menu, MenuTrigger } from "@/components/ui/menu"
 import { FOCUS_INSET } from "@/components/ui/interaction"
 import { useT } from "@/i18n/useT"
 import { cn } from "@/lib/utils"
@@ -61,7 +62,7 @@ export function Row({
   leading: ReactNode
   label: string
   title?: string
-  add?: { label: string; run: () => void }
+  add?: { label: string; run: () => void } | { label: string; menu: ReactNode }
   menu: ReactNode
   opensDialog?: () => boolean
 }) {
@@ -95,6 +96,7 @@ export function Row({
           onPointerEnter={warm.onPointerEnter}
           onPointerLeave={warm.onPointerLeave}
           onPointerDown={(event) => {
+            if (fromActions(event)) return
             warm.onPointerDown(event)
             if (handle && !editing) drag.press(event, handle)
           }}
@@ -150,14 +152,37 @@ export function Row({
             </span>
           )}
           {editing ? null : (
-            <span className="hidden shrink-0 gap-px group-focus-within:flex group-hover:flex group-data-[state=open]:flex">
+            <span
+              data-row-actions
+              className="hidden shrink-0 gap-px group-focus-within:flex group-hover:flex group-data-[state=open]:flex has-data-[state=open]:flex"
+            >
               <RowAction
                 label={t("Library", "MoreActions")}
                 run={(button) => openMenuAt(button)}
               >
                 <AppIcon name="common/ellipsis" size={14} />
               </RowAction>
-              {add ? (
+              {add && "menu" in add ? (
+                // The menu portals out, but its events still bubble through React to the row.
+                <span
+                  className="contents"
+                  onClick={stop}
+                  onDoubleClick={stop}
+                  onMouseDown={stop}
+                  onAuxClick={stop}
+                  onContextMenu={stop}
+                  onKeyDown={stop}
+                >
+                  <Menu>
+                    <MenuTrigger asChild>
+                      <RowAction label={add.label}>
+                        <AppIcon name="plus" size={14} />
+                      </RowAction>
+                    </MenuTrigger>
+                    {add.menu}
+                  </Menu>
+                </span>
+              ) : add ? (
                 <RowAction label={add.label} run={add.run}>
                   <AppIcon name="plus" size={14} />
                 </RowAction>
@@ -181,20 +206,39 @@ function openMenuAt(button: HTMLElement) {
   )
 }
 
-function RowAction({ label, run, children }: { label: string; run: (button: HTMLElement) => void; children: ReactNode }) {
+const stop = (event: SyntheticEvent) => event.stopPropagation()
+
+// Pointerdown still bubbles from the row's buttons and its menu so an open menu elsewhere hears it and closes. The row skips it here instead.
+function fromActions(event: PointerEvent<HTMLElement>): boolean {
+  const target = event.target as Element
+  return !event.currentTarget.contains(target) || target.closest("[data-row-actions]") !== null
+}
+
+// Props a menu trigger passes in are spread first so its handlers still run.
+function RowAction({
+  label,
+  run,
+  children,
+  ...trigger
+}: { label: string; run?: (button: HTMLElement) => void; children: ReactNode } & ComponentProps<"button">) {
   return (
     <button
       type="button"
+      {...trigger}
       tabIndex={-1}
       aria-label={label}
       title={label}
-      onPointerDown={(event) => event.stopPropagation()}
       onClick={(event) => {
+        trigger.onClick?.(event)
         event.stopPropagation()
-        run(event.currentTarget)
+        run?.(event.currentTarget)
+      }}
+      onKeyDown={(event) => {
+        trigger.onKeyDown?.(event)
+        event.stopPropagation()
       }}
       onDoubleClick={(event) => event.stopPropagation()}
-      className="grid size-[22px] place-items-center rounded-[5px] text-ink-3 hover:bg-frame-active hover:text-ink"
+      className="grid size-[22px] place-items-center rounded-[5px] text-ink-3 hover:bg-frame-active hover:text-ink data-[state=open]:bg-frame-active data-[state=open]:text-ink"
     >
       {children}
     </button>

@@ -515,6 +515,25 @@ describe("LibraryTree", () => {
     expect(plus("map:m1")).toBe(false)
   })
 
+  it("opens the new menu from a folder's plus and creates inside the folder", async () => {
+    mocks.createMap.mockResolvedValue({ id: "m9" })
+    setData(folders, items)
+    show("all")
+    act(() => {
+      row("folder:bio")!.querySelector<HTMLButtonElement>('button[aria-label="Library.New"]')!
+        .dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }))
+    })
+    const menu = document.querySelector("[role='menu']")!
+    expect(menu.textContent).toContain('Library.InFolder{"0":"Biology"}')
+    const names = Array.from(menu.querySelectorAll("[role='menuitem']"), (el) => el.textContent)
+    expect(names).toEqual(["Library.NewPage", "Library.NewDeck", "Library.NewMap", "Library.NewFolder", "Sidebar.Import"])
+    expect(row("folder:bio")!.getAttribute("aria-expanded")).toBe("true")
+    const expanded = row("folder:bio")!.getAttribute("aria-expanded")
+    await act(async () => (menu.querySelectorAll("[role='menuitem']")[2] as HTMLElement).click())
+    expect(mocks.createMap).toHaveBeenCalledWith({ title: expect.any(String), folderId: "bio" })
+    expect(row("folder:bio")!.getAttribute("aria-expanded")).toBe(expanded)
+  })
+
   it("adds a page inside a page from its plus and opens it", async () => {
     mocks.createChild.mockResolvedValue("n9")
     setData(folders, items)

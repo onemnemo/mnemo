@@ -62,7 +62,11 @@ const MODE_KIND = { home: "note", notes: "note", decks: "deck", maps: "map" } as
 
 // Home imports notes since the note dialog reads packages.
 export function openImport(mode: keyof typeof MODE_KIND): void {
-  TRANSFER[MODE_KIND[mode]].open()
+  openImportOf(MODE_KIND[mode])
+}
+
+export function openImportOf(kind: LibraryKind): void {
+  TRANSFER[kind].open()
 }
 
 function folderPath(folder: LibraryFolder, folders: readonly LibraryFolder[]): string {

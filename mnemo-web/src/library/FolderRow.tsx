@@ -16,6 +16,7 @@ import { MARK, keyOpens } from "@/library/tree/row-parts"
 import type { TreeDrag } from "@/library/useLibraryDrag"
 
 import type { FolderActions } from "./folder-actions"
+import { NewMenuContent } from "./NewMenuItems"
 import type { FolderRowModel } from "./tree-model"
 import type { LibraryKind } from "./types"
 
@@ -86,7 +87,20 @@ export function FolderRow({
         </span>
       }
       label={folder.name}
-      add={{ label: lt(CREATE_KEY[primary]), run: () => actions.create(primary, folder.id) }}
+      add={{
+        label: lt("New"),
+        menu: (
+          <NewMenuContent
+            align="end"
+            kinds={kinds}
+            importKinds={kinds}
+            inFolder={folder.name}
+            create={(kind) => actions.create(kind, folder.id)}
+            newFolder={() => onNewFolder(folder.id)}
+            importKind={(kind) => actions.importInto(kind, folder)}
+          />
+        ),
+      }}
       opensDialog={rename.opensEditor}
       menu={
         <>

@@ -5,7 +5,7 @@ import type { EdgeRevealSheetProps } from "@/components/shell/sidebar/useEdgeRev
 import { FavouritesSection } from "@/components/shell/sidebar/FavouritesSection"
 import { SidebarBrand } from "@/components/shell/sidebar/SidebarBrand"
 import { SidebarFoot } from "@/components/shell/sidebar/SidebarFoot"
-import { useNewPage } from "@/components/shell/useNewPage"
+import { SidebarNewMenu } from "@/components/shell/sidebar/SidebarNewMenu"
 import {
   SidebarModes,
   SidebarRow,
@@ -83,8 +83,6 @@ export function Sidebar({ activeRoute, collapsed, onToggle, floating = false, sh
   const single = entries.length === 2
   const list = settings.layout === "list" && !single
 
-  const newPage = useNewPage()
-
   const hidden = floating ? !shown : collapsed
 
   return (
@@ -123,7 +121,7 @@ export function Sidebar({ activeRoute, collapsed, onToggle, floating = false, sh
           hovered={hovered}
           docked={!collapsed}
           onToggle={onToggle}
-          onNewPage={settings.hidden.includes("notes") ? undefined : () => void newPage()}
+          newMenu={(className) => <SidebarNewMenu mode={active.value} hidden={settings.hidden} className={className} />}
         >
           <InboxButton />
         </SidebarBrand>

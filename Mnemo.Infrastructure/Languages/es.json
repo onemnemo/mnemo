@@ -1762,6 +1762,8 @@
     "NewFolderInside": "Nueva carpeta dentro",
     "MoreActions": "Más acciones",
     "AddPageInside": "Añadir una página dentro",
+    "New": "Nuevo",
+    "InFolder": "En {0}",
     "Rename": "Renombrar",
     "DeleteFolder": "Eliminar carpeta",
     "Pages_one": "{count} página",

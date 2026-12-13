@@ -1743,6 +1743,8 @@
     "NewFolderInside": "中に新しいフォルダ",
     "MoreActions": "その他の操作",
     "AddPageInside": "中にページを追加",
+    "New": "新規",
+    "InFolder": "{0} の中",
     "Rename": "名前を変更",
     "DeleteFolder": "フォルダを削除",
     "Pages_other": "{count} ページ",

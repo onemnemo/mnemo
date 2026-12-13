@@ -1762,6 +1762,8 @@
     "NewFolderInside": "Neuer Ordner darin",
     "MoreActions": "Mehr Aktionen",
     "AddPageInside": "Seite darin hinzufügen",
+    "New": "Neu",
+    "InFolder": "In {0}",
     "Rename": "Umbenennen",
     "DeleteFolder": "Ordner löschen",
     "Pages_one": "{count} Seite",

@@ -28,6 +28,11 @@ vi.mock("@/library/LibraryTree", () => ({
     return <div data-testid="tree">{filter}</div>
   },
 }))
+vi.mock("@/components/shell/sidebar/SidebarNewMenu", () => ({
+  SidebarNewMenu: ({ mode, hidden }: { mode: string; hidden: string[] }) => (
+    <button type="button" aria-label="NewStub" data-mode={mode} data-hidden={hidden.join(",")} />
+  ),
+}))
 vi.mock("@/inbox/InboxButton", () => ({ InboxButton: () => <button type="button" aria-label="InboxStub" /> }))
 vi.mock("@/notes/api", () => ({
   useCreateNote: () => ({ mutateAsync: mocks.createNote }),
@@ -138,11 +143,12 @@ describe("Sidebar", () => {
     expect(mocks.navigate).toHaveBeenCalledWith("mindmap")
   })
 
-  it("leaves the new page action and favourites out when notes are hidden", () => {
+  it("tells the new menu the mode and the hidden modules", () => {
     localStorage.setItem(NAVIGATION_KEY, JSON.stringify({ hidden: ["notes"] }))
-    show("notes")
-    expect(button("NewPage")).toBeUndefined()
-    expect(mocks.tree).toHaveBeenLastCalledWith(["deck", "map"])
+    show("flashcards")
+    expect(button("NewStub").dataset.mode).toBe("decks")
+    expect(button("NewStub").dataset.hidden).toBe("notes")
+    expect(mocks.tree).toHaveBeenLastCalledWith("deck")
   })
 
   it("recovers from invalid preferences without hiding every module", () => {
@@ -287,17 +293,10 @@ describe("Sidebar", () => {
     expect(host.querySelector('[aria-label="Favourites"]')).toBeNull()
   })
 
-  it("creates a page from the header and opens it", async () => {
-    mocks.createNote.mockResolvedValue({ id: "n7" })
-    show("overview")
-    await act(async () => button("NewPage").click())
-    expect(mocks.navigate).toHaveBeenCalledWith("notes", "n7")
-  })
-
-  it("puts the inbox in the header, right before the new page icon", () => {
+  it("puts the inbox in the header, right before the new menu", () => {
     show("overview")
     const header = Array.from(host.querySelectorAll("button")).slice(0, 3).map((el) => el.getAttribute("aria-label"))
-    expect(header).toEqual(["CollapseSidebar", "InboxStub", "NewPage"])
+    expect(header).toEqual(["CollapseSidebar", "InboxStub", "NewStub"])
   })
 
   it("hides every control from the keyboard while collapsed", () => {
