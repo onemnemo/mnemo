@@ -1,5 +1,6 @@
 import { OpenInNewTabItem } from "@/components/shell/sidebar/OpenInNewTabItem"
 import { useT } from "@/i18n/useT"
+import { useMapFavourite } from "@/mindmap/api"
 import { renderContextMenu } from "@/mindmap/library/components/LibraryMenu"
 import { mapMenuItems } from "@/mindmap/library/menu-items"
 import { useLibraryActions } from "@/mindmap/library/useLibraryActions"
@@ -13,10 +14,12 @@ export function MapMenu({ item }: { item: LibraryItem }) {
   const t = useT()
   const actions = useLibraryActions()
   const openTransfer = useMindmapTransfer((state) => state.open)
+  const star = useMapFavourite(item.id)
   const title = item.title || t("Mindmap", "UntitledMap")
   const entries = mapMenuItems({
     t,
     on: {
+      favourite: { on: star.favourite, toggle: star.toggle },
       peek: () => openMapInPeek(item.id),
       rename: () => void actions.renameMap(item.id, item.title),
       duplicate: () => void actions.duplicateMap(item.id),

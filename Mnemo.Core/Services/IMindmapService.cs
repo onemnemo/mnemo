@@ -63,6 +63,8 @@ public interface IMindmapService
 
     Task<Result> MoveToFolderAsync(string mapId, string? folderId, CancellationToken cancellationToken = default);
 
+    Task<Result> SetFavoriteAsync(string mapId, bool isFavorite, CancellationToken cancellationToken = default);
+
     /// <summary>Raised on the committing thread. Handlers must marshal to the UI thread. A throwing handler is swallowed.</summary>
     event EventHandler<MindmapChangedEventArgs>? Changed;
 }

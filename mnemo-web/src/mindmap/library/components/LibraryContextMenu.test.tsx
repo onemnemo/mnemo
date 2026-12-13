@@ -18,6 +18,10 @@ vi.mock("@/i18n/store", () => ({
 }))
 vi.mock("@/lib/relative-date", () => ({ formatSmart: () => "today" }))
 vi.mock("@/mindmap/page/MindmapThumbnail", () => ({ MindmapThumbnail: () => <span data-thumb /> }))
+vi.mock("@/mindmap/api", async (original) => ({
+  ...(await original<typeof import("@/mindmap/api")>()),
+  useMapFavourite: () => ({ favourite: false, toggle: vi.fn() }),
+}))
 vi.mock("@/mindmap/transfer/store", () => ({
   useMindmapTransfer: (select: (state: { open: unknown }) => unknown) => select({ open: vi.fn() }),
 }))
@@ -103,7 +107,7 @@ describe("a map card", () => {
     expect(rowLabels()).toEqual([])
 
     rightClick(container.querySelector("button")!)
-    expect(rowLabels()).toEqual(["PeekOpenInSidePeek", "Rename", "Duplicate", "Export", "Delete"])
+    expect(rowLabels()).toEqual(["Favourite", "PeekOpenInSidePeek", "Rename", "Duplicate", "Export", "Delete"])
 
     choose("Rename")
     expect(on.renameMap).toHaveBeenCalledWith("m1", "Cranial nerves")

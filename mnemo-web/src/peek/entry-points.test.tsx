@@ -21,6 +21,10 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/flashcards/api", () => ({ useDecksQuery: () => ({ data: [] }) }))
 vi.mock("@/flashcards/library/components/useDeckMenuEntries", () => ({ useDeckMenuEntries: () => [] }))
 vi.mock("@/mindmap/library/useLibraryActions", () => ({ useLibraryActions: () => ({}) }))
+vi.mock("@/mindmap/api", async (original) => ({
+  ...(await original<typeof import("@/mindmap/api")>()),
+  useMapFavourite: () => ({ favourite: false, toggle: vi.fn() }),
+}))
 vi.mock("@/mindmap/transfer/store", () => ({
   useMindmapTransfer: (select: (state: { open: unknown }) => unknown) => select({ open: vi.fn() }),
 }))

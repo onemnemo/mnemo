@@ -19,6 +19,8 @@ public sealed record DuplicateMindmapDto(string? Title);
 
 public sealed record MoveMindmapDto(string? FolderId);
 
+public sealed record FavoriteMindmapDto(bool IsFavorite);
+
 public sealed record ApplyMindmapOpsDto(long ExpectedRevision, JsonElement Ops);
 
 public sealed record RestoreMindmapDto(long ExpectedRevision, MindmapRestoreDelta Delta);

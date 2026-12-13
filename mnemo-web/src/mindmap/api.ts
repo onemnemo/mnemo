@@ -402,6 +402,39 @@ export function useDuplicateMindmap({ silentError = false }: { silentError?: boo
   })
 }
 
+export function setMindmapFavourite(id: string, isFavorite: boolean): Promise<void> {
+  return apiSend(`/mindmaps/${encodeURIComponent(id)}/favorite`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ isFavorite }),
+  })
+}
+
+// The list is patched first so the star answers at once.
+export function useSetMapFavourite() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, isFavorite }: { id: string; isFavorite: boolean }) => setMindmapFavourite(id, isFavorite),
+    onMutate: async ({ id, isFavorite }) => {
+      await client.cancelQueries({ queryKey: mindmapListKey })
+      client.setQueryData<MindmapDocumentSummary[]>(mindmapListKey, (list) =>
+        list?.map((map) => (map.id === id ? { ...map, isFavorite } : map)),
+      )
+    },
+    onSettled: () => {
+      void client.invalidateQueries({ queryKey: mindmapListKey })
+      void client.invalidateQueries({ queryKey: mindmapLibraryKey })
+    },
+  })
+}
+
+export function useMapFavourite(id: string): { favourite: boolean; toggle: () => void } {
+  const list = useMindmapListQuery()
+  const set = useSetMapFavourite()
+  const favourite = list.data?.some((map) => map.id === id && map.isFavorite) ?? false
+  return { favourite, toggle: () => set.mutate({ id, isFavorite: !favourite }) }
+}
+
 export function useDeleteMindmap() {
   const client = useQueryClient()
   return useMutation({

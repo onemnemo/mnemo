@@ -126,6 +126,53 @@ public sealed class MindmapsMnemoPayloadHandlerTests
     }
 
     [Fact]
+    public async Task RoundTrip_KeepsTheFavourite()
+    {
+        await using var source = new MindmapTestHarness();
+        await using var target = new MindmapTestHarness();
+        var starred = (await source.Service.CreateAsync("Alpha")).Value!;
+        var plain = (await source.Service.CreateAsync("Beta")).Value!;
+        await source.Service.SetFavoriteAsync(starred.Id, true);
+
+        await RoundTripAsync(source, target);
+
+        var listed = (await target.Service.ListAsync()).Value!;
+        Assert.True(listed.Single(s => s.Id == starred.Id).IsFavorite);
+        Assert.False(listed.Single(s => s.Id == plain.Id).IsFavorite);
+    }
+
+    [Fact]
+    public async Task Import_ReadsAPackageWrittenBeforeFavourites()
+    {
+        await using var source = new MindmapTestHarness();
+        await using var target = new MindmapTestHarness();
+        var map = (await source.Service.CreateAsync("Alpha")).Value!;
+        await source.Service.SetFavoriteAsync(map.Id, true);
+        var files = new Dictionary<string, byte[]>((await ExportHandler(source).ExportAsync(Context())).Files);
+        files["mindmaps.db"] = DropFavoriteColumn(files["mindmaps.db"]);
+
+        var result = await ImportAsync(target, files);
+
+        Assert.Equal(1, result.ImportedCount);
+        Assert.False((await target.Service.ListAsync()).Value!.Single().IsFavorite);
+    }
+
+    [Fact]
+    public async Task Import_Replace_ClearsAStarThePackageDoesNotHave()
+    {
+        await using var source = new MindmapTestHarness();
+        await using var target = new MindmapTestHarness();
+        var map = (await source.Service.CreateAsync("Alpha")).Value!;
+        var files = (await ExportHandler(source).ExportAsync(Context())).Files;
+        await ImportAsync(target, files);
+        await target.Service.SetFavoriteAsync(map.Id, true);
+
+        await ImportAsync(target, files, ImportConflictPolicy.Replace);
+
+        Assert.False((await target.Service.ListAsync()).Value!.Single(s => s.Id == map.Id).IsFavorite);
+    }
+
+    [Fact]
     public async Task Import_MapIdCollision_RegeneratesIdAndKeepsElementIds()
     {
         await using var source = new MindmapTestHarness();
@@ -436,6 +483,28 @@ public sealed class MindmapsMnemoPayloadHandlerTests
             Options = new MnemoPackageImportOptions { ConflictPolicy = policy },
             Files = files,
         });
+
+    private static byte[] DropFavoriteColumn(byte[] database)
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"mnemo-mm-old-{Guid.NewGuid():N}.db");
+        try
+        {
+            File.WriteAllBytes(path, database);
+            using (var connection = new SqliteConnection($"Data Source={path};Pooling=False"))
+            {
+                connection.Open();
+                using var command = connection.CreateCommand();
+                command.CommandText = "ALTER TABLE Maps DROP COLUMN IsFavorite";
+                command.ExecuteNonQuery();
+            }
+
+            return File.ReadAllBytes(path);
+        }
+        finally
+        {
+            try { File.Delete(path); } catch (IOException) { }
+        }
+    }
 
     private static byte[] DamageOneMap(byte[] database, string keepId)
     {

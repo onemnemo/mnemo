@@ -14,4 +14,6 @@ public sealed record MindmapLibraryEntry
     public IReadOnlyList<string> LinkedDeckIds { get; init; } = Array.Empty<string>();
 
     public string Sid { get; init; } = string.Empty;
+
+    public bool IsFavorite { get; init; }
 }

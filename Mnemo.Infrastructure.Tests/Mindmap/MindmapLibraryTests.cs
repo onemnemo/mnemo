@@ -49,6 +49,24 @@ public sealed class MindmapLibraryTests
     }
 
     [Fact]
+    public async Task SetFavorite_ShowsInListAndLibrary_ThenClears()
+    {
+        await using var h = new MindmapTestHarness();
+        var map = (await h.Service.CreateAsync("Map")).Value!;
+        var other = (await h.Service.CreateAsync("Other")).Value!;
+
+        Assert.True((await h.Service.SetFavoriteAsync(map.Id, true)).IsSuccess);
+
+        var listed = (await h.Service.ListAsync()).Value!;
+        Assert.True(listed.Single(s => s.Id == map.Id).IsFavorite);
+        Assert.False(listed.Single(s => s.Id == other.Id).IsFavorite);
+        Assert.True((await h.Service.GetLibraryAsync()).Value!.Single(e => e.Document.Id == map.Id).IsFavorite);
+
+        await h.Service.SetFavoriteAsync(map.Id, false);
+        Assert.False((await h.Service.ListAsync()).Value!.Single(s => s.Id == map.Id).IsFavorite);
+    }
+
+    [Fact]
     public async Task GetLibrary_IncludesFullDocument_ForCountsAndPreviews()
     {
         await using var h = new MindmapTestHarness();

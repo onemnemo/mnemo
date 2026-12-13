@@ -38,6 +38,8 @@ public interface IMindmapStore
     /// <summary>A null folderId moves the map to the root.</summary>
     Task SetFolderAsync(string mapId, string? folderId, CancellationToken cancellationToken = default);
 
+    Task SetFavoriteAsync(string mapId, bool isFavorite, CancellationToken cancellationToken = default);
+
     /// <summary>Oldest first.</summary>
     Task<IReadOnlyList<StyleTemplate>> GetStyleTemplatesAsync(CancellationToken cancellationToken = default);
 

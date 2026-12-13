@@ -150,6 +150,44 @@ public sealed class MindmapSidTests
         }
     }
 
+    [Fact]
+    public async Task A_database_written_before_favourites_gets_the_column_and_keeps_its_maps()
+    {
+        var dbPath = Path.Combine(Path.GetTempPath(), $"mnemo_mm_v6_{Guid.NewGuid():N}.db");
+        try
+        {
+            await WriteVersionFiveDatabaseAsync(dbPath);
+            await using (var older = new MindmapStore(new TestLogger(), dbPath))
+                await older.InitializeAsync();
+            SqliteTestPools.ClearPoolFor(dbPath);
+            await using (var connection = new SqliteConnection($"Data Source={dbPath}"))
+            {
+                await connection.OpenAsync();
+                await ExecuteAsync(connection, "ALTER TABLE Mindmaps DROP COLUMN IsFavorite; DELETE FROM MindmapSchemaVersion WHERE Version > 6;");
+            }
+            SqliteTestPools.ClearPoolFor(dbPath);
+            Assert.False(await ColumnExistsAsync(dbPath, "Mindmaps", "IsFavorite"));
+
+            await using var store = new MindmapStore(new TestLogger(), dbPath);
+            await store.InitializeAsync();
+            var summaries = await store.ListAsync();
+
+            Assert.Equal(2, summaries.Count);
+            Assert.All(summaries, summary => Assert.False(summary.IsFavorite));
+            await store.SetFavoriteAsync("m1", true);
+            Assert.True((await store.ListAsync()).Single(s => s.Id == "m1").IsFavorite);
+        }
+        finally
+        {
+            SqliteTestPools.ClearPoolFor(dbPath);
+            foreach (var suffix in new[] { "", "-wal", "-shm" })
+            {
+                try { File.Delete(dbPath + suffix); }
+                catch { /* best effort */ }
+            }
+        }
+    }
+
     private static async Task WriteVersionFiveDatabaseAsync(string dbPath)
     {
         await using var connection = new SqliteConnection($"Data Source={dbPath}");
