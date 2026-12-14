@@ -35,7 +35,7 @@ export function studyMenuItems(deckId: string, reviewCount: number, allCount: nu
   return [
     {
       id: "review",
-      icon: "common/play",
+      icon: "common/play-filled",
       labelKey: "SessionReview",
       count: reviewCount,
       disabled: reviewCount === 0,

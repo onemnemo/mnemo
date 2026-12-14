@@ -77,7 +77,7 @@ export function deckMenuItems({
           kind: "item",
           id: "study.review",
           label: fc("SessionReview"),
-          icon: "common/play",
+          icon: "common/play-filled",
           hint: fc("StudyMenuHintReview"),
           emphasis: !upToDate,
           run: on.review,
