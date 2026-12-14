@@ -99,7 +99,7 @@ public sealed class WebViewSpellcheckTests : IDisposable
     {
         WritePreferences("""{"spellcheck":{"dictionaries":["nb"]}}""");
 
-        WebViewSpellcheck.Apply(_root, "fr", _logger);
+        WebViewSpellcheck.Apply(_root, "ja", _logger);
 
         Assert.Equal(["nb"], DictionariesIn(Read()));
     }

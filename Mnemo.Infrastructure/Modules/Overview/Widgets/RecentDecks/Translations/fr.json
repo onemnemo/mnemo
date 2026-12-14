@@ -1,0 +1,12 @@
+{
+  "RecentDecks": {
+    "Title": "Paquets récents",
+    "Description": "Les paquets que vous avez étudiés le plus récemment",
+    "EmptyWindow": "Aucun paquet étudié sur cette période",
+    "SettingDaysToShow": "Jours à afficher",
+    "SettingSortBy": "Trier par",
+    "SettingSortByDate": "Dernière étude",
+    "SettingSortByStudyCount": "Les plus étudiés",
+    "SettingLimit": "Nombre de paquets"
+  }
+}

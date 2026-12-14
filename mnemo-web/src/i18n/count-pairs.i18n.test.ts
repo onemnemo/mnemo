@@ -6,7 +6,7 @@ import { pluralKey, tPlural } from "./plural"
 import { findModuleEnglishBundles, repoFile, type Bundle } from "./test-bundle"
 import { createTranslate } from "./translate"
 
-const LANGUAGES = ["en", "de", "es", "ja", "nb"] as const
+const LANGUAGES = ["en", "de", "es", "fr", "ja", "nb"] as const
 
 function mergedBundle(language: string): Bundle {
   const files = [

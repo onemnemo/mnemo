@@ -7,7 +7,7 @@ const KEYS = [...SOURCE.matchAll(/t\("(App|Settings|Common)", "([A-Za-z0-9_.]+)"
   (match) => [match[1], match[2]] as const,
 )
 const NOTICE_KEYS = KEYS.filter(([namespace]) => namespace === "App").map(([, key]) => key)
-const LANGUAGES = ["en", "de", "es", "ja", "nb"] as const
+const LANGUAGES = ["en", "de", "es", "fr", "ja", "nb"] as const
 
 function appNamespace(language: string): Record<string, string> {
   const bundle = JSON.parse(readRepoText("Mnemo.Infrastructure", "Languages", `${language}.json`)) as {

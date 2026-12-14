@@ -1,0 +1,12 @@
+{
+  "RecentNotes": {
+    "Title": "Notes récentes",
+    "Description": "Les notes que vous avez modifiées le plus récemment",
+    "Untitled": "Sans titre",
+    "SettingDaysToShow": "Jours à afficher",
+    "SettingSortBy": "Trier par",
+    "SettingSortByDate": "Date de création",
+    "SettingSortByModified": "Dernière modification",
+    "SettingLimit": "Nombre de notes"
+  }
+}

@@ -131,6 +131,49 @@ keys 3440
   WidgetStreak 6
   WidgetToday 13
 
+culture fr
+sha256 20253f144d9077d30c27ce3d9733711cf442992636b257b5168d1e179de017dc
+namespaces 38
+keys 3440
+  App 80
+  Common 107
+  EmojiPicker 16
+  Errors 77
+  FlashcardMemory 8
+  FlashcardStats 8
+  Flashcards 614
+  GlobalSearch 59
+  Inbox 31
+  Keybinds 186
+  Library 43
+  Mindmap 428
+  Notes 267
+  NotesEditor 573
+  Onboarding 43
+  Overview 43
+  Permissions 6
+  RecentDecks 8
+  RecentNotes 8
+  Settings 305
+  Sidebar 32
+  StudyGoals 14
+  Sync 114
+  Topbar 22
+  TransferWarnings 121
+  Trash 83
+  UsageSummary 22
+  WidgetActivity 8
+  WidgetConfig 6
+  WidgetDeck 13
+  WidgetForecast 7
+  WidgetGoals 18
+  WidgetLeeches 4
+  WidgetLibrary 37
+  WidgetRecent 6
+  WidgetRetention 4
+  WidgetStreak 6
+  WidgetToday 13
+
 culture ja
 sha256 e668e121cd8dddef6fb9cf82d9a8d1543b837e90db81a308172cf9065215e01e
 namespaces 38

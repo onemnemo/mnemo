@@ -36,6 +36,7 @@ public sealed class DateDisplayServiceDayHeadingTests
     [Theory]
     [InlineData("en-US", "Friday, July 3")]
     [InlineData("de-DE", "Freitag, 3. Juli")]
+    [InlineData("fr-FR", "vendredi 3 juillet")]
     [InlineData("nb-NO", "fredag 3. juli")]
     public void FormatDayHeading_DropsYear_KeepsCultureWordOrder(string culture, string expected)
     {
@@ -46,6 +47,7 @@ public sealed class DateDisplayServiceDayHeadingTests
     [InlineData("en-US")]
     [InlineData("de-DE")]
     [InlineData("es-ES")]
+    [InlineData("fr-FR")]
     [InlineData("ja-JP")]
     [InlineData("nb-NO")]
     public void FormatDayHeading_NeverContainsYear(string culture)
@@ -55,6 +57,7 @@ public sealed class DateDisplayServiceDayHeadingTests
 
     [Theory]
     [InlineData("es-ES")]
+    [InlineData("fr-FR")]
     [InlineData("ja-JP")]
     public void FormatDayHeading_KeepsDayAndMonth(string culture)
     {
@@ -66,7 +69,7 @@ public sealed class DateDisplayServiceDayHeadingTests
     [Fact]
     public void FormatDayHeading_DoesNotLeaveDanglingSeparators()
     {
-        foreach (var culture in new[] { "en-US", "de-DE", "es-ES", "ja-JP", "nb-NO" })
+        foreach (var culture in new[] { "en-US", "de-DE", "es-ES", "fr-FR", "ja-JP", "nb-NO" })
         {
             var heading = HeadingFor(culture);
             Assert.Equal(heading.Trim(), heading);

@@ -78,6 +78,7 @@ public sealed class CoreTabKeybindManifestTests
     [InlineData("en")]
     [InlineData("de")]
     [InlineData("es")]
+    [InlineData("fr")]
     [InlineData("ja")]
     [InlineData("nb")]
     public void EveryTabActionAndItsCategoryHasALabel(string language)

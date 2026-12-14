@@ -32,7 +32,7 @@ Mnemo is a local-first desktop app for notes, flashcards and mind maps.
 
 Rules marked *checked* fail CI. The rest are checked in review.
 
-1. Every string a user can read is a translation key, present in `en`, `de`, `es`, `ja` and
+1. Every string a user can read is a translation key, present in `en`, `de`, `es`, `fr`, `ja` and
    `nb`. *Checked.*
 2. `mnemo-web` uses design tokens for colour. No raw colour values.
 3. Icons go through `AppIcon`. Never import `lucide-react` directly.

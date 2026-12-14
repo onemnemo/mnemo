@@ -10,7 +10,7 @@ internal static class StartupText
 {
     private const string Namespace = "App";
 
-    private static readonly string[] Shipped = ["en", "de", "es", "ja", "nb"];
+    private static readonly string[] Shipped = ["en", "de", "es", "fr", "ja", "nb"];
 
     private static ILocalizationService? _localization;
 

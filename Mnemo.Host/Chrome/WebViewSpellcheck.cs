@@ -18,6 +18,7 @@ public static class WebViewSpellcheck
         ["en"] = "en-US",
         ["de"] = "de",
         ["es"] = "es",
+        ["fr"] = "fr",
         ["nb"] = "nb",
     };
 

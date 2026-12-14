@@ -8,7 +8,7 @@ namespace Mnemo.Host.Tests.Settings;
 
 public sealed class AppLanguageTests
 {
-    private static readonly string[] Shipped = ["en", "de", "es", "ja", "nb"];
+    private static readonly string[] Shipped = ["en", "de", "es", "fr", "ja", "nb"];
 
     [Theory]
     [InlineData("nb-NO", "nb")]
@@ -20,7 +20,9 @@ public sealed class AppLanguageTests
     [InlineData("es-MX", "es")]
     [InlineData("ja-JP", "ja")]
     [InlineData("en-GB", "en")]
-    [InlineData("fr-FR", "en")]
+    [InlineData("fr-FR", "fr")]
+    [InlineData("fr-CA", "fr")]
+    [InlineData("it-IT", "en")]
     [InlineData("", "en")]
     public void MatchesAShippedBundleByBaseLanguage(string tag, string expected)
         => Assert.Equal(expected, AppLanguage.Match(CultureInfo.GetCultureInfo(tag), Shipped));
