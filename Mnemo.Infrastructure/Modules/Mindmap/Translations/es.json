@@ -239,7 +239,6 @@
     "LinkCount_other": "{count} enlaces",
     "MapCountsFormat": "{0}, {1}",
     "StarterTitle": "Elige un estilo",
-    "StarterLine": "O empieza a escribir. Puedes cambiar el estilo del mapa en cualquier momento.",
     "RenameMap": "Renombrar mapa",
     "FindCountFormat": "{0} de {1}",
     "FindNoMatches": "Sin resultados",

@@ -44,6 +44,7 @@ export function DayStartHourRow({
     >
       <SelectControl
         size="row"
+        variant="ghost"
         value={value}
         choices={CHOICES}
         onChange={(next) =>

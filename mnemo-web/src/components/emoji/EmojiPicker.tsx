@@ -75,9 +75,23 @@ export function EmojiPicker({
   }
 
   return (
-    <div className="w-[292px] p-2">
-      <div className="flex items-center gap-1.5">
-        <div className="flex h-8 min-w-0 flex-1 items-center gap-1.5 rounded-lg bg-canvas-sunken px-2 focus-within:shadow-[0_0_0_1px_var(--line)]">
+    <div className="w-[292px]">
+      <div className="flex h-9 items-center justify-between border-b border-line-soft pl-3 pr-1.5">
+        <span className="relative flex h-full items-center text-[12.5px] font-medium text-ink after:absolute after:inset-x-0 after:-bottom-px after:h-[1.5px] after:rounded-full after:bg-ink">
+          {tr("Emoji")}
+        </span>
+        <button
+          type="button"
+          onClick={onClear}
+          disabled={value === null}
+          className="h-6 rounded-md px-1.5 text-[12px] text-ink-3 transition-colors hover:bg-frame-hover hover:text-ink disabled:pointer-events-none disabled:opacity-40"
+        >
+          {tr("Remove")}
+        </button>
+      </div>
+
+      <div className="p-2">
+        <div className="flex h-8 items-center gap-1.5 rounded-lg bg-canvas-sunken px-2 shadow-[inset_0_0_0_1px_var(--line-soft)] transition-shadow focus-within:shadow-[inset_0_0_0_1.5px_var(--accent)]">
           <AppIcon name="common/search" size={14} strokeWidth={1.7} className="shrink-0 text-ink-icon" />
           <input
             autoFocus
@@ -89,26 +103,15 @@ export function EmojiPicker({
           />
         </div>
 
-        <button
-          type="button"
-          onClick={onClear}
-          disabled={value === null}
-          title={tr("NoIcon")}
-          aria-label={tr("NoIcon")}
-          className="flex size-8 shrink-0 items-center justify-center rounded-lg text-ink-3 transition-colors hover:bg-frame-hover hover:text-ink disabled:pointer-events-none disabled:opacity-35"
-        >
-          <AppIcon name="common/x" size={16} strokeWidth={1.8} />
-        </button>
-      </div>
+        <div data-emoji-scroll className="scroll-thin mt-2 max-h-[232px] overflow-y-auto">
+          {index !== null && sections.length === 0 ? (
+            <p className="px-1 py-6 text-center text-[12.5px] text-ink-3">{tr("NoMatchFormat").replace("{0}", query.trim())}</p>
+          ) : null}
 
-      <div data-emoji-scroll className="scroll-thin mt-2 max-h-[232px] overflow-y-auto">
-        {index !== null && sections.length === 0 ? (
-          <p className="px-1 py-6 text-center text-[12.5px] text-ink-3">{tr("NoMatchFormat").replace("{0}", query.trim())}</p>
-        ) : null}
-
-        {sections.map((section) => (
-          <Section key={section.id} section={section} value={value} onPick={pick} />
-        ))}
+          {sections.map((section) => (
+            <Section key={section.id} section={section} value={value} onPick={pick} />
+          ))}
+        </div>
       </div>
     </div>
   )
@@ -164,7 +167,7 @@ function Section({
               // Full width because eight fixed cells and the scrollbar overflow the popover.
               className={cn(
                 "flex h-8 w-full items-center justify-center rounded-md text-[17px] leading-none transition-colors",
-                entry.char === value ? "bg-frame-active" : "hover:bg-frame-hover",
+                entry.char === value ? "bg-frame-active shadow-[inset_0_0_0_1px_var(--line)]" : "hover:bg-frame-hover",
               )}
             >
               {entry.char}

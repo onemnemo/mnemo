@@ -38,7 +38,7 @@ export function AddHeaderChrome({
   headRefs,
   cover,
   coverCrop,
-  hasIcon,
+  icon,
   onCover,
   onIcon,
   measureBandAspect,
@@ -47,7 +47,7 @@ export function AddHeaderChrome({
   headRefs: readonly RefObject<HTMLElement | null>[];
   cover: string | null;
   coverCrop: string | null;
-  hasIcon: boolean;
+  icon: string | null;
   onCover: (next: CoverChange) => void;
   onIcon: (next: string | null) => void;
   /** Read fresh on each call because the banner width changes with the layout. */
@@ -65,10 +65,10 @@ export function AddHeaderChrome({
         headHovered ? 'opacity-100' : 'opacity-0',
       )}
     >
-      <EmojiPickerPopover value={null} label={nt('AddIcon')} onChange={onIcon}>
+      <EmojiPickerPopover value={icon || null} label={nt('AddIcon')} onChange={onIcon}>
         <button type="button" className={CHROME_BUTTON}>
           <AppIcon name="notes/emoji" size={14} />
-          {hasIcon ? nt('ChangeIcon') : nt('AddIcon')}
+          {icon ? nt('ChangeIcon') : nt('AddIcon')}
         </button>
       </EmojiPickerPopover>
       <CoverPicker token={cover} coverCrop={coverCrop} measureBandAspect={measureBandAspect} onChange={onCover}>

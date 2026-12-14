@@ -30,6 +30,7 @@ export function ReleaseChannelRow({
     <SettingRowShell title={title} description={describe(selected, t)}>
       <SelectControl
         size="row"
+        variant="ghost"
         value={selected}
         choices={choices(selected, runningChannel, t)}
         onChange={(next) => void choose(next)}

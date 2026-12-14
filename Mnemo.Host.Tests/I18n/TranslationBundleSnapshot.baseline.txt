@@ -3,12 +3,12 @@
 # The hash covers every namespace, key and value, so a changed string moves it too.
 
 culture en
-sha256 39140cdf44bd0afffa7198c8dcdfb242d6d45fa19ae3e3e179fd6ed759226339
+sha256 1c470aa1ff1ea3630505eac031abae022c45c2daf6b3628f57779aa030e0d6b1
 namespaces 37
-keys 2966
+keys 2967
   App 78
   Common 107
-  EmojiPicker 14
+  EmojiPicker 16
   Errors 77
   FlashcardMemory 8
   FlashcardStats 8
@@ -17,7 +17,7 @@ keys 2966
   Inbox 31
   Keybinds 186
   Library 43
-  Mindmap 425
+  Mindmap 424
   Notes 254
   NotesEditor 243
   Onboarding 33
@@ -45,12 +45,12 @@ keys 2966
   WidgetToday 13
 
 culture de
-sha256 615540e2c8fb90c92be96a06cd5bd6896db0483c2c4ef68ba60af819ed3f3970
+sha256 3a03093d0ab43c7624b02ad9ff76c349072717570df24b2f16d27a880a87bb88
 namespaces 37
-keys 2966
+keys 2967
   App 78
   Common 107
-  EmojiPicker 14
+  EmojiPicker 16
   Errors 77
   FlashcardMemory 8
   FlashcardStats 8
@@ -59,7 +59,7 @@ keys 2966
   Inbox 31
   Keybinds 186
   Library 43
-  Mindmap 425
+  Mindmap 424
   Notes 254
   NotesEditor 243
   Onboarding 33
@@ -87,12 +87,12 @@ keys 2966
   WidgetToday 13
 
 culture es
-sha256 7664eeba61069d5bfb3b34589bd8e141e02306e6439587260d0e36628b183137
+sha256 ec042010f2e263f5c02b1db64798451e69d0af5a035df6a1d586819d55637f84
 namespaces 37
-keys 2966
+keys 2967
   App 78
   Common 107
-  EmojiPicker 14
+  EmojiPicker 16
   Errors 77
   FlashcardMemory 8
   FlashcardStats 8
@@ -101,7 +101,7 @@ keys 2966
   Inbox 31
   Keybinds 186
   Library 43
-  Mindmap 425
+  Mindmap 424
   Notes 254
   NotesEditor 243
   Onboarding 33
@@ -129,12 +129,12 @@ keys 2966
   WidgetToday 13
 
 culture ja
-sha256 e6cbb93e16ef623162f586cd5402e2b05273ece6f7d98677cba46cad1db9c876
+sha256 e960380d711e98de882f5b0387c7835643e380b6777cbba85960cf00c60e1a46
 namespaces 37
-keys 2966
+keys 2967
   App 78
   Common 107
-  EmojiPicker 14
+  EmojiPicker 16
   Errors 77
   FlashcardMemory 8
   FlashcardStats 8
@@ -143,7 +143,7 @@ keys 2966
   Inbox 31
   Keybinds 186
   Library 43
-  Mindmap 425
+  Mindmap 424
   Notes 254
   NotesEditor 243
   Onboarding 33
@@ -171,12 +171,12 @@ keys 2966
   WidgetToday 13
 
 culture nb
-sha256 3eef728861b80b02d598f582fedef01ab1e41bfd68966805da271e363fd96eca
+sha256 616b1fe7901cac2e4d2d1ef1d9dbd14d3cd72fd3d612149e00a511dd101df6d2
 namespaces 37
-keys 2966
+keys 2967
   App 78
   Common 107
-  EmojiPicker 14
+  EmojiPicker 16
   Errors 77
   FlashcardMemory 8
   FlashcardStats 8
@@ -185,7 +185,7 @@ keys 2966
   Inbox 31
   Keybinds 186
   Library 43
-  Mindmap 425
+  Mindmap 424
   Notes 254
   NotesEditor 243
   Onboarding 33

@@ -46,7 +46,6 @@ export function StarterCard({ templates, currentId, onPick, onClose, at, pane }:
     >
       <div className="mb-2.5 flex items-baseline gap-2 px-1">
         <h2 className="text-[13.5px] font-semibold text-ink">{t("Mindmap", "StarterTitle")}</h2>
-        <p className="text-[12.5px] text-ink-3">{t("Mindmap", "StarterLine")}</p>
       </div>
       <div className="grid grid-cols-3 gap-2">
         {templates.slice(0, 6).map((template) => {

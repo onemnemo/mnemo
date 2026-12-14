@@ -89,6 +89,7 @@ function DropdownSettingRow({ row, t }: { row: DropdownRow; t: TranslateFn }) {
     >
       <SelectControl
         size="row"
+        variant="ghost"
         value={value}
         choices={choices}
         onChange={(next) => void setValue(row.key, next)}

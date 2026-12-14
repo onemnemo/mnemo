@@ -210,7 +210,7 @@ export function NoteSurface({
               headRefs={headRefs}
               cover={note.cover}
               coverCrop={note.coverCrop}
-              hasIcon={Boolean(note.emoji)}
+              icon={note.emoji}
               onCover={(next) => patch(next)}
               onIcon={(emoji) => patch({ emoji })}
               measureBandAspect={measureBandAspect}
