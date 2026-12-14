@@ -56,7 +56,7 @@ export function EmojiPickerPopover({
           collisionPadding={8}
           aria-label={label}
           onCloseAutoFocus={onCloseAutoFocus}
-          className="animate-pop-in z-[145] rounded-xl bg-canvas shadow-pop focus:outline-none"
+          className="animate-pop-in z-[145] overflow-hidden rounded-pop bg-surface-float shadow-pop focus:outline-none"
         >
           <EmojiPicker
             value={value}

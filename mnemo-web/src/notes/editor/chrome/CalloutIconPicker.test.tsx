@@ -107,7 +107,7 @@ describe('CalloutIconPicker', () => {
   it('clears the glyph from the document, and the callout keeps its text', () => {
     const editor = mount();
     raise(target(editor, 0));
-    const clear = dialog()?.querySelector('[aria-label="NoIcon"]');
+    const clear = [...(dialog()?.querySelectorAll('button') ?? [])].find((b) => b.textContent === 'Remove');
     if (!(clear instanceof HTMLButtonElement)) throw new Error('no clear button');
     act(() => {
       clear.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));

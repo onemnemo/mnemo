@@ -109,7 +109,7 @@
     "Paste": "Lim inn"
   },
   "EmojiPicker": {
-    "SearchPlaceholder": "Søk etter ikon",
+    "SearchPlaceholder": "Søk etter emoji",
     "CategoryRecent": "Nylig brukt",
     "CategoryStudy": "Studier",
     "CategoryScience": "Naturfag",
@@ -121,6 +121,8 @@
     "CategoryObjects": "Objekter",
     "CategorySymbols": "Symboler",
     "NoIcon": "Ingen ikon",
+    "Emoji": "Emoji",
+    "Remove": "Fjern",
     "Results": "Treff",
     "NoMatchFormat": "Ingen ikon passer til «{0}»."
   },

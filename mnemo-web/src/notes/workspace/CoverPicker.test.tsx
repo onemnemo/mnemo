@@ -508,7 +508,7 @@ describe('CoverPicker rows', () => {
 describe('CoverPicker entry points', () => {
   it('opens from the header affordance and applies a choice', () => {
     const onCover = vi.fn();
-    mount(<AddHeaderChrome headRefs={[]} cover={null} coverCrop={null} hasIcon={false} onCover={onCover} onIcon={vi.fn()} measureBandAspect={() => 3} />);
+    mount(<AddHeaderChrome headRefs={[]} cover={null} coverCrop={null} icon={null} onCover={onCover} onIcon={vi.fn()} measureBandAspect={() => 3} />);
 
     click(button('AddCover'));
     click(swatch('dawn'));

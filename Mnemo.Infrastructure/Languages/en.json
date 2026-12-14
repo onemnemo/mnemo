@@ -109,7 +109,7 @@
     "Paste": "Paste"
   },
   "EmojiPicker": {
-    "SearchPlaceholder": "Search icons",
+    "SearchPlaceholder": "Search emoji",
     "CategoryRecent": "Recent",
     "CategoryStudy": "Study",
     "CategoryScience": "Science",
@@ -121,6 +121,8 @@
     "CategoryObjects": "Objects",
     "CategorySymbols": "Symbols",
     "NoIcon": "No icon",
+    "Emoji": "Emoji",
+    "Remove": "Remove",
     "Results": "Results",
     "NoMatchFormat": "No icon matches “{0}”."
   },

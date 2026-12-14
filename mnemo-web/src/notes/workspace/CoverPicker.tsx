@@ -177,7 +177,7 @@ export function CoverPicker({
           align="start"
           sideOffset={6}
           collisionPadding={8}
-          className="animate-pop-in z-[145] w-[256px] rounded-xl bg-canvas p-2 shadow-pop focus:outline-none"
+          className="animate-pop-in z-[145] w-[256px] rounded-pop bg-surface-float p-2 shadow-pop focus:outline-none"
         >
           <div role="radiogroup" aria-label={nt('CoverPresets')} className="grid grid-cols-3 gap-1.5 p-0.5">
             {NOTE_COVERS.map((cover, i) => {
