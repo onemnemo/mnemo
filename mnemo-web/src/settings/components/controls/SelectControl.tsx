@@ -18,6 +18,7 @@ export function SelectControl({
   label,
   placeholder,
   size = "compact",
+  variant = "box",
   className,
 }: {
   value: string
@@ -27,19 +28,28 @@ export function SelectControl({
   label: string
   placeholder?: string
   size?: "compact" | "row"
+  /** Ghost drops the outline so the control sits in a settings row like its text. */
+  variant?: "box" | "ghost"
   className?: string
 }) {
   const row = size === "row"
+  const ghost = variant === "ghost"
   return (
     <Select.Root value={value || undefined} onValueChange={onChange} disabled={disabled}>
       <Select.Trigger
         aria-label={label}
         className={cn(
-          "group flex h-8 items-center justify-between gap-2.5 rounded-lg bg-canvas pl-3 pr-2 text-ink",
-          row ? "min-w-[96px] text-[14px]" : "min-w-[130px] text-[13px]",
-          "shadow-[inset_0_0_0_1px_var(--line)] transition-shadow duration-[var(--duration-fast)] hover:shadow-[inset_0_0_0_1px_var(--ink-4)]",
-          "data-[state=open]:shadow-[inset_0_0_0_1.5px_var(--accent)] data-[placeholder]:text-ink-3",
-          "focus-visible:shadow-[inset_0_0_0_1.5px_var(--accent)]",
+          "group flex h-8 items-center gap-1.5 rounded-lg text-ink data-[placeholder]:text-ink-3",
+          row ? "text-[14px]" : "text-[13px]",
+          ghost
+            ? "-mr-1.5 pl-2.5 pr-1.5 text-ink-2 transition-colors duration-[var(--duration-fast)] hover:bg-frame-hover hover:text-ink data-[state=open]:bg-frame-hover data-[state=open]:text-ink"
+            : cn(
+                "justify-between gap-2.5 pl-3 pr-2",
+                row ? "min-w-[96px]" : "min-w-[130px]",
+                "shadow-[inset_0_0_0_1px_var(--line)] transition-shadow duration-[var(--duration-fast)] hover:shadow-[inset_0_0_0_1px_var(--ink-4)]",
+                "data-[state=open]:shadow-[inset_0_0_0_1.5px_var(--accent)]",
+                "focus-visible:shadow-[inset_0_0_0_1.5px_var(--accent)]",
+              ),
           FOCUS,
           DISABLED,
           className,
@@ -54,6 +64,7 @@ export function SelectControl({
       <Select.Portal>
         <Select.Content
           position="popper"
+          align={ghost ? "end" : "start"}
           sideOffset={4}
           collisionPadding={8}
           className="z-[150] max-h-72 min-w-[var(--radix-select-trigger-width)] animate-menu-in overflow-hidden rounded-pop bg-surface-float p-0 text-ink shadow-pop"

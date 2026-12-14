@@ -25,6 +25,7 @@ export function ReduceMotionRow({
     <SettingRowShell title={title} description={description}>
       <SelectControl
         size="row"
+        variant="ghost"
         label={title}
         value={preference}
         choices={choices}
