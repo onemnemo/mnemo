@@ -584,16 +584,38 @@ export function useTrashDatabaseRows() {
   )
 }
 
+/** `updatedAt` stays as it is because title edits do not change it. */
+function writeTitle(client: QueryClient, databaseId: string, noteId: string, title: string, onlyIf?: string): DatabaseRow | undefined {
+  const keys = { rows: databaseRowsKey(databaseId), row: databaseRowKey(databaseId, noteId) }
+  const current =
+    client.getQueryData<DatabaseRow[]>(keys.rows)?.find((row) => row.noteId === noteId) ?? client.getQueryData<DatabaseRow>(keys.row)
+  if (current === undefined || current.title === title) return undefined
+  if (onlyIf !== undefined && current.title !== onlyIf) return undefined
+  writeRowToCaches(client, databaseId, { ...current, title }, keys, "cells")
+  return current
+}
+
 /**
  * The title is the one cell stored on the note. It shows in the cached row at once. The rows are not
  * refetched here because the note change notice does that. A failed write restores the old title unless a
  * later write changed it.
  */
 export function useSetRowTitle() {
-  return useDatabaseMutation(
-    ({ noteId, title }: { databaseId: string; noteId: string; title: string }) => setNoteTitle(noteId, title),
-    { notes: true, noteId: (args) => args.noteId },
-  )
+  const client = useQueryClient()
+  return useMutation<void, ApiError, { databaseId: string; noteId: string; title: string }, { previous: string | undefined }>({
+    mutationFn: ({ noteId, title }) => setNoteTitle(noteId, title),
+    onMutate: ({ databaseId, noteId, title }) => ({ previous: writeTitle(client, databaseId, noteId, title)?.title }),
+    onSuccess: (_result, args) => {
+      invalidateLibrary(client)
+      void invalidateNoteLibrary(client)
+      void invalidateNote(client, args.noteId)
+      // The block in a note reads a short page of rows under its own key.
+      void client.invalidateQueries({ queryKey: [...databaseRowsKey(args.databaseId), "page"] })
+    },
+    onError: (_error, args, context) => {
+      if (context?.previous !== undefined) writeTitle(client, args.databaseId, args.noteId, context.previous, args.title)
+    },
+  })
 }
 
 /**

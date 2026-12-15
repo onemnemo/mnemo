@@ -165,7 +165,7 @@ describe("DatabaseView", () => {
     expect(rowIds()).toEqual(["r1", "r2"])
 
     const first = host.querySelector('[data-row-id="r1"]')!
-    const cells = [...first.querySelectorAll('[role="cell"]')].map((cell) => cell.textContent)
+    const cells = [...first.querySelectorAll('[role="gridcell"]')].map((cell) => cell.textContent)
     expect(cells[0]).toBe("Row 1")
     expect(cells[1]).toBe("12.0")
     expect(cells[2]).toBe("Reading")

@@ -63,11 +63,7 @@ export function useDatabaseView(id: string | undefined, viewId: string | undefin
     })
   }, [schema, view, rows, search, calcs, hideEmptyDefault, language])
 
-  const status =
-    schemaQuery.status === "error" || rowsStatus === "error"
-      ? "error"
-      : schemaQuery.status === "pending" || rowsStatus === "pending"
-        ? "pending"
-        : "success"
+  // Keep the first result if a refetch fails. This keeps the view and any open editor mounted.
+  const status = schema && rows ? "success" : schemaQuery.status === "error" || rowsStatus === "error" ? "error" : "pending"
   return { status, schema, view, result }
 }

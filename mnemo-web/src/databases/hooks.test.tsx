@@ -731,6 +731,14 @@ describe("useDatabaseView", () => {
     expect(call.locale).toBe("nb-NO")
     expect(call.search).toBe("q")
     expect(views.current?.status).toBe("success")
+
+    // Then every read fails.
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 404 })))
+    await act(() => client.invalidateQueries({ queryKey: databaseKey("d1") }))
+    await until(() => client.getQueryState(databaseRowsKey("d1"))?.status === "error" && client.getQueryState(databaseKey("d1"))?.status === "error")
+    await tick()
+    expect(views.current?.status).toBe("success")
+    expect(views.current?.result).toBeDefined()
     useI18nStore.setState({ language: "en" })
   })
 })
