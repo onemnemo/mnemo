@@ -57,6 +57,7 @@ public sealed class FlashcardStore : IFlashcardStore, IAsyncDisposable
             }
 
             await EnsureSchemaVersionAsync(writer, cancellationToken).ConfigureAwait(false);
+            await RepairReviewUidsAsync(writer, cancellationToken).ConfigureAwait(false);
 
             _writer = writer;
             _initialized = true;
@@ -186,6 +187,28 @@ public sealed class FlashcardStore : IFlashcardStore, IAsyncDisposable
                 await insert.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
             }
 
+            await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch
+        {
+            await tx.RollbackAsync(CancellationToken.None).ConfigureAwait(false);
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Gives reviews an older build appended since the last open their ids. Costs one index probe
+    /// when there is nothing to do.
+    /// </summary>
+    private static async Task RepairReviewUidsAsync(SqliteConnection writer, CancellationToken cancellationToken)
+    {
+        if (!await FlashcardReviewUidBackfill.NeedsRunAsync(writer, cancellationToken).ConfigureAwait(false))
+            return;
+
+        await using var tx = (SqliteTransaction)await writer.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await FlashcardReviewUidBackfill.RunAsync(writer, tx, cancellationToken).ConfigureAwait(false);
             await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
         }
         catch

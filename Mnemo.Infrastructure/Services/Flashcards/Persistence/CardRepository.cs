@@ -60,7 +60,7 @@ public sealed class CardRepository : ICardRepository
 
     private const string ScheduleColumns =
         "s.CardId, s.DueDate, s.Stability, s.Difficulty, s.Reps, s.Lapses, s.FsrsState, s.LearningStepIndex, " +
-        "s.LastReviewedAt, s.BuriedUntil";
+        "s.LastReviewedAt, s.BuriedUntil, s.LastReviewUid";
 
     private readonly ILoggerService? _logger;
 
@@ -518,5 +518,6 @@ public sealed class CardRepository : ICardRepository
         FsrsState: (FlashcardFsrsState)reader.GetInt32(offset + 6),
         LearningStepIndex: reader.GetInt32(offset + 7),
         LastReviewedAt: FlashcardSqlMap.ReadTsN(reader, offset + 8),
-        BuriedUntil: FlashcardSqlMap.ReadTsN(reader, offset + 9));
+        BuriedUntil: FlashcardSqlMap.ReadTsN(reader, offset + 9),
+        LastReviewUid: FlashcardSqlMap.ReadStringN(reader, offset + 10));
 }

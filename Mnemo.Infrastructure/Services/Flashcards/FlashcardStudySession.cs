@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Mnemo.Core.Identity;
 using Mnemo.Core.Models.Flashcards;
 using Mnemo.Core.Services;
 
@@ -18,6 +19,7 @@ internal sealed class FlashcardStudySession : IFlashcardSession
     private readonly IFsrsScheduler _scheduler;
     private readonly FlashcardClock _clock;
     private readonly FlashcardPreset _preset;
+    private readonly FlashcardSchedulingSettings? _settings;
     private readonly string _sessionId = Guid.NewGuid().ToString("N");
     private readonly List<FlashcardView> _queue;
     private readonly Stack<UndoRecord> _undo = new();
@@ -33,13 +35,24 @@ internal sealed class FlashcardStudySession : IFlashcardSession
         FlashcardSessionMode mode,
         string deckId,
         IReadOnlyList<FlashcardView> initialQueue,
-        bool ahead = false)
+        bool ahead = false,
+        ILoggerService? logger = null)
     {
         _ahead = ahead;
         _service = service;
         _scheduler = scheduler;
         _clock = clock;
         _preset = preset;
+        try
+        {
+            _settings = FlashcardSchedulingParams.For(preset);
+        }
+        catch (ArgumentOutOfRangeException ex)
+        {
+            // A preset the settings cannot describe must not stop the study.
+            logger?.Warning("Flashcards", $"Reviews will not record scheduling settings for preset {preset.Id}: {ex.Message}");
+        }
+
         Mode = mode;
         DeckId = deckId;
         _queue = new List<FlashcardView>(initialQueue);
@@ -113,10 +126,15 @@ internal sealed class FlashcardStudySession : IFlashcardSession
             // A card with no prior review logs 0 elapsed days rather than its age.
             var elapsedDays = current.Schedule.LastReviewedAt is null ? 0d : _scheduler.ElapsedDays(current.Schedule, now);
             var scheduledDays = Math.Max(0d, (current.Schedule.DueDate - (current.Schedule.LastReviewedAt ?? current.Schedule.DueDate)).TotalDays);
+            // The schedule names the review that moved it. The id is therefore needed before either is written.
+            var uid = ReviewUid.For(current.Card.Id, now, grade, FlashcardReviewOrigin.Studied);
+            updatedSchedule = updatedSchedule with { LastReviewUid = uid };
             var log = new FlashcardReviewLog(FlashcardReviewLog.Unassigned, current.Card.Id, DeckId, _sessionId,
                 grade, now, elapsedDays, scheduledDays, updatedSchedule.Stability, updatedSchedule.Difficulty,
-                current.Schedule.FsrsState, updatedSchedule.FsrsState);
-            receipt = await _service.RecordReviewAsync(new FlashcardReviewEntry(updatedSchedule, log, wasNew, localDay, leech, buryUntil, !_ahead), cancellationToken).ConfigureAwait(false);
+                current.Schedule.FsrsState, updatedSchedule.FsrsState, FlashcardReviewOrigin.Studied, uid,
+                TzId: FlashcardSchedulingParams.ZoneId(_clock.Zone), TzOffsetMinutes: FlashcardSchedulingParams.OffsetMinutes(_clock.Zone, now),
+                StepIndexAfter: updatedSchedule.LearningStepIndex, DueAfter: updatedSchedule.DueDate);
+            receipt = await _service.RecordReviewAsync(new FlashcardReviewEntry(updatedSchedule, log, wasNew, localDay, leech, buryUntil, !_ahead, _settings), cancellationToken).ConfigureAwait(false);
         }
 
         _queue.RemoveAt(0);
@@ -136,7 +154,7 @@ internal sealed class FlashcardStudySession : IFlashcardSession
         // Buried cards leave the total so the sitting can still finish.
         _total -= buried.Length;
 
-        _undo.Push(new UndoRecord(current, receipt?.ReviewId ?? 0, wasNew, localDay, requeued, receipt?.Leech, receipt?.SiblingsHeld ?? Array.Empty<string>(), buried));
+        _undo.Push(new UndoRecord(current, updatedSchedule, receipt?.ReviewId ?? 0, wasNew, localDay, requeued, receipt?.Leech, receipt?.SiblingsHeld ?? Array.Empty<string>(), buried));
         return true;
     }
 
@@ -185,8 +203,12 @@ internal sealed class FlashcardStudySession : IFlashcardSession
             // A card deleted after its grade has no schedule row left. The rest of the undo still applies.
             deleted = await _service.GetScheduleAsync(record.Before.Card.Id, cancellationToken).ConfigureAwait(false) is null;
             // The lift follows the receipt because the store holds every card of the material.
-            await _service.UndoReviewAsync(DeckId, record.Before.Schedule, record.ReviewId, record.LocalDay, record.WasNew,
-                record.Leech, record.SiblingsHeld, !_ahead, cancellationToken).ConfigureAwait(false);
+            if (!await _service.UndoReviewAsync(DeckId, record.Before.Schedule, record.ReviewId, record.LocalDay, record.WasNew,
+                    record.Leech, record.SiblingsHeld, !_ahead, record.AfterGrade, cancellationToken).ConfigureAwait(false))
+            {
+                _undo.Pop();
+                return false;
+            }
         }
 
         _undo.Pop();
@@ -213,5 +235,5 @@ internal sealed class FlashcardStudySession : IFlashcardSession
     private readonly record struct BuriedCard(int Position, FlashcardView View);
 
     /// <summary>SiblingsHeld may name cards that were never in the queue.</summary>
-    private sealed record UndoRecord(FlashcardView Before, long ReviewId, bool WasNew, string LocalDay, bool Requeued, FlashcardLeechMark? Leech, IReadOnlyList<string> SiblingsHeld, BuriedCard[] Buried);
+    private sealed record UndoRecord(FlashcardView Before, FlashcardSchedule AfterGrade, long ReviewId, bool WasNew, string LocalDay, bool Requeued, FlashcardLeechMark? Leech, IReadOnlyList<string> SiblingsHeld, BuriedCard[] Buried);
 }

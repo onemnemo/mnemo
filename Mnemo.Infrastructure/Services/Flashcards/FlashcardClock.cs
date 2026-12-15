@@ -16,6 +16,8 @@ public sealed class FlashcardClock
     /// <summary>Every stored timestamp is written from this.</summary>
     public DateTimeOffset Now => _time.GetUtcNow();
 
+    public TimeZoneInfo Zone => _time.LocalTimeZone;
+
     public DateTimeOffset ToLocal(DateTimeOffset instant) =>
         TimeZoneInfo.ConvertTime(instant, _time.LocalTimeZone);
 

@@ -167,6 +167,7 @@ internal sealed class FlashcardCollectionCapture
             LayoutKey = card.LayoutKey,
             LearningStepIndex = schedule.LearningStepIndex,
             BuriedUntil = schedule.BuriedUntil,
+            LastReviewUid = schedule.LastReviewUid,
             CreatedAt = card.CreatedAt,
             UpdatedAt = card.UpdatedAt,
         };
@@ -247,10 +248,22 @@ internal sealed class FlashcardCollectionCapture
     {
         await _store.ReadAsync(async (conn, ct) =>
         {
+            var settingsIds = new HashSet<string>(StringComparer.Ordinal);
             foreach (var deckId in deckIds)
             {
                 foreach (var review in await _reviews.ListAllForDeckAsync(conn, deckId, ct).ConfigureAwait(false))
+                {
                     snapshot.Reviews.Add(ToReview(review));
+                    if (review.ParamsId is { } paramsId)
+                        settingsIds.Add(paramsId);
+                }
+
+                foreach (var reviewEvent in await _reviews.ListEventsForDeckAsync(conn, deckId, ct).ConfigureAwait(false))
+                {
+                    snapshot.ReviewEvents.Add(ToReviewEvent(reviewEvent));
+                    if (reviewEvent.ParamsId is { } paramsId)
+                        settingsIds.Add(paramsId);
+                }
 
                 foreach (var stat in await _dailyStats.ListAllForDeckAsync(conn, deckId, ct).ConfigureAwait(false))
                 {
@@ -263,6 +276,9 @@ internal sealed class FlashcardCollectionCapture
                     });
                 }
             }
+
+            foreach (var (id, json) in await _reviews.GetSettingsAsync(conn, settingsIds, ct).ConfigureAwait(false))
+                snapshot.SchedulingSettings.Add(new SchedulingSettingsSnapshotDto { Id = id, Json = json });
 
             return true;
         }, cancellationToken).ConfigureAwait(false);
@@ -345,6 +361,41 @@ internal sealed class FlashcardCollectionCapture
         StateBefore = log.StateBefore is { } before ? (int)before : null,
         StateAfter = (int)log.StateAfter,
         Origin = (int)log.Origin,
+        Uid = log.Uid,
+        ParamsId = log.ParamsId,
+        TzId = log.TzId,
+        TzOffsetMinutes = log.TzOffsetMinutes,
+        StepIndexAfter = log.StepIndexAfter,
+        DueAfter = log.DueAfter,
+    };
+
+    private static ReviewEventSnapshotDto ToReviewEvent(FlashcardReviewEvent e) => new()
+    {
+        Id = e.Id,
+        Uid = e.Uid,
+        CardId = e.CardId,
+        DeckId = e.DeckId,
+        SessionId = e.SessionId,
+        Kind = (int)e.Kind,
+        At = e.At,
+        ParamsId = e.ParamsId,
+        TzId = e.TzId,
+        TzOffsetMinutes = e.TzOffsetMinutes,
+        Before = ToImage(e.Before),
+        After = ToImage(e.After),
+    };
+
+    private static ScheduleImageSnapshotDto ToImage(FlashcardScheduleImage image) => new()
+    {
+        State = (int)image.State,
+        DueDate = image.DueDate,
+        Stability = image.Stability,
+        Difficulty = image.Difficulty,
+        Reps = image.Reps,
+        Lapses = image.Lapses,
+        LearningStepIndex = image.LearningStepIndex,
+        LastReviewedAt = image.LastReviewedAt,
+        BuriedUntil = image.BuriedUntil,
     };
 
     private static SourceSnapshotDto? ToSource(FlashcardSourceInfo? source) =>

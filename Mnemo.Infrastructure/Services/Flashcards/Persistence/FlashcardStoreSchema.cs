@@ -4,8 +4,8 @@ namespace Mnemo.Infrastructure.Services.Flashcards.Persistence;
 
 internal static class FlashcardStoreSchema
 {
-    /// <summary>Bump alongside a migration step in the store.</summary>
-    public const int TargetVersion = 14;
+    /// <summary>Target schema version. Bump alongside a migration step in the store.</summary>
+    public const int TargetVersion = 17;
 
     /// <remarks>CREATE TABLE IF NOT EXISTS does nothing to an existing database. New columns are added this second way too.</remarks>
     public static readonly (string Table, string Column, string Definition)[] AddedColumns =
@@ -28,6 +28,16 @@ internal static class FlashcardStoreSchema
         ("FlashcardCards", "SweptTrashId", "TEXT NULL"),
         // Masks an occlusion card was made from. Kept while a save's sweep holds it so a restore can put them back.
         ("FlashcardCards", "SweptMaskJson", "TEXT NULL"),
+        // The id of the review across devices and the review that last moved a schedule. An older build writes
+        // neither. The repair on open fills them in.
+        ("FlashcardReviews", "Uid", "TEXT NULL"),
+        ("FlashcardScheduling", "LastReviewUid", "TEXT NULL"),
+        // The settings row and zone a review was scheduled with. Null on older and imported reviews.
+        ("FlashcardReviews", "ParamsId", "TEXT NULL"),
+        ("FlashcardReviews", "TzId", "TEXT NULL"),
+        ("FlashcardReviews", "TzOffsetMinutes", "INTEGER NULL"),
+        ("FlashcardReviews", "StepIndexAfter", "INTEGER NULL"),
+        ("FlashcardReviews", "DueAfter", "TEXT NULL"),
     ];
 
     /// <summary>Runs after AddedColumns because these indexes name the columns it adds.</summary>
@@ -46,6 +56,10 @@ internal static class FlashcardStoreSchema
         -- The trash indexes above cover TrashId IS NOT NULL only; the ordinary deck listing filters
         -- IS NULL and sorts by SortOrder, Name, so it needs its own composite.
         CREATE INDEX IF NOT EXISTS IX_Decks_Live   ON FlashcardDecks(TrashId, SortOrder, Name);
+
+        CREATE UNIQUE INDEX IF NOT EXISTS UX_Reviews_Uid ON FlashcardReviews(Uid);
+        CREATE INDEX IF NOT EXISTS IX_Reviews_NoUid ON FlashcardReviews(Id) WHERE Uid IS NULL;
+        CREATE INDEX IF NOT EXISTS IX_Reviews_Params ON FlashcardReviews(ParamsId) WHERE ParamsId IS NOT NULL;
         """;
 
     /// <summary>FolderId has no foreign key. A folder that is gone reads as the root.</summary>
@@ -164,7 +178,8 @@ internal static class FlashcardStoreSchema
             LastReviewedAt    TEXT NULL,
             -- When set and still ahead, the card is held back from the queue and the counts
             -- because another card off the same material was answered. Null means never buried.
-            BuriedUntil       TEXT NULL
+            BuriedUntil       TEXT NULL,
+            LastReviewUid     TEXT NULL
         );
 
         -- Origin is zero for an answer given here and one for history an import carried in.
@@ -187,8 +202,57 @@ internal static class FlashcardStoreSchema
             -- Null on rows written before the column existed: those reviews genuinely have no
             -- recorded starting state, and guessing one would be worse than admitting it.
             StateBefore     INTEGER NULL,
-            Origin          INTEGER NOT NULL DEFAULT 0
+            Origin          INTEGER NOT NULL DEFAULT 0,
+            Uid             TEXT NULL,
+            ParamsId        TEXT NULL,
+            TzId            TEXT NULL,
+            TzOffsetMinutes INTEGER NULL,
+            StepIndexAfter  INTEGER NULL,
+            DueAfter        TEXT NULL
         );
+
+        -- One row per distinct set of settings, named by a hash of its canonical text.
+        CREATE TABLE IF NOT EXISTS FlashcardSchedulingParams (
+            Id   TEXT PRIMARY KEY,
+            Json TEXT NOT NULL
+        );
+
+        -- Kept out of FlashcardReviews, whose readers treat every row as an answer.
+        CREATE TABLE IF NOT EXISTS FlashcardReviewEvents (
+            Id                   INTEGER PRIMARY KEY AUTOINCREMENT,
+            Uid                  TEXT NOT NULL,
+            CardId               TEXT NOT NULL,
+            DeckId               TEXT NOT NULL,
+            SessionId            TEXT NOT NULL,
+            Kind                 INTEGER NOT NULL,
+            At                   TEXT NOT NULL,
+            ParamsId             TEXT NULL,
+            TzId                 TEXT NULL,
+            TzOffsetMinutes      INTEGER NULL,
+            BeforeState          INTEGER NOT NULL,
+            BeforeDue            TEXT NOT NULL,
+            BeforeStability      REAL NULL,
+            BeforeDifficulty     REAL NULL,
+            BeforeReps           INTEGER NOT NULL,
+            BeforeLapses         INTEGER NOT NULL,
+            BeforeStep           INTEGER NOT NULL,
+            BeforeLastReviewedAt TEXT NULL,
+            BeforeBuriedUntil    TEXT NULL,
+            AfterState           INTEGER NOT NULL,
+            AfterDue             TEXT NOT NULL,
+            AfterStability       REAL NULL,
+            AfterDifficulty      REAL NULL,
+            AfterReps            INTEGER NOT NULL,
+            AfterLapses          INTEGER NOT NULL,
+            AfterStep            INTEGER NOT NULL,
+            AfterLastReviewedAt  TEXT NULL,
+            AfterBuriedUntil     TEXT NULL
+        );
+
+        CREATE UNIQUE INDEX IF NOT EXISTS UX_ReviewEvents_Uid ON FlashcardReviewEvents(Uid);
+        CREATE INDEX IF NOT EXISTS IX_ReviewEvents_Card ON FlashcardReviewEvents(CardId, At);
+        CREATE INDEX IF NOT EXISTS IX_ReviewEvents_Deck ON FlashcardReviewEvents(DeckId);
+        CREATE INDEX IF NOT EXISTS IX_ReviewEvents_Params ON FlashcardReviewEvents(ParamsId) WHERE ParamsId IS NOT NULL;
 
         CREATE TABLE IF NOT EXISTS FlashcardTestAttempts (
             Id           TEXT PRIMARY KEY,

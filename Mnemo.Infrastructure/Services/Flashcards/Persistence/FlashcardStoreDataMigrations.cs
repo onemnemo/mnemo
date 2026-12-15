@@ -32,5 +32,6 @@ internal static class FlashcardStoreDataMigrations
         new(11, FlashcardClozeWrapRepair.ApplyAsync),
         new(12, FlashcardLastStudiedBackfill.ApplyAsync),
         new(13, FlashcardOcclusionTypeSeed.ApplyAsync),
+        new(15, FlashcardReviewUidBackfill.ApplyAsync),
     ];
 }

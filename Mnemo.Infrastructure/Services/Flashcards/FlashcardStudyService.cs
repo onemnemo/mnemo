@@ -28,6 +28,7 @@ public sealed class FlashcardStudyService : IFlashcardStudyService
     private readonly FlashcardClock _clock;
     private readonly FlashcardSharedBudget? _shared;
     private readonly IStudyDayService? _studyDay;
+    private readonly ILoggerService? _logger;
 
     public FlashcardStudyService(
         IFlashcardStore store,
@@ -41,8 +42,10 @@ public sealed class FlashcardStudyService : IFlashcardStudyService
         IFsrsScheduler scheduler,
         FlashcardClock clock,
         FlashcardSharedBudget? shared = null,
-        IStudyDayService? studyDay = null)
+        IStudyDayService? studyDay = null,
+        ILoggerService? logger = null)
     {
+        _logger = logger;
         _store = store;
         _decks = decks;
         _schedules = schedules;
@@ -252,7 +255,7 @@ public sealed class FlashcardStudyService : IFlashcardStudyService
             return (deckPreset, items);
         }, cancellationToken).ConfigureAwait(false);
 
-        return new FlashcardStudySession(this, _scheduler, _clock, preset, request.Mode, request.DeckId, queue, request.AheadDays is not null);
+        return new FlashcardStudySession(this, _scheduler, _clock, preset, request.Mode, request.DeckId, queue, request.AheadDays is not null, _logger);
     }
 
     /// <summary>Shuffle inside a band only so learning cards and reviews keep their order ahead of new cards.</summary>
@@ -274,8 +277,11 @@ public sealed class FlashcardStudyService : IFlashcardStudyService
         ArgumentNullException.ThrowIfNull(entry);
         return _store.WriteAsync(async (conn, tx, ct) =>
         {
-            await _schedules.UpsertAsync(conn, tx, entry.UpdatedSchedule, ct).ConfigureAwait(false);
-            var reviewId = await _reviews.AppendAsync(conn, tx, entry.Review, ct).ConfigureAwait(false);
+            var uid = await _reviews.FreeUidAsync(conn, tx, entry.Review, ct).ConfigureAwait(false);
+            if (entry.Settings is { } settings)
+                await _reviews.EnsureSettingsAsync(conn, tx, settings, ct).ConfigureAwait(false);
+            await _schedules.UpsertAsync(conn, tx, entry.UpdatedSchedule with { LastReviewUid = uid }, ct).ConfigureAwait(false);
+            var reviewId = await _reviews.AppendAsync(conn, tx, entry.Review with { Uid = uid, ParamsId = entry.Settings?.Id }, ct).ConfigureAwait(false);
             await _dailyStats.IncrementAsync(conn, tx, entry.Review.DeckId, entry.LocalDay,
                 entry.IntroducedNewCard ? 1 : 0, entry.ChargesReviewCap && ChargesReviewCap(entry.Review.StateBefore) ? 1 : 0, ct).ConfigureAwait(false);
             await _decks.SetLastStudiedAsync(conn, tx, entry.Review.DeckId, entry.Review.ReviewedAt, ct).ConfigureAwait(false);
@@ -289,15 +295,22 @@ public sealed class FlashcardStudyService : IFlashcardStudyService
         }, cancellationToken);
     }
 
-    public Task UndoReviewAsync(string deckId, FlashcardSchedule restoredSchedule, long reviewId, string localDay, bool wasNewIntroduction, FlashcardLeechMark? liftLeech = null, IReadOnlyList<string>? releaseSiblings = null, bool chargesReviewCap = true, CancellationToken cancellationToken = default)
+    public Task<bool> UndoReviewAsync(string deckId, FlashcardSchedule restoredSchedule, long reviewId, string localDay, bool wasNewIntroduction, FlashcardLeechMark? liftLeech = null, IReadOnlyList<string>? releaseSiblings = null, bool chargesReviewCap = true, FlashcardSchedule? expectedCurrent = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(restoredSchedule);
         return _store.WriteAsync(async (conn, tx, ct) =>
         {
+            var stored = await _schedules.GetAsync(conn, restoredSchedule.CardId, ct).ConfigureAwait(false);
+            if (stored is not null && expectedCurrent is not null && !SameAfterGrade(stored, expectedCurrent))
+                return false;
+
             // Only deleting the card removes its schedule row. Writing one back would break the foreign key.
-            if (await _schedules.GetAsync(conn, restoredSchedule.CardId, ct).ConfigureAwait(false) is not null)
+            if (stored is not null)
                 await _schedules.UpsertAsync(conn, tx, restoredSchedule, ct).ConfigureAwait(false);
             await _reviews.DeleteAsync(conn, tx, reviewId, ct).ConfigureAwait(false);
+            // The upsert above keeps the stored value when the restored one is null. A card with no earlier review
+            // would then still point at the removed review.
+            await _schedules.SetLastReviewUidAsync(conn, tx, restoredSchedule.CardId, restoredSchedule.LastReviewUid, ct).ConfigureAwait(false);
             if (releaseSiblings is { Count: > 0 })
                 await _schedules.SetBuriedAsync(conn, tx, releaseSiblings, null, ct).ConfigureAwait(false);
             // The restored state is the one the grade was charged against.
@@ -305,8 +318,14 @@ public sealed class FlashcardStudyService : IFlashcardStudyService
                 wasNewIntroduction ? -1 : 0, chargesReviewCap && ChargesReviewCap(restoredSchedule.FsrsState) ? -1 : 0, ct).ConfigureAwait(false);
             if (liftLeech is not null)
                 await LiftLeechAsync(conn, tx, restoredSchedule.CardId, liftLeech, ct).ConfigureAwait(false);
+            return true;
         }, cancellationToken);
     }
+
+    // The hold and the review id are not compared. The grade of a sibling can hold the card and the stored id can
+    // differ from the derived one.
+    private static bool SameAfterGrade(FlashcardSchedule stored, FlashcardSchedule expected) =>
+        stored with { BuriedUntil = null, LastReviewUid = null } == expected with { BuriedUntil = null, LastReviewUid = null };
 
     /// <summary>Writes only the mark so an edit made since queueing is kept.</summary>
     private async Task<FlashcardLeechMark?> MarkLeechAsync(SqliteConnection conn, SqliteTransaction tx, string cardId, FlashcardLeechAction action, DateTimeOffset now, CancellationToken ct)

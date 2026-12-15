@@ -4,7 +4,9 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
+using Mnemo.Core.Models.Flashcards;
 using Mnemo.Host.Contracts;
+using Mnemo.Infrastructure.Services.Flashcards.Persistence;
 using Xunit;
 
 namespace Mnemo.Host.Tests.Flashcards;
@@ -57,6 +59,27 @@ public sealed class FlashcardRescheduleHttpTests
         var view = await ViewAsync(h, deckId, card.Id);
         Assert.Equal("new", view.Schedule.FsrsState);
         Assert.Null(view.Schedule.Stability);
+    }
+
+    [Fact]
+    public async Task ADueDateAndAResetEachLeaveOneEventAndNoReviewRow()
+    {
+        await using var h = new FlashcardHttpHarness();
+        await h.StartAsync();
+        var deckId = await CreateDeckAsync(h, "Events");
+        var card = await CreateCardAsync(h, deckId, "front", "back");
+
+        (await h.Client.PostAsync("/api/cards/reschedule/due", JsonBody(new { cardIds = new[] { card.Id }, days = 2, matchInterval = false })))
+            .EnsureSuccessStatusCode();
+        (await h.Client.PostAsync("/api/cards/reschedule/reset", JsonBody(new { cardIds = new[] { card.Id }, keepCounts = false })))
+            .EnsureSuccessStatusCode();
+
+        var reviews = new ReviewRepository();
+        var events = await h.Store.ReadAsync((conn, ct) => reviews.ListEventsForDeckAsync(conn, deckId, ct));
+        Assert.Equal(
+            [FlashcardReviewEventKind.SetDue, FlashcardReviewEventKind.Reset],
+            events.OrderBy(e => e.At).ThenBy(e => e.Id).Select(e => e.Kind).ToArray());
+        Assert.Equal(0, await h.Store.ReadAsync((conn, ct) => reviews.CountForDeckAsync(conn, deckId, ct)));
     }
 
     [Fact]

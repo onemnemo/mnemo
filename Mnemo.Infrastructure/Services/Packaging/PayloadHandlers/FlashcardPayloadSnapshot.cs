@@ -17,6 +17,12 @@ internal sealed class FlashcardPayloadSnapshot
 
     public List<ReviewSnapshotDto> Reviews { get; } = new();
 
+    /// <summary>The scheduling settings rows the reviews point at. Absent from an older package.</summary>
+    public List<SchedulingSettingsSnapshotDto> SchedulingSettings { get; } = new();
+
+    /// <summary>Absent from an older package.</summary>
+    public List<ReviewEventSnapshotDto> ReviewEvents { get; } = new();
+
     public List<DailyStatSnapshotDto> DailyStats { get; } = new();
 }
 
@@ -83,6 +89,10 @@ internal sealed class CardSnapshotDto
     public int? LearningStepIndex { get; set; }
 
     public DateTimeOffset? BuriedUntil { get; set; }
+
+    /// <summary>The Uid of the review this schedule last moved for. Absent from an older package.</summary>
+    public string? LastReviewUid { get; set; }
+
     public DateTimeOffset? CreatedAt { get; set; }
     public DateTimeOffset? UpdatedAt { get; set; }
 }
@@ -187,6 +197,27 @@ internal sealed class ReviewSnapshotDto
 
     /// <summary>Zero means answered here as every review in an older package was.</summary>
     public int Origin { get; set; }
+
+    /// <summary>The review's id across devices. Absent from a package written before it existed.</summary>
+    public string? Uid { get; set; }
+
+    /// <summary>The settings row this review ran under. Absent where it was never recorded.</summary>
+    public string? ParamsId { get; set; }
+
+    public string? TzId { get; set; }
+
+    public int? TzOffsetMinutes { get; set; }
+
+    public int? StepIndexAfter { get; set; }
+
+    public DateTimeOffset? DueAfter { get; set; }
+}
+
+/// <summary>One set of scheduling settings as canonical text with the hash that is its id.</summary>
+internal sealed class SchedulingSettingsSnapshotDto
+{
+    public string Id { get; set; } = string.Empty;
+    public string Json { get; set; } = string.Empty;
 }
 
 internal sealed class DailyStatSnapshotDto

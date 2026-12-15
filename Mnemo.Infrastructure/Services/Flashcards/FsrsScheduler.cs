@@ -18,11 +18,14 @@ public sealed class FsrsScheduler : IFsrsScheduler
         _clock = clock;
     }
 
-    private const double MinStability = 0.001d;
-    private const double MaxStability = 36500d;
-    private const double MaxInterval = 36500d;
-    private const double MinRetention = 0.70d;
-    private const double MaxRetention = 0.99d;
+    /// <summary>Raise this when a constant, clamp or rounding rule below changes the result of a grade.</summary>
+    internal const int SchedulerVersion = 1;
+
+    internal const double MinStability = 0.001d;
+    internal const double MaxStability = 36500d;
+    internal const double MaxInterval = 36500d;
+    internal const double MinRetention = 0.70d;
+    internal const double MaxRetention = 0.99d;
 
     public FlashcardSchedule ApplyGrade(FlashcardSchedule current, FlashcardReviewGrade grade, DateTimeOffset reviewedAt, FlashcardPreset preset)
     {
@@ -178,7 +181,7 @@ public sealed class FsrsScheduler : IFsrsScheduler
         }
     }
 
-    private static int[] Steps(IReadOnlyList<int> steps) =>
+    internal static int[] Steps(IReadOnlyList<int> steps) =>
         steps is null ? Array.Empty<int>() : steps.Where(s => s > 0).ToArray();
 
     /// <inheritdoc />

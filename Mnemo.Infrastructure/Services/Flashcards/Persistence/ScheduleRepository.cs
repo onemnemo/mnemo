@@ -12,9 +12,21 @@ namespace Mnemo.Infrastructure.Services.Flashcards.Persistence;
 public interface IScheduleRepository
 {
     Task<FlashcardSchedule?> GetAsync(SqliteConnection conn, string cardId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Writes a schedule. A null <see cref="FlashcardSchedule.LastReviewUid"/> keeps the stored value so only a write
+    /// with a review changes it. A schedule with no last review time clears it.
+    /// </summary>
     Task UpsertAsync(SqliteConnection conn, SqliteTransaction tx, FlashcardSchedule schedule, CancellationToken cancellationToken);
 
-    /// <summary>Passing a null until lifts the burying.</summary>
+    /// <summary>Sets the review that last moved a schedule. It is null again when an undo removes the only
+    /// one.</summary>
+    Task SetLastReviewUidAsync(SqliteConnection conn, SqliteTransaction tx, string cardId, string? uid, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Holds cards back until <paramref name="until"/>. Null releases them at once. The hold is per card. One card of
+    /// a fact can be due while its others wait.
+    /// </summary>
     Task SetBuriedAsync(SqliteConnection conn, SqliteTransaction tx, IReadOnlyList<string> cardIds, DateTimeOffset? until, CancellationToken cancellationToken);
 
     /// <summary>Existing holds are left alone. A caller can lift only the holds it placed.</summary>
@@ -46,7 +58,7 @@ public sealed class ScheduleRepository : IScheduleRepository
     {
         await using var cmd = conn.CreateCommand();
         cmd.CommandText = """
-            SELECT CardId, DueDate, Stability, Difficulty, Reps, Lapses, FsrsState, LearningStepIndex, LastReviewedAt, BuriedUntil
+            SELECT CardId, DueDate, Stability, Difficulty, Reps, Lapses, FsrsState, LearningStepIndex, LastReviewedAt, BuriedUntil, LastReviewUid
             FROM FlashcardScheduling WHERE CardId = $id LIMIT 1;
             """;
         cmd.Parameters.AddWithValue("$id", cardId);
@@ -60,11 +72,12 @@ public sealed class ScheduleRepository : IScheduleRepository
         cmd.Transaction = tx;
         cmd.CommandText = """
             INSERT INTO FlashcardScheduling
-                (CardId, DueDate, Stability, Difficulty, Reps, Lapses, FsrsState, LearningStepIndex, LastReviewedAt, BuriedUntil)
-            VALUES ($id, $due, $stab, $diff, $reps, $lapses, $state, $step, $last, $buried)
+                (CardId, DueDate, Stability, Difficulty, Reps, Lapses, FsrsState, LearningStepIndex, LastReviewedAt, BuriedUntil, LastReviewUid)
+            VALUES ($id, $due, $stab, $diff, $reps, $lapses, $state, $step, $last, $buried, $lastUid)
             ON CONFLICT(CardId) DO UPDATE SET
                 DueDate = $due, Stability = $stab, Difficulty = $diff, Reps = $reps, Lapses = $lapses,
-                FsrsState = $state, LearningStepIndex = $step, LastReviewedAt = $last, BuriedUntil = $buried;
+                FsrsState = $state, LearningStepIndex = $step, LastReviewedAt = $last, BuriedUntil = $buried,
+                LastReviewUid = CASE WHEN $last IS NULL THEN NULL ELSE COALESCE($lastUid, LastReviewUid) END;
             """;
         cmd.Parameters.AddWithValue("$id", schedule.CardId);
         cmd.Parameters.AddWithValue("$due", FlashcardSqlMap.Ts(schedule.DueDate));
@@ -76,6 +89,17 @@ public sealed class ScheduleRepository : IScheduleRepository
         cmd.Parameters.AddWithValue("$step", schedule.LearningStepIndex);
         cmd.Parameters.AddWithValue("$last", (object?)FlashcardSqlMap.TsN(schedule.LastReviewedAt) ?? DBNull.Value);
         cmd.Parameters.AddWithValue("$buried", (object?)FlashcardSqlMap.TsN(schedule.BuriedUntil) ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$lastUid", (object?)schedule.LastReviewUid ?? DBNull.Value);
+        await cmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task SetLastReviewUidAsync(SqliteConnection conn, SqliteTransaction tx, string cardId, string? uid, CancellationToken cancellationToken)
+    {
+        await using var cmd = conn.CreateCommand();
+        cmd.Transaction = tx;
+        cmd.CommandText = "UPDATE FlashcardScheduling SET LastReviewUid = $uid WHERE CardId = $id;";
+        cmd.Parameters.AddWithValue("$id", cardId);
+        cmd.Parameters.AddWithValue("$uid", (object?)uid ?? DBNull.Value);
         await cmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 
@@ -303,5 +327,6 @@ public sealed class ScheduleRepository : IScheduleRepository
         FsrsState: (FlashcardFsrsState)reader.GetInt32(6),
         LearningStepIndex: reader.GetInt32(7),
         LastReviewedAt: FlashcardSqlMap.ReadTsN(reader, 8),
-        BuriedUntil: FlashcardSqlMap.ReadTsN(reader, 9));
+        BuriedUntil: FlashcardSqlMap.ReadTsN(reader, 9),
+        LastReviewUid: FlashcardSqlMap.ReadStringN(reader, 10));
 }
