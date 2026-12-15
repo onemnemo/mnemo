@@ -556,6 +556,17 @@ describe("LibraryTree", () => {
     expect(names.filter((name) => name?.startsWith("Library.ImportHere")).length).toBe(1)
   })
 
+  it("offers to import a CSV file as a database into a note folder without developer mode", () => {
+    setData(folders, items)
+    show("all")
+    act(() => {
+      row("folder:bio")!.focus()
+      row("folder:bio")!.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }))
+    })
+    const names = Array.from(document.querySelectorAll("[role='menuitem']"), (el) => el.textContent?.trim())
+    expect(names).toContain("NotesEditor.DatabaseCsvImportHere")
+  })
+
   describe("long libraries", () => {
     const many = Array.from({ length: 5000 }, (_, i) => item(`p${i}`, "note", `Page ${i}`))
 

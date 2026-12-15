@@ -181,8 +181,7 @@ export async function fetchDatabaseRow(id: string, noteId: string): Promise<Data
  * and is not live until the editor puts its block in that note. A `page` database can instead go under
  * `parentNoteId`, taking that note's folder; it is refused with 400 beside `folderId` or an `inline`
  * placement, and with 400 `unknown_note` when the parent is missing or in the trash. The host refuses
- * with 403 `databases_creation_off` while developer mode is off, and with 403 `databases_sync_on` while
- * sync is on.
+ * with 403 `databases_sync_on` while sync is on.
  */
 export function createDatabase(options: {
   placement: "inline" | "page"

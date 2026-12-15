@@ -35,7 +35,6 @@ import { useT } from "@/i18n/useT"
 import { invalidateLibrary } from "@/library/keys"
 import { useFileDropCount } from "@/lib/useFileDrop"
 import { refreshNotesAfterImport, useNoteFoldersQuery, useNotesQuery } from "@/notes/api"
-import { getSettingValue } from "@/settings/store"
 import { toast } from "@/stores/toast"
 
 import {
@@ -286,7 +285,7 @@ function NoteTransfer({ target, onClose }: { target: NoteTransferTarget; onClose
               ) : null
             }
           />
-          {getSettingValue("App.DeveloperMode", false) && !busy ? (
+          {!busy ? (
             <div className="-mt-3 flex items-center justify-between gap-3 px-6 pb-3 text-[12.5px] text-ink-3">
               <span>{t("NotesEditor", "DatabaseCsvHint")}</span>
               <Button

@@ -72,9 +72,9 @@ export function databaseBlockView(
   };
 }
 
-/** Creating a database is a developer-mode feature, read live so a toggle shows at the next menu. */
+/** Only where the host mounts a way to make databases. The peek mounts none, so a row there would do nothing. */
 function creationAllowed(services: EditorServices | undefined): boolean {
-  return services?.databaseCreation?.creationAllowed() === true;
+  return services?.databaseCreation !== undefined;
 }
 
 export function databaseBlock(deps: BlockDeps): AnyBlockModule {

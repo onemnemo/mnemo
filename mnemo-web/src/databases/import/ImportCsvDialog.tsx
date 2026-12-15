@@ -64,8 +64,12 @@ function ImportCsvDialog({ target, onClose }: { target: CsvImportTarget; onClose
     csv_empty: e("DatabaseCsvErrorEmpty"),
     csv_too_wide: e("DatabaseCsvErrorTooWide"),
     csv_too_large: e("DatabaseCsvErrorTooLarge"),
-    databases_creation_off: e("DatabaseCreationOffToast"),
-    databases_sync_on: e("DatabaseSyncOnToast"),
+  }
+
+  /** A refusal while sync is on is not the file's fault, so it is the toast's title rather than a reason under one. */
+  function warn(title: string, error: unknown) {
+    if (error instanceof ApiError && error.code === "databases_sync_on") toast.warning(e("DatabaseSyncOnToast"))
+    else toast.warning(title, { description: describeError(t, error, errorCopy) })
   }
 
   useEffect(() => {
@@ -103,7 +107,7 @@ function ImportCsvDialog({ target, onClose }: { target: CsvImportTarget; onClose
       setStep({ kind: "preview", upload })
     } catch (error) {
       if (!open.current) return
-      toast.warning(e("DatabaseCsvReadFailed"), { description: describeError(t, error, errorCopy) })
+      warn(e("DatabaseCsvReadFailed"), error)
       setStep({ kind: "pick" })
     }
   }
@@ -126,7 +130,7 @@ function ImportCsvDialog({ target, onClose }: { target: CsvImportTarget; onClose
       if (error instanceof ApiError && error.code === "import_cancelled") {
         toast.info(e("DatabaseCsvCancelled"))
       } else {
-        toast.warning(e("DatabaseCsvImportFailed"), { description: describeError(t, error, errorCopy) })
+        warn(e("DatabaseCsvImportFailed"), error)
       }
       onClose()
     }

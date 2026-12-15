@@ -25,18 +25,10 @@ export function openCsvImport(folderId: string | null = null): void {
 }
 
 /**
- * Says a paste was refused for adding more than 1,000 rows. With developer mode on it offers the CSV
- * import, which has no row limit, into `folderId`. Otherwise it only states the limit.
+ * Says a paste was refused for adding more than 1,000 rows, and offers the CSV import, which has no row
+ * limit, into `folderId`. While sync is on the import is refused, and its dialog says why.
  */
-export function warnPasteTooManyRows(
-  t: (ns: string, key: string) => string,
-  creationAllowed: boolean,
-  folderId: string | null = null,
-): void {
-  if (!creationAllowed) {
-    toast.warning(t("NotesEditor", "DatabasePasteTooManyRowsLimit"))
-    return
-  }
+export function warnPasteTooManyRows(t: (ns: string, key: string) => string, folderId: string | null = null): void {
   toast.warning(t("NotesEditor", "DatabasePasteTooManyRowsImport"), {
     primary: { label: t("NotesEditor", "DatabaseCsvImportAction"), onClick: () => openCsvImport(folderId), dismissAfter: true },
   })

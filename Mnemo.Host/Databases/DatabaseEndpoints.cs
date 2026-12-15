@@ -420,7 +420,7 @@ public static class DatabaseEndpoints
     }
 
     /// <summary>
-    /// Makes a database with one Table view, the Name property and one row with an empty title. A
+    /// Makes a database with one Table view, the Name property and no rows. A
     /// <c>page</c> database also makes its host note, holding a single database block, so it is live at
     /// once. An <c>inline</c> database leaves its host's body alone: the editor adds the block, and the
     /// database is not live until then. The view's name and the Name property's name are stored empty and
@@ -494,7 +494,7 @@ public static class DatabaseEndpoints
 
         var record = NewDatabase(databaseId, hostNoteId, placement, placement == PlacementPage ? string.Empty : Blank(body.Title) ?? string.Empty);
         var result = await databases
-            .CreateAsync(record, newHost, [new NewRow(new Note { Title = string.Empty })], cancellationToken: cancellationToken)
+            .CreateAsync(record, newHost, [], cancellationToken: cancellationToken)
             .ConfigureAwait(false);
         if (!result.IsSuccess)
             return Refuse(result.Failure!, databaseId);

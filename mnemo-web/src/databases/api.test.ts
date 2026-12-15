@@ -256,7 +256,7 @@ describe("requests", () => {
   })
 
   it("reports the closed gate as an api error", async () => {
-    respondWith(403, { error: "databases_creation_off", message: "Creating databases is not available." })
+    respondWith(403, { error: "databases_sync_on", message: "Databases cannot be created while sync is on." })
 
     await expect(createDatabase({ placement: "page" })).rejects.toMatchObject({ status: 403 })
   })

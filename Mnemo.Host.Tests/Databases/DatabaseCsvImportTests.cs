@@ -159,19 +159,32 @@ public sealed class DatabaseCsvImportTests
     }
 
     [Fact]
-    public async Task Creation_off_closes_the_routes()
+    public async Task Sync_on_closes_the_routes()
     {
         await using var h = new DatabaseHttpHarness();
         await h.StartAsync();
-        await h.Settings.SetAsync(DatabaseCreationGate.DeveloperModeKey, false);
+        h.SyncState.IsEnabled = true;
 
         var response = await h.Client.PostAsync("/api/databases/import/csv/uploads", Upload("Title\nA\n"));
         var import = await ImportAsync(h, "0123456789abcdef0123456789abcdef");
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
-        Assert.Equal("databases_creation_off", await ErrorCodeAsync(response));
+        Assert.Equal("databases_sync_on", await ErrorCodeAsync(response));
         Assert.Equal(HttpStatusCode.Forbidden, import.StatusCode);
-        Assert.Equal("databases_creation_off", await ErrorCodeAsync(import));
+        Assert.Equal("databases_sync_on", await ErrorCodeAsync(import));
+    }
+
+    [Fact]
+    public async Task Developer_mode_off_leaves_the_routes_open()
+    {
+        await using var h = new DatabaseHttpHarness();
+        await h.StartAsync();
+        await h.Settings.SetAsync("App.DeveloperMode", false);
+
+        var upload = await UploadAsync(h, "Title\nA\n");
+        var response = await ImportAsync(h, upload.UploadId);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
     [Fact]

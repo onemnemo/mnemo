@@ -124,7 +124,8 @@ public sealed record CreateDatabaseDto(
     string? ParentNoteId = null);
 
 /// <summary>
-/// What creating a database made: the database, the note that hosts it and the rows it starts with.
+/// What creating a database made: the database, the note that hosts it and its rows,
+/// of which a new database has none.
 /// Hand-mirrored in <c>mnemo-web/src/api/types.ts</c>; the C# side is authoritative.
 /// </summary>
 public sealed record DatabaseCreatedDto(

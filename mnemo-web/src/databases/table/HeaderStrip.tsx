@@ -82,9 +82,12 @@ function HeaderCell({
   onLiveWidth,
   tinted,
   onSelectColumn,
+  endRule,
 }: {
   tinted: boolean
   onSelectColumn: ((columnId: string) => void) | undefined
+  /** The last column draws its right rule too, since the add column or empty space follows it. */
+  endRule: boolean
   property: Property
   index: number
   columns: readonly Property[]
@@ -117,7 +120,7 @@ function HeaderCell({
   const dragging = drag?.id === property.id
   const cellClass = cn(
     "relative flex h-[34px] shrink-0 items-center gap-1.5 overflow-hidden border-b border-line px-2 text-[13px] font-medium text-ink-3",
-    index < columns.length - 1 && "border-r",
+    (index < columns.length - 1 || endRule) && "border-r",
     editing && "hover:bg-frame-hover hover:text-ink",
     dragging && "z-20 bg-canvas opacity-80",
     tinted && "bg-accent/10 text-ink",
@@ -345,6 +348,7 @@ export function HeaderStrip({
   columns,
   widths,
   total,
+  fill = 0,
   editing,
   onLiveWidth,
   tinted,
@@ -356,6 +360,8 @@ export function HeaderStrip({
   columns: readonly Property[]
   widths: readonly number[]
   total: number
+  /** Empty width after the add column, so the header rule runs to the table block's edge. */
+  fill?: number
   editing: HeaderEditing | null
   onLiveWidth: (next: { id: string; width: number } | null) => void
 }) {
@@ -363,7 +369,7 @@ export function HeaderStrip({
   const [drag, setDrag] = useState<DragState | null>(null)
 
   return (
-    <div ref={rowRef} role="row" style={{ width: total + (editing ? ADD_COLUMN_WIDTH : 0) }} className="relative flex">
+    <div ref={rowRef} role="row" style={{ width: total + (editing ? ADD_COLUMN_WIDTH : 0) + fill }} className="relative flex">
       {columns.map((property, index) => (
         <HeaderCell
           key={property.id}
@@ -378,9 +384,11 @@ export function HeaderStrip({
           tinted={tinted?.has(property.id) === true}
           onSelectColumn={onSelectColumn}
           onLiveWidth={onLiveWidth}
+          endRule={editing !== null || fill > 0}
         />
       ))}
       {editing ? <AddColumn lastId={columns[columns.length - 1]?.id ?? null} actions={editing.actions} /> : null}
+      {fill > 0 ? <div aria-hidden style={{ width: fill }} className="shrink-0 border-b border-line" /> : null}
       {drag ? (
         <div aria-hidden style={{ left: slotLeft(widths, drag.from, drag.target) }} className="pointer-events-none absolute inset-y-0 z-30 w-0.5 bg-accent" />
       ) : null}

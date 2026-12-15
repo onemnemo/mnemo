@@ -41,7 +41,6 @@ function creation(overrides: Partial<DatabaseCreateServices> = {}): DatabaseCrea
   createPage: ReturnType<typeof vi.fn>;
 } {
   return {
-    creationAllowed: () => true,
     createInline: vi.fn(() => Promise.resolve('db-new')),
     createPage: vi.fn(() => Promise.resolve('note-new')),
     ...overrides,

@@ -3,7 +3,6 @@
 import { useCallback, useMemo, useRef } from "react"
 
 import { useT } from "@/i18n/useT"
-import { getSettingValue } from "@/settings/store"
 import { toast } from "@/stores/toast"
 
 import { tPlural } from "@/i18n/plural"
@@ -127,7 +126,7 @@ export function useCellWrites(databaseId: string, rows: readonly DatabaseRow[] |
     async (plan: Plan, kind: PlanKind) => {
       const { counts } = plan
       if (counts.tooManyRows) {
-        warnPasteTooManyRows(t, getSettingValue("App.DeveloperMode", false), hostFolder(client, databaseId))
+        warnPasteTooManyRows(t, hostFolder(client, databaseId))
         return null
       }
       if (plan.writes.length === 0 && plan.newRows.length === 0) {
@@ -176,7 +175,7 @@ export function useCellWrites(databaseId: string, rows: readonly DatabaseRow[] |
         return { created: outcome.created }
       } catch (error) {
         recorder.cancel()
-        if (error instanceof BatchLimitError && error.limit === "newRows") warnPasteTooManyRows(t, getSettingValue("App.DeveloperMode", false), hostFolder(client, databaseId))
+        if (error instanceof BatchLimitError && error.limit === "newRows") warnPasteTooManyRows(t, hostFolder(client, databaseId))
         else if (error instanceof BatchLimitError) toast.warning(t("NotesEditor", "DatabaseRangeTooLarge"))
         else if ((error as { status?: number }).status === 400) toast.warning(t("NotesEditor", "DatabasePasteFailed"))
         else toast.warning(t("App", "MutationErrorTitle"))

@@ -158,4 +158,29 @@ describe("ImportCsvDialog", () => {
     expect(api.cancelCsvImport).toHaveBeenCalledWith("u1")
     expect(useToastStore.getState().toasts).toEqual([])
   })
+
+  it("says sync is on when the host refuses the upload for that reason", async () => {
+    api.uploadCsv.mockRejectedValue(new ApiError("sync", 403, "databases_sync_on"))
+    renderDialog()
+
+    chooseFile()
+    await until(() => useToastStore.getState().toasts.length > 0)
+
+    const [toast] = useToastStore.getState().toasts
+    expect(toast.title).toBe("DatabaseSyncOnToast")
+    expect(toast.description).toBeUndefined()
+  })
+
+  it("says sync is on when the host refuses the import for that reason", async () => {
+    api.uploadCsv.mockResolvedValue(upload)
+    api.importCsv.mockRejectedValue(new ApiError("sync", 403, "databases_sync_on"))
+    renderDialog()
+
+    chooseFile()
+    await until(() => hasText("Pages"))
+    act(() => button("DatabaseCsvImport").click())
+    await until(() => useToastStore.getState().toasts.length > 0)
+
+    expect(useToastStore.getState().toasts.map((toast) => toast.title)).toEqual(["DatabaseSyncOnToast"])
+  })
 })

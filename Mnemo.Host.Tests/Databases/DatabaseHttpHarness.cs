@@ -38,7 +38,7 @@ internal sealed class DatabaseHttpHarness : IAsyncDisposable
     private bool _started;
     private HttpClient? _client;
 
-    /// <param name="settings">The settings the creation gate reads. Default has developer mode on.</param>
+    /// <param name="settings">The settings the host reads. Default is empty.</param>
     /// <param name="storedSync">
     /// Reads the sync flag through the production seam from a config file in the harness folder, instead
     /// of the in-memory <see cref="SyncState"/>.
@@ -98,7 +98,7 @@ internal sealed class DatabaseHttpHarness : IAsyncDisposable
             builder.Services.AddSingleton<ITrashService>(new UnreachableTrashService());
         }
 
-        Settings = settings ?? new ProofingHttpHarness.MemorySettings().Seed(DatabaseCreationGate.DeveloperModeKey, true);
+        Settings = settings ?? new ProofingHttpHarness.MemorySettings();
         builder.Services.AddSingleton<ISettingsService>(Settings);
         SyncStore = new SyncConfigStore(Path.Combine(_directory, "sync"));
         if (storedSync)
@@ -124,7 +124,7 @@ internal sealed class DatabaseHttpHarness : IAsyncDisposable
     /// <summary>The real trash service, when the harness was built with <c>realTrash</c>.</summary>
     public ITrashService Trash => _app.Services.GetRequiredService<ITrashService>();
 
-    /// <summary>The settings the creation gate reads. Developer mode starts on.</summary>
+    /// <summary>The settings the host reads.</summary>
     public ProofingHttpHarness.MemorySettings Settings { get; }
 
     /// <summary>What the creation gate sees of sync. Starts off.</summary>
