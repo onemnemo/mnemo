@@ -14,7 +14,11 @@ internal sealed partial class SyncRun
             .ThenBy(r => _adapters.TryGetValue(r.Kind, out var a) ? (r.Deleted ? a.DeleteTier : a.Tier) : int.MaxValue)
             .ThenBy(r => r.Hlc, StringComparer.Ordinal)
             .ToList();
+        if (ordered.Count > 0)
+            NoteWork();
 
+        // A record that stays pending was marked as applying in the saved state, so the marker is cleared there too.
+        var markerLeft = false;
         foreach (var record in ordered)
         {
             if (!_adapters.TryGetValue(record.Kind, out var adapter) || record.SchemaVersion > adapter.SchemaVersion)
@@ -32,6 +36,7 @@ internal sealed partial class SyncRun
                 _state.Applying = null;
                 _state.ApplyingHash = null;
                 _failed++;
+                markerLeft = true;
                 continue;
             }
 
@@ -40,8 +45,15 @@ internal sealed partial class SyncRun
                 _state.Pending.Remove(record);
                 _clock.Observe(record.Hlc);
                 await SaveAsync(ct).ConfigureAwait(false);
+                markerLeft = false;
+            }
+            else
+            {
+                markerLeft = true;
             }
         }
+        if (markerLeft)
+            await SaveAsync(ct).ConfigureAwait(false);
     }
 
     /// <summary>Returns true when the record is dealt with and can leave the pending list.</summary>

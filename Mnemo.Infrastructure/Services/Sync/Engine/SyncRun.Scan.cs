@@ -36,9 +36,11 @@ internal sealed partial class SyncRun
             foreach (var id in rescan)
                 _state.RescanIds.Remove(EntityKey(adapter.Kind, id));
 
-            var entities = ids is not null
-                ? await ((ISyncPartialScanAdapter)adapter).ScanAsync(ids, LastKnownBodies(adapter.Kind, ids), ct).ConfigureAwait(false)
-                : await adapter.ScanAsync(ct).ConfigureAwait(false);
+            var entities = await Profile.TimeAsync(
+                ids is not null ? "scan." + adapter.Kind + ".ids" : "scan." + adapter.Kind,
+                () => ids is not null
+                    ? ((ISyncPartialScanAdapter)adapter).ScanAsync(ids, LastKnownBodies(adapter.Kind, ids), ct)
+                    : adapter.ScanAsync(ct)).ConfigureAwait(false);
             var seen = new HashSet<string>(StringComparer.Ordinal);
             foreach (var entity in entities)
             {

@@ -168,6 +168,7 @@ internal sealed partial class SyncRun
             .ToList();
         if (due.Count > 0)
         {
+            NoteWork();
             var remote = await ListRemoteBlobsAsync(ct).ConfigureAwait(false);
             var gets = 0;
             foreach (var name in due)

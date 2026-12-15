@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
 using Mnemo.Core.Services.Sync;
+using Mnemo.Infrastructure.Services.Sync.Engine;
 
 namespace Mnemo.Infrastructure.Services.Sync.State;
 
@@ -14,7 +15,7 @@ public sealed record SyncStateLink(string LibraryId, int PinnedVersion, int Quar
 /// file is separate from the library database on purpose: the library has several independent
 /// writers, and sync bookkeeping must never wait on them or be rolled back with them.
 /// </summary>
-public sealed class SqliteSyncStateStore : ISyncStateStore
+public sealed class SqliteSyncStateStore : ISyncStateStore, ISyncStateOutlineStore
 {
     private const int SchemaVersion = 1;
     private const string Schema = """
@@ -34,10 +35,12 @@ public sealed class SqliteSyncStateStore : ISyncStateStore
     private readonly SemaphoreSlim _lock = new(1, 1);
     private readonly HashSet<long> _storedOutbox = new();
     private readonly HashSet<string> _storedPending = new(StringComparer.Ordinal);
-    private bool _outboxChecked;
+    private readonly string _path;
+    private bool _schemaReady;
 
     public SqliteSyncStateStore(string path)
     {
+        _path = path;
         _connectionString = new SqliteConnectionStringBuilder { DataSource = path, Pooling = false }.ToString();
     }
 
@@ -88,6 +91,48 @@ public sealed class SqliteSyncStateStore : ISyncStateStore
                 meta.GetValueOrDefault("libraryId", ""),
                 int.Parse(meta.GetValueOrDefault("pinnedVersion", "0"), CultureInfo.InvariantCulture),
                 quarantined);
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
+
+    public async Task<SyncStateOutline?> ReadOutlineAsync(CancellationToken cancellationToken)
+    {
+        await _lock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await using var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
+            var meta = new Dictionary<string, string>(StringComparer.Ordinal);
+            await ReadAsync(connection, "SELECT key, value FROM sync_meta WHERE key IN ('deviceId', 'nextSeq', 'quarantined', 'rescan', 'applying')", r => meta[r.GetString(0)] = r.GetString(1), cancellationToken).ConfigureAwait(false);
+            if (!meta.TryGetValue("deviceId", out var deviceId))
+                return null;
+            var cursors = new Dictionary<string, long>(StringComparer.Ordinal);
+            await ReadAsync(connection, "SELECT device, seq FROM sync_cursor", r => cursors[r.GetString(0)] = r.GetInt64(1), cancellationToken).ConfigureAwait(false);
+            var counts = new long[3];
+            await ReadAsync(
+                connection,
+                "SELECT (SELECT COUNT(*) FROM sync_outbox), (SELECT COUNT(*) FROM sync_pending), (SELECT COUNT(*) FROM sync_blob_unsent)",
+                r =>
+                {
+                    for (var i = 0; i < counts.Length; i++)
+                        counts[i] = r.GetInt64(i);
+                },
+                cancellationToken).ConfigureAwait(false);
+            var nextTry = long.MaxValue;
+            await ReadAsync(connection, "SELECT MIN(next_try) FROM sync_wanted", r => nextTry = r.IsDBNull(0) ? long.MaxValue : r.GetInt64(0), cancellationToken).ConfigureAwait(false);
+            var quarantined = meta.TryGetValue("quarantined", out var quarantinedText) ? JsonSerializer.Deserialize<Dictionary<string, string>>(quarantinedText, Json) ?? new() : new();
+            var rescan = meta.TryGetValue("rescan", out var rescanText) ? JsonSerializer.Deserialize<List<string>>(rescanText, Json) ?? new() : new();
+            var nextSeq = long.Parse(meta.GetValueOrDefault("nextSeq", "1"), CultureInfo.InvariantCulture);
+            return new SyncStateOutline(
+                deviceId,
+                nextSeq,
+                cursors,
+                quarantined.Keys.ToHashSet(StringComparer.Ordinal),
+                counts[0] > 0 || meta.GetValueOrDefault("applying", "").Length > 0,
+                SyncStateOutline.WaitingMark(counts[1], counts[2], rescan.Count),
+                nextTry);
         }
         finally
         {
@@ -272,21 +317,28 @@ public sealed class SqliteSyncStateStore : ISyncStateStore
 
     private async Task<SqliteConnection> OpenAsync(CancellationToken cancellationToken)
     {
+        // A store held across runs outlives a state file that was deleted, and the new file needs its tables.
+        if (!File.Exists(_path))
+            _schemaReady = false;
         var connection = new SqliteConnection(_connectionString);
         try
         {
             await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
+            if (_schemaReady)
+                return connection;
+
             await ExecuteAsync(connection, null, Schema, cancellationToken).ConfigureAwait(false);
-            if (!_outboxChecked)
-            {
-                // A file written before outbox items named their assets lacks the column.
-                var columns = new List<string>();
-                await ReadAsync(connection, "SELECT name FROM pragma_table_info('sync_outbox')", r => columns.Add(r.GetString(0)), cancellationToken).ConfigureAwait(false);
-                if (!columns.Contains("blobs"))
-                    await ExecuteAsync(connection, null, "ALTER TABLE sync_outbox ADD COLUMN blobs TEXT NOT NULL DEFAULT '[]'", cancellationToken).ConfigureAwait(false);
-                _outboxChecked = true;
-            }
-            await ExecuteAsync(connection, null, $"PRAGMA user_version = {SchemaVersion}", cancellationToken).ConfigureAwait(false);
+            // A file written before outbox items named their assets lacks the column.
+            var columns = new List<string>();
+            await ReadAsync(connection, "SELECT name FROM pragma_table_info('sync_outbox')", r => columns.Add(r.GetString(0)), cancellationToken).ConfigureAwait(false);
+            if (!columns.Contains("blobs"))
+                await ExecuteAsync(connection, null, "ALTER TABLE sync_outbox ADD COLUMN blobs TEXT NOT NULL DEFAULT '[]'", cancellationToken).ConfigureAwait(false);
+            // Setting the version is a write with its own flush, so it runs only when the file lacks it.
+            var version = 0L;
+            await ReadAsync(connection, "PRAGMA user_version", r => version = r.GetInt64(0), cancellationToken).ConfigureAwait(false);
+            if (version != SchemaVersion)
+                await ExecuteAsync(connection, null, $"PRAGMA user_version = {SchemaVersion}", cancellationToken).ConfigureAwait(false);
+            _schemaReady = true;
             return connection;
         }
         catch

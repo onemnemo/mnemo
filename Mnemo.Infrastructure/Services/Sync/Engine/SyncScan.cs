@@ -34,6 +34,15 @@ public sealed record SyncScan(
             hints.Keys.ToHashSet(StringComparer.Ordinal),
             hints.Where(h => h.Value is not null).ToDictionary(h => h.Key, h => h.Value!, StringComparer.Ordinal));
 
+    /// <summary>A short form for the sync log, such as <c>hinted(note:1, setting:all)</c>.</summary>
+    public string Describe() => Mode switch
+    {
+        SyncScanMode.Full => "full",
+        SyncScanMode.None => "none",
+        _ => "hinted(" + string.Join(", ", (Kinds ?? new HashSet<string>()).Order(StringComparer.Ordinal)
+            .Select(k => IdsFor(k) is { } ids ? $"{k}:{ids.Count}" : $"{k}:all")) + ")",
+    };
+
     public bool Includes(string kind) =>
         Mode == SyncScanMode.Full || (Mode == SyncScanMode.Hinted && (Kinds?.Contains(kind) ?? false));
 

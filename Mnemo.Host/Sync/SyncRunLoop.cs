@@ -33,7 +33,7 @@ internal interface ISyncRunHost
 /// to end and then runs alone. A command that saved the state during a run would drop the outbox of that run.
 /// Commands run in arrival order. Triggers that arrive in the meantime merge into the strongest one.
 /// </summary>
-internal sealed class SyncRunLoop : IAsyncDisposable
+internal sealed partial class SyncRunLoop : IAsyncDisposable
 {
     /// <summary>A focus or network nudge this soon after a run ends adds nothing.</summary>
     public static readonly TimeSpan QuickRunGap = TimeSpan.FromSeconds(60);
@@ -63,8 +63,15 @@ internal sealed class SyncRunLoop : IAsyncDisposable
     private bool _stopped;
     private bool _working;
 
-    public SyncRunLoop(ISyncRunHost host, TimeProvider time, ILoggerService logger, SyncBackoff? backoff = null)
+    private readonly TimeSpan _remoteInterval;
+
+    /// <param name="remoteInterval">How often the remote timer fires while no window shows. The default is <see
+    /// cref="SyncPlanner.RemoteInterval"/>.</param>
+    /// <param name="visibleRemoteInterval">How often it fires while a window shows. The default is <see
+    /// cref="SyncPlanner.VisibleRemoteInterval"/>.</param>
+    public SyncRunLoop(ISyncRunHost host, TimeProvider time, ILoggerService logger, SyncBackoff? backoff = null, TimeSpan? remoteInterval = null)
     {
+        _remoteInterval = remoteInterval ?? SyncPlanner.RemoteInterval;
         _host = host;
         _time = time;
         _logger = logger;
@@ -96,7 +103,7 @@ internal sealed class SyncRunLoop : IAsyncDisposable
         {
             if (_worker is not null || _stopped)
                 return;
-            _timers.Add(_time.CreateTimer(_ => Trigger(SyncTrigger.RemoteTimer), null, SyncPlanner.RemoteInterval, SyncPlanner.RemoteInterval));
+            _timers.Add(_time.CreateTimer(_ => Trigger(SyncTrigger.RemoteTimer), null, _remoteInterval, _remoteInterval));
             _timers.Add(_time.CreateTimer(_ => Trigger(SyncTrigger.SlowTimer), null, SyncPlanner.FullInterval, SyncPlanner.FullInterval));
             _changeTimer = _time.CreateTimer(_ => ChangeDue(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
             _retryTimer = _time.CreateTimer(_ => RetryDue(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
@@ -219,26 +226,15 @@ internal sealed class SyncRunLoop : IAsyncDisposable
         }
     }
 
-    /// <summary>Full-scan triggers win over the ones that read only hints, and a manual sync wins over all.</summary>
-    internal static SyncTrigger Stronger(SyncTrigger? held, SyncTrigger incoming) =>
-        held is { } current && Rank(current) >= Rank(incoming) ? current : incoming;
-
-    private static int Rank(SyncTrigger trigger) => trigger switch
-    {
-        SyncTrigger.Manual => 7,
-        SyncTrigger.Start => 6,
-        SyncTrigger.Reconcile => 5,
-        SyncTrigger.SlowTimer => 4,
-        SyncTrigger.Network => 3,
-        SyncTrigger.Changed => 2,
-        SyncTrigger.Focus => 1,
-        _ => 0,
-    };
-
     private void ChangeDue()
     {
+        TimeSpan held;
         lock (_lock)
+        {
+            held = _changeFirst is { } first ? _time.GetUtcNow() - first : TimeSpan.Zero;
             _changeFirst = null;
+        }
+        _logger.Debug("Sync", $"Local changes were held {held.TotalMilliseconds:0}ms before a Changed run.");
         Trigger(SyncTrigger.Changed);
     }
 
@@ -369,43 +365,5 @@ internal sealed class SyncRunLoop : IAsyncDisposable
         {
             _logger.Error("Sync", "Could not report the end of a sync run.", ex);
         }
-    }
-
-    private abstract class Command
-    {
-        public abstract Task RunAsync(CancellationToken cancellationToken);
-
-        public abstract void Cancel();
-    }
-
-    private sealed class Command<T> : Command
-    {
-        private readonly Func<CancellationToken, Task<T>> _body;
-        private readonly TaskCompletionSource<T> _result = new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        public Command(Func<CancellationToken, Task<T>> body)
-        {
-            _body = body;
-        }
-
-        public Task<T> Result => _result.Task;
-
-        public override async Task RunAsync(CancellationToken cancellationToken)
-        {
-            try
-            {
-                _result.TrySetResult(await _body(cancellationToken).ConfigureAwait(false));
-            }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-            {
-                _result.TrySetCanceled(cancellationToken);
-            }
-            catch (Exception ex)
-            {
-                _result.TrySetException(ex);
-            }
-        }
-
-        public override void Cancel() => _result.TrySetCanceled();
     }
 }

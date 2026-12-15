@@ -29,9 +29,9 @@ public sealed class SyncRunLoopTests
     {
         await using var rig = new LoopRig();
 
-        rig.Time.Advance(SyncPlanner.RemoteInterval);
+        rig.Time.Advance(rig.RemoteInterval);
         await rig.SettleAsync();
-        rig.Time.Advance(SyncPlanner.FullInterval - SyncPlanner.RemoteInterval);
+        rig.Time.Advance(SyncPlanner.FullInterval - rig.RemoteInterval);
         await rig.SettleAsync();
 
         Assert.Equal(SyncTrigger.RemoteTimer, rig.Host.Runs[0]);
@@ -151,10 +151,13 @@ public sealed class SyncRunLoopTests
 
     private sealed class LoopRig : IAsyncDisposable
     {
+        /// <summary>Longer than any test here waits. The remote timer only fires in the test for it.</summary>
+        public TimeSpan RemoteInterval { get; } = TimeSpan.FromMinutes(5);
+
         public LoopRig()
         {
             Start = Time.GetUtcNow();
-            Loop = new SyncRunLoop(Host, Time, new SilentLogger(), new SyncBackoff(() => 0.5));
+            Loop = new SyncRunLoop(Host, Time, new SilentLogger(), new SyncBackoff(() => 0.5), RemoteInterval);
             Loop.Start();
         }
 

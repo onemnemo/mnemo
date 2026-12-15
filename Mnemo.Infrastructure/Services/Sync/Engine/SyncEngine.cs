@@ -26,6 +26,12 @@ public sealed record SyncRunResult(
 
     /// <summary>The hint sequence read once the applies were done, for <see cref="SyncHints.Discard"/>. Zero without hints.</summary>
     public long HintMark { get; init; }
+
+    /// <summary>Time per step of the run, for the sync log.</summary>
+    public SyncTally Profile { get; init; } = new();
+
+    /// <summary>What the run read for local edits.</summary>
+    public SyncScan Scan { get; init; } = SyncScan.Full;
 }
 
 public enum SyncPauseReason
@@ -128,6 +134,12 @@ public sealed class SyncEngine
     }
 
     /// <summary>
+    /// Called once in a run, as soon as it finds something to send, fetch, apply or download. A run
+    /// that only looks and finds nothing never calls it.
+    /// </summary>
+    public Action? Working { get; init; }
+
+    /// <summary>
     /// Lets a quarantined device be read again, after the user has looked at why it was set aside.
     /// Its cursor stays where it was, so the next run retries the changeset that failed.
     /// </summary>
@@ -161,7 +173,8 @@ public sealed class SyncEngine
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            var state = await _store.LoadAsync(cancellationToken).ConfigureAwait(false)
+            var profile = new SyncTally();
+            var state = await profile.TimeAsync("state.load", () => _store.LoadAsync(cancellationToken)).ConfigureAwait(false)
                 ?? new SyncState { DeviceId = _newDeviceId };
             if (state.LibraryId.Length > 0 && state.LibraryId != _library.LibraryId)
             {
@@ -175,6 +188,8 @@ public sealed class SyncEngine
             {
                 Scan = scan ?? SyncScan.Full,
                 Hints = _hints,
+                Profile = profile,
+                Working = Working,
             };
             try
             {

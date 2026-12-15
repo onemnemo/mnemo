@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Mnemo.Core.Services.Sync;
+using Mnemo.Infrastructure.Services.Sync.Engine;
 
 namespace Mnemo.Infrastructure.Services.Sync.Transports.GoogleDrive;
 
@@ -11,7 +12,7 @@ namespace Mnemo.Infrastructure.Services.Sync.Transports.GoogleDrive;
 /// Drive's listings and changes feed can trail a write by seconds, so a name this device wrote is
 /// always listed, and a read or delete that finds nothing looks again once before it gives up.
 /// </summary>
-public sealed partial class GoogleDriveTransport : ISyncTransport
+public sealed partial class GoogleDriveTransport : ISyncTransport, ISyncTransportMeter
 {
     private const string Files = "https://www.googleapis.com/drive/v3/files";
     private const string FileFields = "id,name,size,createdTime";
@@ -41,6 +42,8 @@ public sealed partial class GoogleDriveTransport : ISyncTransport
     }
 
     public TransportCapabilities Capabilities => new(32L * 1024 * 1024);
+
+    public SyncTally TakeUsage() => _api.TakeUsage();
 
     /// <summary>
     /// Forgets every name and the feed position. Call it when the signed-in Google account changes.
@@ -99,7 +102,14 @@ public sealed partial class GoogleDriveTransport : ISyncTransport
         return LockedAsync(async () =>
         {
             await RefreshAsync(cancellationToken).ConfigureAwait(false);
-            if ((await FindAsync(name, cancellationToken).ConfigureAwait(false)).Count > 0)
+
+            // Other names the index lacks are not looked up first: the lookup after the create sees any
+            // older file of that name, and the oldest keeps it either way. A library header is still
+            // looked up, so a create beside a header the feed has not shown yet never happens.
+            var known = name.StartsWith("library/", StringComparison.Ordinal)
+                ? await FindAsync(name, cancellationToken).ConfigureAwait(false)
+                : _index.Named(name);
+            if (known.Count > 0)
                 return false;
 
             var id = await NextIdAsync(cancellationToken).ConfigureAwait(false);
@@ -128,7 +138,7 @@ public sealed partial class GoogleDriveTransport : ISyncTransport
                 await DeleteFileAsync(file.Id, cancellationToken).ConfigureAwait(false);
 
             // A lookup right after a write can miss the file, so a second one after a pause catches it.
-            await _api.DelayAsync(LagWait, cancellationToken).ConfigureAwait(false);
+            await _api.DelayAsync(LagWait, cancellationToken, "wait.lagDelete").ConfigureAwait(false);
             foreach (var file in await LookupAsync(name, cancellationToken).ConfigureAwait(false))
                 await DeleteFileAsync(file.Id, cancellationToken).ConfigureAwait(false);
             await SaveCacheAsync(cancellationToken).ConfigureAwait(false);

@@ -1,7 +1,9 @@
+using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
 using Mnemo.Core.Services.Sync;
+using Mnemo.Infrastructure.Services.Sync.Engine;
 
 namespace Mnemo.Infrastructure.Services.Sync.Transports.GoogleDrive;
 
@@ -28,6 +30,8 @@ internal sealed class DriveApi
 
     private static readonly TimeSpan MaxBackoff = TimeSpan.FromSeconds(60);
 
+    private static readonly TimeSpan TokenFetchFloor = TimeSpan.FromMilliseconds(2);
+
     /// <summary>
     /// The most one request waits across its retries. A longer wait Drive asks for goes back to the
     /// engine with the failure, which schedules the next run instead of holding this one open.
@@ -47,7 +51,44 @@ internal sealed class DriveApi
         _delay = delay ?? Task.Delay;
     }
 
-    public Task DelayAsync(TimeSpan wait, CancellationToken cancellationToken) => _delay(wait, cancellationToken);
+    /// <summary>Requests and waits since the last <see cref="TakeUsage"/>.</summary>
+    private SyncTally _usage = new();
+
+    public SyncTally TakeUsage() => Interlocked.Exchange(ref _usage, new SyncTally());
+
+    /// <summary>A fixed wait, tallied under <paramref name="reason"/> with the time asked for.</summary>
+    public Task DelayAsync(TimeSpan wait, CancellationToken cancellationToken, string reason = "wait.lag")
+    {
+        _usage.Add(reason, wait);
+        return _delay(wait, cancellationToken);
+    }
+
+    /// <summary>The kind of Drive call a request is, for the usage tally.</summary>
+    internal static string CallName(HttpRequestMessage request)
+    {
+        var uri = request.RequestUri;
+        var path = uri?.AbsolutePath ?? "";
+        var query = uri?.Query ?? "";
+        if (path.EndsWith("/changes/startPageToken", StringComparison.Ordinal))
+            return "changes.start";
+        if (path.EndsWith("/changes", StringComparison.Ordinal))
+            return "changes.list";
+        if (path.EndsWith("/about", StringComparison.Ordinal))
+            return "about";
+        if (path.EndsWith("/files/generateIds", StringComparison.Ordinal))
+            return "files.generateIds";
+        if (path.StartsWith("/upload/", StringComparison.Ordinal))
+        {
+            if (request.Method == HttpMethod.Put)
+                return "upload.piece";
+            return query.Contains("uploadType=resumable", StringComparison.Ordinal) ? "upload.session" : "files.create";
+        }
+        if (path.EndsWith("/files", StringComparison.Ordinal))
+            return query.Contains("name%20%3D", StringComparison.Ordinal) ? "files.lookup" : "files.walk";
+        if (request.Method == HttpMethod.Delete)
+            return "files.delete";
+        return query.Contains("alt=media", StringComparison.Ordinal) ? "files.download" : "files.get";
+    }
 
     /// <summary>
     /// Sends a request built fresh for each attempt and returns the successful response. Each attempt
@@ -87,7 +128,7 @@ internal sealed class DriveApi
         var wait = WaitFor(failure.RetryAfter, attempt);
         if (waited + wait > MaxTotalWait)
             throw failure;
-        await _delay(wait, cancellationToken).ConfigureAwait(false);
+        await DelayAsync(wait, cancellationToken, failure.RetryAfter is null ? "wait.backoff" : "wait.retryAfter").ConfigureAwait(false);
         return wait;
     }
 
@@ -100,7 +141,11 @@ internal sealed class DriveApi
         var refresh = false;
         while (true)
         {
+            var tokenWatch = Stopwatch.StartNew();
             var token = await _tokens.GetAccessTokenAsync(refresh, cancellationToken).ConfigureAwait(false);
+            // A cached token comes back in microseconds, so anything slower was a refresh or a secret read.
+            if (refresh || tokenWatch.Elapsed > TokenFetchFloor)
+                _usage.Add(refresh ? "token.refresh" : "token.fetch", tokenWatch.Elapsed);
             using var request = build();
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
@@ -108,9 +153,11 @@ internal sealed class DriveApi
             using (var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
             {
                 limit.CancelAfter(timeout ?? DefaultTimeout);
+                var watch = Stopwatch.StartNew();
+                HttpResponseMessage? sent = null;
                 try
                 {
-                    response = await _http.SendAsync(request, limit.Token).ConfigureAwait(false);
+                    response = sent = await _http.SendAsync(request, limit.Token).ConfigureAwait(false);
                 }
                 catch (HttpRequestException ex)
                 {
@@ -119,6 +166,13 @@ internal sealed class DriveApi
                 catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
                 {
                     throw new SyncTransportException(SyncTransportFailure.Transient, "Google Drive did not answer in time.", inner: ex);
+                }
+                finally
+                {
+                    _usage.Add(
+                        CallName(request) + (sent is null || sent.IsSuccessStatusCode ? "" : "." + (int)sent.StatusCode),
+                        watch.Elapsed,
+                        (request.Content?.Headers.ContentLength ?? 0) + (sent?.Content.Headers.ContentLength ?? 0));
                 }
             }
 

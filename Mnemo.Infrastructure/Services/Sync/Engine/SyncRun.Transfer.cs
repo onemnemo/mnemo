@@ -14,6 +14,8 @@ internal sealed partial class SyncRun
     /// </summary>
     private async Task SealAsync(List<SyncRecord> records, CancellationToken ct)
     {
+        if (records.Count > 0)
+            NoteWork();
         var budget = Math.Max(1, _transport.Capabilities.MaxObjectBytes / 2);
         var batch = new List<SyncRecord>();
         long size = 0;
@@ -52,6 +54,8 @@ internal sealed partial class SyncRun
 
     private async Task UploadAsync(CancellationToken ct)
     {
+        if (_state.Outbox.Count > 0 || (_assets is not null && _state.UnsentBlobs.Count > 0))
+            NoteWork();
         if (_assets is not null && _state.UnsentBlobs.Count > 0)
         {
             await UploadBlobsAsync(_state.UnsentBlobs.Order(StringComparer.Ordinal).ToList(), ct).ConfigureAwait(false);
@@ -94,6 +98,7 @@ internal sealed partial class SyncRun
         {
             if (_state.Quarantined.ContainsKey(device))
                 continue;
+            var cursorBefore = _state.Cursors.GetValueOrDefault(device);
             try
             {
                 var prefix = $"devices/{device}/c/";
@@ -104,7 +109,8 @@ internal sealed partial class SyncRun
                 // One device's bad object must not stop everyone else's changes from arriving.
                 _state.Quarantined[device] = ex.Message;
             }
-            await SaveAsync(ct).ConfigureAwait(false);
+            if (_state.Cursors.GetValueOrDefault(device) != cursorBefore || _state.Quarantined.ContainsKey(device))
+                await SaveAsync(ct).ConfigureAwait(false);
         }
     }
 
@@ -122,6 +128,8 @@ internal sealed partial class SyncRun
             if (TryParseSeq(name, out var seq) && seq > cursor)
                 seqs.Add(seq);
         }
+        if (seqs.Count > 0)
+            NoteWork();
         var fetched = new List<SyncRecord>();
         try
         {

@@ -236,8 +236,11 @@ public sealed class SilentLogger : ILoggerService
 {
     public ConcurrentQueue<string> Errors { get; } = new();
 
+    public ConcurrentQueue<string> Lines { get; } = new();
+
     public void Log(LogLevel level, string category, string message, Exception? exception = null)
     {
+        Lines.Enqueue(message);
         if (level >= LogLevel.Error)
             Errors.Enqueue(message + (exception is null ? "" : ": " + exception.Message));
     }
