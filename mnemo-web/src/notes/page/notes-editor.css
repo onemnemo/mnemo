@@ -93,6 +93,40 @@
   color: var(--text-faded);
 }
 
+/* A copy sync kept because two devices changed the same words. A light amber
+ * wash, with no change to layout, ties the copy to the bar above it. */
+.notes-doc .notes-sync-conflict {
+  background: var(--callout-warn);
+  border-radius: 4px;
+}
+
+.notes-doc .notes-sync-conflict-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0 2px;
+  padding-left: 12px;
+  border-left: 2px solid var(--tone-amber);
+  font-size: 12px;
+  color: var(--ink-3);
+  user-select: none;
+}
+
+.notes-doc .notes-sync-conflict-bar button {
+  border: 1px solid var(--line-color);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink-2);
+  font: inherit;
+  padding: 1px 8px;
+  cursor: pointer;
+}
+
+.notes-doc .notes-sync-conflict-bar button:hover {
+  background: var(--callout-warn);
+}
+
 .notes-doc .notes-script-hint {
   display: inline-block;
   position: relative;

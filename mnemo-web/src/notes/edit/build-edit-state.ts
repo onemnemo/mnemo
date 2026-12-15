@@ -29,6 +29,7 @@ import { codeKeymap } from '../editor/code/code-keymap';
 import { crossBlockRangePlugin } from '../editor/commands/range-delete';
 import { columnLanesPlugin } from '../editor/pipeline/column-lanes';
 import { slashHintPlugin } from '../editor/pipeline/slash-hint';
+import { syncConflictPlugin } from '../editor/pipeline/sync-conflict';
 import { controlCharGuard, controlCharTextInputGuard } from '../editor/pipeline/control-chars';
 import { findPlugin } from '../find/find-plugin';
 import { proofingPlugin } from '../proofing/proofing-plugin';
@@ -115,6 +116,9 @@ export function editorPlugins(
     imageCaptionCaretPlugin(),
     codeHighlightPlugin(),
     slashHintPlugin(),
+    // The bar over a copy that sync kept because two devices changed the same words. It is a decoration with
+    // two buttons and handles no keys.
+    syncConflictPlugin(),
     columnLanesPlugin(),
     dragMarksPlugin(),
     findPlugin(),

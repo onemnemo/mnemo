@@ -122,7 +122,31 @@ public sealed class NoteSyncAdapter : ISyncPartialScanAdapter
     {
         var merged = JsonMerge.MergeBlockDocument(
             input.BaseBody, input.LocalBody, input.LocalHlc, input.RemoteBody, input.RemoteHlc);
-        return Project(Read(merged));
+        var node = (JsonObject)JsonNode.Parse(merged)!;
+        MarkConflictCopies(node["blocks"] as JsonArray);
+        return Project(Read(node.ToJsonString()));
+    }
+
+    /// <summary>The block meta key that marks a copy kept because two devices edited the same text.</summary>
+    public const string ConflictMetaKey = "syncConflict";
+
+    // The merge marks a kept copy with a field the block model does not have. The mark moves to the block's meta so
+    // it is stored and reaches the editor.
+    private static void MarkConflictCopies(JsonArray? blocks)
+    {
+        if (blocks is null)
+            return;
+        foreach (var block in blocks.OfType<JsonObject>())
+        {
+            if (block["conflict"] is JsonValue flag && flag.TryGetValue<bool>(out var isCopy) && isCopy)
+            {
+                if (block["meta"] is not JsonObject meta)
+                    block["meta"] = meta = new JsonObject();
+                meta[ConflictMetaKey] = true;
+            }
+            block.Remove("conflict");
+            MarkConflictCopies(block["children"] as JsonArray);
+        }
     }
 
     // The editor renumbers every block on each save. Synced numbers would make one insert conflict with every edit
