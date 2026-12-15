@@ -7,12 +7,15 @@ import { useT } from "@/i18n/useT"
 export function TitleEditor({
   initial,
   seeded,
+  caret = null,
   onChange,
   onBlur,
 }: {
   initial: string
   /** The text came from a typed character. The caret goes after it instead of selecting all. */
   seeded: boolean
+  /** Caret position from the click. Null selects the whole title. */
+  caret?: number | null
   onChange: (value: string) => void
   onBlur: () => void
 }) {
@@ -24,6 +27,7 @@ export function TitleEditor({
     if (!el) return
     el.focus()
     if (seeded) el.setSelectionRange(el.value.length, el.value.length)
+    else if (caret !== null) el.setSelectionRange(Math.min(caret, el.value.length), Math.min(caret, el.value.length))
     else el.select()
     // Place the caret on first mount only.
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -1,6 +1,6 @@
 /** A cell stored under an earlier type is shown as the current type reads it. */
 
-import { memo } from "react"
+import { memo, useContext } from "react"
 
 import { AppIcon } from "@/components/icon/AppIcon"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -13,10 +13,12 @@ import type { CellValue } from "../model/cell"
 import { read, readInstant, specOf } from "../model/registry"
 import type { Property } from "../model/schema"
 import { formatDateCell, formatInstantCell, formatNumberCell } from "./format"
+import { CellEditingContext } from "./cell-editing"
+import { linkTarget } from "./link-target"
 import { hueOf, optionOf } from "./option-tint"
 
 const MUTED = "truncate text-ink-3"
-const LINK = "truncate text-accent-ink hover:underline"
+const LINK = "truncate cursor-pointer text-accent-ink hover:underline"
 
 /** A status is a round pill with a group icon to set it apart from a select. A colour with no hue is drawn neutral. */
 export function OptionPill({ name, color }: { name: string; color: string | undefined }) {
@@ -57,20 +59,43 @@ function TitleCell({ row, showIcon }: { row: DatabaseRow; showIcon: boolean }) {
           <AppIcon name="file-text" size={15} className="shrink-0 text-ink-3" />
         )
       ) : null}
-      <span className={cn("truncate", untitled ? "text-ink-3" : "text-ink")}>
+      <span data-title-text className={cn("truncate", untitled ? "text-ink-3" : "text-ink")}>
         {untitled ? t("NotesEditor", "DatabaseRowUntitled") : row.title}
       </span>
     </>
   )
 }
 
-function Typed({ cell, property, locale }: { cell: CellValue; property: Property; locale: string }) {
+/** Toggles on click in an editable table. Focus stays on the grid to keep the arrow keys working. */
+function CheckCell({ checked, rowId, property }: { checked: boolean; rowId: string; property: Property }) {
   const t = useT()
+  const editing = useContext(CellEditingContext)
+  return (
+    <span className="flex" onMouseDown={(event) => event.preventDefault()}>
+      <Checkbox
+        checked={checked}
+        disabled={editing === null}
+        tabIndex={-1}
+        onToggle={() => editing?.writes.toggle(rowId, property.id)}
+        label={t("NotesEditor", checked ? "DatabaseChecked" : "DatabaseUnchecked")}
+      />
+    </span>
+  )
+}
+
+function Typed({ cell, rowId, property, locale }: { cell: CellValue; rowId: string; property: Property; locale: string }) {
   switch (cell.kind) {
     case "text":
       if (cell.value === "") return null
       if (property.type === "url" || property.type === "email" || property.type === "phone") {
-        return <span className={LINK}>{cell.value}</span>
+        // Text the app may not open as a link stays plain.
+        return linkTarget(property.type, cell.value) === null ? (
+          <span className="truncate">{cell.value}</span>
+        ) : (
+          <span data-cell-link className={LINK}>
+            {cell.value}
+          </span>
+        )
       }
       return <span className="truncate">{cell.value}</span>
     case "number":
@@ -88,17 +113,20 @@ function Typed({ cell, property, locale }: { cell: CellValue; property: Property
     case "date":
       return <span className="truncate">{formatDateCell(cell.value, locale, property.config?.hour12)}</span>
     case "check":
-      return (
-        <Checkbox
-          checked={cell.value}
-          disabled
-          onToggle={() => undefined}
-          label={t("NotesEditor", cell.value ? "DatabaseChecked" : "DatabaseUnchecked")}
-        />
-      )
+      return <CheckCell checked={cell.value} rowId={rowId} property={property} />
     default:
-      return <span className={MUTED}>{describeRaw(cell.kind === "raw" ? cell.json : cell)}</span>
+      return <Newer>{describeRaw(cell.kind === "raw" ? cell.json : cell)}</Newer>
   }
+}
+
+/** A value this build cannot read. It is shown as stored and cannot be edited. */
+function Newer({ children }: { children: string }) {
+  const t = useT()
+  return (
+    <span title={t("NotesEditor", "DatabaseCellNewer")} className={MUTED}>
+      {children}
+    </span>
+  )
 }
 
 export interface CellViewProps {
@@ -113,7 +141,7 @@ function CellViewImpl({ row, property, locale, showIcon }: CellViewProps) {
   const type = property.type
   if (specOf(type) === null) {
     const stored = row.values[property.id]
-    return stored === undefined ? null : <span className={MUTED}>{describeRaw(stored.kind === "raw" ? stored.json : stored)}</span>
+    return stored === undefined ? null : <Newer>{describeRaw(stored.kind === "raw" ? stored.json : stored)}</Newer>
   }
   if (type === "title") return <TitleCell row={row} showIcon={showIcon} />
   if (type === "created" || type === "edited") {
@@ -124,10 +152,9 @@ function CellViewImpl({ row, property, locale, showIcon }: CellViewProps) {
   }
   const cell = read(row, property)
   if (cell === null) {
-    // An empty checkbox still draws its box.
-    return type === "check" ? <Typed cell={{ kind: "check", value: false }} property={property} locale={locale} /> : null
+    return type === "check" ? <CheckCell checked={false} rowId={row.noteId} property={property} /> : null
   }
-  return <Typed cell={cell} property={property} locale={locale} />
+  return <Typed cell={cell} rowId={row.noteId} property={property} locale={locale} />
 }
 
 export const CellView = memo(CellViewImpl)

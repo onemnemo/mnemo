@@ -172,7 +172,7 @@ describe("DatabaseView", () => {
     expect(cells[3]).toBe(new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" }).format(new Date(Date.UTC(2026, 2, 4))))
     expect(cells[5]).toBe("https://example.com")
     expect(first.querySelector('[role="checkbox"]')?.getAttribute("data-state")).toBe("checked")
-    expect(first.querySelector('[role="checkbox"]')?.hasAttribute("data-disabled")).toBe(true)
+    expect(first.querySelector('[role="checkbox"]')?.hasAttribute("data-disabled")).toBe(false)
 
     const second = host.querySelector('[data-row-id="r2"]')!
     expect(second.textContent).toContain("📚")

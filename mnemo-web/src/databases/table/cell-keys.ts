@@ -1,0 +1,57 @@
+
+import { specOf } from "../model/registry"
+import type { Property } from "../model/schema"
+
+/** How a cell of this type opens for editing. */
+export type CellEditKind = "field" | "toggle" | "none"
+
+const FIELD_TYPES = new Set(["text", "number", "url", "email", "phone"])
+const LINK_TYPES = new Set(["url", "email", "phone"])
+
+export function editKindOf(property: Property | undefined): CellEditKind {
+  const type = property?.type
+  if (property === undefined || specOf(type) === null) return "none"
+  if (type !== undefined && FIELD_TYPES.has(type)) return "field"
+  if (type === "check") return "toggle"
+  return "none"
+}
+
+export type CellKeyAction =
+  /** `seed` is the typed character the editor starts with. Null starts from the stored value. */
+  | { readonly kind: "edit"; readonly seed: string | null }
+  | { readonly kind: "toggle" }
+  | { readonly kind: "clear" }
+  | { readonly kind: "follow" }
+  | { readonly kind: "undo" }
+
+export interface CellKeyInput {
+  readonly key: string
+  readonly shift: boolean
+  /** Ctrl, or Cmd on a Mac. */
+  readonly primary: boolean
+  /** Alt, or Ctrl on a Mac. */
+  readonly other: boolean
+}
+
+/** The cell must be active and not being edited. Returns null if the key has no action here. */
+export function cellKeyAction(property: Property | undefined, input: CellKeyInput, editable: boolean): CellKeyAction | null {
+  if (input.other) return null
+  // Following a link also works in a read-only table.
+  if (input.key === "Enter" && input.shift && !input.primary && property?.type !== undefined && LINK_TYPES.has(property.type)) return { kind: "follow" }
+  if (!editable) return null
+  if (input.primary) return input.key.toLowerCase() === "z" && !input.shift ? { kind: "undo" } : null
+  const kind = editKindOf(property)
+  const { key } = input
+  // As in a spreadsheet, F2 opens a cell like Return does. It also works on the title.
+  if (key === "F2" && !input.shift) return property?.type === "title" || kind === "field" ? { kind: "edit", seed: null } : null
+  if (property?.type === "title") return null
+  if (key === "Enter") {
+    if (input.shift) return null
+    if (kind === "toggle") return { kind: "toggle" }
+    return kind === "none" ? null : { kind: "edit", seed: null }
+  }
+  if (key === " " && kind === "toggle") return { kind: "toggle" }
+  if (key === "Delete" || key === "Backspace") return kind === "none" ? null : { kind: "clear" }
+  if (key.length === 1 && key !== " " && kind === "field") return { kind: "edit", seed: key }
+  return null
+}

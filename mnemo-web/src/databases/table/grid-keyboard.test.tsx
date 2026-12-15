@@ -293,7 +293,7 @@ describe("the grid", () => {
     const parent = vi.fn()
     mount({ onParentKey: parent })
     clickCell("r1", "qty")
-    press("a")
+    press("F7")
     expect(parent).toHaveBeenCalledTimes(1)
   })
 })
@@ -349,16 +349,17 @@ describe("editing a title", () => {
     expect(cell("r1", "title").textContent).toContain("Renamed")
   })
 
-  it("cancels on Escape without a write, and the next Escape clears the cell", () => {
+  it("keeps the text on Escape, as Notion does, and the next Escape clears the cell", async () => {
     mount()
     clickCell("r1", "title")
     press("Enter")
-    type(input()!, "Nope")
+    type(input()!, "Kept")
     const escape = press("Escape", {}, input()!)
     expect(escape.defaultPrevented).toBe(true)
     expect(input()).toBeNull()
-    expect(cell("r1", "title").textContent).toContain("Row 1")
-    expect(titleRequests()).toHaveLength(0)
+    await settle()
+    expect(titleRequests()).toHaveLength(1)
+    expect(cell("r1", "title").textContent).toContain("Kept")
     expect(activeAt()).toEqual(["r1/title"])
   })
 
@@ -371,6 +372,25 @@ describe("editing a title", () => {
     await settle()
     expect(titleRequests()).toHaveLength(1)
     expect(cell("r1", "title").textContent).toContain("Blurred")
+  })
+
+  it("selects the whole title on Return after a click put the caret in another one", () => {
+    document.caretRangeFromPoint = () => {
+      const range = document.createRange()
+      range.setStart(cell("r1", "title").querySelector("[data-title-text]")!.firstChild!, 2)
+      return range
+    }
+    mount()
+    clickCell("r1", "title")
+    act(() => {
+      cell("r1", "title").dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }))
+    })
+    Reflect.deleteProperty(document, "caretRangeFromPoint")
+    expect(input()?.selectionStart).toBe(2)
+    press("Enter")
+    press("Enter")
+    const next = document.activeElement as HTMLInputElement
+    expect([next.value, next.selectionStart, next.selectionEnd]).toEqual(["Row 2", 0, 5])
   })
 
   it("starts with the typed character in place of the title", async () => {
