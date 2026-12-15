@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
+using Mnemo.Core.Services.Sync;
 using Mnemo.Host.Assets;
 using Mnemo.Host.Contracts;
 using Mnemo.Infrastructure.Common;
@@ -45,11 +47,11 @@ public static class MindmapAssetEndpoints
             return Results.Ok(new MindmapAssetDto(assetId, file.Length));
         });
 
-        endpoints.MapGet("/api/mindmaps/assets/{assetId}", (string assetId, HttpResponse response, MindmapAssets assets) =>
+        endpoints.MapGet("/api/mindmaps/assets/{assetId}", (string assetId, HttpResponse response, MindmapAssets assets, [FromServices] ISyncPendingAssets? pending = null) =>
         {
             var path = assets.Locate(assetId);
             if (path is null)
-                return Results.NotFound();
+                return PendingImageResults.Placeholder(response, assetId, pending) ?? Results.NotFound();
 
             return ImageFileResults.Revalidated(response, path);
         });

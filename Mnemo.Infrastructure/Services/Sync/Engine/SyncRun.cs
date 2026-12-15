@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using Mnemo.Core.Services.Sync;
+using Mnemo.Infrastructure.Services.Sync.Assets;
 using Mnemo.Infrastructure.Services.Sync.Crypto;
 using Mnemo.Infrastructure.Services.Sync.State;
 
@@ -15,9 +16,12 @@ internal sealed partial class SyncRun
     private readonly Dictionary<string, ISyncEntityAdapter> _adapters;
     private readonly ISyncStateStore _store;
     private readonly SyncOptions _options;
+    private readonly TimeProvider _time;
     private readonly SyncState _state;
     private readonly HlcClock _clock;
     private readonly bool _confirmBulkDelete;
+    private readonly ISyncAssetStore? _assets;
+    private readonly SyncPendingAssets? _pending;
     private int _emitted;
     private int _fetched;
     private int _applied;
@@ -32,20 +36,26 @@ internal sealed partial class SyncRun
         TimeProvider time,
         SyncOptions options,
         SyncState state,
-        bool confirmBulkDelete)
+        bool confirmBulkDelete,
+        ISyncAssetStore? assets,
+        SyncPendingAssets? pending)
     {
         _transport = transport;
         _library = library;
         _adapters = adapters;
         _store = store;
         _options = options;
+        _time = time;
         _state = state;
         _clock = new HlcClock(time, state.DeviceId, state.ClockWall, state.ClockCounter);
         _confirmBulkDelete = confirmBulkDelete;
+        _assets = assets;
+        _pending = pending;
     }
 
     public async Task<SyncRunResult> ExecuteAsync(CancellationToken ct)
     {
+        _pending?.Replace(_state.WantedBlobs.Keys);
         await CheckIdentityAsync(ct).ConfigureAwait(false);
         await RecoverInterruptedApplyAsync(ct).ConfigureAwait(false);
         await UploadAsync(ct).ConfigureAwait(false);
@@ -62,9 +72,13 @@ internal sealed partial class SyncRun
         if (!joining)
             await PullAsync(ct).ConfigureAwait(false);
         await ApplyPendingAsync(ct).ConfigureAwait(false);
+        await SeedBlobsAsync(ct).ConfigureAwait(false);
+        await DownloadWantedAsync(ct).ConfigureAwait(false);
 
         await UploadAsync(ct).ConfigureAwait(false);
-        return new SyncRunResult(_emitted, _fetched, _applied, _merged, _state.Pending.Count, _state.Quarantined.Count, _failed);
+        return new SyncRunResult(
+            _emitted, _fetched, _applied, _merged, _state.Pending.Count, _state.Quarantined.Count, _failed,
+            _blobsUploaded, _blobsDownloaded, _state.WantedBlobs.Count, _blobsRejected, _blobsSkipped);
     }
 
     internal static string HashOf(string? body) =>
@@ -144,6 +158,7 @@ internal sealed partial class SyncRun
                     entity.Hash = HashOf(local);
                     _state.Entities[key] = entity;
                     _state.DirtyEntities.Add(key);
+                    NoteWantedBlobs(local);
                 }
             }
         }

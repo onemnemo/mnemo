@@ -34,6 +34,18 @@ public sealed class OutboxItem
     public byte[] Bytes { get; set; } = Array.Empty<byte>();
 
     public string Hash { get; set; } = "";
+
+    /// <summary>Assets the changeset's records name, uploaded before the changeset itself.</summary>
+    public List<string> Blobs { get; set; } = new();
+}
+
+/// <summary>An asset to download, with its retry schedule.</summary>
+public sealed class WantedBlob
+{
+    public int Attempts { get; set; }
+
+    /// <summary>Unix milliseconds before which the asset is not tried again.</summary>
+    public long NextTryMs { get; set; }
 }
 
 /// <summary>Everything the engine persists between runs.</summary>
@@ -75,12 +87,60 @@ public sealed class SyncState
     /// <summary>Hash of the body the pending write was going to leave in the store.</summary>
     public string? ApplyingHash { get; set; }
 
+    /// <summary>Assets that applied records name and this device does not hold yet.</summary>
+    public Dictionary<string, WantedBlob> WantedBlobs { get; set; } = new(StringComparer.Ordinal);
+
+    /// <summary>Assets known to be on the remote.</summary>
+    public HashSet<string> UploadedBlobs { get; set; } = new(StringComparer.Ordinal);
+
+    /// <summary>Assets named by synced records that still have to be uploaded.</summary>
+    public HashSet<string> UnsentBlobs { get; set; } = new(StringComparer.Ordinal);
+
+    /// <summary>True once every live entity's asset names have been checked, which happens once.</summary>
+    public bool BlobSeedDone { get; set; }
+
+    /// <summary>Asset names whose wanted, uploaded or unsent entry changed since the last save.</summary>
+    [JsonIgnore]
+    public HashSet<string> DirtyBlobs { get; } = new(StringComparer.Ordinal);
+
     /// <summary>Entities changed since the last save, so a store writes rows instead of the whole state.</summary>
     [JsonIgnore]
     public HashSet<string> DirtyEntities { get; } = new(StringComparer.Ordinal);
 
     [JsonIgnore]
     public bool IsFresh => NextSeq == 1 && Entities.Count == 0;
+
+    public void Want(string name, WantedBlob entry)
+    {
+        WantedBlobs[name] = entry;
+        DirtyBlobs.Add(name);
+    }
+
+    public void Unwant(string name)
+    {
+        if (WantedBlobs.Remove(name))
+            DirtyBlobs.Add(name);
+    }
+
+    public void MarkUploaded(string name)
+    {
+        var changed = UploadedBlobs.Add(name);
+        changed |= UnsentBlobs.Remove(name);
+        if (changed)
+            DirtyBlobs.Add(name);
+    }
+
+    public void MarkUnsent(string name)
+    {
+        if (UnsentBlobs.Add(name))
+            DirtyBlobs.Add(name);
+    }
+
+    public void DropUnsent(string name)
+    {
+        if (UnsentBlobs.Remove(name))
+            DirtyBlobs.Add(name);
+    }
 }
 
 /// <summary>Saves the engine state. A save is atomic: a reader sees the whole old state or the whole new one.</summary>
@@ -103,6 +163,7 @@ public sealed class InMemorySyncStateStore : ISyncStateStore
     {
         _json = System.Text.Json.JsonSerializer.Serialize(state);
         state.DirtyEntities.Clear();
+        state.DirtyBlobs.Clear();
         return Task.CompletedTask;
     }
 }

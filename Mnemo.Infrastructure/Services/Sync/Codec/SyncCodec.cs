@@ -68,6 +68,28 @@ public static class SyncCodec
             ?? throw new SyncIntegrityException("The changeset is empty.");
     }
 
+    /// <summary>An asset's bytes behind a length prefix, padded like a changeset. Images are not recompressed.</summary>
+    public static byte[] PackBlob(ReadOnlySpan<byte> bytes)
+    {
+        var padded = new byte[PaddedLength(4 + bytes.Length)];
+        BinaryPrimitives.WriteInt32BigEndian(padded, bytes.Length);
+        bytes.CopyTo(padded.AsSpan(4));
+        return padded;
+    }
+
+    public static byte[] UnpackBlob(ReadOnlySpan<byte> packed)
+    {
+        if (packed.Length < 4)
+            throw new SyncIntegrityException("The blob is too short.");
+        var length = BinaryPrimitives.ReadInt32BigEndian(packed);
+        if (length < 0 || length > packed.Length - 4)
+            throw new SyncIntegrityException("The blob length is invalid.");
+        return packed.Slice(4, length).ToArray();
+    }
+
+    /// <summary>The largest sealed blob that can hold an image within the app's size limit.</summary>
+    public static long MaxSealedBlobBytes => PaddedLength(4 + (int)ImageContentType.MaxImageBytes) + 128;
+
     /// <summary>PADME padding: at most 12 percent overhead, and the length leaks only a bucket.</summary>
     internal static int PaddedLength(int length)
     {

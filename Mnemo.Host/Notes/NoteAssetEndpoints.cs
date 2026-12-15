@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
+using Mnemo.Core.Services.Sync;
 using Mnemo.Host.Assets;
 using Mnemo.Host.Contracts;
 using Mnemo.Host.Web;
@@ -64,7 +66,7 @@ public static class NoteAssetEndpoints
         }).RequireNotesMigrated().AllowImageCookie();
 
         // Only a content name is cached for good. Other shapes can change.
-        endpoints.MapGet("/api/notes/assets/{assetId}", (string assetId, HttpResponse response, NoteAssets assets, SharedImageStore images) =>
+        endpoints.MapGet("/api/notes/assets/{assetId}", (string assetId, HttpResponse response, NoteAssets assets, SharedImageStore images, [FromServices] ISyncPendingAssets? pending = null) =>
         {
             if (images.Locate(assetId) is { } shared)
                 return SharedImageStore.IsContentName(assetId)
@@ -73,11 +75,15 @@ public static class NoteAssetEndpoints
 
             var exact = assets.Store.ResolvePath(assetId);
             if (exact is not null)
-                return File.Exists(exact) ? ImageFileResults.Revalidated(response, exact) : Results.NotFound();
+                return File.Exists(exact)
+                    ? ImageFileResults.Revalidated(response, exact)
+                    : PendingImageResults.Placeholder(response, assetId, pending) ?? Results.NotFound();
 
             var byGuid = assets.Store.FindByBareId(assetId)
                 ?? ManagedAssetStore.FindByBareId(MnemoAppPaths.GetImagesDirectory(), assetId, assets.Store);
-            return byGuid is not null ? ImageFileResults.Revalidated(response, byGuid) : Results.NotFound();
+            return byGuid is not null
+                ? ImageFileResults.Revalidated(response, byGuid)
+                : PendingImageResults.Placeholder(response, assetId, pending) ?? Results.NotFound();
         }).RequireNotesMigrated().AllowImageCookie();
 
         endpoints.MapPost("/api/notes/asset-sessions", (NoteAssets assets) =>

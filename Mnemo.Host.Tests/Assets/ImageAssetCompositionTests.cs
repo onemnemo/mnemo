@@ -1,9 +1,11 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Mnemo.Core.Services;
+using Mnemo.Core.Services.Sync;
 using Mnemo.Host.Assets;
 using Mnemo.Host.Composition;
 using Mnemo.Infrastructure.Services;
+using Mnemo.Infrastructure.Services.Sync.Assets;
 
 namespace Mnemo.Host.Tests.Assets;
 
@@ -23,6 +25,8 @@ public sealed class ImageAssetCompositionTests
         Assert.Same(files, provider.GetRequiredService<IImageAssetService>());
         Assert.NotNull(provider.GetRequiredService<StartupAssetSweep>());
         Assert.NotNull(provider.GetRequiredService<DuplicateImageFold>());
+        Assert.Same(provider.GetRequiredService<SyncPendingAssets>(), provider.GetRequiredService<ISyncPendingAssets>());
+        Assert.Same(provider.GetRequiredService<ImageSyncAssetStore>(), provider.GetRequiredService<ISyncAssetStore>());
     }
 
     [Theory]

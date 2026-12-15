@@ -41,14 +41,26 @@ internal sealed partial class SyncRun
         var seq = _state.NextSeq++;
         var packed = SyncCodec.Pack(new SyncChangeset(_state.DeviceId, seq, batch));
         var sealedBytes = _library.Sealer.Seal(packed, Aad(_library.LibraryId, _state.DeviceId, seq));
-        _state.Outbox.Add(new OutboxItem { Seq = seq, Bytes = sealedBytes, Hash = HashOf(Convert.ToBase64String(sealedBytes)) });
+        _state.Outbox.Add(new OutboxItem
+        {
+            Seq = seq,
+            Bytes = sealedBytes,
+            Hash = HashOf(Convert.ToBase64String(sealedBytes)),
+            Blobs = LocalReferences(batch),
+        });
     }
 
     private async Task UploadAsync(CancellationToken ct)
     {
+        if (_assets is not null && _state.UnsentBlobs.Count > 0)
+        {
+            await UploadBlobsAsync(_state.UnsentBlobs.Order(StringComparer.Ordinal).ToList(), ct).ConfigureAwait(false);
+            await SaveAsync(ct).ConfigureAwait(false);
+        }
         while (_state.Outbox.Count > 0)
         {
             var item = _state.Outbox[0];
+            await UploadBlobsAsync(item.Blobs, ct).ConfigureAwait(false);
             var name = ChangesetName(_state.DeviceId, item.Seq);
             if (!await _transport.PutNewAsync(name, item.Bytes, ct).ConfigureAwait(false))
             {

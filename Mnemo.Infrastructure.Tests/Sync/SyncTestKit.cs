@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Mnemo.Core.Services.Sync;
+using Mnemo.Infrastructure.Services.Sync.Assets;
 using Mnemo.Infrastructure.Services.Sync.Crypto;
 using Mnemo.Infrastructure.Services.Sync.Engine;
 using Mnemo.Infrastructure.Services.Sync.Merge;
@@ -15,6 +16,9 @@ public sealed class FakeSyncStore
     public Dictionary<string, long> WrittenAt { get; } = new(StringComparer.Ordinal);
 
     public long ListCalls { get; set; }
+
+    /// <summary>Names of the objects in the order they were written.</summary>
+    public List<string> WriteOrder { get; } = new();
 }
 
 /// <summary>
@@ -42,6 +46,14 @@ public sealed class FakeSyncTransport : ISyncTransport
 
     public bool FailEverything { get; set; }
 
+    /// <summary>A put larger than <see cref="MaxObjectBytes"/> fails the way a real store refuses it.</summary>
+    public bool EnforceMaxObjectBytes { get; set; }
+
+    /// <summary>Reads of the names this matches fail as transient.</summary>
+    public Func<string, bool>? FailGetFor { get; set; }
+
+    public List<string> Gets { get; } = new();
+
     public int Puts { get; private set; }
 
     public Task<IReadOnlyList<SyncObjectInfo>> ListAsync(string prefix, string? afterName, CancellationToken cancellationToken)
@@ -60,6 +72,9 @@ public sealed class FakeSyncTransport : ISyncTransport
     public Task<byte[]> GetAsync(string name, CancellationToken cancellationToken)
     {
         Fail();
+        Gets.Add(name);
+        if (FailGetFor?.Invoke(name) == true)
+            throw new SyncTransportException(SyncTransportFailure.Transient, "The read timed out.");
         return _store.Objects.TryGetValue(name, out var bytes)
             ? Task.FromResult((byte[])bytes.Clone())
             : throw new SyncTransportException(SyncTransportFailure.NotFound, name);
@@ -68,10 +83,13 @@ public sealed class FakeSyncTransport : ISyncTransport
     public Task<bool> PutNewAsync(string name, ReadOnlyMemory<byte> data, CancellationToken cancellationToken)
     {
         Fail();
+        if (EnforceMaxObjectBytes && data.Length > MaxObjectBytes)
+            throw new SyncTransportException(SyncTransportFailure.QuotaExceeded, "The object is too large.");
         Puts++;
         if (_store.Objects.ContainsKey(name))
             return Task.FromResult(false);
         _store.Objects[name] = data.ToArray();
+        _store.WriteOrder.Add(name);
         _store.WrittenAt[name] = _store.ListCalls;
         if (LoseNextPutReply)
         {
@@ -216,10 +234,14 @@ public sealed class SyncDevice
 
     public ISyncStateStore State { get; set; }
 
+    public ISyncAssetStore? Assets { get; set; }
+
+    public SyncPendingAssets? PendingAssets { get; set; }
+
     public async Task<SyncRunResult> RunAsync(SyncOptions? options = null, bool confirmBulkDelete = false)
     {
         _library ??= await LibrarySession.OpenOrCreateAsync(Transport, Passphrase, 0, SyncDevice.FastKdf, default, minimumIterations: 1000);
-        var engine = new SyncEngine(Transport, _library, new[] { Rows, Docs }, State, _time, Id, options);
+        var engine = new SyncEngine(Transport, _library, new[] { Rows, Docs }, State, _time, Id, options, Assets, PendingAssets);
         return await engine.SyncOnceAsync(default, confirmBulkDelete);
     }
 
