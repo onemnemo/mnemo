@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Mnemo.Infrastructure.Services.Databases.Model;
 
 namespace Mnemo.Host.Contracts.Databases;
@@ -53,7 +54,8 @@ public sealed record DatabaseRowDto(
     DateTimeOffset UpdatedAt,
     string SortKey,
     JsonElement Values,
-    bool Held)
+    bool Held,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<CellPreviousDto>? Previous = null)
 {
     public static DatabaseRowDto FromModel(DatabaseRow row, bool held) => new(
         row.NoteId,
@@ -141,3 +143,55 @@ public sealed record TrashDatabaseRowsDto(IReadOnlyList<string>? NoteIds);
 /// Their cells or title differ or their page has text by now.
 /// </summary>
 public sealed record TrashDatabaseRowsResultDto(TrashActionDto Action, IReadOnlyList<string> Skipped);
+
+/// <summary>
+/// The value a cell or title held before a write replaced it. A title has the <c>PropertyId</c> <c>title</c> and a
+/// JSON string as <c>Value</c>. <c>Value</c> is null when the cell was empty.
+/// </summary>
+public sealed record CellPreviousDto(string NoteId, string PropertyId, JsonElement? Value);
+
+/// <summary>
+/// One item a batch left alone. <c>PropertyId</c> is empty when the whole row was skipped. <c>Reason</c> is
+/// <c>missing</c>, <c>held</c>, <c>readonly</c>, <c>changed</c>, <c>deleted</c> or <c>option</c>.
+/// </summary>
+public sealed record BatchSkipDto(string NoteId, string PropertyId, string Reason);
+
+/// <summary>
+/// The changes to one existing row. <c>Set</c> maps property id to a cell. A select or status cell may carry
+/// <c>optionName</c> and a multi cell <c>optionNames</c> instead of or after its ids. <c>Expect</c> maps property id
+/// to the cell the caller believes is stored. Null means no cell. Its <c>title</c> key holds the expected title.
+/// </summary>
+public sealed record BatchWriteDto(
+    string? NoteId,
+    Dictionary<string, JsonElement>? Set,
+    IReadOnlyList<string>? Clear,
+    string? Title,
+    Dictionary<string, JsonElement>? Expect);
+
+/// <summary>One row a batch creates.</summary>
+public sealed record BatchNewRowDto(string? Title, Dictionary<string, JsonElement>? Set, IReadOnlyList<string>? Clear = null);
+
+/// <summary>New rows placed after <c>AfterRowId</c>, or at the end. With <c>ViewId</c> that place is in the view alone.</summary>
+public sealed record BatchNewRowsDto(string? AfterRowId, IReadOnlyList<BatchNewRowDto>? Rows);
+
+/// <summary>An option to add to a select or multi property.</summary>
+public sealed record BatchNewOptionDto(string? Name, string? Color);
+
+/// <summary>Many cell, title and row changes of one database in one transaction.</summary>
+public sealed record DatabaseBatchDto(
+    IReadOnlyList<BatchWriteDto>? Writes,
+    BatchNewRowsDto? NewRows,
+    Dictionary<string, List<BatchNewOptionDto>>? NewOptions,
+    bool? Guarded);
+
+/// <summary>
+/// The result of a batch. <c>Rows</c> holds every changed or created row. Above a thousand it is empty and
+/// <c>Refetch</c> is true. <c>Database</c> is set when options were added.
+/// </summary>
+public sealed record DatabaseBatchResultDto(
+    IReadOnlyList<DatabaseRowDto> Rows,
+    IReadOnlyList<string> Created,
+    IReadOnlyList<CellPreviousDto> Previous,
+    IReadOnlyList<BatchSkipDto> Skipped,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DatabaseDto? Database,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Refetch);

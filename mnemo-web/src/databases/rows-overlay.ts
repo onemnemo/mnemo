@@ -16,8 +16,21 @@ export interface PendingCell {
   readonly value: WritableCell | null
 }
 
-const NONE: readonly PendingCell[] = Object.freeze([])
-const byDatabase = new Map<string, readonly PendingCell[]>()
+/**
+ * The cells of one batch write: one entry however many cells it holds, so adding it copies the list of
+ * entries once and not once per cell. `null` is a cell being cleared.
+ */
+export interface PendingBatch {
+  readonly mutationId: number
+  readonly cells: ReadonlyMap<string, ReadonlyMap<string, WritableCell | null>>
+}
+
+export type PendingEntry = PendingCell | PendingBatch
+
+const isBatch = (entry: PendingEntry): entry is PendingBatch => "cells" in entry
+
+const NONE: readonly PendingEntry[] = Object.freeze([])
+const byDatabase = new Map<string, readonly PendingEntry[]>()
 const listeners = new Set<() => void>()
 let lastMutationId = 0
 
@@ -38,7 +51,7 @@ export function subscribePending(listener: () => void): () => void {
 }
 
 /** Returns the same array until something changes. */
-export function getPending(databaseId: string | undefined): readonly PendingCell[] {
+export function getPending(databaseId: string | undefined): readonly PendingEntry[] {
   return (databaseId === undefined ? undefined : byDatabase.get(databaseId)) ?? NONE
 }
 
@@ -56,6 +69,17 @@ export function addPending(
   emit()
 }
 
+/** Adds the cells of a batch write as one entry. A batch that names no cell adds nothing. */
+export function addPendingBatch(
+  databaseId: string,
+  mutationId: number,
+  cells: ReadonlyMap<string, ReadonlyMap<string, WritableCell | null>>,
+): void {
+  if (cells.size === 0) return
+  byDatabase.set(databaseId, [...getPending(databaseId), { mutationId, cells }])
+  emit()
+}
+
 /**
  * Removes a mutation's entries once the cache has its answer. Also removes earlier entries for the same cells to avoid flashing an old value.
  * The change is queued after the query cache's notifications. A view then updates in one render.
@@ -63,18 +87,55 @@ export function addPending(
 export function settlePending(databaseId: string, mutationId: number): void {
   notifyManager.schedule(() => {
     const current = getPending(databaseId)
-    const cells = new Set<string>()
-    for (const entry of current) if (entry.mutationId === mutationId) cells.add(`${entry.noteId}\u0000${entry.propertyId}`)
-    const kept = current.filter(
-      (entry) =>
-        entry.mutationId !== mutationId &&
-        !(entry.mutationId < mutationId && cells.has(`${entry.noteId}\u0000${entry.propertyId}`)),
-    )
-    if (kept.length === current.length) return
+    const settled = current.filter((entry) => entry.mutationId === mutationId)
+    if (settled.length === 0) return
+
+    const singles = new Set<string>()
+    const batches: PendingBatch[] = []
+    for (const entry of settled) {
+      if (isBatch(entry)) batches.push(entry)
+      else singles.add(`${entry.noteId}\u0000${entry.propertyId}`)
+    }
+    const covers = (noteId: string, propertyId: string) =>
+      singles.has(`${noteId}\u0000${propertyId}`) || batches.some((batch) => batch.cells.get(noteId)?.has(propertyId))
+
+    const kept: PendingEntry[] = []
+    for (const entry of current) {
+      if (entry.mutationId === mutationId) continue
+      if (entry.mutationId > mutationId) {
+        kept.push(entry)
+      } else if (isBatch(entry)) {
+        const pruned = pruneBatch(entry, covers)
+        if (pruned) kept.push(pruned)
+      } else if (!covers(entry.noteId, entry.propertyId)) {
+        kept.push(entry)
+      }
+    }
     if (kept.length === 0) byDatabase.delete(databaseId)
     else byDatabase.set(databaseId, kept)
     emit()
   })
+}
+
+/** Returns the same entry if no cell is covered. Returns null if no cells are left. */
+function pruneBatch(batch: PendingBatch, covers: (noteId: string, propertyId: string) => boolean): PendingBatch | null {
+  let any = false
+  let all = true
+  const cells = new Map<string, ReadonlyMap<string, WritableCell | null>>()
+  for (const [noteId, row] of batch.cells) {
+    let kept: Map<string, WritableCell | null> | undefined
+    for (const [propertyId, value] of row) {
+      if (covers(noteId, propertyId)) {
+        all = false
+        continue
+      }
+      ;(kept ??= new Map()).set(propertyId, value)
+      any = true
+    }
+    if (kept) cells.set(noteId, kept)
+  }
+  if (all) return batch
+  return any ? { mutationId: batch.mutationId, cells } : null
 }
 
 /** Databases with pending cells plus listeners left. Zero when nothing is in flight. */
@@ -89,13 +150,23 @@ export function resetPendingForTests(): void {
 }
 
 /** A later mutation overrides an earlier one. Untouched rows keep their identity. */
-export function applyPending(rows: readonly DatabaseRow[], pending: readonly PendingCell[]): readonly DatabaseRow[] {
+export function applyPending(rows: readonly DatabaseRow[], pending: readonly PendingEntry[]): readonly DatabaseRow[] {
   if (pending.length === 0) return rows
-  const byRow = new Map<string, PendingCell[]>()
+  const byRow = new Map<string, Map<string, WritableCell | null>>()
+  const rowOf = (noteId: string) => {
+    let cells = byRow.get(noteId)
+    if (!cells) byRow.set(noteId, (cells = new Map()))
+    return cells
+  }
   for (const entry of pending) {
-    const list = byRow.get(entry.noteId)
-    if (list) list.push(entry)
-    else byRow.set(entry.noteId, [entry])
+    if (isBatch(entry)) {
+      for (const [noteId, cells] of entry.cells) {
+        const target = rowOf(noteId)
+        for (const [propertyId, value] of cells) target.set(propertyId, value)
+      }
+    } else {
+      rowOf(entry.noteId).set(entry.propertyId, entry.value)
+    }
   }
 
   let changed = false
@@ -104,9 +175,9 @@ export function applyPending(rows: readonly DatabaseRow[], pending: readonly Pen
     if (!entries) return row
     changed = true
     const values: Record<string, CellValue> = { ...row.values }
-    for (const entry of entries) {
-      if (entry.value === null) delete values[entry.propertyId]
-      else values[entry.propertyId] = entry.value
+    for (const [propertyId, value] of entries) {
+      if (value === null) delete values[propertyId]
+      else values[propertyId] = value
     }
     return { ...row, values }
   })

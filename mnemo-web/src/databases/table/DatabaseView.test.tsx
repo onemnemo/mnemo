@@ -137,6 +137,8 @@ function mount(scroller?: React.RefObject<HTMLElement | null>, editable = true) 
 
 const rowIds = () => [...host.querySelectorAll<HTMLElement>("[data-row-id]")].map((row) => row.dataset.rowId)
 const tick = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)))
+/** Row notices wait one animation frame before they are read. */
+const frame = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 40)))
 
 describe("windowRange", () => {
   it("covers the viewport with the overscan on both sides and stays inside the list", () => {
@@ -343,6 +345,7 @@ describe("DatabaseView", () => {
       const fetchMock = stubRow(() => json(200, { ...rowDto(1), title: "Renamed", updatedAt: "2026-12-05T09:00:00.0000000+00:00" }))
 
       act(() => notifySubscribers({ type: EventType.NoteChanged, data: { noteId: "r1", ver: 2, kind: "metadata", origin: "this-window" } } as never))
+      await frame()
       await tick()
       await tick()
 
@@ -365,6 +368,7 @@ describe("DatabaseView", () => {
       mount()
       stubRow(() => json(404, { error: "unknown_row" }))
       act(() => notifySubscribers({ type: EventType.NoteChanged, data: { noteId: "r1", ver: 2, kind: "deleted", origin: null } } as never))
+      await frame()
       await tick()
       await tick()
       expect(rowIds()).toEqual(["r2"])
@@ -375,6 +379,7 @@ describe("DatabaseView", () => {
       mount()
       const fetchMock = stubRow(() => json(200, rowDto(1)))
       act(() => notifySubscribers({ type: EventType.NoteChanged, data: { noteId: "r1", ver: 3, kind: "content", origin: "this-window" } } as never))
+      await frame()
       await tick()
       await tick()
       expect(fetchMock).toHaveBeenCalledTimes(1)

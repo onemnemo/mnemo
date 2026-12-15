@@ -880,6 +880,46 @@ export interface DatabaseRowDto {
   sortKey: string
   values: Record<string, unknown>
   held: boolean
+  /** What the changed cells held before. Set only by a cell write. */
+  previous?: CellPreviousDto[]
+}
+
+/** `propertyId` is `title` for a title and `value` is then a string. `value` is null when the cell was empty. */
+export interface CellPreviousDto {
+  noteId: string
+  propertyId: string
+  value: unknown
+}
+
+/** `propertyId` is empty when the whole row was skipped. */
+export interface BatchSkipDto {
+  noteId: string
+  propertyId: string
+  reason: "missing" | "held" | "readonly" | "changed" | "deleted" | "option"
+}
+
+export interface BatchWriteDto {
+  noteId: string
+  set?: Record<string, unknown>
+  clear?: string[]
+  title?: string
+  expect?: Record<string, unknown>
+}
+
+export interface DatabaseBatchDto {
+  writes?: BatchWriteDto[]
+  newRows?: { afterRowId?: string | null; rows: { title?: string; set?: Record<string, unknown>; clear?: string[] }[] }
+  newOptions?: Record<string, { name: string; color?: string | null }[]>
+  guarded?: boolean
+}
+
+export interface DatabaseBatchResultDto {
+  rows: DatabaseRowDto[]
+  created: string[]
+  previous: CellPreviousDto[]
+  skipped: BatchSkipDto[]
+  database?: DatabaseDto
+  refetch?: boolean
 }
 
 /**

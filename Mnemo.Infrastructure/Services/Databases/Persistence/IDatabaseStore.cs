@@ -140,6 +140,13 @@ public interface IDatabaseStore
     Task<DatabaseRow?> UpdateRowAsync(string noteId, Func<DatabaseRow, DatabaseRow?> change, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Applies many cell, title and row changes of one database in one transaction. A batch with an item the database cannot
+    /// take is refused whole. A guarded one skips the item and applies the rest. A row that is not in the database or is in the
+    /// trash is skipped in both.
+    /// </summary>
+    Task<DatabaseResult<DatabaseBatchResult>> ApplyBatchAsync(string databaseId, DatabaseBatch batch, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Brings <c>InHostBody</c> and the note fields copied to each row back in step with the stored notes. It writes
     /// only what differs and removes the places of rows and views that are gone. A failure is logged and the next
     /// start tries again. Only cancellation is thrown.

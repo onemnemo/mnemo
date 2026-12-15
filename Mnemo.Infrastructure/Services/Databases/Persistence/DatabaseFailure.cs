@@ -27,12 +27,22 @@ public enum DatabaseFailureKind
     /// <summary>The row to come after does not sort before the row to come before, or a row was placed next to itself.</summary>
     NeighboursOutOfOrder,
 
+    /// <summary>
+    /// A batch named something the database cannot take such as a property, an option, a cell kind or a cell this
+    /// version does not write. <see cref="DatabaseFailure.Code"/> says which.
+    /// </summary>
+    BatchInvalid,
+
     /// <summary>The notes could not be created, or another refusal with no kind of its own.</summary>
     Other,
 }
 
 /// <summary>A refused store write with the kind to branch on and an English message for logs.</summary>
-public sealed record DatabaseFailure(DatabaseFailureKind Kind, string Message);
+public sealed record DatabaseFailure(DatabaseFailureKind Kind, string Message)
+{
+    /// <summary>The stable error code a refusal that needs one carries, or null.</summary>
+    public string? Code { get; init; }
+}
 
 /// <summary>The outcome of a store write that can be refused with a <see cref="DatabaseFailure"/>.</summary>
 public sealed class DatabaseResult<T>
@@ -58,4 +68,7 @@ public sealed class DatabaseResult<T>
 
     /// <summary>A write that was refused.</summary>
     public static DatabaseResult<T> Fail(DatabaseFailureKind kind, string message) => new(default, new DatabaseFailure(kind, message));
+
+    /// <summary>A write that was refused with a stable code.</summary>
+    public static DatabaseResult<T> Fail(DatabaseFailureKind kind, string message, string code) => new(default, new DatabaseFailure(kind, message) { Code = code });
 }

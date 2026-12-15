@@ -137,7 +137,7 @@ public static class DatabaseEndpoints
                 clear.Add(propertyId);
             }
 
-            cells = WithStatusDefaults(record, cells, clear);
+            cells = PropertySettings.WithStatusDefaults(record, cells, clear);
 
             var note = new Note { Title = string.Empty };
             var result = await databases
@@ -170,6 +170,8 @@ public static class DatabaseEndpoints
             var set = ReadCells(record, body.Set, out var refusal);
             if (refusal is not null)
                 return refusal;
+            if (CheckOptions(record, set) is { } optionRefusal)
+                return optionRefusal;
 
             var clear = new List<string>(body.Clear?.Count ?? 0);
             foreach (var propertyId in body.Clear ?? [])
@@ -187,6 +189,7 @@ public static class DatabaseEndpoints
             }
 
             DatabaseRow? updated;
+            var previous = new List<CellPreviousDto>();
             try
             {
                 updated = await databases.UpdateRowAsync(noteId, row =>
@@ -196,6 +199,14 @@ public static class DatabaseEndpoints
                         values.Remove(propertyId);
                     foreach (var (propertyId, cell) in set ?? new Dictionary<string, CellValue>())
                         values[propertyId] = cell;
+                    foreach (var propertyId in clear.Concat(set is null ? [] : set.Keys).Distinct(StringComparer.Ordinal))
+                    {
+                        row.Values.TryGetValue(propertyId, out var old);
+                        values.TryGetValue(propertyId, out var next);
+                        if (CellValueCodec.Normalize(old) != CellValueCodec.Normalize(next))
+                            previous.Add(new CellPreviousDto(noteId, propertyId, old is null ? null : DatabaseDto.ParseJson(CellValueCodec.Encode(old))));
+                    }
+
                     return row with { Values = values };
                 }, cancellationToken).ConfigureAwait(false);
             }
@@ -206,7 +217,7 @@ public static class DatabaseEndpoints
 
             return updated is null
                 ? UnknownRow(noteId)
-                : Results.Ok(await ToDtoAsync(updated, trash, cancellationToken).ConfigureAwait(false));
+                : Results.Ok((await ToDtoAsync(updated, trash, cancellationToken).ConfigureAwait(false)) with { Previous = previous });
         }).RequireNotesMigrated().RequireLibraryReady();
 
         endpoints.MapPut("/api/databases/{id}/rows/{noteId}/position", async (
@@ -237,22 +248,17 @@ public static class DatabaseEndpoints
             .RequireLibraryReady()
             .RequireTrash();
 
+        endpoints.MapDatabaseBatch();
         endpoints.MapDatabaseSchema();
     }
 
-    /// <summary>
-    /// The most rows one batch trash takes. Each note is captured one at a time, at about four commits a
-    /// row plus a rewrite of the held map, so a larger batch has no measurement behind it.
-    /// </summary>
+    /// <summary>The most rows one request moves to the trash. Each row takes about four commits.</summary>
     internal const int MaxTrashRows = 1000;
 
     /// <summary>The most rows one read of a database's rows may ask for with <c>limit</c>.</summary>
     internal const int MaxRowLimit = 1000;
 
-    /// <summary>
-    /// Carries the number of rows the database has, whatever <c>limit</c> cut the body to. The body stays
-    /// a plain array so a caller that sends no limit reads what it always did.
-    /// </summary>
+    /// <summary>Carries the number of rows the database has, whatever <c>limit</c> cut the body to.</summary>
     internal const string TotalCountHeader = "X-Total-Count";
 
     /// <summary>
@@ -483,8 +489,9 @@ public static class DatabaseEndpoints
         Results.BadRequest(new ErrorDto("database_cell_readonly", $"The cell for property '{propertyId}' cannot be written."));
 
     /// <summary>Maps a store refusal to the response a client reads by its code.</summary>
-    private static IResult Refuse(DatabaseFailure failure, string databaseId) => failure.Kind switch
+    internal static IResult Refuse(DatabaseFailure failure, string databaseId) => failure.Kind switch
     {
+        DatabaseFailureKind.BatchInvalid => Results.BadRequest(new ErrorDto(failure.Code ?? "invalid_request", failure.Message)),
         DatabaseFailureKind.DatabaseMissing => UnknownDatabase(databaseId),
         DatabaseFailureKind.RowMissing => Results.NotFound(new ErrorDto("unknown_row", failure.Message)),
         DatabaseFailureKind.IdTaken => Results.Conflict(new ErrorDto("database_exists", failure.Message)),
@@ -543,34 +550,19 @@ public static class DatabaseEndpoints
                 return null;
             }
 
-            if (TagOf(cell) != tag)
+            if (CellValueCodec.TagOf(cell) != tag)
             {
                 refusal = Results.BadRequest(new ErrorDto("database_cell_type", $"The cell for property '{propertyId}' must be a '{tag}' cell."));
                 return null;
             }
 
+            if (cell is TextCell { Value.Length: > DatabaseBatchEndpoints.MaxTextCell })
+            {
+                refusal = Results.BadRequest(new ErrorDto("database_cell_too_long", $"A text cell holds at most {DatabaseBatchEndpoints.MaxTextCell} characters."));
+                return null;
+            }
+
             cells[propertyId] = cell with { Extra = null };
-        }
-
-        return cells;
-    }
-
-    /// <summary>
-    /// Adds the starting option of every live status property the request gave no cell for: its default
-    /// while that names a live option, otherwise the first live option in group <c>todo</c>, otherwise
-    /// nothing. A property in <paramref name="clear"/> is skipped. See <see cref="PropertySettings.StatusDefaultOptionId"/>.
-    /// </summary>
-    private static Dictionary<string, CellValue>? WithStatusDefaults(DatabaseRecord record, Dictionary<string, CellValue>? cells, HashSet<string> clear)
-    {
-        foreach (var element in record.Properties)
-        {
-            if (element.Item is not { Type: PropertyTypes.Status, Deleted: not true } property || cells?.ContainsKey(property.Id) == true || clear.Contains(property.Id))
-                continue;
-            if (PropertySettings.StatusDefaultOptionId(property) is not { } optionId)
-                continue;
-
-            cells ??= new Dictionary<string, CellValue>(StringComparer.Ordinal);
-            cells[property.Id] = new OptionCell(ValueTags.Status, optionId);
         }
 
         return cells;
@@ -597,14 +589,33 @@ public static class DatabaseEndpoints
         return Results.BadRequest(new ErrorDto("unknown_property", $"No property '{propertyId}' in that database."));
     }
 
-    private static string? TagOf(CellValue cell) => cell switch
+    /// <summary>
+    /// Refuses a cell that names an option its property does not have. A deleted option is allowed because cells keep its
+    /// id and an undo can bring it back.
+    /// </summary>
+    private static IResult? CheckOptions(DatabaseRecord record, Dictionary<string, CellValue>? cells)
     {
-        TextCell text => text.Tag,
-        NumberCell => ValueTags.Number,
-        OptionCell option => option.Tag,
-        MultiCell => ValueTags.Multi,
-        DateCell => ValueTags.Date,
-        CheckCell => ValueTags.Check,
-        _ => null,
-    };
+        if (cells is null)
+            return null;
+
+        foreach (var (propertyId, cell) in cells)
+        {
+            var ids = cell switch
+            {
+                OptionCell { OptionId.Length: > 0 } option => [option.OptionId],
+                MultiCell multi => multi.OptionIds,
+                _ => (IReadOnlyList<string>)[],
+            };
+            if (ids.Count == 0)
+                continue;
+
+            var listed = DatabaseSchemaEndpoints.Find(record.Properties, propertyId, p => p.Id) is { Kind: DatabaseSchemaEndpoints.FoundKind.Item } found
+                ? (record.Properties[found.Index].Item?.Config?.Options ?? []).Select(e => e.Item?.Id).ToHashSet(StringComparer.Ordinal)
+                : [];
+            if (ids.FirstOrDefault(id => !listed.Contains(id)) is { } unknown)
+                return Results.BadRequest(new ErrorDto("database_option_unknown", $"'{unknown}' is not an option of property '{propertyId}'."));
+        }
+
+        return null;
+    }
 }

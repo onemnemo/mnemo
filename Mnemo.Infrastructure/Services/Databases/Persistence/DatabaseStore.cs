@@ -568,12 +568,12 @@ public sealed partial class DatabaseStore : IDatabaseStore
 
             var host = newHostNote;
             if (host?.ParentNoteId is { } parentId
-                && (await write.GetNoteAsync(parentId).ConfigureAwait(false) is null || await write.IsNoteHeldAsync(parentId).ConfigureAwait(false)))
+                && (await write.GetHeadAsync(parentId).ConfigureAwait(false) is null || await write.IsNoteHeldAsync(parentId).ConfigureAwait(false)))
                 return DatabaseResult<DatabaseCreated>.Fail(DatabaseFailureKind.ParentUnavailable, $"Parent note {parentId} is not available.");
 
             if (host is null)
             {
-                host = await write.GetNoteAsync(database.HostNoteId).ConfigureAwait(false);
+                host = await write.GetHeadAsync(database.HostNoteId).ConfigureAwait(false);
                 if (host is null || await write.IsNoteHeldAsync(host.NoteId).ConfigureAwait(false))
                     return DatabaseResult<DatabaseCreated>.Fail(DatabaseFailureKind.HostUnavailable, $"Host note {database.HostNoteId} is not available.");
             }
@@ -636,7 +636,7 @@ public sealed partial class DatabaseStore : IDatabaseStore
             if (await ReadDatabaseAsync(write.Connection, write.Transaction, databaseId, ct).ConfigureAwait(false) is not { } database)
                 return DatabaseResult<IReadOnlyList<DatabaseRow>>.Fail(DatabaseFailureKind.DatabaseMissing, $"Database {databaseId} was not found.");
 
-            var host = await write.GetNoteAsync(database.Record.HostNoteId).ConfigureAwait(false);
+            var host = await write.GetHeadAsync(database.Record.HostNoteId).ConfigureAwait(false);
             if (host is null || await write.IsNoteHeldAsync(host.NoteId).ConfigureAwait(false))
                 return DatabaseResult<IReadOnlyList<DatabaseRow>>.Fail(DatabaseFailureKind.HostUnavailable, $"Host note {database.Record.HostNoteId} is not available.");
 
