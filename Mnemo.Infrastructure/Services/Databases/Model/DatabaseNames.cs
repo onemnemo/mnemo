@@ -65,6 +65,8 @@ public static class DatabaseNames
         public const string Table = "table";
         public const string Board = "board";
         public const string List = "list";
+
+        public static bool IsKnown(string? layout) => layout is Table or Board or List;
     }
 
     /// <summary>Where a row opens from a view.</summary>

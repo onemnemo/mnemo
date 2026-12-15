@@ -20,7 +20,7 @@ namespace Mnemo.Host.Databases;
 /// replaces only the element it names. Elements this version cannot read stay as they were stored. In a body
 /// <c>set</c> holds new values and <c>clear</c> the keys to remove. Every route answers with the whole database.
 /// </summary>
-public static class DatabaseSchemaEndpoints
+public static partial class DatabaseSchemaEndpoints
 {
     private const int MaxName = 200;
     private const int MaxColor = 32;
@@ -43,6 +43,7 @@ public static class DatabaseSchemaEndpoints
             .RequireNotesMigrated().RequireLibraryReady();
         endpoints.MapPut("/api/databases/{id}/properties/{propertyId}/options/{optionId}/position", MoveOptionAsync)
             .RequireNotesMigrated().RequireLibraryReady();
+        endpoints.MapDatabaseViews();
     }
 
 

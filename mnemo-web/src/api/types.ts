@@ -944,3 +944,48 @@ export interface EditDatabaseOptionDto {
 export interface MoveDatabaseOptionDto {
   afterOptionId?: string | null
 }
+
+export interface AddDatabaseViewDto {
+  name: string
+  layout: "table" | "board" | "list"
+}
+
+/** `widths` and `calcs` merge. `group` replaces the whole group. `clear` of `sorts` or `filters` empties that list. */
+export interface EditDatabaseViewDto {
+  set?: {
+    name?: string
+    layout?: "table" | "board" | "list"
+    openIn?: "peek" | "page"
+    visible?: string[]
+    widths?: Record<string, number>
+    group?: { propertyId: string; hideEmpty?: boolean }
+  }
+  clear?: ("visible" | "widths" | "group")[]
+}
+
+/** `value` is any JSON value except null. */
+export interface AddViewFilterDto {
+  propertyId: string
+  condition: string
+  value?: NonNullable<unknown>
+}
+
+export interface EditViewFilterDto {
+  set?: { propertyId?: string; condition?: string; value?: NonNullable<unknown> }
+  clear?: "value"[]
+}
+
+export interface AddViewSortDto {
+  propertyId: string
+  direction: "asc" | "desc"
+}
+
+/** There are no `clear` keys. */
+export interface EditViewSortDto {
+  set?: { propertyId?: string; direction?: "asc" | "desc" }
+  clear?: never[]
+}
+
+export interface MoveViewSortDto {
+  afterSortId?: string | null
+}

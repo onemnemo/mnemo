@@ -12,10 +12,11 @@ using Xunit;
 namespace Mnemo.Host.Tests.Databases;
 
 /// <summary>
-/// The property and option routes over a real store. Covers each route's success, 404s and refusal codes, raw
-/// siblings and unknown keys surviving as parsed JSON, minted ids, the view list a new property joins and the
-/// protection of the Name property.
+/// The property and option routes over a real store: each route's success, 404s and refusal codes, raw
+/// siblings and unknown keys surviving as parsed JSON, minted ids, the view list a new property joins, and
+/// the Name property's protection.
 /// </summary>
+[Collection("Database id candidate source")]
 public sealed class DatabaseSchemaEndpointTests
 {
     private const string Properties =

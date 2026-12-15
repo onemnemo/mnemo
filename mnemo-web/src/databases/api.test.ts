@@ -10,19 +10,30 @@ import type { DatabaseDto, DatabaseRowDto } from "@/api/types"
 import {
   addDatabaseOption,
   addDatabaseProperty,
+  addDatabaseView,
+  addViewFilter,
+  addViewSort,
   cellsToWire,
   createDatabase,
   createDatabaseRow,
   databaseKey,
   databaseRowKey,
   databaseRowsKey,
+  deleteDatabaseView,
+  deleteViewFilter,
+  deleteViewSort,
+  duplicateDatabaseView,
   editDatabaseOption,
   editDatabaseProperty,
+  editDatabaseView,
+  editViewFilter,
+  editViewSort,
   fetchDatabase,
   fetchDatabaseRow,
   fetchDatabaseRows,
   moveDatabaseOption,
   moveDatabaseRow,
+  moveViewSort,
   renameDatabase,
   rowFromDto,
   setDatabaseCells,
@@ -350,6 +361,106 @@ describe("property and option requests", () => {
     respondWith(400, { error: "database_property_reserved", message: "No." })
 
     await expect(editDatabaseProperty("d1", "title", { set: { type: "text" } })).rejects.toMatchObject({ status: 400 })
+  })
+})
+
+describe("view, filter and sort requests", () => {
+  it("adds a view", async () => {
+    respondWith(200, databaseDto())
+
+    await addDatabaseView("d 1", { name: "Board", layout: "board" })
+
+    const { url, init, body } = lastRequest()
+    expect(url).toBe("/api/databases/d%201/views")
+    expect(init.method).toBe("POST")
+    expect(body).toEqual({ name: "Board", layout: "board" })
+  })
+
+  it("edits a view with set and clear", async () => {
+    respondWith(200, databaseDto())
+
+    await editDatabaseView("d1", "v 1", {
+      set: { name: "All", widths: { p1: 120 }, group: { propertyId: "p2", hideEmpty: true } },
+      clear: ["visible"],
+    })
+
+    const { url, init, body } = lastRequest()
+    expect(url).toBe("/api/databases/d1/views/v%201")
+    expect(init.method).toBe("PUT")
+    expect(body).toEqual({
+      set: { name: "All", widths: { p1: 120 }, group: { propertyId: "p2", hideEmpty: true } },
+      clear: ["visible"],
+    })
+  })
+
+  it("deletes and duplicates a view", async () => {
+    respondWith(200, databaseDto())
+
+    await deleteDatabaseView("d1", "v1")
+    expect(lastRequest().url).toBe("/api/databases/d1/views/v1")
+    expect(lastRequest().init.method).toBe("DELETE")
+    expect(lastRequest().init.body).toBeUndefined()
+
+    await duplicateDatabaseView("d1", "v1")
+    expect(lastRequest().url).toBe("/api/databases/d1/views/v1/duplicate")
+    expect(lastRequest().init.method).toBe("POST")
+  })
+
+  it("adds a filter with a value and one without", async () => {
+    respondWith(200, databaseDto())
+
+    await addViewFilter("d1", "v1", { propertyId: "p1", condition: "contains", value: "a" })
+    expect(lastRequest().url).toBe("/api/databases/d1/views/v1/filters")
+    expect(lastRequest().init.method).toBe("POST")
+    expect(lastRequest().body).toEqual({ propertyId: "p1", condition: "contains", value: "a" })
+
+    await addViewFilter("d1", "v1", { propertyId: "p1", condition: "is_empty" })
+    expect(lastRequest().body).toEqual({ propertyId: "p1", condition: "is_empty" })
+  })
+
+  it("edits and deletes a filter", async () => {
+    respondWith(200, databaseDto())
+
+    await editViewFilter("d1", "v1", "f 1", { set: { condition: "equals" }, clear: ["value"] })
+    expect(lastRequest().url).toBe("/api/databases/d1/views/v1/filters/f%201")
+    expect(lastRequest().init.method).toBe("PUT")
+    expect(lastRequest().body).toEqual({ set: { condition: "equals" }, clear: ["value"] })
+
+    await deleteViewFilter("d1", "v1", "f1")
+    expect(lastRequest().url).toBe("/api/databases/d1/views/v1/filters/f1")
+    expect(lastRequest().init.method).toBe("DELETE")
+  })
+
+  it("adds, edits, moves and deletes a sort", async () => {
+    respondWith(200, databaseDto())
+
+    await addViewSort("d1", "v1", { propertyId: "p1", direction: "desc" })
+    expect(lastRequest().url).toBe("/api/databases/d1/views/v1/sorts")
+    expect(lastRequest().init.method).toBe("POST")
+    expect(lastRequest().body).toEqual({ propertyId: "p1", direction: "desc" })
+
+    await editViewSort("d1", "v1", "s 1", { set: { direction: "asc" } })
+    expect(lastRequest().url).toBe("/api/databases/d1/views/v1/sorts/s%201")
+    expect(lastRequest().init.method).toBe("PUT")
+    expect(lastRequest().body).toEqual({ set: { direction: "asc" } })
+
+    await moveViewSort("d1", "v1", "s1", { afterSortId: "s2" })
+    expect(lastRequest().url).toBe("/api/databases/d1/views/v1/sorts/s1/position")
+    expect(lastRequest().init.method).toBe("PUT")
+    expect(lastRequest().body).toEqual({ afterSortId: "s2" })
+
+    await moveViewSort("d1", "v1", "s1")
+    expect(lastRequest().body).toEqual({ afterSortId: null })
+
+    await deleteViewSort("d1", "v1", "s1")
+    expect(lastRequest().url).toBe("/api/databases/d1/views/v1/sorts/s1")
+    expect(lastRequest().init.method).toBe("DELETE")
+  })
+
+  it("passes a last view refusal on as an api error", async () => {
+    respondWith(409, { error: "database_last_view", message: "No." })
+
+    await expect(deleteDatabaseView("d1", "v1")).rejects.toMatchObject({ status: 409 })
   })
 })
 
