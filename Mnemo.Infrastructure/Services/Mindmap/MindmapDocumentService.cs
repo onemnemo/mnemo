@@ -1074,6 +1074,13 @@ public sealed class MindmapDocumentService : IMindmapService
             updated = updated with { Width = op.Width.Value };
         if (op.Height.HasValue)
             updated = updated with { Height = op.Height.Value };
+        // Typing new words into a marked element settles the mark as well.
+        var textChanged = !string.Equals(TextOf(element.Content), TextOf(updated.Content), StringComparison.Ordinal);
+        if ((op.ClearSyncConflict || textChanged) && updated.Meta?.ContainsKey(MindmapElement.SyncConflictMetaKey) == true)
+        {
+            var meta = updated.Meta.Where(m => m.Key != MindmapElement.SyncConflictMetaKey).ToDictionary(m => m.Key, m => m.Value, StringComparer.Ordinal);
+            updated = updated with { Meta = meta.Count == 0 ? null : meta };
+        }
 
         working.ReplaceElement(updated);
         return null;
@@ -1547,6 +1554,20 @@ public sealed class MindmapDocumentService : IMindmapService
         ElementKind.Text => new FreeTextContent { Text = text },
         ElementKind.Shape when element.Content is ShapeContent shape => shape with { Text = text, Runs = null },
         ElementKind.Frame when element.Content is FrameContent frame => frame with { Title = text },
+        _ => null,
+    };
+
+    // The slot BuildTextContent writes.
+    private static string? TextOf(IElementContent? content) => content switch
+    {
+        TextContent text => text.Text,
+        TaskContent task => task.Text,
+        CodeContent code => code.Source,
+        MathContent math => math.Latex,
+        LinkContent link => link.Title,
+        FreeTextContent free => free.Text,
+        ShapeContent shape => shape.Text,
+        FrameContent frame => frame.Title,
         _ => null,
     };
 

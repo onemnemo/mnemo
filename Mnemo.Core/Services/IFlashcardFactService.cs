@@ -22,6 +22,19 @@ public interface IFlashcardFactService
 
     Task<FlashcardFact?> GetFactForCardAsync(string cardId, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// The text another device wrote into a field at the same time as this one, by field id. The newer edit was kept.
+    /// This is the other one until the user picks.
+    /// </summary>
+    Task<IReadOnlyDictionary<string, string>> GetSyncConflictsAsync(string factId, CancellationToken cancellationToken = default);
+
+    /// <summary>Drops the mark on one field. False when there was none.</summary>
+    Task<bool> ClearSyncConflictAsync(string factId, string fieldId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Saves one fact. A sync mark goes when the save changes that field or writes the other version
+    /// into it.
+    /// </summary>
     Task<FlashcardFactSaved> SaveFactAsync(FlashcardFactDraft draft, CancellationToken cancellationToken = default);
 
     /// <summary>A draft that would make no cards fails the whole call.</summary>

@@ -56,6 +56,8 @@ export interface SceneElement {
   readonly height: number
   readonly pinned?: boolean
   readonly collapsed?: boolean
+  /** The text another device wrote at the same time as the one shown. Set when sync kept both. */
+  readonly syncConflict?: string
   readonly fill?: string
   readonly stroke?: string
   readonly textColor?: string

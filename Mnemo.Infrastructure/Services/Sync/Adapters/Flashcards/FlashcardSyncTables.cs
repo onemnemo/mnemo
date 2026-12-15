@@ -90,6 +90,7 @@ internal static class FlashcardSyncTables
         Live = a => $"{a}.TrashId IS NULL AND EXISTS (SELECT 1 FROM FlashcardDecks fd WHERE fd.Id = {a}.DeckId AND fd.TrashId IS NULL)",
         Delete = FlashcardDeleteRule.Trash,
         TrashKind = FlashcardFactTrashSource.TrashKind,
+        Merge = FlashcardFactMerge.Merge,
     };
 
     public static readonly FlashcardTableSpec Cards = new()

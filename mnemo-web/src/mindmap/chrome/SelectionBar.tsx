@@ -13,6 +13,7 @@ import { EdgeBar } from "./EdgeBar"
 import { LineBar, type LinePatch } from "./LineBar"
 import type { ColorControl } from "./color-control"
 import { NodeBar, type NodeActions } from "./NodeBar"
+import { SyncConflictStrip, type SyncConflictChoice } from "./SyncConflictStrip"
 import { useBarAnchor, type Held } from "./useBarAnchor"
 
 export interface SelectionBarProps {
@@ -29,6 +30,8 @@ export interface SelectionBarProps {
   align: AlignControl | null
   onKind: ((kind: NodeKind) => void) | null
   actions: NodeActions
+  /** Settles the two versions sync kept of one element's text. */
+  onSyncConflict: (id: string, choice: SyncConflictChoice) => void
 }
 
 export function MindmapSelectionBar({
@@ -45,6 +48,7 @@ export function MindmapSelectionBar({
   align,
   onKind,
   actions,
+  onSyncConflict,
 }: SelectionBarProps) {
   if (selection.edges.size > 0 && selection.elements.size > 0) {
     return null
@@ -81,9 +85,16 @@ export function MindmapSelectionBar({
     return null
   }
 
+  // One element whose text two devices changed at once gets the two versions on top of its bar.
+  const strip =
+    ids.length === 1 && primary.syncConflict !== undefined ? (
+      <SyncConflictStrip other={primary.syncConflict} onChoose={(choice) => onSyncConflict(primary.id, choice)} />
+    ) : null
+
   if (elements.every((element) => element?.line)) {
     return (
       <Anchored runtime={runtime} pane={pane} locate={locateElements(ids)}>
+        {strip}
         <LineBar element={primary} count={ids.length} onStyle={onLineStyle} color={color} />
       </Anchored>
     )
@@ -98,11 +109,16 @@ export function MindmapSelectionBar({
   }
 
   if (elements.some((element) => element?.kind !== "node")) {
-    return null
+    return strip ? (
+      <Anchored runtime={runtime} pane={pane} locate={locateElements(ids)}>
+        {strip}
+      </Anchored>
+    ) : null
   }
 
   return (
     <Anchored runtime={runtime} pane={pane} locate={locateElements(ids)}>
+      {strip}
       <NodeBar
         element={primary}
         count={ids.length}
@@ -131,7 +147,7 @@ function Anchored({
   return (
     <div
       ref={bar}
-      className="pointer-events-none absolute z-40 origin-bottom -translate-x-1/2 -translate-y-full"
+      className="pointer-events-none absolute z-40 flex origin-bottom -translate-x-1/2 -translate-y-full flex-col items-center"
       style={{ left: 0, top: 0, visibility: "hidden" }}
     >
       {children}

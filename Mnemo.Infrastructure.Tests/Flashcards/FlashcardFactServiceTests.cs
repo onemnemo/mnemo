@@ -465,6 +465,79 @@ public sealed class FlashcardFactServiceTests
         Assert.Equal(saved.Fact.Id, fact!.Id);
     }
 
+    [Fact]
+    public async Task Saving_settles_the_sync_marks_of_fields_it_changed_or_set_to_the_other_text()
+    {
+        await using var harness = await OpenAsync();
+        var saved = await harness.FactService.SaveFactAsync(Draft(FlashcardCardType.BasicId, new()
+        {
+            ["front"] = "Amiodarone",
+            ["back"] = "Class III",
+        }));
+        await SetExtraAsync(harness, saved.Fact.Id, """{"keep":1,"syncConflicts":{"front":"Amio","back":"Class 3","gone":"x"}}""");
+
+        // Front changes and back stays. The field the fact leaves empty takes the text of its mark.
+        await harness.FactService.SaveFactAsync(Draft(FlashcardCardType.BasicId, new()
+        {
+            ["front"] = "Amiodarone HCl",
+            ["back"] = "Class III",
+            ["gone"] = "x",
+        }, id: saved.Fact.Id));
+
+        var conflicts = await harness.FactService.GetSyncConflictsAsync(saved.Fact.Id);
+        Assert.Equal(new Dictionary<string, string> { ["back"] = "Class 3" }, conflicts);
+        Assert.Equal("""{"keep":1,"syncConflicts":{"back":"Class 3"}}""", await ExtraAsync(harness, saved.Fact.Id));
+    }
+
+    [Fact]
+    public async Task Clearing_a_sync_mark_drops_only_that_field_and_skips_a_malformed_mark()
+    {
+        await using var harness = await OpenAsync();
+        var saved = await harness.FactService.SaveFactAsync(Draft(FlashcardCardType.BasicId, new() { ["front"] = "Q", ["back"] = "A" }));
+        await SetExtraAsync(harness, saved.Fact.Id, """{"syncConflicts":{"front":"q","back":"a","odd":5}}""");
+
+        Assert.Equal(new Dictionary<string, string> { ["front"] = "q", ["back"] = "a" }, await harness.FactService.GetSyncConflictsAsync(saved.Fact.Id));
+        Assert.True(await harness.FactService.ClearSyncConflictAsync(saved.Fact.Id, "front"));
+        Assert.False(await harness.FactService.ClearSyncConflictAsync(saved.Fact.Id, "front"));
+        Assert.True(await harness.FactService.ClearSyncConflictAsync(saved.Fact.Id, "back"));
+        Assert.True(await harness.FactService.ClearSyncConflictAsync(saved.Fact.Id, "odd"));
+
+        Assert.Null(await ExtraAsync(harness, saved.Fact.Id));
+    }
+
+    [Fact]
+    public async Task Material_in_the_trash_has_no_sync_marks_to_show_or_clear()
+    {
+        await using var harness = await OpenAsync();
+        var saved = await harness.FactService.SaveFactAsync(Draft(FlashcardCardType.BasicId, new() { ["front"] = "Q", ["back"] = "A" }));
+        await SetExtraAsync(harness, saved.Fact.Id, """{"syncConflicts":{"front":"q"}}""");
+        await new FlashcardFactTrashSource(harness.Store).CaptureAsync(saved.Fact.Id, "e1");
+
+        Assert.Empty(await harness.FactService.GetSyncConflictsAsync(saved.Fact.Id));
+        Assert.False(await harness.FactService.ClearSyncConflictAsync(saved.Fact.Id, "front"));
+        Assert.Equal("""{"syncConflicts":{"front":"q"}}""", await ExtraAsync(harness, saved.Fact.Id));
+    }
+
+    private static Task SetExtraAsync(FlashcardStoreHarness harness, string factId, string extra) =>
+        harness.Store.WriteAsync(async (conn, tx, ct) =>
+        {
+            await using var cmd = conn.CreateCommand();
+            cmd.Transaction = tx;
+            cmd.CommandText = "UPDATE FlashcardFacts SET ExtraJson = $extra WHERE Id = $id;";
+            cmd.Parameters.AddWithValue("$id", factId);
+            cmd.Parameters.AddWithValue("$extra", extra);
+            await cmd.ExecuteNonQueryAsync(ct);
+        });
+
+    private static Task<string?> ExtraAsync(FlashcardStoreHarness harness, string factId) =>
+        harness.Store.ReadAsync(async (conn, ct) =>
+        {
+            await using var cmd = conn.CreateCommand();
+            cmd.CommandText = "SELECT ExtraJson FROM FlashcardFacts WHERE Id = $id;";
+            cmd.Parameters.AddWithValue("$id", factId);
+            return await cmd.ExecuteScalarAsync(ct) as string;
+        });
+
     private static async Task<FlashcardStoreHarness> OpenAsync()
     {
         var harness = new FlashcardStoreHarness(Now);

@@ -222,6 +222,8 @@ export interface FactDto {
   isFlagged: boolean
   createdAt: string
   updatedAt: string
+  /** Field id to the text another device wrote at the same time. The field holds the newer edit. */
+  syncConflicts?: Record<string, string> | null
 }
 
 export interface FactMediaInputDto {

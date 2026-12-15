@@ -19,6 +19,7 @@ import {
   type MindmapElement,
   type ShapeContent,
   type StyleTemplate,
+  SYNC_CONFLICT_META_KEY,
 } from "../model/document"
 import type { Scene, SceneEdge, SceneElement } from "../model/scene"
 
@@ -417,6 +418,7 @@ function buildElement(
     height: element.height ?? defaultHeight(kind, measured.height),
     pinned: element.pinned,
     collapsed: element.collapsed,
+    syncConflict: element.meta?.[SYNC_CONFLICT_META_KEY] ?? undefined,
     fill: cssColor(style.fill),
     stroke: cssColor(style.stroke),
     textColor: cssColor(inkOf(kind, style)),

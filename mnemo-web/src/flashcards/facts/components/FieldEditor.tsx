@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react"
 
 import type { CardTypeFieldDto } from "@/api/types"
 import { AppIcon } from "@/components/icon/AppIcon"
+import { ConflictChoices } from "@/components/ui/conflict-choices"
 import { Tooltip } from "@/components/ui/tooltip"
 import { tPlural } from "@/i18n/plural"
 import { useT } from "@/i18n/useT"
@@ -30,6 +31,8 @@ export function FieldEditor({
   waiting,
   optional,
   attachments,
+  conflict,
+  onConflict,
   onChange,
   onAttachFiles,
   onRemoveAttachment,
@@ -42,6 +45,9 @@ export function FieldEditor({
   waiting?: FieldWaiting
   optional?: boolean
   attachments: DraftAttachment[]
+  /** The text another device wrote into this field at the same time. Set when sync kept both. */
+  conflict?: string
+  onConflict?: (choice: "other" | "keep") => void
   onChange: (next: string) => void
   onAttachFiles: (fieldId: string, files: File[]) => void
   onRemoveAttachment: (fieldId: string, key: string) => void
@@ -169,8 +175,24 @@ export function FieldEditor({
         )}
       />
 
+      {conflict !== undefined ? (
+        <div
+          role="group"
+          aria-label={t("Flashcards", "SyncConflictLabel")}
+          className="col-span-2 row-start-3 mx-3.5 mb-3.5 flex flex-col gap-1.5 border-l-2 border-tone-amber py-0.5 pl-3 text-[12.5px] text-ink-3"
+        >
+          <span>{t("Flashcards", "SyncConflictLabel")}</span>
+          <span className="whitespace-pre-wrap break-words text-ink-2">{conflict}</span>
+          <ConflictChoices
+            useOther={t("Flashcards", "SyncConflictUseOther")}
+            keep={t("Flashcards", "SyncConflictKeep")}
+            onChoose={(choice) => onConflict?.(choice)}
+          />
+        </div>
+      ) : null}
+
       {attachments.length > 0 ? (
-        <div className="col-span-2 row-start-3 px-3.5 pb-3.5">
+        <div className="col-span-2 row-start-4 px-3.5 pb-3.5">
           <AttachmentStrip
             attachments={attachments}
             canAttach={canAttach}

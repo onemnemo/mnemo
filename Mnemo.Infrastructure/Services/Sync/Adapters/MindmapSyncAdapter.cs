@@ -137,11 +137,87 @@ public sealed class MindmapSyncAdapter : ISyncPartialScanAdapter
         var merged = JsonMerge.MergeKeyedDocument(
             Object(input.BaseBody), Object(input.LocalBody), input.LocalHlc,
             Object(input.RemoteBody), input.RemoteHlc, Keyed, keepBothOnClash: false, input.OlderBaseBodies);
+        MergeClashedElements(merged, input);
         var document = Repair(Read(JsonMerge.Canonical(merged)) with { Id = input.EntityId });
         if (MindmapDocumentService.Validate(document) is not null)
             return Hlc.Compare(input.LocalHlc, input.RemoteHlc) > 0 ? input.LocalBody : input.RemoteBody;
         return Project(document);
     }
+
+    /// <summary>
+    /// An element both devices changed merges field by field. A move on one device and new text on the other both
+    /// stay. A mark one device cleared stays cleared. When the text of one side is lost it is kept in the element's
+    /// meta so the map can show it. A side that still holds the element like an older ancestor changed nothing and
+    /// the element is not merged.
+    /// </summary>
+    private static void MergeClashedElements(JsonObject merged, SyncMergeInput input)
+    {
+        if (merged["elements"] is not JsonArray elements)
+            return;
+        var b = Elements(Object(input.BaseBody));
+        var l = Elements(Object(input.LocalBody));
+        var r = Elements(Object(input.RemoteBody));
+        var older = input.OlderBaseBodies.Select(o => Elements(Object(o))).ToList();
+        for (var i = 0; i < elements.Count; i++)
+        {
+            var id = elements[i] is JsonObject current && current["id"] is JsonValue idValue && idValue.TryGetValue<string>(out var text) ? text : null;
+            if (id is null
+                || !b.TryGetValue(id, out var be) || !l.TryGetValue(id, out var le) || !r.TryGetValue(id, out var re)
+                || JsonNode.DeepEquals(le, re) || JsonNode.DeepEquals(le, be) || JsonNode.DeepEquals(re, be)
+                || older.Any(o => o.TryGetValue(id, out var past) && (JsonNode.DeepEquals(past, le) || JsonNode.DeepEquals(past, re))))
+                continue;
+
+            var element = JsonNode.Parse(JsonMerge.MergeObject(
+                be.ToJsonString(), le.ToJsonString(), input.LocalHlc, re.ToJsonString(), input.RemoteHlc))!.AsObject();
+            // The content is taken whole from one side. The other side lost its text when that differs from both the
+            // base and the kept text, even if the winning side only changed formatting.
+            var before = Text(be);
+            var kept = Text(element);
+            var lost = new[] { Text(le), Text(re) }.FirstOrDefault(side => !string.IsNullOrEmpty(side) && side != before && side != kept);
+            if (lost is not null)
+            {
+                if (element["meta"] is not JsonObject meta)
+                    element["meta"] = meta = new JsonObject();
+                meta[MindmapElement.SyncConflictMetaKey] = lost;
+            }
+            // A mark whose text the element now holds anyway has nothing left to show.
+            if (element["meta"] is JsonObject marked
+                && marked[MindmapElement.SyncConflictMetaKey] is JsonValue mark && mark.TryGetValue<string>(out var markText) && markText == kept)
+            {
+                marked.Remove(MindmapElement.SyncConflictMetaKey);
+                if (marked.Count == 0)
+                    element.Remove("meta");
+            }
+            elements[i] = element;
+        }
+    }
+
+    private static Dictionary<string, JsonObject> Elements(JsonObject document)
+    {
+        var found = new Dictionary<string, JsonObject>(StringComparer.Ordinal);
+        foreach (var element in (document["elements"] as JsonArray ?? new JsonArray()).OfType<JsonObject>())
+        {
+            if (element["id"] is JsonValue value && value.TryGetValue<string>(out var id))
+                found[id] = element;
+        }
+        return found;
+    }
+
+    // The property the 't' shorthand writes. It is source for code, latex for math, title for links and frames and
+    // text for most other kinds.
+    private static string? Text(JsonObject element)
+    {
+        if (element["content"] is not JsonObject content)
+            return null;
+        foreach (var slot in TextSlots)
+        {
+            if (content[slot] is JsonValue value && value.TryGetValue<string>(out var text))
+                return text;
+        }
+        return null;
+    }
+
+    private static readonly string[] TextSlots = ["text", "source", "latex", "title"];
 
     private static string Project(MindmapDocument document)
     {

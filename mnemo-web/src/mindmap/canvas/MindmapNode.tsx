@@ -169,6 +169,18 @@ export const MindmapNode = memo(function MindmapNode({ element, editing, onEditE
         </span>
       ) : null}
 
+      {/* Two devices changed the words at once. The mark lets presses through to the node. Selecting the node
+      shows both versions in the bar. */}
+      {element.syncConflict !== undefined ? (
+        <span
+          role="img"
+          aria-label={t("Mindmap", "SyncConflictMark")}
+          className="mm-chrome pointer-events-none absolute -left-1.5 -top-1.5 grid size-4 place-items-center rounded-full bg-canvas text-tone-amber"
+        >
+          <AppIcon name="circle-alert" size={14} strokeWidth={2} />
+        </span>
+      ) : null}
+
       {element.hiddenCount > 0 ? (
         <span
           className="mm-chrome absolute -right-1 top-1/2 -translate-y-1/2 translate-x-full rounded-full px-1.5 text-[10px] font-medium leading-[15px] text-canvas"

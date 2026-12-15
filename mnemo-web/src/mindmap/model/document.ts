@@ -172,6 +172,10 @@ export interface EdgeStyle {
   thickness?: number | null
 }
 
+
+/** The element meta key sync sets when two devices changed its text at once. Matches `MindmapElement.SyncConflictMetaKey`. */
+export const SYNC_CONFLICT_META_KEY = "sync.conflict"
+
 export interface MindmapElement {
   id: string
   kind?: ElementKind

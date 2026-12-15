@@ -14,6 +14,12 @@ public sealed record FlashcardFact(
     DateTimeOffset CreatedAt = default,
     DateTimeOffset UpdatedAt = default)
 {
+    /// <summary>
+    /// The key in the extra data of a fact for text that another device wrote into a field at the same time, by field
+    /// id. The field holds the newer edit.
+    /// </summary>
+    public const string SyncConflictsKey = "syncConflicts";
+
     public string Value(string fieldId) =>
         Values.TryGetValue(fieldId, out var value) ? value : string.Empty;
 

@@ -99,6 +99,140 @@ public sealed class MindmapSyncAdapterTests
     private static MindmapDocument Parse(string body) => MindmapDocumentSerializer.Deserialize(body)!;
 
     [Fact]
+    public void Text_two_devices_changed_at_once_keeps_the_newer_and_marks_the_other()
+    {
+        var b = Body(Doc("m1", "Map", 1, new[] { Text("t1", "plan"), Text("t2", "keep") }));
+        var local = Body(Doc("m1", "Map", 2, new[] { Text("t1", "plan the trip"), Text("t2", "keep") }));
+        var remote = Body(Doc("m1", "Map", 2, new[] { Text("t1", "plan the party"), Text("t2", "keep") }));
+
+        var one = Parse(Merge(b, local, Old, remote, New));
+        var two = Parse(Merge(b, remote, New, local, Old));
+
+        Assert.Equal(Body(one), Body(two));
+        var marked = one.Elements.Single(e => e.Id == "t1");
+        Assert.Equal("plan the party", ((FreeTextContent)marked.Content).Text);
+        Assert.Equal("plan the trip", marked.Meta![MindmapElement.SyncConflictMetaKey]);
+        Assert.Null(one.Elements.Single(e => e.Id == "t2").Meta);
+    }
+
+    [Fact]
+    public void New_words_on_one_device_and_a_move_on_the_other_both_stay_without_a_mark()
+    {
+        var b = Body(Doc("m1", "Map", 1, new[] { Text("t1", "plan", x: 0) }));
+        var local = Body(Doc("m1", "Map", 2, new[] { Text("t1", "plan the trip", x: 0) }));
+        var remote = Body(Doc("m1", "Map", 2, new[] { Text("t1", "plan", x: 40) }));
+
+        var one = Parse(Merge(b, local, Old, remote, New));
+        var two = Parse(Merge(b, remote, New, local, Old));
+
+        Assert.Equal(Body(one), Body(two));
+        var element = one.Elements.Single();
+        Assert.Equal("plan the trip", ((FreeTextContent)element.Content).Text);
+        Assert.Equal(40, element.X);
+        Assert.Null(element.Meta);
+    }
+
+    [Fact]
+    public void A_mark_cleared_on_one_device_stays_cleared_when_the_other_moves_the_element()
+    {
+        var marked = Text("t1", "plan") with { Meta = new Dictionary<string, string> { [MindmapElement.SyncConflictMetaKey] = "other" } };
+        var b = Body(Doc("m1", "Map", 1, new[] { marked }));
+        var local = Body(Doc("m1", "Map", 2, new[] { Text("t1", "plan") }));
+        var remote = Body(Doc("m1", "Map", 2, new[] { marked with { X = 40 } }));
+
+        var merged = Parse(Merge(b, local, Old, remote, New)).Elements.Single();
+
+        Assert.Null(merged.Meta);
+        Assert.Equal(40, merged.X);
+    }
+
+    [Fact]
+    public async Task Clearing_the_mark_drops_only_the_sync_key()
+    {
+        await using var h = new MindmapTestHarness();
+        var marked = Text("t1", "plan") with
+        {
+            Meta = new Dictionary<string, string> { [MindmapElement.SyncConflictMetaKey] = "other", ["plugin.x"] = "1" },
+        };
+        await SaveAsync(h, Doc("m1", "Map", 1, new[] { marked }));
+
+        var result = await h.Service.ApplyAsync("m1", 1, new MindmapEditOp[] { new SetOp { Id = "t1", ClearSyncConflict = true } });
+
+        Assert.True(result.IsSuccess);
+        var meta = (await h.Store.LoadAsync("m1"))!.Elements.Single().Meta!;
+        Assert.False(meta.ContainsKey(MindmapElement.SyncConflictMetaKey));
+        Assert.Equal("1", meta["plugin.x"]);
+    }
+
+    private static MindmapElement Node(string id, IElementContent content, double x = 0) => new()
+    {
+        Id = id,
+        Kind = ElementKind.Node,
+        Content = content,
+        X = x,
+    };
+
+    [Fact]
+    public void Code_two_devices_changed_at_once_is_marked_like_text()
+    {
+        var b = Body(Doc("m1", "Map", 1, new[] { Node("c1", new CodeContent { Language = "py", Source = "x = 1" }) }));
+        var local = Body(Doc("m1", "Map", 2, new[] { Node("c1", new CodeContent { Language = "py", Source = "x = 2" }) }));
+        var remote = Body(Doc("m1", "Map", 2, new[] { Node("c1", new CodeContent { Language = "py", Source = "x = 3" }) }));
+
+        var merged = Parse(Merge(b, local, Old, remote, New)).Elements.Single();
+
+        Assert.Equal("x = 3", ((CodeContent)merged.Content).Source);
+        Assert.Equal("x = 2", merged.Meta![MindmapElement.SyncConflictMetaKey]);
+    }
+
+    [Fact]
+    public void Words_lost_to_a_newer_tick_of_the_same_task_are_marked()
+    {
+        var b = Body(Doc("m1", "Map", 1, new[] { Node("k1", new TaskContent { Text = "buy" }) }));
+        var local = Body(Doc("m1", "Map", 2, new[] { Node("k1", new TaskContent { Text = "buy milk" }) }));
+        var remote = Body(Doc("m1", "Map", 2, new[] { Node("k1", new TaskContent { Text = "buy", Done = true }) }));
+
+        var one = Parse(Merge(b, local, Old, remote, New));
+        var two = Parse(Merge(b, remote, New, local, Old));
+
+        Assert.Equal(Body(one), Body(two));
+        var merged = one.Elements.Single();
+        Assert.True(((TaskContent)merged.Content).Done);
+        Assert.Equal("buy milk", merged.Meta![MindmapElement.SyncConflictMetaKey]);
+    }
+
+    [Fact]
+    public void A_mark_whose_text_the_element_ends_up_holding_is_dropped()
+    {
+        var marked = Text("t1", "plan") with { Meta = new Dictionary<string, string> { [MindmapElement.SyncConflictMetaKey] = "trip" } };
+        var b = Body(Doc("m1", "Map", 1, new[] { marked }));
+        var local = Body(Doc("m1", "Map", 2, new[] { marked with { Content = new FreeTextContent { Text = "trip" } } }));
+        var remote = Body(Doc("m1", "Map", 2, new[] { marked with { X = 40 } }));
+
+        var merged = Parse(Merge(b, local, Old, remote, New)).Elements.Single();
+
+        Assert.Equal("trip", ((FreeTextContent)merged.Content).Text);
+        Assert.Equal(40, merged.X);
+        Assert.Null(merged.Meta);
+    }
+
+    [Fact]
+    public async Task Typing_into_a_marked_element_drops_the_mark()
+    {
+        await using var h = new MindmapTestHarness();
+        var marked = Text("t1", "plan") with { Meta = new Dictionary<string, string> { [MindmapElement.SyncConflictMetaKey] = "trip" } };
+        await SaveAsync(h, Doc("m1", "Map", 1, new[] { marked }));
+
+        var moved = await h.Service.ApplyAsync("m1", 1, new MindmapEditOp[] { new SetOp { Id = "t1", Width = 200 } });
+        Assert.True(moved.IsSuccess);
+        Assert.NotNull((await h.Store.LoadAsync("m1"))!.Elements.Single().Meta);
+
+        var typed = await h.Service.ApplyAsync("m1", 2, new MindmapEditOp[] { new SetOp { Id = "t1", Text = "plan the day" } });
+        Assert.True(typed.IsSuccess);
+        Assert.Null((await h.Store.LoadAsync("m1"))!.Elements.Single().Meta);
+    }
+
+    [Fact]
     public async Task A_scan_leaves_out_the_local_revision_and_modified_time()
     {
         await using var h = new MindmapTestHarness();
