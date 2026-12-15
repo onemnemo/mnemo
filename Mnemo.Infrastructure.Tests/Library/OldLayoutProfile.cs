@@ -251,7 +251,9 @@ internal sealed class OldLayoutProfile : IAsyncDisposable
                 UpdatedAt TEXT NOT NULL,
                 TrashId TEXT NULL
             );
-            INSERT INTO FlashcardDecks_old SELECT * FROM FlashcardDecks;
+            INSERT INTO FlashcardDecks_old
+                SELECT Id, FolderId, PresetId, Name, Description, TagsJson, SortOrder, LastStudied, Icon, CreatedAt, UpdatedAt, TrashId
+                FROM FlashcardDecks;
             DROP TABLE FlashcardDecks;
             ALTER TABLE FlashcardDecks_old RENAME TO FlashcardDecks;
             CREATE INDEX IX_Decks_Trash ON FlashcardDecks(TrashId) WHERE TrashId IS NOT NULL;

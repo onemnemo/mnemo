@@ -2,7 +2,7 @@ namespace Mnemo.Infrastructure.Services.Mindmap.Persistence;
 
 internal static class MindmapStoreSchema
 {
-    public const int TargetVersion = 7;
+    public const int TargetVersion = 8;
 
     public const string CreateSql = """
         CREATE TABLE IF NOT EXISTS MindmapSchemaVersion (
@@ -25,7 +25,8 @@ internal static class MindmapStoreSchema
             LinkedDecksJson TEXT NOT NULL DEFAULT '[]',
             TrashId         TEXT NULL,
             Sid             TEXT NULL,
-            IsFavorite      INTEGER NOT NULL DEFAULT 0
+            IsFavorite      INTEGER NOT NULL DEFAULT 0,
+            ExtraJson       TEXT NULL
         );
 
         -- User style templates, global across all maps. The whole template is stored as JSON; Name is
@@ -60,6 +61,9 @@ internal static class MindmapStoreSchema
     public const string AddMapSidColumnSql = "ALTER TABLE Mindmaps ADD COLUMN Sid TEXT NULL;";
 
     public const string AddFavoriteColumnSql = "ALTER TABLE Mindmaps ADD COLUMN IsFavorite INTEGER NOT NULL DEFAULT 0;";
+
+    /// <summary>v7 to v8. Holds fields a newer build wrote on a map row that this one does not read.</summary>
+    public const string AddMapExtraJsonColumnSql = "ALTER TABLE Mindmaps ADD COLUMN ExtraJson TEXT NULL;";
 
     public const string MapSidIndexSql =
         "CREATE UNIQUE INDEX IF NOT EXISTS IX_Mindmaps_Sid ON Mindmaps(Sid) WHERE Sid IS NOT NULL;";

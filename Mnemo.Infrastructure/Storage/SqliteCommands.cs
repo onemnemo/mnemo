@@ -55,4 +55,20 @@ internal static class SqliteCommands
 
     public static async Task<bool> ColumnExistsAsync(SqliteConnection conn, SqliteTransaction? tx, string table, string column, CancellationToken ct) =>
         (await ColumnsAsync(conn, tx, table, ct).ConfigureAwait(false)).Contains(column);
+
+    /// <summary>Runs the ALTER that adds a column unless the column is there, tolerating another instance adding it first.</summary>
+    public static async Task AddColumnOnceAsync(SqliteConnection conn, string table, string column, string sql, CancellationToken ct)
+    {
+        if (await ColumnExistsAsync(conn, null, table, column, ct).ConfigureAwait(false))
+            return;
+
+        try
+        {
+            await ExecuteAsync(conn, sql, ct).ConfigureAwait(false);
+        }
+        catch (SqliteException ex) when (ex.Message.Contains("duplicate column", StringComparison.OrdinalIgnoreCase))
+        {
+            // Another instance added it between the probe and the ALTER.
+        }
+    }
 }

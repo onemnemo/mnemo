@@ -15,7 +15,8 @@ CREATE TABLE IF NOT EXISTS TrashEntries (
     BatchId        TEXT NOT NULL,
     State          TEXT NOT NULL,
     DeletedAt      TEXT NOT NULL,
-    ExpiresAt      TEXT NOT NULL
+    ExpiresAt      TEXT NOT NULL,
+    ExtraJson      TEXT NULL
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS UX_TrashEntries_Item
@@ -44,6 +45,9 @@ CREATE TABLE IF NOT EXISTS AssetCleanupJobs (
 CREATE UNIQUE INDEX IF NOT EXISTS UX_AssetCleanupJobs_OwnerPath
     ON AssetCleanupJobs(Owner, Path);
 ";
+
+    /// <summary>Adds the passthrough column to a ledger created before it existed.</summary>
+    public const string AddExtraJsonColumnSql = "ALTER TABLE TrashEntries ADD COLUMN ExtraJson TEXT NULL;";
 
     public const string CreateSql = LedgerSql + CleanupSql;
 }
