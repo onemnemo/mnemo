@@ -1,8 +1,7 @@
 import { useState, type KeyboardEvent } from "react"
 
 import { navigate } from "@/app/router"
-import { AppIcon } from "@/components/icon/AppIcon"
-import { Menu, MenuContent, MenuTrigger } from "@/components/ui/menu"
+import { SplitButton } from "@/components/ui/split-button"
 import { useT } from "@/i18n/useT"
 
 import { studyMenuItems } from "../study-menu"
@@ -46,44 +45,23 @@ export function StudySplitButton({
     go(...item.route)
   }
 
-  const chevron = (
-    <button
-      type="button"
-      aria-label={fc("StudyModes")}
-      className="grid w-7 place-items-center rounded-lg rounded-l-none bg-solid text-solid-fg transition-colors hover:bg-solid-hover"
-    >
-      <AppIcon name="common/chevron-down" size={13} />
-    </button>
-  )
-
   return (
-    <div className="flex h-8 items-stretch">
-      <button
-        type="button"
-        onClick={() => navigate("flashcard-session", deckId, "review", "due")}
-        className="flex items-center gap-1.5 rounded-lg rounded-r-none bg-solid pr-2.5 pl-3 text-[13px] font-medium tracking-[-0.006em] text-solid-fg transition-colors hover:bg-solid-hover"
-      >
-        <AppIcon name="common/play-filled" size={13} />
-        {fc("Study")}
-      </button>
-
-      {/* Seam between the segments in the button text colour. */}
-      <span className="w-px bg-solid-fg/20" />
-
-      <Menu
-        open={open}
-        onOpenChange={(next) => {
-          if (next) setLeaving(false)
-          setOpen(next)
-        }}
-      >
-        <MenuTrigger asChild>{chevron}</MenuTrigger>
-        {leaving ? null : (
-          <MenuContent align="end" className="w-[184px] min-w-0 [&_[role=menuitem]]:min-h-[28px] [&_[role=menuitem]]:py-0" onKeyDown={onMenuKey}>
-            <StudyMenu items={items} go={go} />
-          </MenuContent>
-        )}
-      </Menu>
-    </div>
+    <SplitButton
+      label={fc("Study")}
+      icon="common/play-filled"
+      iconSize={13}
+      onClick={() => navigate("flashcard-session", deckId, "review", "due")}
+      className="gap-1.5 pr-2.5 pl-3 text-[13px] font-medium"
+      menu={<StudyMenu items={items} go={go} />}
+      menuLabel={fc("StudyModes")}
+      menuOpen={open}
+      onMenuOpenChange={(next) => {
+        if (next) setLeaving(false)
+        setOpen(next)
+      }}
+      menuHidden={leaving}
+      menuClassName="w-[184px] min-w-0 [&_[role=menuitem]]:min-h-[28px] [&_[role=menuitem]]:py-0"
+      onMenuKeyDown={onMenuKey}
+    />
   )
 }
