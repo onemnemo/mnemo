@@ -9,6 +9,7 @@ using System.Text.RegularExpressions;
 using Mnemo.Core.Models;
 using Mnemo.Core.Services;
 using Mnemo.Core.Sketch;
+using Mnemo.Infrastructure.Services.Databases.Export;
 using Mnemo.Infrastructure.Services.Notes.Markdown;
 
 namespace Mnemo.Infrastructure.Services.Notes.Pdf;
@@ -42,7 +43,7 @@ internal static class NoteTypstDocumentComposer
 
     public static string Compose(Note note, NotePdfExportOptions options, INoteTypstAssetResolver? assets = null)
     {
-        var blocks = GetOrderedBlocksForExport(note);
+        var blocks = DatabaseBlocks.Expand(GetOrderedBlocksForExport(note), options.DatabaseTables);
         var sb = new StringBuilder(4096);
 
         EmitPreamble(sb, note, options);

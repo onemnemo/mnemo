@@ -1,3 +1,5 @@
+import type { PdfDatabaseView } from "@/databases/export/pdf-views"
+
 export interface PdfOptions {
   paper: PaperId
   landscape: boolean
@@ -112,9 +114,15 @@ export interface PdfRequestBody {
   headerFields: { text: string; position: string }[]
   skipFirstPage: boolean
   equationAlign: string
+  /** The rows and columns each database shows, by database id. A database left out prints as stored. */
+  databases?: Readonly<Record<string, PdfDatabaseView>>
 }
 
-export function toRequestBody(options: PdfOptions, text: PdfDocumentText): PdfRequestBody {
+export function toRequestBody(
+  options: PdfOptions,
+  text: PdfDocumentText,
+  databases?: Readonly<Record<string, PdfDatabaseView>>,
+): PdfRequestBody {
   return {
     paper: options.paper,
     landscape: options.landscape,
@@ -131,6 +139,7 @@ export function toRequestBody(options: PdfOptions, text: PdfDocumentText): PdfRe
     missingSubpageTitle: text.missingSubpageTitle,
     equationAlign: options.equationAlign,
     ...headerBody(options),
+    ...(databases ? { databases } : {}),
   }
 }
 

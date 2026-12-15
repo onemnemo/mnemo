@@ -74,6 +74,12 @@ public sealed class NotePdfExportOptions
 
     public string MissingSubpageTitle { get; init; } = "Untitled";
 
+    /// <summary>
+    /// The tables for the Database blocks of the note by database id. The caller reads the databases first because
+    /// the composer only has the note. A block with no entry prints nothing.
+    /// </summary>
+    public IReadOnlyDictionary<string, Mnemo.Core.Models.DatabaseTable>? DatabaseTables { get; init; }
+
     /// <summary>A callout prints its icon only when a colour emoji font is staged.</summary>
     public bool EmojiFontAvailable { get; init; }
 

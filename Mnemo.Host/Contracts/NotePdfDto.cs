@@ -22,7 +22,11 @@ public sealed record NotePdfExportOptionsDto(
     string? MissingSubpageTitle = null,
     IReadOnlyList<NotePdfHeaderFieldDto>? HeaderFields = null,
     bool? SkipFirstPage = null,
-    string? EquationAlign = null);     // "left", anything else centres
+    string? EquationAlign = null, // "left". Anything else centres.
+    IReadOnlyDictionary<string, NotePdfDatabaseViewDto>? Databases = null);
+
+/// <summary>The rows and columns a database shows in the app, in order. The PDF prints the same ones.</summary>
+public sealed record NotePdfDatabaseViewDto(IReadOnlyList<string>? RowIds = null, IReadOnlyList<string>? PropertyIds = null);
 
 public sealed record NotePdfHeaderFieldDto(string? Text = null, string? Position = null);
 

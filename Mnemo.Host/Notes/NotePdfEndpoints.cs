@@ -1,3 +1,4 @@
+using System.Globalization;
 using Mnemo.Core.Models.Notes;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -6,6 +7,8 @@ using Mnemo.Core.Models;
 using Mnemo.Core.Services;
 using Mnemo.Host.Contracts;
 using Mnemo.Host.Lifecycle;
+using Mnemo.Infrastructure.Services.Databases.Export;
+using Mnemo.Infrastructure.Services.Databases.Persistence;
 using Mnemo.Infrastructure.Services.Notes.Pdf;
 
 namespace Mnemo.Host.Notes;
@@ -53,6 +56,8 @@ public static class NotePdfEndpoints
             string id,
             NotePdfExportOptionsDto? body,
             INoteService notes,
+            IDatabaseStore databases,
+            ILocalizationService localization,
             INotePdfExportService pdf,
             ILoggerService logger,
             CancellationToken cancellationToken) =>
@@ -61,7 +66,7 @@ public static class NotePdfEndpoints
             if (note is null)
                 return Results.NotFound(new ErrorDto("unknown_note", $"No note '{id}'."));
 
-            var options = await BuildOptionsAsync(body, note, notes).ConfigureAwait(false);
+            var options = await BuildOptionsAsync(body, note, notes, databases, localization, cancellationToken, preview: true).ConfigureAwait(false);
             return await RenderAsync(note, options, pdf, logger, downloadName: null, cancellationToken)
                 .ConfigureAwait(false);
         }).RequireNotesMigrated();
@@ -70,6 +75,8 @@ public static class NotePdfEndpoints
             string id,
             NotePdfExportOptionsDto? body,
             INoteService notes,
+            IDatabaseStore databases,
+            ILocalizationService localization,
             INotePdfExportService pdf,
             ILoggerService logger,
             CancellationToken cancellationToken) =>
@@ -78,7 +85,7 @@ public static class NotePdfEndpoints
             if (note is null)
                 return Results.NotFound(new ErrorDto("unknown_note", $"No note '{id}'."));
 
-            var options = await BuildOptionsAsync(body, note, notes).ConfigureAwait(false);
+            var options = await BuildOptionsAsync(body, note, notes, databases, localization, cancellationToken).ConfigureAwait(false);
             return await RenderAsync(note, options, pdf, logger, DownloadName(note.Title), cancellationToken)
                 .ConfigureAwait(false);
         }).RequireNotesMigrated();
@@ -88,6 +95,8 @@ public static class NotePdfEndpoints
             string id,
             NotePdfSaveRequestDto body,
             INoteService notes,
+            IDatabaseStore databases,
+            ILocalizationService localization,
             INotePdfExportService pdf,
             ExportGrants grants,
             ISettingsService settings,
@@ -102,7 +111,7 @@ public static class NotePdfEndpoints
             if (!grants.TryConsume(body.Grant, out var target))
                 return Results.BadRequest(new ErrorDto("unknown_grant", "That destination was not chosen, or the choice has lapsed."));
 
-            var options = await BuildOptionsAsync(body.Options, note, notes).ConfigureAwait(false);
+            var options = await BuildOptionsAsync(body.Options, note, notes, databases, localization, cancellationToken).ConfigureAwait(false);
             var pending = string.Empty;
             try
             {
@@ -167,10 +176,34 @@ public static class NotePdfEndpoints
         // A superseded preview is a client abort not a server error so cancellation propagates.
     }
 
+    private static string PreviewCutNote(ILocalizationService localization, int shown, int total)
+    {
+        var culture = CultureFor(localization.CurrentLanguage);
+        return localization.T("DatabasePdfPreviewCut", "NotesEditor")
+            .Replace("{shown}", shown.ToString("N0", culture), StringComparison.Ordinal)
+            .Replace("{total}", total.ToString("N0", culture), StringComparison.Ordinal);
+    }
+
+    private static CultureInfo CultureFor(string language)
+    {
+        try
+        {
+            return CultureInfo.GetCultureInfo(language);
+        }
+        catch (CultureNotFoundException)
+        {
+            return CultureInfo.InvariantCulture;
+        }
+    }
+
     private static async Task<NotePdfExportOptions> BuildOptionsAsync(
         NotePdfExportOptionsDto? dto,
         Note note,
-        INoteService notes)
+        INoteService notes,
+        IDatabaseStore databases,
+        ILocalizationService localization,
+        CancellationToken cancellationToken,
+        bool preview = false)
     {
         var defaults = new NotePdfExportOptions();
         var renderSubpages = dto?.RenderSubpageLinks ?? defaults.RenderSubpageLinks;
@@ -192,6 +225,16 @@ public static class NotePdfEndpoints
                 ? await ResolveSubpageTitlesAsync(note, notes).ConfigureAwait(false)
                 : null,
             MissingSubpageTitle = Text(dto?.MissingSubpageTitle, defaults.MissingSubpageTitle),
+            DatabaseTables = note.Blocks is { Count: > 0 } blocks
+                ? await DatabaseTables.ForBlocksAsync(
+                    databases,
+                    blocks,
+                    DatabaseTables.DefaultNames(localization),
+                    cancellationToken,
+                    preview ? DatabaseTables.PreviewRows : null,
+                    (shown, total) => PreviewCutNote(localization, shown, total),
+                    ShownViews(dto?.Databases)).ConfigureAwait(false)
+                : null,
             EmojiFontAvailable = NoteTypstEmojiFont.EnsureStaged() is not null,
             Header = ParseHeader(dto?.HeaderFields, dto?.SkipFirstPage),
             EquationAlignment = ParseEquationAlign(dto?.EquationAlign),
@@ -200,6 +243,12 @@ public static class NotePdfEndpoints
             ForegroundSwatchHexByName = NotePdfSwatches.Foreground,
         };
     }
+
+    private static Dictionary<string, DatabaseShown>? ShownViews(IReadOnlyDictionary<string, NotePdfDatabaseViewDto>? views) =>
+        views?.ToDictionary(
+            pair => pair.Key,
+            pair => new DatabaseShown(pair.Value?.RowIds ?? [], pair.Value?.PropertyIds ?? []),
+            StringComparer.Ordinal);
 
     // A reference that no longer resolves is left out so the composer prints the stand-in.
     private static async Task<IReadOnlyDictionary<string, string>?> ResolveSubpageTitlesAsync(Note note, INoteService notes)
