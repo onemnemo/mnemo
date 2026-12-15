@@ -29,10 +29,13 @@ import { announceImport, useImportQueue } from "@/components/transfer/useImportQ
 import { dropRoots, pickedFolder, walkDrop } from "@/components/transfer/folder-walk"
 import type { PickedFile } from "@/components/transfer/import-queue"
 import { useConflictChoice, useExportFormat, useFormatsErrorToast, useItemPhrase, useResetConflict } from "@/components/transfer/useTransferDialog"
+import { Button } from "@/components/ui/button"
+import { openCsvImport } from "@/databases/import/store"
 import { useT } from "@/i18n/useT"
 import { invalidateLibrary } from "@/library/keys"
 import { useFileDropCount } from "@/lib/useFileDrop"
 import { refreshNotesAfterImport, useNoteFoldersQuery, useNotesQuery } from "@/notes/api"
+import { getSettingValue } from "@/settings/store"
 import { toast } from "@/stores/toast"
 
 import {
@@ -283,6 +286,21 @@ function NoteTransfer({ target, onClose }: { target: NoteTransferTarget; onClose
               ) : null
             }
           />
+          {getSettingValue("App.DeveloperMode", false) && !busy ? (
+            <div className="-mt-3 flex items-center justify-between gap-3 px-6 pb-3 text-[12.5px] text-ink-3">
+              <span>{t("NotesEditor", "DatabaseCsvHint")}</span>
+              <Button
+                variant="quiet"
+                size="sm"
+                onClick={() => {
+                  onClose()
+                  openCsvImport(destination?.folderId ?? null)
+                }}
+              >
+                {t("NotesEditor", "DatabaseCsvImportAction")}
+              </Button>
+            </div>
+          ) : null}
         </>
       ) : emptyScope ? (
         <p className="py-6 text-center text-body-extra-small text-text-tertiary">{nt("ExportNoNotesMessage")}</p>

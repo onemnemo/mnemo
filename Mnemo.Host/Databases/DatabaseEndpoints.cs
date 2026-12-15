@@ -266,6 +266,7 @@ public static class DatabaseEndpoints
 
         endpoints.MapDatabaseBatch();
         endpoints.MapDatabaseSchemaRestore();
+        endpoints.MapDatabaseCsvImport();
         endpoints.MapDatabaseSchema();
     }
 

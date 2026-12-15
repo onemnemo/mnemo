@@ -5,8 +5,10 @@ import {
   ContextMenuSubMenu,
 } from "@/components/ui/context-menu"
 import { useInlineEditor } from "@/components/ui/useInlineEditor"
+import { openCsvImport } from "@/databases/import/store"
 import { useT } from "@/i18n/useT"
 import { cn } from "@/lib/utils"
+import { getSettingValue } from "@/settings/store"
 import { RenameInput } from "@/library/tree/RenameInput"
 import { Row } from "@/library/tree/Row"
 import type { TreeDragHandle } from "@/library/tree/geometry"
@@ -148,6 +150,11 @@ export function FolderRow({
               </ContextMenuItem>
             </>
           )}
+          {kinds.includes("note") && getSettingValue("App.DeveloperMode", false) ? (
+            <ContextMenuItem icon="notes/database" onSelect={() => openCsvImport(folder.id)}>
+              {t("NotesEditor", "DatabaseCsvImportHere")}
+            </ContextMenuItem>
+          ) : null}
           <ContextMenuItem icon="flyout/rename" onSelect={rename.openFromMenu}>
             {lt("Rename")}
           </ContextMenuItem>
