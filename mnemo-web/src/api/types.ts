@@ -927,6 +927,8 @@ export interface CreateDatabaseRowDto {
   afterRowId?: string | null
   beforeRowId?: string | null
   cells?: Record<string, unknown>
+  /** Property ids that start empty. A status in this list does not get its default option. */
+  clear?: string[]
 }
 
 export interface SetDatabaseCellsDto {
@@ -957,8 +959,17 @@ export interface AddDatabasePropertyDto {
 }
 
 export interface EditDatabasePropertyDto {
-  set?: { name?: string; type?: string; deleted?: boolean; options?: NewDatabaseOptionDto[] }
-  clear?: never[]
+  set?: {
+    name?: string
+    type?: string
+    deleted?: boolean
+    options?: NewDatabaseOptionDto[]
+    format?: string
+    decimals?: number
+    hour12?: boolean
+    default?: string
+  }
+  clear?: ("format" | "decimals" | "hour12" | "default")[]
 }
 
 export interface AddDatabaseOptionDto {

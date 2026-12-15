@@ -77,7 +77,8 @@ public sealed record DatabaseRowDto(
 public sealed record CreateDatabaseRowDto(
     string? AfterRowId,
     string? BeforeRowId,
-    Dictionary<string, JsonElement>? Cells);
+    Dictionary<string, JsonElement>? Cells,
+    IReadOnlyList<string>? Clear = null);
 
 /// <summary>
 /// Cell changes for one row. <c>Set</c> maps property id to the new cell and replaces what is stored. <c>Clear</c>

@@ -32,6 +32,10 @@ const EN = {
   DatabasePropertyTypeDate: "Date",
   DatabasePropertyTypeCheck: "Checkbox",
   DatabasePropertyTypeUrl: "URL",
+  DatabasePropertyTypeStatus: "Status",
+  DatabaseStatusNotStarted: "Not started",
+  DatabaseStatusInProgress: "In progress",
+  DatabaseStatusDoneOption: "Done",
   DatabaseColumnName: "Property name",
   DatabaseColumnChangeType: "Change type",
   DatabaseColumnFilter: "Filter",
@@ -380,6 +384,50 @@ describe("change type", () => {
     expect(writes()[0]).toMatchObject({ method: "PUT", body: { set: { type: "date" } } })
   })
 
+  it("keeps numbers as options without asking, and reads the rows again once the host answers", async () => {
+    mount([tableView])
+    const reads = () =>
+      (fetchMock.mock.calls as [string, RequestInit | undefined][]).filter(([url, init]) => (init?.method ?? "GET") === "GET" && /\/databases\/db\/rows$/.test(String(url))).length
+    const before = reads()
+    openMenu("qty")
+    choose("Change type")
+    choose("Select")
+    await settle()
+
+    expect(document.querySelector("[role='dialog']")).toBeNull()
+    expect(writes()[0]).toMatchObject({ method: "PUT", body: { set: { type: "select" } } })
+    expect(reads()).toBeGreaterThan(before)
+  })
+
+  it("gives a column with no options the three status options when it becomes a status", async () => {
+    mount([tableView])
+    openMenu("site")
+    choose("Change type")
+    choose("Status")
+    await settle()
+
+    expect(writes()[0].body).toEqual({
+      set: {
+        type: "status",
+        options: [
+          { name: "Not started", group: "todo" },
+          { name: "In progress", color: "blue", group: "doing" },
+          { name: "Done", color: "green", group: "done" },
+        ],
+      },
+    })
+  })
+
+  it("keeps the options a select already has when it becomes a status", async () => {
+    mount([tableView])
+    openMenu("st")
+    choose("Change type")
+    choose("Status")
+    await settle()
+
+    expect(writes()[0].body).toEqual({ set: { type: "status" } })
+  })
+
   it("writes nothing on Cancel", async () => {
     mount([tableView])
     openMenu("qty")
@@ -437,6 +485,19 @@ describe("add property", () => {
     await settle()
 
     expect(writes()[0]).toMatchObject({ method: "POST", body: { type: "url", viewId: "v1", afterPropertyId: "site" } })
+  })
+
+  it("starts a new status with the three status options", async () => {
+    mount([tableView])
+    act(() => byLabel("Add property").click())
+    const panel = document.querySelector<HTMLElement>("[role='dialog']")!
+    act(() => [...panel.querySelectorAll<HTMLButtonElement>("button")].find((el) => el.textContent?.trim() === "Status")!.click())
+    await settle()
+
+    expect(writes()[0]).toMatchObject({
+      method: "POST",
+      body: { type: "status", options: [{ name: "Not started" }, { name: "In progress" }, { name: "Done" }] },
+    })
   })
 
   it("lists a view without its own list in the place asked for", async () => {

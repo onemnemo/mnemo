@@ -65,6 +65,15 @@ public interface IDatabaseStore
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Like <see cref="UpdateWithChangeAsync"/> for a change that depends on the cells. <paramref name="change"/>
+    /// also gets every row in sort key order.
+    /// </summary>
+    Task<DatabaseRecord?> UpdateFromRowsAsync(
+        string id,
+        Func<DatabaseRecord, IReadOnlyList<DatabaseRow>, DatabaseRowsChange?> change,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Creates a database, optionally its host note and its first rows. <paramref name="newHostNote"/> becomes the
     /// host when it is given. Otherwise the host in the record must exist outside the trash. The store sets the times
     /// and the parent and folder of each row note. An empty cell is not stored. A <c>ref</c> or unreadable cell
@@ -137,3 +146,11 @@ public interface IDatabaseStore
     /// </summary>
     Task RepairAsync(CancellationToken cancellationToken = default);
 }
+
+/// <summary>
+/// A record change and how to rewrite the cells of each row with it. A null record changes nothing. A null from
+/// <paramref name="ChangeValues"/> keeps the row. A cell it passes on unchanged is kept exactly as stored.
+/// </summary>
+public sealed record DatabaseRowsChange(
+    DatabaseRecord? Record,
+    Func<IReadOnlyDictionary<string, CellValue>, IReadOnlyDictionary<string, CellValue>?>? ChangeValues);

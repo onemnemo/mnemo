@@ -2,6 +2,8 @@
 import { useQueryClient } from "@tanstack/react-query"
 import { useMemo } from "react"
 
+import { useT } from "@/i18n/useT"
+
 import {
   invalidateDatabase,
   useAddDatabaseProperty,
@@ -11,8 +13,9 @@ import {
   useEditDatabaseView,
   useEditViewSort,
 } from "../api"
-import { decodeSchema, liveProperties, type DatabaseSchema, type Property, type View } from "../model/schema"
+import { decodeSchema, liveProperties, propertyById, type DatabaseSchema, type Property, type View } from "../model/schema"
 import { clampWidth, insertId, moveAfter, moveId, sortOn, visibleIdsOf, type InsertPlace } from "./column-edits"
+import { defaultStatusOptions, hasLiveOptions } from "./status-options"
 import { isRecord, patchCachedView } from "./view-cache"
 
 export interface ColumnActions {
@@ -38,6 +41,7 @@ export interface ColumnActions {
 
 /** Null until the schema and view are loaded. */
 export function useColumnActions(databaseId: string, schema: DatabaseSchema | undefined, view: View | undefined): ColumnActions | null {
+  const t = useT()
   const client = useQueryClient()
   const editProperty = useEditDatabaseProperty().mutate
   const editView = useEditDatabaseView(databaseId).mutate
@@ -60,7 +64,11 @@ export function useColumnActions(databaseId: string, schema: DatabaseSchema | un
 
     return {
       rename: (propertyId, name) => editProperty({ databaseId, propertyId, set: { name } }),
-      changeType: (propertyId, type) => editProperty({ databaseId, propertyId, set: { type } }),
+      changeType: (propertyId, type) => {
+        const property = propertyById(schema, propertyId)
+        const options = type === "status" && property && !hasLiveOptions(property) ? defaultStatusOptions(t) : undefined
+        editProperty({ databaseId, propertyId, set: { type, ...(options ? { options } : {}) } })
+      },
       sort: (propertyId, direction) => {
         const existing = sortOn(view, propertyId)
         if (!existing) addSort({ databaseId, viewId, propertyId, direction })
@@ -90,7 +98,14 @@ export function useColumnActions(databaseId: string, schema: DatabaseSchema | un
         const before = new Set(liveProperties(schema).map((property) => property.id))
         const shown = visibleIdsOf(view, schema)
         const atEnd = "afterPropertyId" in place && shown[shown.length - 1] === place.afterPropertyId
-        addProperty({ databaseId, name, type, viewId, ...("atStart" in place ? { atStart: true } : { afterPropertyId: place.afterPropertyId }) })
+        addProperty({
+          databaseId,
+          name,
+          type,
+          viewId,
+          ...("atStart" in place ? { atStart: true } : { afterPropertyId: place.afterPropertyId }),
+          ...(type === "status" ? { options: defaultStatusOptions(t) } : {}),
+        })
           .then((database) => {
             // A view without its own list shows the new column last; a place before that needs a list.
             if (view.visible !== undefined || atEnd || "atStart" in place) return
@@ -118,5 +133,5 @@ export function useColumnActions(databaseId: string, schema: DatabaseSchema | un
         editView({ databaseId, viewId, set: { showIcon: on } }, { onError })
       },
     }
-  }, [client, databaseId, schema, view, editProperty, editView, addProperty, deleteProperty, addSort, editSort])
+  }, [t, client, databaseId, schema, view, editProperty, editView, addProperty, deleteProperty, addSort, editSort])
 }

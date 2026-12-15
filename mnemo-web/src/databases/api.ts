@@ -178,12 +178,18 @@ export function createDatabase(options: {
 /** The row goes last without a neighbour. With `viewId` the neighbours are from that view. Other views get it last. */
 export async function createDatabaseRow(
   id: string,
-  options: { afterRowId?: string; beforeRowId?: string; cells?: Readonly<Record<string, WritableCell>> } = {},
+  options: {
+    afterRowId?: string
+    beforeRowId?: string
+    cells?: Readonly<Record<string, WritableCell>>
+    clear?: readonly string[]
+  } = {},
 ): Promise<DatabaseRow> {
   const body: CreateDatabaseRowDto = {
     afterRowId: options.afterRowId ?? null,
     beforeRowId: options.beforeRowId ?? null,
     cells: options.cells ? cellsToWire(options.cells) : undefined,
+    ...(options.clear && options.clear.length > 0 ? { clear: [...options.clear] } : {}),
   }
   return rowFromDto(await apiFetch<DatabaseRowDto>(`${path(id)}/rows`, post(body)))
 }
@@ -487,7 +493,7 @@ export function useCreateDatabaseRow() {
   return useMutation<
     DatabaseRow,
     ApiError,
-    { databaseId: string; afterRowId?: string; beforeRowId?: string; cells?: Record<string, WritableCell> }
+    { databaseId: string; afterRowId?: string; beforeRowId?: string; cells?: Record<string, WritableCell>; clear?: string[] }
   >({
     mutationFn: ({ databaseId, ...options }) => createDatabaseRow(databaseId, options),
     onSuccess: (row, args) => {
@@ -669,11 +675,18 @@ export function useDeleteDatabaseProperty() {
   })
 }
 
+/** A type change can rewrite cells, such as text values becoming options. Rows are then refetched. */
 export function useEditDatabaseProperty() {
-  return useSchemaMutation(
-    ({ databaseId, propertyId, ...change }: { databaseId: string; propertyId: string } & EditDatabasePropertyDto) =>
-      editDatabaseProperty(databaseId, propertyId, change),
-  )
+  const client = useQueryClient()
+  return useMutation<DatabaseDto, ApiError, { databaseId: string; propertyId: string } & EditDatabasePropertyDto>({
+    mutationFn: ({ databaseId, propertyId, ...change }) => editDatabaseProperty(databaseId, propertyId, change),
+    onSuccess: (database, args) => {
+      writeDatabaseIfNewer(client, database)
+      if (args.set?.type === undefined) return
+      void client.invalidateQueries({ queryKey: databaseRowsKey(database.id) })
+      void client.invalidateQueries({ queryKey: [...databaseKey(database.id), "row"] })
+    },
+  })
 }
 
 export function useAddDatabaseOption() {

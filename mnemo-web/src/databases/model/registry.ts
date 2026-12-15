@@ -167,7 +167,6 @@ function liveOptions(options: readonly SchemaElement<SelectOption>[] | undefined
   return live;
 }
 
-/** The id of the first live option with this name. */
 function optionIdNamed(live: readonly SelectOption[], text: string): string | null {
   const name = trimAscii(text);
   return name === '' ? null : (live.find((option) => option.name === name)?.id ?? null);
@@ -204,11 +203,20 @@ function toText(cell: CellValue, tag: TextTag, live: readonly SelectOption[]): C
   }
 }
 
-function toNumber(cell: CellValue): CellValue | null {
-  if (cell.kind !== 'text') {
+/** Also reads option names. A value then survives a type change to select and back. */
+function sourceText(cell: CellValue, live: readonly SelectOption[]): string | null {
+  if (cell.kind === 'text') {
+    return cell.value;
+  }
+  return cell.kind === 'option' ? nameOf(live, cell.optionId) : null;
+}
+
+function toNumber(cell: CellValue, live: readonly SelectOption[]): CellValue | null {
+  const source = sourceText(cell, live);
+  if (source === null) {
     return null;
   }
-  const text = trimAscii(cell.value);
+  const text = trimAscii(source);
   if (!NUMBER_TEXT.test(text)) {
     return null;
   }
@@ -243,11 +251,12 @@ function toMulti(cell: CellValue, live: readonly SelectOption[]): CellValue | nu
   }
 }
 
-function toDate(cell: CellValue): CellValue | null {
-  if (cell.kind !== 'text') {
+function toDate(cell: CellValue, live: readonly SelectOption[]): CellValue | null {
+  const source = sourceText(cell, live);
+  if (source === null) {
     return null;
   }
-  const value = parseDateValue({ start: trimAscii(cell.value) });
+  const value = parseDateValue({ start: trimAscii(source) });
   return value ? { kind: 'date', value } : null;
 }
 
@@ -279,14 +288,14 @@ export function convert(
   }
   switch (target) {
     case 'number':
-      return toNumber(cell);
+      return toNumber(cell, live);
     case 'select':
     case 'status':
       return toOption(cell, target, live);
     case 'multi':
       return toMulti(cell, live);
     case 'date':
-      return toDate(cell);
+      return toDate(cell, live);
     default:
       return null;
   }

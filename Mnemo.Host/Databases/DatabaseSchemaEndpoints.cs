@@ -138,6 +138,39 @@ public static partial class DatabaseSchemaEndpoints
             return refusal is null ? outcome.Record : null;
         }, changeValues, cancellationToken).ConfigureAwait(false);
 
+        return await AnswerAsync(id, refusal, updated, databases, notes, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Like <see cref="EditAsync"/> for an edit that reads the cells of every row and rewrites them in the same
+    /// write. Rows reach the callback in sort key order.
+    /// </summary>
+    private static async Task<IResult> EditFromRowsAsync(
+        string id,
+        Func<DatabaseRecord, IReadOnlyList<DatabaseRow>, (Outcome Outcome, Func<IReadOnlyDictionary<string, CellValue>, IReadOnlyDictionary<string, CellValue>?>? ChangeValues)> change,
+        IDatabaseStore databases,
+        INoteService notes,
+        CancellationToken cancellationToken)
+    {
+        IResult? refusal = null;
+        var updated = await databases.UpdateFromRowsAsync(id, (current, rows) =>
+        {
+            var (outcome, changeValues) = change(current, rows);
+            refusal = outcome.Refusal;
+            return refusal is null ? new DatabaseRowsChange(outcome.Record, changeValues) : null;
+        }, cancellationToken).ConfigureAwait(false);
+
+        return await AnswerAsync(id, refusal, updated, databases, notes, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static async Task<IResult> AnswerAsync(
+        string id,
+        IResult? refusal,
+        DatabaseRecord? updated,
+        IDatabaseStore databases,
+        INoteService notes,
+        CancellationToken cancellationToken)
+    {
         if (refusal is not null)
             return refusal;
         return updated is null
@@ -427,6 +460,27 @@ public static partial class DatabaseSchemaEndpoints
         }, databases, notes, cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>Reads <c>decimals</c>: a whole number from 0 to 5.</summary>
+    private static IResult? ReadDecimals(Dictionary<string, JsonElement>? set, out int? value)
+    {
+        value = null;
+        if (set is null || !set.TryGetValue("decimals", out var element))
+            return null;
+        if (element.ValueKind != JsonValueKind.Number || !element.TryGetInt32(out var places)
+            || places is < PropertySettings.MinDecimals or > PropertySettings.MaxDecimals)
+        {
+            return Invalid($"'decimals' must be a whole number from {PropertySettings.MinDecimals} to {PropertySettings.MaxDecimals}.");
+        }
+
+        value = places;
+        return null;
+    }
+
+    /// <summary>
+    /// Changes one property. A change to select, multi or status turns the text, number and date cells of the
+    /// property into options in the same write. See <see cref="OptionsFromValues"/>. The edit times of the rows do
+    /// not change.
+    /// </summary>
     private static async Task<IResult> EditPropertyAsync(
         string id,
         string propertyId,
@@ -435,7 +489,8 @@ public static partial class DatabaseSchemaEndpoints
         INoteService notes,
         CancellationToken cancellationToken)
     {
-        if (CheckKeys(body.Set, body.Clear, ["name", "type", "deleted", "options"], []) is { } keys)
+        string[] settingKeys = ["format", "decimals", "hour12", "default"];
+        if (CheckKeys(body.Set, body.Clear, ["name", "type", "deleted", "options", .. settingKeys], settingKeys) is { } keys)
             return keys;
         if (ReadText(body.Set, "name", MaxName, out var name) is { } nameRefusal)
             return nameRefusal;
@@ -451,9 +506,20 @@ public static partial class DatabaseSchemaEndpoints
             return deletedRefusal;
         if (ReadNewOptions(body.Set, out var newOptions) is { } optionsRefusal)
             return optionsRefusal;
+        if (ReadText(body.Set, "format", MaxName, out var format) is { } formatRefusal)
+            return formatRefusal;
+        if (ReadDecimals(body.Set, out var decimals) is { } decimalsRefusal)
+            return decimalsRefusal;
+        if (ReadFlag(body.Set, "hour12", out var hour12) is { } hour12Refusal)
+            return hour12Refusal;
+        if (ReadText(body.Set, "default", MaxName, out var defaultOption) is { } defaultRefusal)
+            return defaultRefusal;
+        var clear = body.Clear ?? [];
+        var touchesSettings = settingKeys.Any(key => body.Set?.ContainsKey(key) == true || clear.Contains(key));
 
-        return await EditAsync(id, record =>
+        Outcome Apply(DatabaseRecord record, IReadOnlyList<DatabaseRow>? rows, out Func<IReadOnlyDictionary<string, CellValue>, IReadOnlyDictionary<string, CellValue>?>? changeValues)
         {
+            changeValues = null;
             var found = Find(record.Properties, propertyId, p => p.Id);
             if (found.Kind == FoundKind.Missing)
                 return Outcome.Refused(UnknownProperty(propertyId));
@@ -464,7 +530,7 @@ public static partial class DatabaseSchemaEndpoints
             if (property.Id == TitlePropertyId && (type is not null || deleted == true))
                 return Outcome.Refused(Reserved());
             var knownType = PropertyTypes.IsKnown(property.Type);
-            if (!knownType && (type is not null || newOptions is not null))
+            if (!knownType && (type is not null || newOptions is not null || touchesSettings))
                 return Outcome.Refused(ReadOnlyElement(propertyId));
 
             var resultType = type ?? property.Type;
@@ -474,6 +540,7 @@ public static partial class DatabaseSchemaEndpoints
                 Type = resultType,
                 Deleted = deleted ?? property.Deleted,
             };
+            var taken = TakenIds(record);
 
             if (newOptions is not null)
             {
@@ -481,9 +548,55 @@ public static partial class DatabaseSchemaEndpoints
                     return Outcome.Refused(PropertyType("Only a select, multi or status property has options."));
 
                 var options = new List<Element<SelectOption>>(property.Config?.Options ?? []);
-                if (MintOptions(newOptions, resultType, TakenIds(record), options) is { } refusal)
+                if (MintOptions(newOptions, resultType, taken, options) is { } refusal)
                     return Outcome.Refused(refusal);
                 updated = updated with { Config = (property.Config ?? new PropertyConfig()) with { Options = options } };
+            }
+
+            if (rows is not null && property.Type != resultType && IsOptionType(resultType))
+            {
+                var plan = OptionsFromValues.Make(updated, resultType, rows, MaxName, () => Mint(taken));
+                updated = updated with { Config = (updated.Config ?? new PropertyConfig()) with { Options = plan.Options.ToList() } };
+                changeValues = plan.Rewrite;
+            }
+
+            if (touchesSettings)
+            {
+                var config = updated.Config ?? new PropertyConfig();
+                if (format is not null)
+                {
+                    if (!PropertySettings.IsKnownFormat(resultType, format))
+                        return Outcome.Refused(Invalid($"'{format}' is not a format a {resultType} property has."));
+                    config = config with { Format = format };
+                }
+                else if (clear.Contains("format"))
+                {
+                    config = config with { Format = null };
+                }
+
+                if ((decimals is not null && resultType != PropertyTypes.Number)
+                    || (hour12 is not null && resultType != PropertyTypes.Date))
+                    return Outcome.Refused(PropertyType("Decimals belong to a number property and hour12 to a date property."));
+
+                config = decimals is { } places ? config with { Decimals = places } : clear.Contains("decimals") ? config with { Decimals = null } : config;
+                config = hour12 is { } twelve ? config with { Hour12 = twelve } : clear.Contains("hour12") ? config with { Hour12 = null } : config;
+
+                if (defaultOption is not null)
+                {
+                    if (resultType != PropertyTypes.Status)
+                        return Outcome.Refused(PropertyType("Only a status property has a default."));
+
+                    var isLive = (config.Options ?? []).Select(e => e.Item).OfType<SelectOption>().Any(o => o.Id == defaultOption && o.Deleted != true);
+                    if (!isLive)
+                        return Outcome.Refused(Invalid($"'{defaultOption}' is not a live option of that property."));
+                    config = config with { Default = defaultOption };
+                }
+                else if (clear.Contains("default"))
+                {
+                    config = config with { Default = null };
+                }
+
+                updated = updated with { Config = config };
             }
 
             var properties = new List<Element<DatabaseProperty>>(record.Properties)
@@ -491,9 +604,22 @@ public static partial class DatabaseSchemaEndpoints
                 [found.Index] = Element<DatabaseProperty>.Of(updated),
             };
             return Outcome.Changed(record with { Properties = properties });
-        }, databases, notes, cancellationToken).ConfigureAwait(false);
+        }
+
+        // Rows are only read when the property may become an option type.
+        if (type is not null && IsOptionType(type))
+        {
+            return await EditFromRowsAsync(id, (record, rows) =>
+            {
+                var outcome = Apply(record, rows, out var changeValues);
+                return (outcome, changeValues);
+            }, databases, notes, cancellationToken).ConfigureAwait(false);
+        }
+
+        return await EditAsync(id, record => Apply(record, null, out _), databases, notes, cancellationToken).ConfigureAwait(false);
     }
 
+    // ---- Options -----------------------------------------------------------------------------------
 
     /// <summary>
     /// The property whose options a route names. Returns the refusal when it is missing, cannot be read or has no
