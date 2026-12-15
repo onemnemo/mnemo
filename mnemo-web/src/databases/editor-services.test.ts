@@ -32,7 +32,6 @@ vi.mock("@/api/client", async (importOriginal) => ({
 
 const EN = {
   NotesEditor: {
-    DatabaseCreationOffToast: "Databases are off.",
     DatabaseSyncOnToast: "Sync is on.",
   },
   App: { MutationErrorTitle: "That change could not be saved" },
@@ -93,15 +92,6 @@ afterEach(() => {
 })
 
 describe("creation", () => {
-  it("follows the developer mode setting live", () => {
-    const services = createDatabaseCreateServices("note-1")
-    expect(services.creationAllowed()).toBe(false)
-    useSettingsStore.setState({ values: { "App.DeveloperMode": true } })
-    expect(services.creationAllowed()).toBe(true)
-    useSettingsStore.setState({ values: { "App.DeveloperMode": false } })
-    expect(services.creationAllowed()).toBe(false)
-  })
-
   it("makes an inline database held by the open note and gives back its id", async () => {
     vi.mocked(api.createDatabase).mockResolvedValue(created("db-9", "note-1"))
     expect(await createDatabaseCreateServices("note-1").createInline()).toBe("db-9")
@@ -112,12 +102,6 @@ describe("creation", () => {
     vi.mocked(api.createDatabase).mockResolvedValue(created("db-9", "note-new"))
     expect(await createDatabaseCreateServices("note-1").createPage()).toBe("note-new")
     expect(api.createDatabase).toHaveBeenCalledWith({ placement: "page", parentNoteId: "note-1" })
-  })
-
-  it("shows the creation-off toast and rejects when developer mode is off", async () => {
-    vi.mocked(api.createDatabase).mockRejectedValue(new ApiError("off", 403, "databases_creation_off"))
-    await expect(createDatabaseCreateServices("note-1").createInline()).rejects.toBeInstanceOf(ApiError)
-    expect(toastTitles()).toEqual(["Databases are off."])
   })
 
   it("shows the sync toast and rejects when sync is on", async () => {
@@ -141,13 +125,11 @@ describe("a refused create through the slash row", () => {
     const services = resolveServices({ databaseCreation: createDatabaseCreateServices("note-1") })
     const dispatch = vi.fn()
 
-    vi.mocked(api.createDatabase).mockRejectedValueOnce(new ApiError("off", 403, "databases_creation_off"))
-    await insertDatabaseInline(state, dispatch, { services, currentState: () => state })
     vi.mocked(api.createDatabase).mockRejectedValueOnce(new ApiError("sync", 403, "databases_sync_on"))
     await insertDatabaseInline(state, dispatch, { services, currentState: () => state })
 
     expect(dispatch).not.toHaveBeenCalled()
-    expect(toastTitles()).toEqual(["Databases are off.", "Sync is on."])
+    expect(toastTitles()).toEqual(["Sync is on."])
   })
 })
 

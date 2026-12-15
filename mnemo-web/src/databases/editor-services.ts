@@ -14,7 +14,6 @@ import type {
   DatabaseSnapshot,
   DatabaseViewSummary,
 } from "@/notes/editor/registry/types"
-import { getSettingValue } from "@/settings/store"
 import { toast } from "@/stores/toast"
 
 import { createDatabase, databaseListKey, databaseQueryOptions, databaseRowsPageQueryOptions } from "./api"
@@ -96,8 +95,7 @@ function translate(key: string): string {
 /** Says why a create was refused, since the row that asked inserts nothing and would otherwise look dead. */
 function reportRefusal(error: unknown): void {
   const code = error instanceof ApiError ? error.code : undefined
-  if (code === "databases_creation_off") toast.warning(translate("DatabaseCreationOffToast"))
-  else if (code === "databases_sync_on") toast.warning(translate("DatabaseSyncOnToast"))
+  if (code === "databases_sync_on") toast.warning(translate("DatabaseSyncOnToast"))
   else toast.warning(createTranslate(useI18nStore.getState().bundle)("App", "MutationErrorTitle"))
 }
 
@@ -118,7 +116,6 @@ export function createDatabaseCreateServices(hostNoteId: string): DatabaseCreate
   }
 
   return {
-    creationAllowed: () => getSettingValue("App.DeveloperMode", false),
     createInline: async () => (await make({ placement: "inline", hostNoteId })).database.id,
     createPage: async () => (await make({ placement: "page", parentNoteId: hostNoteId })).hostNoteId,
   }

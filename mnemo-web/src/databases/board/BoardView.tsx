@@ -301,7 +301,7 @@ export function BoardView({
                 ) : null}
                 {adds ? (
                   <div className="h-8 overflow-hidden rounded-md">
-                    <NewRowLine bordered={false} label={t("NotesEditor", "DatabaseNewPage")} onCreate={() => onCreateRow(column.key)} />
+                    <NewRowLine bordered={false} onCreate={() => onCreateRow(column.key)} />
                   </div>
                 ) : null}
               </div>

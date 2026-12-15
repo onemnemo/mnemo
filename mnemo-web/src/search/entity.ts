@@ -7,9 +7,10 @@ export const ITEM_ICON: Record<EntityKind, string> = {
   card: "rectangle-horizontal",
   deck: "square-stack",
   map: "network",
+  database: "table-2",
 }
 
-// A card opens inside its deck so it has no page of its own.
+// A card opens inside its deck and a database inside its host note. Neither has a page of its own.
 const PAGE_OF: Partial<Record<EntityKind, string>> = { note: "notes", deck: "flashcard-deck", map: "mindmap" }
 
 export function entityHit(kind: EntityKind, id: string, title: string): Hit {

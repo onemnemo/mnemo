@@ -61,7 +61,6 @@ function open() {
 
   const services: EditorServices = resolveServices({
     databaseCreation: {
-      creationAllowed: () => true,
       createInline: vi.fn(() => Promise.resolve('db-new')),
       createPage: vi.fn(() => Promise.resolve('note-new')),
     },

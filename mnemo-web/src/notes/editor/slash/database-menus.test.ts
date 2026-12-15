@@ -26,11 +26,10 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-function mount(allowed: { on: boolean } | null): EditorView {
-  const services: Partial<EditorServices> | undefined = allowed
+function mount(creation: boolean): EditorView {
+  const services: Partial<EditorServices> | undefined = creation
     ? {
         databaseCreation: {
-          creationAllowed: () => allowed.on,
           createInline: () => Promise.resolve('db'),
           createPage: () => Promise.resolve('note'),
         },
@@ -80,67 +79,46 @@ function openGutter(view: EditorView, query: string): string[] {
 }
 
 describe('the slash menu', () => {
-  it('leaves the database rows out while creation is off', () => {
-    const view = mount({ on: false });
-    const keys = openSlash(view, 'data');
-    expect(keys).not.toContain('DatabaseInline');
-    expect(keys).not.toContain('DatabasePage');
-  });
-
-  it('offers the inline row first and then the page row while creation is on', () => {
-    const view = mount({ on: true });
+  it('offers the inline row first and then the page row', () => {
+    const view = mount(true);
     const keys = openSlash(view, 'database');
     expect(keys).toEqual(['DatabaseInline', 'DatabasePage']);
   });
 
   it('finds both rows from /table, beside the table row', () => {
-    const view = mount({ on: true });
+    const view = mount(true);
     const keys = openSlash(view, 'table');
     expect(keys).toContain('Table');
     expect(keys).toContain('DatabaseInline');
     expect(keys).toContain('DatabasePage');
   });
 
-  it('follows a toggle made while the note is open', () => {
-    const allowed = { on: false };
-    const view = mount(allowed);
-    expect(openSlash(view, 'database')).toEqual([]);
-    closeSlash(view);
-
-    allowed.on = true;
+  it('offers the rows again each time the menu opens', () => {
+    const view = mount(true);
     expect(openSlash(view, 'database')).toEqual(['DatabaseInline', 'DatabasePage']);
     closeSlash(view);
-
-    allowed.on = false;
-    expect(openSlash(view, 'database')).toEqual([]);
+    expect(openSlash(view, 'database')).toEqual(['DatabaseInline', 'DatabasePage']);
   });
 
   it('offers neither row where no creation service is mounted', () => {
-    const view = mount(null);
+    const view = mount(false);
     expect(openSlash(view, 'database')).toEqual([]);
   });
 });
 
 describe('the gutter insert menu', () => {
-  it('leaves the database rows out while creation is off and offers them while it is on', () => {
-    const allowed = { on: false };
-    const view = mount(allowed);
-    expect(openGutter(view, 'database')).toEqual([]);
-
-    allowed.on = true;
+  it('offers both rows where a creation service is mounted', () => {
+    const view = mount(true);
     expect(openGutter(view, 'database')).toEqual(['DatabaseInline', 'DatabasePage']);
-
-    allowed.on = false;
-    expect(openGutter(view, 'database')).toEqual([]);
   });
 
   it('offers neither row where no creation service is mounted', () => {
-    const view = mount(null);
+    const view = mount(false);
     expect(openGutter(view, 'database')).toEqual([]);
   });
 
   it('finds the rows from table too', () => {
-    const view = mount({ on: true });
+    const view = mount(true);
     const keys = openGutter(view, 'table');
     expect(keys).toEqual(expect.arrayContaining(['Table', 'DatabaseInline', 'DatabasePage']));
   });

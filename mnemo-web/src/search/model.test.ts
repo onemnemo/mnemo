@@ -342,4 +342,38 @@ describe("helpers", () => {
     const answer = hostAnswerOf("x", response(group("flashcards", [card("1", "d1", "Q"), card("2", "d1", "Q"), card("3", "d2", "Q")])))
     expect(answer.hits.map((h) => h.id)).toEqual(["card:1", "card:3"])
   })
+
+  it("lists a database once, ahead of pages that fit no better, and gives its page back under Notes", () => {
+    const pool = [
+      hit({ kind: "note", title: "Reading list", entityId: "host" }),
+      hit({ kind: "note", title: "Reading list of 2025", entityId: "old" }),
+      hit({ kind: "database", title: "Reading list", entityId: "db", pageNoteId: "host" }),
+    ]
+    const keys = (view: ReturnType<typeof searchView>) => view.groups.map((g) => [g.key, g.hits.map((h) => h.entityId)])
+    expect(keys(searchView(input({ pool, query: "reading" })))).toEqual([["database", ["db"]], ["note", ["old"]]])
+    expect(keys(searchView(input({ pool, query: "reading", filters: filters({ chip: "note" }) })))).toEqual([["note", ["host", "old"]]])
+    expect(keys(searchView(input({ pool, query: "reading list of" })))).toEqual([["note", ["old"]]])
+  })
+
+  it("fills a page the Host found by its text from the pool and drops hidden ones", () => {
+    const pool = [hit({ kind: "note", title: "Dune", entityId: "r1", place: "Reading list", emoji: "📕" })]
+    const host: HostAnswer = {
+      query: "spice",
+      hits: [
+        hit({ kind: "note", title: "Dune", entityId: "r1", snippet: "the spice" }),
+        hit({ kind: "note", title: "Lost", entityId: "r2", snippet: "spice too" }),
+      ],
+      totals: { note: 2 },
+      capped: {},
+    }
+    const view = searchView(input({ pool, host, query: "spice", hidden: new Set(["r2"]) }))
+    expect(view.flat).toHaveLength(1)
+    expect(view.flat[0]).toMatchObject({ entityId: "r1", place: "Reading list", emoji: "📕", snippet: "the spice" })
+    expect(view.counts.note.n).toBe(1)
+  })
+
+  it("does not find a row by the name of its database", () => {
+    const pool = [hit({ kind: "note", title: "Dune", entityId: "r1", place: "Reading list" })]
+    expect(searchView(input({ pool, query: "reading" })).flat).toEqual([])
+  })
 })

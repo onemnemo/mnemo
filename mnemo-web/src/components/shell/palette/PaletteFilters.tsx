@@ -20,7 +20,7 @@ import {
 const CHIP =
   "inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[7px] px-[9px] text-[13px] font-medium text-ink-3 transition-colors hover:bg-frame-hover hover:text-ink-2 aria-checked:bg-frame-active aria-checked:text-ink aria-pressed:bg-frame-active aria-pressed:text-ink data-[state=open]:bg-frame-active data-[state=open]:text-ink"
 
-const CHIP_LABEL: Record<ChipKind, string> = { note: "GroupNotes", card: "GroupCards", deck: "GroupDecks", map: "GroupMaps" }
+const CHIP_LABEL: Record<ChipKind, string> = { note: "GroupNotes", card: "GroupCards", deck: "GroupDecks", map: "GroupMaps", database: "GroupDatabases" }
 const EDITED_ICON: Record<EditedRange, string> = { today: "clock", week: "calendar-days", month: "calendar-clock" }
 const EDITED_LABEL: Record<EditedRange, string> = { today: "EditedToday", week: "EditedWeek", month: "EditedMonth" }
 
@@ -28,31 +28,33 @@ interface PaletteFiltersProps {
   filters: Filters
   counts: Record<ChipKind, ChipCount>
   typed: boolean
+  hasDatabases: boolean
   onChange: (patch: Partial<Filters>) => void
   container: HTMLElement | null
   onRefocus: () => void
 }
 
-export function PaletteFilters({ filters, counts, typed, onChange, container, onRefocus }: PaletteFiltersProps) {
+export function PaletteFilters({ filters, counts, typed, hasDatabases, onChange, container, onRefocus }: PaletteFiltersProps) {
   const t = useT()
   const gs = (key: string, params?: Record<string, string | number>) => t("GlobalSearch", key, params)
   const chipRefs = useRef<Array<HTMLButtonElement | null>>([])
 
-  const stop = filters.chip ? CHIPS.indexOf(filters.chip) : 0
+  const chips = hasDatabases ? CHIPS : CHIPS.filter((kind) => kind !== "database")
+  const stop = filters.chip ? chips.indexOf(filters.chip) : 0
 
   function onChipKeys(event: KeyboardEvent): void {
     const from = chipRefs.current.findIndex((node) => node === document.activeElement)
-    const next = rovingIndex(event.key, from, CHIPS.length)
+    const next = rovingIndex(event.key, from, chips.length)
     if (next === null) return
     event.preventDefault()
     chipRefs.current[next]?.focus()
-    onChange({ chip: CHIPS[next] })
+    onChange({ chip: chips[next] })
   }
 
   return (
     <div role="group" aria-label={gs("FiltersLabel")} className="scroll-thin flex h-10 shrink-0 items-center gap-0.5 overflow-x-auto border-t border-line px-3">
       <div role="radiogroup" aria-label={gs("FiltersLabel")} onKeyDown={onChipKeys} className="flex items-center gap-0.5">
-        {CHIPS.map((kind, i) => {
+        {chips.map((kind, i) => {
           const { n, capped } = counts[kind]
           const checked = filters.chip === kind
           return (

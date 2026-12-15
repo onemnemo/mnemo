@@ -170,7 +170,7 @@ const Row = memo(function Row({
             onDoubleClick={() => onEditStart(row.noteId, property.id, "")}
             className={cn(
               "flex shrink-0 items-center gap-1.5 overflow-hidden border-b border-line px-2 text-[15px] text-ink",
-              index < columns.length - 1 && "border-r",
+              (index < columns.length - 1 || tail > 0) && "border-r",
               property.type === "number" && "justify-end",
               active && "outline-2 -outline-offset-2 outline-accent",
             )}
@@ -283,8 +283,11 @@ export function TableGrid({
   )
   const total = useMemo(() => widths.reduce((sum, width) => sum + width, 0), [widths])
   const offsets = useMemo(() => columnOffsets(widths), [widths])
-  // The header's add column is part of the table's width, so the rules under the rows run through it too.
-  const tail = headerEditing ? ADD_COLUMN_WIDTH : 0
+  const [gridWidth, setGridWidth] = useState(0)
+  const addWidth = headerEditing ? ADD_COLUMN_WIDTH : 0
+  // The add column and fill count toward the table width. The row borders then reach the column edge.
+  const fill = Math.max(0, gridWidth - total - addWidth)
+  const tail = addWidth + fill
   const groupProperty = useMemo(() => groupPropertyOf(view, schema), [view, schema])
   const showIcon = view.showIcon !== false
 
@@ -460,6 +463,7 @@ export function TableGrid({
     const measure = () => {
       const grid = gridRef.current?.getBoundingClientRect()
       if (!grid || grid.width === 0) return
+      setGridWidth(grid.width)
       const edge = scrollerOf()?.getBoundingClientRect().left ?? 0
       setNarrow(grid.left - edge < GUTTER_WIDTH)
     }
@@ -1292,7 +1296,7 @@ export function TableGrid({
     >
       <div className="sticky top-0 z-10 bg-canvas">
         <div ref={headRef} role="rowgroup" onScroll={onHeadScroll} className="overflow-hidden">
-          <HeaderStrip columns={columns} widths={widths} total={total} editing={headerEditing} onLiveWidth={setLiveWidth} tinted={tinted} onSelectColumn={selectColumn} />
+          <HeaderStrip columns={columns} widths={widths} total={total} fill={fill} editing={headerEditing} onLiveWidth={setLiveWidth} tinted={tinted} onSelectColumn={selectColumn} />
         </div>
         {floats && scrolledPast ? <div className="absolute top-0 right-0 flex h-[34px] items-stretch border-b border-l border-line bg-canvas">{floatingBar}</div> : null}
         {canEdit && allRowIds.length > 0 ? (

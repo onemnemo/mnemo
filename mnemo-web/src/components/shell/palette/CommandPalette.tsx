@@ -50,6 +50,7 @@ const GROUP_LABEL: Record<GroupKey | CommandGroup, string> = {
   card: "GroupCards",
   deck: "GroupDecks",
   map: "GroupMaps",
+  database: "GroupDatabases",
   route: "GroupGoTo",
   recent: "GroupRecent",
   create: "GroupCreate",
@@ -104,6 +105,7 @@ function PaletteBody() {
 
   const searching = view.kind === "search"
   const trimmed = query.trim()
+  const hasDatabases = useMemo(() => pool.hits.some((hit) => hit.kind === "database"), [pool.hits])
   const host = useHostSearch(searching && !scope ? query : "")
   const tokens = useMemo(() => tokensOf(query), [query])
 
@@ -128,9 +130,9 @@ function PaletteBody() {
   const results = useMemo(
     () =>
       searching && !scope && trimmed
-        ? searchView({ pool: pool.hits, host: host.answer, query, filters, now })
+        ? searchView({ pool: pool.hits, hidden: pool.hidden, host: host.answer, query, filters, now })
         : null,
-    [searching, scope, trimmed, pool.hits, host.answer, query, filters, now],
+    [searching, scope, trimmed, pool.hits, pool.hidden, host.answer, query, filters, now],
   )
 
   const sections = useMemo<Section[]>(() => {
@@ -439,6 +441,7 @@ function PaletteBody() {
             filters={filters}
             counts={results?.counts ?? NO_COUNTS}
             typed={Boolean(trimmed)}
+            hasDatabases={hasDatabases}
             onChange={changeFilters}
             container={dialog}
             onRefocus={refocus}

@@ -81,7 +81,7 @@ export function databaseBlockView(
  * nothing there.
  */
 function creationAllowed(services: EditorServices | undefined): boolean {
-  return services?.databaseCreation?.creationAllowed() === true;
+  return services?.databaseCreation !== undefined;
 }
 
 export function databaseBlock(deps: BlockDeps): AnyBlockModule {

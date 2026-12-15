@@ -202,7 +202,6 @@ export function ListView({
   pendingEdit: string | null
   onEditStarted: () => void
 }) {
-  const t = useT()
   const listId = useId()
   const cellEditing = useContext(CellEditingContext)
   const provided = useContext(NoteScrollerContext)
@@ -359,7 +358,7 @@ export function ListView({
     } else if (entry.kind === "new") {
       nodes.push(
         <div key={entry.key} style={{ height: ROW_HEIGHT }} onPointerEnter={clearHover}>
-          <NewRowLine bordered={false} label={t("NotesEditor", "DatabaseNewPage")} onCreate={() => onCreateRow(entry.groupKey)} />
+          <NewRowLine bordered={false} onCreate={() => onCreateRow(entry.groupKey)} />
         </div>,
       )
     } else {

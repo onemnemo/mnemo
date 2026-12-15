@@ -380,3 +380,11 @@ describe("the note transfer overlay after an import", () => {
     expect(router.navigate).not.toHaveBeenCalled()
   })
 })
+
+describe("the note transfer overlay's CSV hint", () => {
+  it("offers to make a database from a CSV file without developer mode", () => {
+    openImportDialog()
+
+    expect(document.body.textContent).toContain("DatabaseCsvHint")
+  })
+})

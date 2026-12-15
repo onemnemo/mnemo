@@ -81,10 +81,7 @@ public sealed class DatabaseCreateTests
         Assert.Equal(string.Empty, views[0].GetProperty("name").GetString());
         Assert.Equal("title", views[0].GetProperty("visible")[0].GetString());
 
-        var rows = created.GetProperty("rows");
-        Assert.Equal(1, rows.GetArrayLength());
-        var rowId = rows[0].GetProperty("noteId").GetString()!;
-        Assert.Equal(string.Empty, rows[0].GetProperty("title").GetString());
+        Assert.Equal(0, created.GetProperty("rows").GetArrayLength());
 
         var host = await h.Notes.GetNoteAsync(hostId);
         Assert.NotNull(host);
@@ -93,12 +90,9 @@ public sealed class DatabaseCreateTests
         Assert.Equal(BlockType.Database, block.Type);
         Assert.Equal(databaseId, Assert.IsType<DatabasePayload>(block.Payload).DatabaseId);
 
-        var row = await h.Notes.GetNoteAsync(rowId);
-        Assert.Equal(hostId, row!.ParentNoteId);
-
         Assert.NotNull(await h.Databases.GetAsync(databaseId));
         Assert.True(await h.Databases.IsLiveAsync(databaseId));
-        Assert.Single(await h.Databases.ListRowsAsync(databaseId));
+        Assert.Empty(await h.Databases.ListRowsAsync(databaseId));
     }
 
     [Fact]
@@ -144,14 +138,12 @@ public sealed class DatabaseCreateTests
         Assert.False(database.GetProperty("isLive").GetBoolean());
         Assert.Equal(1, database.GetProperty("properties").GetArrayLength());
         Assert.Equal(1, database.GetProperty("views").GetArrayLength());
-        Assert.Equal(1, created.GetProperty("rows").GetArrayLength());
+        Assert.Equal(0, created.GetProperty("rows").GetArrayLength());
 
         var after = await h.Notes.GetNoteAsync("host");
         Assert.DoesNotContain(after!.Blocks ?? [], b => b.Type == BlockType.Database);
         Assert.Equal(before!.Blocks?.Count ?? 0, after.Blocks?.Count ?? 0);
         Assert.Equal(before.Title, after.Title);
-        var row = await h.Notes.GetNoteAsync(created.GetProperty("rows")[0].GetProperty("noteId").GetString()!);
-        Assert.Equal("host", row!.ParentNoteId);
     }
 
     [Theory]
@@ -230,14 +222,13 @@ public sealed class DatabaseCreateTests
     }
 
     [Fact]
-    public async Task The_gate_is_closed_by_developer_mode_being_off()
+    public async Task Developer_mode_off_does_not_close_the_gate()
     {
         await using var h = await StartAsync();
-        await h.Settings.SetAsync(DatabaseCreationGate.DeveloperModeKey, false);
+        await h.Settings.SetAsync("App.DeveloperMode", false);
 
-        await AssertErrorAsync(await h.Client.PostAsync("/api/databases", Body(PageBody)), HttpStatusCode.Forbidden, "databases_creation_off");
-
-        Assert.Empty(await h.Notes.GetAllNoteSummariesAsync());
+        Assert.Equal(HttpStatusCode.OK, (await h.Client.PostAsync("/api/databases", Body(PageBody))).StatusCode);
+        Assert.Equal(1, await DatabaseCountAsync(h));
     }
 
     [Fact]
@@ -252,27 +243,12 @@ public sealed class DatabaseCreateTests
     }
 
     [Fact]
-    public async Task Developer_mode_off_wins_over_sync_on()
-    {
-        await using var h = await StartAsync();
-        await h.Settings.SetAsync(DatabaseCreationGate.DeveloperModeKey, false);
-        h.SyncState.IsEnabled = true;
-
-        await AssertErrorAsync(await h.Client.PostAsync("/api/databases", Body(PageBody)), HttpStatusCode.Forbidden, "databases_creation_off");
-
-        Assert.Empty(await h.Notes.GetAllNoteSummariesAsync());
-        Assert.Equal(0, await DatabaseCountAsync(h));
-    }
-
-    [Fact]
-    public async Task The_gate_is_closed_when_developer_mode_was_never_written()
+    public async Task The_gate_is_open_when_no_setting_was_ever_written()
     {
         await using var h = new DatabaseHttpHarness(settings: new ProofingHttpHarness.MemorySettings());
         await h.StartAsync();
 
-        await AssertErrorAsync(await h.Client.PostAsync("/api/databases", Body(PageBody)), HttpStatusCode.Forbidden, "databases_creation_off");
-
-        Assert.Empty(await h.Notes.GetAllNoteSummariesAsync());
+        Assert.Equal(HttpStatusCode.OK, (await h.Client.PostAsync("/api/databases", Body(PageBody))).StatusCode);
     }
 
     [Fact]
@@ -306,7 +282,6 @@ public sealed class DatabaseCreateTests
         await using var h = await StartAsync();
         var created = await ReadAsync(await h.Client.PostAsync("/api/databases", Body(PageBody)));
         var id = created.GetProperty("database").GetProperty("id").GetString();
-        await h.Settings.SetAsync(DatabaseCreationGate.DeveloperModeKey, false);
         h.SyncState.IsEnabled = true;
 
         Assert.Equal(HttpStatusCode.OK, (await h.Client.GetAsync($"/api/databases/{id}")).StatusCode);
@@ -326,7 +301,6 @@ public sealed class DatabaseCreateTests
             Assert.Equal(8, viewId.Length);
             ids.Add(database.GetProperty("id").GetString()!);
             ids.Add(created.GetProperty("hostNoteId").GetString()!);
-            ids.Add(created.GetProperty("rows")[0].GetProperty("noteId").GetString()!);
             ids.Add(viewId);
         }
 

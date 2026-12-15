@@ -149,8 +149,6 @@ export interface DatabaseReadServices {
 
 /** Makes databases from the open note. A refusal is shown to the user and then rejects. */
 export interface DatabaseCreateServices {
-  /** Read live on every call, so a settings change shows at the next menu. */
-  creationAllowed(): boolean;
   /** Makes an inline database held by the open note and resolves to its id. */
   createInline(): Promise<string>;
   /** Makes a database page under the open note and resolves to that new note's id. */
