@@ -53,6 +53,7 @@ public sealed partial class NoteCommitStore : INoteTrashStore
 
             held[noteId] = entryId;
             await WriteValueAsync(conn, tx, NoteTrashKey, held, ct).ConfigureAwait(false);
+            HintNote(noteId);
             return snapshot;
         }, cancellationToken);
 
@@ -88,6 +89,7 @@ public sealed partial class NoteCommitStore : INoteTrashStore
 
             held.Remove(noteId);
             await WriteValueAsync(conn, tx, NoteTrashKey, held, ct).ConfigureAwait(false);
+            HintNote(noteId);
 
             return placement.Outcome == TrashRestoreOutcome.Rooted
                 ? new TrashRestore(TrashRestoreOutcome.Rooted)
@@ -103,7 +105,8 @@ public sealed partial class NoteCommitStore : INoteTrashStore
     public Task PurgeNoteAsync(string entryId, CancellationToken cancellationToken = default) =>
         WriteAsync(async (conn, tx, ct) =>
         {
-            await PurgeNotesAsync(conn, tx, entryId, ct).ConfigureAwait(false);
+            foreach (var noteId in await PurgeNotesAsync(conn, tx, entryId, ct).ConfigureAwait(false))
+                HintNote(noteId);
             return true;
         }, cancellationToken);
 
@@ -126,7 +129,8 @@ public sealed partial class NoteCommitStore : INoteTrashStore
     public Task ReleaseNotesAsync(IReadOnlyCollection<string> entryIds, CancellationToken cancellationToken = default) =>
         WriteAsync(async (conn, tx, ct) =>
         {
-            await ClearMarksAsync(conn, tx, NoteTrashKey, entryIds, ct).ConfigureAwait(false);
+            foreach (var noteId in await ClearMarksAsync(conn, tx, NoteTrashKey, entryIds, ct).ConfigureAwait(false))
+                HintNote(noteId);
             return true;
         }, cancellationToken);
 
@@ -190,21 +194,26 @@ public sealed partial class NoteCommitStore : INoteTrashStore
             await ClearMarksAsync(conn, tx, NoteTrashKey, entryIds, ct).ConfigureAwait(false);
     }
 
-    internal static async Task PurgeNotesAsync(
+    /// <summary>
+    /// Destroys the notes the entry holds and everything the participant adds to them, with their index entries and
+    /// commit marks. Returns the destroyed notes.
+    /// </summary>
+    internal static async Task<List<string>> PurgeNotesAsync(
         SqliteConnection conn, SqliteTransaction tx, string entryId, CancellationToken ct)
     {
         if (!await HasNotesAsync(conn, tx, ct).ConfigureAwait(false))
-            return;
+            return [];
 
         var held = await ReadMapAsync(conn, tx, NoteTrashKey, ct).ConfigureAwait(false);
         var noteIds = held.Where(pair => pair.Value == entryId).Select(pair => pair.Key).ToList();
         if (noteIds.Count == 0)
-            return;
+            return noteIds;
 
         await DestroyNoteRowsAsync(conn, tx, noteIds, ct).ConfigureAwait(false);
         foreach (var noteId in noteIds)
             held.Remove(noteId);
         await WriteValueAsync(conn, tx, NoteTrashKey, held, ct).ConfigureAwait(false);
+        return noteIds;
     }
 
     /// <summary>The table is missing on a database no note was ever written to.</summary>
@@ -277,21 +286,23 @@ public sealed partial class NoteCommitStore : INoteTrashStore
             await WriteValueAsync(conn, tx, IndexKey, index, ct).ConfigureAwait(false);
     }
 
-    private static async Task ClearMarksAsync(
+    /// <summary>Releases every item the entries hold and returns their ids.</summary>
+    private static async Task<List<string>> ClearMarksAsync(
         SqliteConnection conn, SqliteTransaction tx, string key, IReadOnlyCollection<string> entryIds, CancellationToken ct)
     {
         if (entryIds.Count == 0)
-            return;
+            return [];
 
         var map = await ReadMapAsync(conn, tx, key, ct).ConfigureAwait(false);
         var wanted = entryIds.ToHashSet(StringComparer.Ordinal);
         var removed = map.Where(pair => wanted.Contains(pair.Value)).Select(pair => pair.Key).ToList();
         if (removed.Count == 0)
-            return;
+            return removed;
 
         foreach (var id in removed)
             map.Remove(id);
         await WriteValueAsync(conn, tx, key, map, ct).ConfigureAwait(false);
+        return removed;
     }
 
     private static async Task<Dictionary<string, string>> ReadMapAsync(

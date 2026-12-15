@@ -56,7 +56,7 @@ public interface IReviewRepository
     /// is kept as an undo tombstone in the same transaction.
     /// </summary>
     /// <returns>The card and stored time of the removed review. Null when no row had that id.</returns>
-    Task<bool> DeleteAsync(SqliteConnection conn, SqliteTransaction tx, long reviewId, CancellationToken cancellationToken);
+    Task<(string CardId, string ReviewedAt)?> DeleteAsync(SqliteConnection conn, SqliteTransaction tx, long reviewId, CancellationToken cancellationToken);
 
     /// <summary>Returns every row on purpose because the table has no trash column.</summary>
     Task<IReadOnlyList<FlashcardReviewLog>> ListAllForDeckAsync(SqliteConnection conn, string deckId, CancellationToken cancellationToken);
@@ -292,15 +292,20 @@ public sealed partial class ReviewRepository : IReviewRepository
         await cmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    public async Task<bool> DeleteAsync(SqliteConnection conn, SqliteTransaction tx, long reviewId, CancellationToken cancellationToken)
+    public async Task<(string CardId, string ReviewedAt)?> DeleteAsync(SqliteConnection conn, SqliteTransaction tx, long reviewId, CancellationToken cancellationToken)
     {
         string? paramsId;
+        (string CardId, string ReviewedAt) removed;
         await using (var select = conn.CreateCommand())
         {
             select.Transaction = tx;
-            select.CommandText = "SELECT ParamsId FROM FlashcardReviews WHERE Id = $id;";
+            select.CommandText = "SELECT ParamsId, CardId, ReviewedAt FROM FlashcardReviews WHERE Id = $id;";
             select.Parameters.AddWithValue("$id", reviewId);
-            paramsId = await select.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) as string;
+            await using var reader = await select.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            if (!await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+                return null;
+            paramsId = reader.IsDBNull(0) ? null : reader.GetString(0);
+            removed = (reader.GetString(1), reader.GetString(2));
         }
 
         // The tombstone keeps the undo from being reversed by a device that still holds the answer.
@@ -323,7 +328,7 @@ public sealed partial class ReviewRepository : IReviewRepository
         var rows = await cmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         if (rows > 0 && paramsId is not null)
             await DeleteSettingsIfUnusedAsync(conn, tx, paramsId, cancellationToken).ConfigureAwait(false);
-        return rows > 0;
+        return rows > 0 ? removed : null;
     }
 
     public async Task<int> CountForDeckAsync(SqliteConnection conn, string deckId, CancellationToken cancellationToken)

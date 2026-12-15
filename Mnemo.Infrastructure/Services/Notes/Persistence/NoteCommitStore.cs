@@ -8,8 +8,10 @@ using Microsoft.Data.Sqlite;
 using Mnemo.Core.Identity;
 using Mnemo.Core.Models;
 using Mnemo.Core.Services;
+using Mnemo.Core.Services.Sync;
 using Mnemo.Infrastructure.Common;
 using Mnemo.Infrastructure.Services.Library;
+using Mnemo.Infrastructure.Services.Sync.Adapters;
 
 namespace Mnemo.Infrastructure.Services.Notes.Persistence;
 
@@ -24,13 +26,18 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
     private readonly string _connectionString;
     private readonly SemaphoreSlim _writeGate = new(1, 1);
     private readonly SemaphoreSlim _initGate = new(1, 1);
+    private readonly ISyncChangeHints? _hints;
+
+    // Filled by the write in progress and sent once it commits. Guarded by _writeGate.
+    private readonly List<(string Kind, string? Id)> _pendingHints = new();
     private SqliteConnection? _writer;
     private bool _initialized;
 
-    public NoteCommitStore(ILoggerService logger, string? databasePath = null, SidGenerator? sids = null, bool blockRows = false)
+    public NoteCommitStore(ILoggerService logger, string? databasePath = null, SidGenerator? sids = null, bool blockRows = false, ISyncChangeHints? hints = null)
     {
         _blockRows = blockRows;
         _logger = logger;
+        _hints = hints;
         _sids = sids ?? new SidGenerator();
         var dbPath = databasePath ?? MnemoAppPaths.GetLocalUserDataFile("mnemo.db");
         var dbDir = Path.GetDirectoryName(dbPath);
@@ -163,6 +170,7 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
             await WriteValueAsync(conn, tx, CommitKey(noteId), new NoteCommitMark(requestId, ver + 1), ct).ConfigureAwait(false);
             await EnsureIndexedAsync(conn, tx, noteId, ct).ConfigureAwait(false);
 
+            HintNote(noteId);
             return new NoteCommitResult(NoteCommitOutcome.Applied, ver + 1);
         }, cancellationToken);
     }
@@ -186,6 +194,7 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
             await WriteStoredAsync(conn, tx, noteId, stored, ct).ConfigureAwait(false);
             await EnsureIndexedAsync(conn, tx, noteId, ct).ConfigureAwait(false);
 
+            HintNote(noteId);
             return new NoteCommitResult(NoteCommitOutcome.Applied, stored.Note.Ver);
         }, cancellationToken);
     }
@@ -281,6 +290,7 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
             await WriteWholeAsync(conn, tx, note.NoteId, note, ct).ConfigureAwait(false);
             await EnsureIndexedAsync(conn, tx, note.NoteId, ct).ConfigureAwait(false);
 
+            HintNote(note.NoteId);
             return new NoteCommitResult(NoteCommitOutcome.Applied, note.Ver);
         }, cancellationToken);
     }
@@ -356,6 +366,7 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
             if (removed)
                 await WriteValueAsync(conn, tx, IndexKey, index, ct).ConfigureAwait(false);
 
+            HintNote(noteId);
             return true;
         }, cancellationToken);
     }
@@ -407,6 +418,8 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
             {
                 var result = await write(writer, tx, cancellationToken).ConfigureAwait(false);
                 await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
+                foreach (var (kind, id) in _pendingHints)
+                    _hints.TryChanged(kind, id);
                 return result;
             }
             catch
@@ -417,8 +430,19 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
         }
         finally
         {
+            _pendingHints.Clear();
             _writeGate.Release();
         }
+    }
+
+    private void HintNote(string noteId) => Hint(NoteSyncAdapter.KindName, noteId);
+
+    private void HintFolders() => Hint(NoteFolderSyncAdapter.KindName, null);
+
+    private void Hint(string kind, string? id)
+    {
+        if (_hints is not null)
+            _pendingHints.Add((kind, id));
     }
 
     public async ValueTask DisposeAsync()

@@ -4,6 +4,8 @@ using Mnemo.Core.Services;
 using Mnemo.Infrastructure.Services.Flashcards.Trash;
 using Mnemo.Infrastructure.Services.Mindmap.Persistence;
 using Mnemo.Infrastructure.Services.Notes.Persistence;
+using Mnemo.Infrastructure.Services.Sync.Adapters;
+using Mnemo.Infrastructure.Services.Sync.Adapters.Flashcards;
 using Mnemo.Infrastructure.Services.Trash;
 
 namespace Mnemo.Infrastructure.Services.Library;
@@ -25,6 +27,18 @@ public sealed class LibraryFolderTrashSource : ITrashSource
 
     /// <inheritdoc />
     public string Kind => TrashKind;
+
+    /// <summary>
+    /// Trashing or restoring a folder also changes the notes, decks, cards and maps in it. All of them are hinted.
+    /// </summary>
+    private void HintItems()
+    {
+        _store.HintAfterCommit(NoteSyncAdapter.KindName);
+        _store.HintAfterCommit(MindmapSyncAdapter.KindName);
+        foreach (var kind in FlashcardSyncKinds.Rows)
+            _store.HintAfterCommit(kind);
+        _store.HintAfterCommit(FlashcardSyncKinds.ReviewDay);
+    }
 
     /// <inheritdoc />
     public Task<TrashSnapshot?> PrepareAsync(string itemId, CancellationToken cancellationToken = default) =>
@@ -48,6 +62,7 @@ public sealed class LibraryFolderTrashSource : ITrashSource
     public Task<TrashSnapshot?> CaptureAsync(string itemId, string entryId, CancellationToken cancellationToken = default) =>
         _store.WriteAsync<TrashSnapshot?>(async (conn, tx, ct) =>
         {
+            HintItems();
             var root = await ReadRootAsync(conn, tx, itemId, entryId, ct).ConfigureAwait(false);
             if (root is null)
                 return null;
@@ -75,6 +90,7 @@ public sealed class LibraryFolderTrashSource : ITrashSource
         // A folder can sit at the library root and never needs a target chosen.
         _store.WriteAsync(async (conn, tx, ct) =>
         {
+            HintItems();
             string rootId;
             string? parentId;
             string? liveParentId;
@@ -135,6 +151,7 @@ public sealed class LibraryFolderTrashSource : ITrashSource
     public Task<TrashPurge> PurgeAsync(string entryId, CancellationToken cancellationToken = default) =>
         _store.WriteAsync(async (conn, tx, ct) =>
         {
+            HintItems();
             List<string> blocking;
             await using (var read = conn.CreateCommand())
             {
@@ -191,6 +208,7 @@ public sealed class LibraryFolderTrashSource : ITrashSource
     public Task ReleaseAsync(IReadOnlyCollection<string> entryIds, CancellationToken cancellationToken = default) =>
         _store.WriteAsync(async (conn, tx, ct) =>
         {
+            HintItems();
             await NoteCommitStore.ReleaseNotesAsync(conn, tx, entryIds, ct).ConfigureAwait(false);
             await FlashcardFolderTrash.ReleaseDecksAsync(conn, tx, entryIds, ct).ConfigureAwait(false);
             await MindmapStore.ReleaseMapsAsync(conn, tx, entryIds, ct).ConfigureAwait(false);

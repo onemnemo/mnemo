@@ -8,6 +8,7 @@ using Mnemo.Core.Models.Trash;
 using Mnemo.Core.Services;
 using Mnemo.Infrastructure.Services.Flashcards.Persistence;
 using Mnemo.Infrastructure.Services.Trash;
+using Mnemo.Infrastructure.Services.Sync.Adapters.Flashcards;
 
 namespace Mnemo.Infrastructure.Services.Flashcards.Trash;
 
@@ -57,6 +58,7 @@ public sealed class FlashcardFactTrashSource : ITrashSource
     public Task<TrashSnapshot?> CaptureAsync(string itemId, string entryId, CancellationToken cancellationToken = default) =>
         _store.WriteAsync(async (writer, tx, ct) =>
         {
+            _store.HintAfterCommit(FlashcardSyncKinds.ReviewDay);
             TrashSnapshot? snapshot;
             await using (var read = writer.CreateCommand())
             {
@@ -99,6 +101,7 @@ public sealed class FlashcardFactTrashSource : ITrashSource
         CancellationToken cancellationToken = default) =>
         _store.WriteAsync(async (writer, tx, ct) =>
         {
+            _store.HintAfterCommit(FlashcardSyncKinds.ReviewDay);
             var placement = await FlashcardTrashPlacement
                 .ResolveAsync(writer, tx, "FlashcardFacts", entryId, target, ct)
                 .ConfigureAwait(false);
@@ -160,6 +163,7 @@ public sealed class FlashcardFactTrashSource : ITrashSource
     public Task ReleaseAsync(IReadOnlyCollection<string> entryIds, CancellationToken cancellationToken = default) =>
         _store.WriteAsync(async (writer, tx, ct) =>
         {
+            _store.HintAfterCommit(FlashcardSyncKinds.ReviewDay);
             await TrashSql.ClearMarksAsync(writer, tx, "FlashcardCards", entryIds, ct).ConfigureAwait(false);
             await TrashSql.ClearMarksAsync(writer, tx, "FlashcardFacts", entryIds, ct).ConfigureAwait(false);
         }, cancellationToken);

@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using Mnemo.Core.Models.Flashcards;
 using Mnemo.Core.Services;
 using Mnemo.Infrastructure.Services.Flashcards.Persistence;
+using Mnemo.Infrastructure.Services.Sync.Adapters.Flashcards;
 
 namespace Mnemo.Infrastructure.Services.Flashcards;
 
@@ -45,6 +46,9 @@ public sealed class FlashcardReviewHistoryService : IFlashcardReviewHistoryServi
                 written++;
             }
 
+            // An import covers many days and is rare. The whole kind is hinted.
+            if (written > 0)
+                _store.HintAfterCommit(FlashcardSyncKinds.ReviewDay);
             return written;
         }, cancellationToken);
     }

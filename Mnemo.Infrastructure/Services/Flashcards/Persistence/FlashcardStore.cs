@@ -5,7 +5,9 @@ using System.Threading.Tasks;
 using Microsoft.Data.Sqlite;
 using Mnemo.Infrastructure.Storage;
 using Mnemo.Core.Services;
+using Mnemo.Core.Services.Sync;
 using Mnemo.Infrastructure.Common;
+using Mnemo.Infrastructure.Services.Sync.Adapters.Flashcards;
 
 namespace Mnemo.Infrastructure.Services.Flashcards.Persistence;
 
@@ -15,16 +17,21 @@ public sealed class FlashcardStore : IFlashcardStore, IAsyncDisposable
     private readonly string _connectionString;
     private readonly ILoggerService _logger;
     private readonly TimeProvider _time;
+    private readonly ISyncChangeHints? _hints;
     private readonly SemaphoreSlim _writeGate = new(1, 1);
     private readonly SemaphoreSlim _initGate = new(1, 1);
+
+    // Filled by the write in progress through HintAfterCommit. Guarded by _writeGate.
+    private readonly List<(string Kind, string? Id)> _pendingHints = new();
 
     private SqliteConnection? _writer;
     private bool _initialized;
 
-    public FlashcardStore(ILoggerService logger, string? databasePath = null, TimeProvider? time = null)
+    public FlashcardStore(ILoggerService logger, string? databasePath = null, TimeProvider? time = null, ISyncChangeHints? hints = null)
     {
         _logger = logger;
         _time = time ?? TimeProvider.System;
+        _hints = hints;
         var dbPath = databasePath ?? MnemoAppPaths.GetLocalUserDataFile("mnemo.db");
         var dbDir = Path.GetDirectoryName(dbPath);
         if (!string.IsNullOrWhiteSpace(dbDir))
@@ -114,6 +121,10 @@ public sealed class FlashcardStore : IFlashcardStore, IAsyncDisposable
             {
                 var result = await write(writer, tx, cancellationToken).ConfigureAwait(false);
                 await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
+                foreach (var kind in FlashcardSyncKinds.Rows)
+                    _hints.TryChanged(kind);
+                foreach (var (kind, id) in _pendingHints)
+                    _hints.TryChanged(kind, id);
                 return result;
             }
             catch
@@ -124,8 +135,16 @@ public sealed class FlashcardStore : IFlashcardStore, IAsyncDisposable
         }
         finally
         {
+            _pendingHints.Clear();
             _writeGate.Release();
         }
+    }
+
+    /// <inheritdoc />
+    public void HintAfterCommit(string kind, string? entityId = null)
+    {
+        if (_hints is not null)
+            _pendingHints.Add((kind, entityId));
     }
 
     private static async Task ApplyConnectionPragmasAsync(SqliteConnection connection, CancellationToken cancellationToken, bool isWriter)

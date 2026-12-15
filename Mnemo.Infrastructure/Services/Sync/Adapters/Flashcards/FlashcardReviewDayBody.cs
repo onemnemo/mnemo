@@ -40,8 +40,10 @@ internal sealed class FlashcardReviewDayBody
 
     /// <summary>The entity id of a study day. The day is the UTC date of the stored time.</summary>
     public static string EntityId(string cardId, string instant) =>
-        cardId + "/" + DateTimeOffset.Parse(instant, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind)
-            .UtcDateTime.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        EntityId(cardId, DateTimeOffset.Parse(instant, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind));
+
+    public static string EntityId(string cardId, DateTimeOffset instant) =>
+        cardId + "/" + instant.UtcDateTime.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
     /// <summary>Splits a review day id. Returns false when it is not one.</summary>
     public static bool TrySplitId(string entityId, out string cardId)

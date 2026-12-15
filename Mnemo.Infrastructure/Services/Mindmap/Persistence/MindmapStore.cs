@@ -11,8 +11,10 @@ using Mnemo.Core.Identity;
 using Mnemo.Core.Models.Library;
 using Mnemo.Core.Models.Mindmap;
 using Mnemo.Core.Services;
+using Mnemo.Core.Services.Sync;
 using Mnemo.Infrastructure.Common;
 using Mnemo.Infrastructure.Services.Library;
+using Mnemo.Infrastructure.Services.Sync.Adapters;
 
 namespace Mnemo.Infrastructure.Services.Mindmap.Persistence;
 
@@ -26,13 +28,18 @@ public sealed partial class MindmapStore : IMindmapStore, IAsyncDisposable
     private readonly SidGenerator _sids;
     private readonly SemaphoreSlim _writeGate = new(1, 1);
     private readonly SemaphoreSlim _initGate = new(1, 1);
+    private readonly ISyncChangeHints? _hints;
+
+    // Filled by the write in progress and sent once it commits. Guarded by _writeGate.
+    private readonly List<string> _pendingHints = new();
 
     private SqliteConnection? _writer;
     private bool _initialized;
 
-    public MindmapStore(ILoggerService logger, string? databasePath = null, SidGenerator? sids = null)
+    public MindmapStore(ILoggerService logger, string? databasePath = null, SidGenerator? sids = null, ISyncChangeHints? hints = null)
     {
         _logger = logger;
+        _hints = hints;
         _sids = sids ?? new SidGenerator();
         var dbPath = databasePath ?? MnemoAppPaths.GetLocalUserDataFile("mnemo.db");
         var dbDir = Path.GetDirectoryName(dbPath);
@@ -263,8 +270,9 @@ public sealed partial class MindmapStore : IMindmapStore, IAsyncDisposable
     }
 
     /// <exception cref="InvalidOperationException">The save would put a folder inside itself.</exception>
-    public Task SaveFolderAsync(MindmapFolder folder, CancellationToken cancellationToken = default) =>
-        WriteAsync(async (writer, tx) =>
+    public async Task SaveFolderAsync(MindmapFolder folder, CancellationToken cancellationToken = default)
+    {
+        await WriteAsync(async (writer, tx) =>
         {
             var now = DateTimeOffset.UtcNow;
             var written = await LibraryFolderSql.UpsertAsync(
@@ -275,7 +283,9 @@ public sealed partial class MindmapStore : IMindmapStore, IAsyncDisposable
 
             if (written == LibraryFolderWrite.WouldLoop)
                 throw new InvalidOperationException($"Folder '{folder.Id}' cannot be moved inside itself.");
-        }, cancellationToken);
+        }, cancellationToken).ConfigureAwait(false);
+        _hints.TryChanged(NoteFolderSyncAdapter.KindName);
+    }
 
     public Task SetFolderAsync(string mapId, string? folderId, CancellationToken cancellationToken = default) =>
         WriteAsync(async (writer, tx) =>
@@ -460,6 +470,8 @@ public sealed partial class MindmapStore : IMindmapStore, IAsyncDisposable
             {
                 var result = await write(writer, tx).ConfigureAwait(false);
                 await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
+                foreach (var mapId in _pendingHints)
+                    _hints.TryChanged(MindmapSyncAdapter.KindName, mapId);
                 return result;
             }
             catch
@@ -470,8 +482,15 @@ public sealed partial class MindmapStore : IMindmapStore, IAsyncDisposable
         }
         finally
         {
+            _pendingHints.Clear();
             _writeGate.Release();
         }
+    }
+
+    private void HintMaps(IEnumerable<string> mapIds)
+    {
+        if (_hints is not null)
+            _pendingHints.AddRange(mapIds);
     }
 
     private async Task<T> ReadAsync<T>(Func<SqliteConnection, Task<T>> read, CancellationToken cancellationToken)

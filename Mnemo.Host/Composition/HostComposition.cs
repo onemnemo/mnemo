@@ -37,6 +37,7 @@ using Mnemo.Infrastructure.Services.Search;
 using Mnemo.Infrastructure.Services.Spellcheck;
 using Mnemo.Infrastructure.Services.Statistics;
 using Mnemo.Infrastructure.Services.Sync.Assets;
+using Mnemo.Infrastructure.Services.Sync.Engine;
 using Mnemo.Infrastructure.Services.Trash;
 using Mnemo.Infrastructure.Services.Updates;
 using Mnemo.Infrastructure.Services.Widgets;
@@ -122,6 +123,8 @@ public static class HostComposition
         services.AddSingleton<ISyncAssetStore>(sp => sp.GetRequiredService<ImageSyncAssetStore>());
         services.AddSingleton<SyncPendingAssets>();
         services.AddSingleton<ISyncPendingAssets>(sp => sp.GetRequiredService<SyncPendingAssets>());
+        services.AddSingleton<SyncHints>();
+        services.AddSingleton<ISyncChangeHints>(sp => sp.GetRequiredService<SyncHints>());
         services.AddSingleton<ImageFileLocks>();
         services.AddSingleton<ISpellDictionaryCatalogService, SpellDictionaryCatalogService>();
         services.AddSingleton<IUserSpellbookService, UserSpellbookService>();

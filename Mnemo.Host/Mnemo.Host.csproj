@@ -128,6 +128,14 @@
              CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!--
+    The Google OAuth client sync signs in with. Never in the repository: a release build is given
+    the file through -p:MnemoGoogleOAuthFile, and any other build has no sync client.
+  -->
+  <ItemGroup Condition="'$(MnemoGoogleOAuthFile)' != ''">
+    <EmbeddedResource Include="$(MnemoGoogleOAuthFile)" LogicalName="Mnemo.Host.Sync.google-oauth.json" />
+  </ItemGroup>
+
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>

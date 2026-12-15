@@ -236,11 +236,28 @@ jobs:
           iconutil -c icns "$iconset" -o build/Mnemo.icns
           ls -l build/Mnemo.icns
 
+      # Sync needs the Google client built in. Without the secret (a fork, an unconfigured
+      # repository) the build carries none and the app says sync is not set up.
+      - name: Provide the Google client
+        shell: bash
+        env:
+          MNEMO_GOOGLE_OAUTH_CLIENT: ${{ secrets.MNEMO_GOOGLE_OAUTH_CLIENT }}
+        run: |
+          set -euo pipefail
+          if [ -z "$MNEMO_GOOGLE_OAUTH_CLIENT" ]; then
+            echo "No Google client secret; building without sync."
+            exit 0
+          fi
+          file="$RUNNER_TEMP/google-oauth.json"
+          printf '%s' "$MNEMO_GOOGLE_OAUTH_CLIENT" > "$file"
+          echo "MNEMO_OAUTH_PROPERTY=-p:MnemoGoogleOAuthFile=$file" >> "$GITHUB_ENV"
+
       - name: Publish
         run: >
           dotnet publish Mnemo.Host/Mnemo.Host.csproj -c Release -r ${{ matrix.rid }} --self-contained true
           -p:Version=${{ needs.meta.outputs.semver }}
           -p:VersionPrefix=${{ needs.meta.outputs.prefix }}
+          ${{ env.MNEMO_OAUTH_PROPERTY }}
           -o publish
 
       # A publish that quietly shipped no UI is worse than a failed build, and the csproj

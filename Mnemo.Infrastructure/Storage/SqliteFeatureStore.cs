@@ -91,11 +91,13 @@ public abstract class SqliteFeatureStore : IAsyncDisposable
             {
                 var result = await write(writer, tx, cancellationToken).ConfigureAwait(false);
                 await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
+                OnWriteEnded(committed: true);
                 return result;
             }
             catch
             {
                 await tx.RollbackAsync(CancellationToken.None).ConfigureAwait(false);
+                OnWriteEnded(committed: false);
                 throw;
             }
         }
@@ -103,6 +105,13 @@ public abstract class SqliteFeatureStore : IAsyncDisposable
         {
             _writeGate.Release();
         }
+    }
+
+    /// <summary>Runs inside the write gate once a write has committed or rolled back. Must not throw.</summary>
+    /// <param name="changed">Whether the write changed any row. A write that was refused after reading can commit
+    /// without changes.</param>
+    protected virtual void OnWriteEnded(bool committed)
+    {
     }
 
     private async Task ApplyPragmasAsync(SqliteConnection connection, bool isWriter, CancellationToken cancellationToken)

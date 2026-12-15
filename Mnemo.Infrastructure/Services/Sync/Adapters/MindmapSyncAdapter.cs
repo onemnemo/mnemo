@@ -11,7 +11,7 @@ namespace Mnemo.Infrastructure.Services.Sync.Adapters;
 /// Syncs mind maps. A map is sent as its stored document without the revision and modified time because those only
 /// matter on this device. The folder of a map and its linked decks are not synced yet and stay on the device.
 /// </summary>
-public sealed class MindmapSyncAdapter : ISyncEntityAdapter
+public sealed class MindmapSyncAdapter : ISyncPartialScanAdapter
 {
     public const string KindName = "mindmap";
 
@@ -38,6 +38,33 @@ public sealed class MindmapSyncAdapter : ISyncEntityAdapter
             .Select(entry => new SyncEntity(entry.Document.Id, Project(entry.Document)))
             .OrderBy(e => e.Id, StringComparer.Ordinal)
             .ToList();
+    }
+
+    public async Task<IReadOnlyList<SyncEntity>> ScanAsync(IReadOnlySet<string> entityIds, CancellationToken cancellationToken)
+    {
+        var found = new List<SyncEntity>();
+        foreach (var id in entityIds.Order(StringComparer.Ordinal))
+        {
+            if (await TryLoadAsync(id, cancellationToken).ConfigureAwait(false) is { } document && document.Id == id)
+                found.Add(new SyncEntity(id, Project(document)));
+        }
+        return found;
+    }
+
+    /// <summary>
+    /// The live map. Null when there is none. A map the scan leaves out is sent as deleted. A map that cannot be read
+    /// therefore fails the scan.
+    /// </summary>
+    private async Task<MindmapDocument?> TryLoadAsync(string id, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await _store.LoadAsync(id, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is System.Text.Json.JsonException or InvalidOperationException or NotSupportedException)
+        {
+            return null;
+        }
     }
 
     public async Task<SyncApplyResult> ApplyAsync(string entityId, string? body, string? expectedLocalBody, CancellationToken cancellationToken)

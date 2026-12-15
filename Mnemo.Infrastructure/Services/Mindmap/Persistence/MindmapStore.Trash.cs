@@ -55,6 +55,7 @@ public sealed partial class MindmapStore : IMindmapTrashStore
             mark.Parameters.AddWithValue("$id", mapId);
             mark.Parameters.AddWithValue("$entry", entryId);
             await mark.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            HintMaps([mapId]);
 
             return snapshot;
         }, cancellationToken);
@@ -95,6 +96,7 @@ public sealed partial class MindmapStore : IMindmapTrashStore
 
             var rooted = folderId is not null && liveFolderId is null;
 
+            await HintEntryMapsAsync(writer, tx, entryId, cancellationToken).ConfigureAwait(false);
             await using var clear = writer.CreateCommand();
             clear.Transaction = tx;
             clear.CommandText = rooted
@@ -111,7 +113,7 @@ public sealed partial class MindmapStore : IMindmapTrashStore
     public Task PurgeMapAsync(string entryId, CancellationToken cancellationToken = default) =>
         WriteAsync(async (writer, tx) =>
         {
-            await DestroyHeldMapsAsync(writer, tx, entryId, cancellationToken).ConfigureAwait(false);
+            HintMaps(await DestroyHeldMapsAsync(writer, tx, entryId, cancellationToken).ConfigureAwait(false));
         }, cancellationToken);
 
     public Task<bool> MapHoldsAsync(string entryId, CancellationToken cancellationToken = default) =>
@@ -143,6 +145,8 @@ public sealed partial class MindmapStore : IMindmapTrashStore
     public Task ReleaseMapsAsync(IReadOnlyCollection<string> entryIds, CancellationToken cancellationToken = default) =>
         WriteAsync(async (writer, tx) =>
         {
+            foreach (var entryId in entryIds)
+                await HintEntryMapsAsync(writer, tx, entryId, cancellationToken).ConfigureAwait(false);
             await TrashSql.ClearMarksAsync(writer, tx, "Mindmaps", entryIds, cancellationToken).ConfigureAwait(false);
         }, cancellationToken);
 
@@ -245,7 +249,8 @@ public sealed partial class MindmapStore : IMindmapTrashStore
             return (IReadOnlySet<string>)new HashSet<string>(ids, StringComparer.Ordinal);
         }, cancellationToken);
 
-    private static async Task DestroyHeldMapsAsync(
+    /// <summary>Destroys the maps the entry holds and returns which maps those were.</summary>
+    private static async Task<List<string>> DestroyHeldMapsAsync(
         SqliteConnection writer,
         SqliteTransaction tx,
         string entryId,
@@ -265,7 +270,7 @@ public sealed partial class MindmapStore : IMindmapTrashStore
         }
 
         if (mapIds.Count == 0)
-            return;
+            return mapIds;
 
         for (var offset = 0; offset < mapIds.Count; offset += TrashSql.ChunkSize)
         {
@@ -292,6 +297,20 @@ public sealed partial class MindmapStore : IMindmapTrashStore
             delete.Parameters.AddWithValue("$entry", entryId);
             await delete.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         }
+
+        return mapIds;
+    }
+
+    /// <summary>Hints every map the entry holds at this point of the write.</summary>
+    private async Task HintEntryMapsAsync(SqliteConnection writer, SqliteTransaction tx, string entryId, CancellationToken cancellationToken)
+    {
+        if (_hints is null)
+            return;
+        await using var read = writer.CreateCommand();
+        read.Transaction = tx;
+        read.CommandText = "SELECT Id FROM Mindmaps WHERE TrashId = $entry;";
+        read.Parameters.AddWithValue("$entry", entryId);
+        HintMaps(await TrashSql.ReadStringsAsync(read, cancellationToken).ConfigureAwait(false));
     }
 
     private static async Task<TrashSnapshot?> ReadMapSnapshotAsync(SqliteCommand cmd, CancellationToken cancellationToken)
