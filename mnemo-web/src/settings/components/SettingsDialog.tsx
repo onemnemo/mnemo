@@ -9,12 +9,15 @@ import { visibleCategories } from "@/settings/schema"
 import { searchCategories, searchSettings } from "@/settings/search"
 import { useSettingsStore, useSettingValue } from "@/settings/store"
 import type { SettingsPageId } from "@/settings/types"
+import { syncAvailable as isSyncAvailable } from "@/sync/presentation"
+import { useSyncStore } from "@/sync/store"
 
 import { SelectControl } from "./controls/SelectControl"
 import { ModuleHead, SettingsPageShell } from "./kit"
 import { KeyboardPage } from "./pages/KeyboardPage"
 import { ProofingPage } from "./pages/ProofingPage"
 import { StorageDataPage } from "./pages/StorageDataPage"
+import { SyncPage } from "./pages/SyncPage"
 import { SettingsGroupView } from "./SettingsGroupView"
 import { SettingsNav } from "./SettingsNav"
 import { SettingsSearchResults } from "./SettingsSearchResults"
@@ -23,6 +26,7 @@ const CATEGORY_PAGES: Record<SettingsPageId, ComponentType> = {
   keyboard: KeyboardPage,
   proofing: ProofingPage,
   storage: StorageDataPage,
+  sync: SyncPage,
 }
 
 const ESCAPE_OWNER_SELECTOR = "[data-keybind-recording],[data-escape-reverts]:focus"
@@ -45,7 +49,11 @@ export function SettingsDialog() {
 
   const developerGateUnlocked = useSettingValue("App.DeveloperModeGateUnlocked", false)
   const developerMode = useSettingValue("App.DeveloperMode", false)
-  const context = useMemo(() => ({ developerGateUnlocked, developerMode }), [developerGateUnlocked, developerMode])
+  const syncAvailable = useSyncStore((state) => isSyncAvailable(state.status))
+  const context = useMemo(
+    () => ({ developerGateUnlocked, developerMode, syncAvailable }),
+    [developerGateUnlocked, developerMode, syncAvailable],
+  )
 
   const categories = visibleCategories(context)
   const wanted = page.toLowerCase()

@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query"
 import { onAppEvent } from "@/events/subscribers"
 import { EventType, type AppEvent } from "@/events/types"
 import { useT } from "@/i18n/useT"
+import { appliedIds, onSyncApplied, SyncKind } from "@/sync/applied"
 
 import {
   applyMindmapOps,
@@ -350,6 +351,19 @@ export function useMindmapEditor(mapId: string | null, revision?: number): Mindm
       reload(mapId)
     })
   }, [client, mapId, reload, setHistory, t])
+
+  // Sync writes through the store and not the map service. It raises no change notice of its own.
+  useEffect(() => {
+    if (!mapId) {
+      return
+    }
+    return onSyncApplied((event) => {
+      const ids = appliedIds(event, SyncKind.Mindmap)
+      if (ids === "all" || ids?.includes(mapId)) {
+        reload(mapId)
+      }
+    })
+  }, [mapId, reload])
 
   return {
     apply,

@@ -108,7 +108,7 @@ describe("isRowHidden", () => {
 
   it("lists the Developer page only in developer mode", () => {
     const listed = (developerMode: boolean) =>
-      visibleCategories({ developerGateUnlocked: true, developerMode }).map((c) => c.id)
+      visibleCategories({ developerGateUnlocked: true, developerMode, syncAvailable: true }).map((c) => c.id)
 
     expect(listed(false)).not.toContain("Developer")
     expect(listed(true)).toContain("Developer")
@@ -145,5 +145,16 @@ describe("isRowHidden", () => {
     expect(keys.filter((k) => k.startsWith("AI.") || k.startsWith("Chat."))).toEqual([])
     const openTo = everyRow().find((r) => "key" in r && r.key === "App.OpenTo")
     expect(JSON.stringify(openTo)).not.toContain("soma")
+  })
+
+  it("lists the Sync page only where the host can sync", () => {
+    const listed = (syncAvailable: boolean) =>
+      visibleCategories({ developerGateUnlocked: false, developerMode: false, syncAvailable }).map((c) => c.id)
+
+    expect(listed(false)).not.toContain("Sync")
+    expect(listed(true)).toContain("Sync")
+    // Beside the other app pages, right after Updates.
+    const order = listed(true)
+    expect(order.indexOf("Sync")).toBe(order.indexOf("Updates") + 1)
   })
 })

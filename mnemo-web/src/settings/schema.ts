@@ -1,6 +1,6 @@
 import { NEW_ISSUE_URL, REPOSITORY_URL } from "@/app/links"
 
-import type { SettingsCategory, SettingsRow } from "./types"
+import type { SettingsCategory, SettingsRow, SettingsSchemaContext } from "./types"
 
 // Keys named here must also be registered in Mnemo.Host/Settings/SettingsKeyRegistry.cs.
 // The allowlist makes them writable over the API.
@@ -361,6 +361,18 @@ export const SETTINGS_SCHEMA: SettingsCategory[] = [
   },
 
   {
+    id: "Sync",
+    icon: "refresh-cw",
+    title: "SyncCategoryTitle",
+    keywords: ["sync", "cloud", "google drive", "devices", "backup"],
+    section: "app",
+    page: "sync",
+    groups: [],
+    // Hidden where the host cannot keep the sign-in safe, since nothing on the page would work.
+    visible: (context) => context.syncAvailable,
+  },
+
+  {
     id: "Proofing",
     icon: "common/spell-check",
     title: "ProofingCategoryTitle",
@@ -499,10 +511,8 @@ export const SETTINGS_SCHEMA: SettingsCategory[] = [
   },
 ]
 
-export function visibleCategories(context: {
-  developerGateUnlocked: boolean
-  developerMode: boolean
-}): SettingsCategory[] {
+/** The categories to list for the developer mode state and what the host supports. */
+export function visibleCategories(context: SettingsSchemaContext): SettingsCategory[] {
   return SETTINGS_SCHEMA.filter((c) => c.visible?.(context) ?? true)
 }
 

@@ -32,6 +32,7 @@ import { dialog } from "@/stores/dialog"
 import { startRecentRecording } from "@/search/recent"
 import { usePaletteStore } from "@/stores/palette"
 import { toast } from "@/stores/toast"
+import { startSyncWatch } from "@/sync/store"
 import { watchUpdateEvents } from "@/updates/store"
 import { WhatsNewHost } from "@/whats-new/WhatsNewHost"
 
@@ -62,6 +63,9 @@ function App() {
   useEffect(() => watchUpdateEvents(), [])
 
   useEffect(() => watchMapChanges(queryClient), [])
+
+  // Runs while the sync page is closed too. Open lists refresh after a sync run and focus still nudges the host.
+  useEffect(() => startSyncWatch(), [])
 
   // Started in an effect rather than at import so prefetching never delays the paint.
   useEffect(() => startRoutePrefetch(), [])

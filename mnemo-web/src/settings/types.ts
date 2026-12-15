@@ -6,6 +6,8 @@ export type SettingsSection = "you" | "app" | "modules" | "advanced"
 export interface SettingsSchemaContext {
   developerGateUnlocked: boolean
   developerMode: boolean
+  /** True if the host can sync on this platform. Shows the Sync category. */
+  syncAvailable: boolean
 }
 
 export interface Labelled {
@@ -126,7 +128,7 @@ export interface SettingsGroup {
   rows: SettingsRow[]
 }
 
-export type SettingsPageId = "keyboard" | "proofing" | "storage"
+export type SettingsPageId = "keyboard" | "proofing" | "storage" | "sync"
 
 export interface SettingsCategory {
   id: string
