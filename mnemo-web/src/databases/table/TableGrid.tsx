@@ -332,6 +332,7 @@ export function TableGrid({
   pendingEdit,
   awaitingRow,
   onEditStarted,
+  floatingBar,
 }: {
   databaseId: string
   schema: DatabaseSchema
@@ -360,6 +361,8 @@ export function TableGrid({
   /** A new row was requested but has not arrived. The grid takes focus and buffers typing. */
   awaitingRow: boolean
   onEditStarted: () => void
+  /** Shown over the column names after the top selection bar scrolls out of view. */
+  floatingBar?: ReactNode
 }) {
   const t = useT()
   const gridId = useId()
@@ -526,6 +529,27 @@ export function TableGrid({
     onDrop: onMoveRow,
     onClick: openRowMenu,
   })
+
+  const [scrolledPast, setScrolledPast] = useState(false)
+  const floats = floatingBar != null && floatingBar !== false
+  useLayoutEffect(() => {
+    const scroller = floats ? scrollerOf() : null
+    if (!scroller) {
+      setScrolledPast(false)
+      return
+    }
+    const measure = () => {
+      const grid = gridRef.current?.getBoundingClientRect()
+      if (grid) setScrolledPast(grid.top < scroller.getBoundingClientRect().top)
+    }
+    measure()
+    scroller.addEventListener("scroll", measure, { passive: true })
+    window.addEventListener("resize", measure)
+    return () => {
+      scroller.removeEventListener("scroll", measure)
+      window.removeEventListener("resize", measure)
+    }
+  }, [floats, scrollerOf])
 
   const editorCommit = useRef<EditorCommit>({ current: null }).current
   const columnsRef = useRef(columns)
@@ -1358,6 +1382,7 @@ export function TableGrid({
         <div ref={headRef} role="rowgroup" onScroll={onHeadScroll} className="overflow-hidden">
           <HeaderStrip columns={columns} widths={widths} total={total} editing={headerEditing} onLiveWidth={setLiveWidth} tinted={tinted} onSelectColumn={selectColumn} />
         </div>
+        {floats && scrolledPast ? <div className="absolute top-0 right-0 flex h-[34px] items-stretch border-b border-l border-line bg-canvas">{floatingBar}</div> : null}
         {canEdit && allRowIds.length > 0 ? (
           <div
             role="presentation"

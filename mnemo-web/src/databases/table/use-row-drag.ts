@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from "react"
 
+import { holdTouchScroll, TOUCH_HOLD_MS } from "../layout/touch-hold"
 import { autoScrollDelta, dropPlace, slotAt, type DragItem, type DropOptions, type DropPlace, type RowMove } from "./row-drag"
 import { ROW_HEIGHT } from "./use-window"
 
@@ -20,6 +21,8 @@ interface Session {
   x: number
   y: number
   started: boolean
+  /** A mouse press may drag at once; a touch press once it has held still. */
+  armed: boolean
   place: DropPlace | null
   frame: number
 }
@@ -54,7 +57,15 @@ export function useRowDrag({
       // Stops the press from selecting text in the note.
       event.preventDefault()
       stop.current?.()
-      const session: Session = { id: rowId, startX: event.clientX, startY: event.clientY, x: event.clientX, y: event.clientY, started: false, place: null, frame: 0 }
+      const touch = event.pointerType === "touch"
+      const session: Session = { id: rowId, startX: event.clientX, startY: event.clientY, x: event.clientX, y: event.clientY, started: false, armed: !touch, place: null, frame: 0 }
+      let release: (() => void) | null = null
+      const hold = touch
+        ? window.setTimeout(() => {
+            session.armed = true
+            release = holdTouchScroll()
+          }, TOUCH_HOLD_MS)
+        : undefined
 
       const update = () => {
         const body = bodyRef.current
@@ -93,6 +104,10 @@ export function useRowDrag({
         session.y = move.clientY
         if (!session.started) {
           if (Math.hypot(session.x - session.startX, session.y - session.startY) < THRESHOLD) return
+          if (!session.armed) {
+            finish()
+            return
+          }
           session.started = true
           document.body.style.userSelect = "none"
           session.frame = requestAnimationFrame(tick)
@@ -107,6 +122,8 @@ export function useRowDrag({
         window.removeEventListener("keydown", onKey, true)
         window.removeEventListener("blur", onCancel)
         cancelAnimationFrame(session.frame)
+        window.clearTimeout(hold)
+        release?.()
         document.body.style.userSelect = ""
         stop.current = null
         setDrag(null)

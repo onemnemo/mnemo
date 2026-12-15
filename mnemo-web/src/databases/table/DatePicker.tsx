@@ -49,7 +49,7 @@ function fieldText(wall: string, locale: string, format: DateFormat, hour12: boo
   return `${date} ${clock}`
 }
 
-export function DatePicker({ gridId, cellDomId, row, property, locale, seed, commit, onClose }: CellEditorProps) {
+export function DatePicker({ gridId, cellDomId, row, property, locale, seed, beside, commit, onClose }: CellEditorProps) {
   const t = useT()
   const editing = useContext(CellEditingContext)
   const editProperty = useEditDatabaseProperty()
@@ -132,6 +132,7 @@ export function DatePicker({ gridId, cellDomId, row, property, locale, seed, com
       cellDomId={cellDomId}
       onClose={onClose}
       cover={false}
+      keepPlace={beside}
       label={t("NotesEditor", "DatabaseDateCalendar")}
       className="w-[260px] rounded-[6px] p-0 data-[state=open]:animate-none"
     >
@@ -251,7 +252,7 @@ export function DatePicker({ gridId, cellDomId, row, property, locale, seed, com
         ) : null}
         <button
           type="button"
-          disabled={value === null}
+          disabled={value === null && !editing?.bulk?.mixed}
           onClick={() => {
             write(null)
             onClose("enter")

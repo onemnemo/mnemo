@@ -15,10 +15,10 @@ import { attachToast, beginEntry, type CellChange, type TitleChange, undo } from
 import { type CellValue, stringifyCell } from "../model/cell"
 import type { Plan } from "./range-plan"
 
-export type PlanKind = "paste" | "clear" | "cut" | "fill"
+export type PlanKind = "paste" | "clear" | "cut" | "fill" | "edit"
 
-const TOAST_KEY: Readonly<Record<PlanKind, string>> = { paste: "DatabasePasted", clear: "DatabaseRangeCleared", cut: "DatabaseRangeCut", fill: "DatabaseRangeFilled" }
-const ENTRY_LABEL: Readonly<Record<PlanKind, string>> = { paste: "Paste", clear: "Clear", cut: "Cut", fill: "Fill" }
+const TOAST_KEY: Readonly<Record<PlanKind, string>> = { paste: "DatabasePasted", clear: "DatabaseRangeCleared", cut: "DatabaseRangeCut", fill: "DatabaseRangeFilled", edit: "DatabaseBulkEdited" }
+const ENTRY_LABEL: Readonly<Record<PlanKind, string>> = { paste: "Paste", clear: "Clear", cut: "Cut", fill: "Fill", edit: "Edit" }
 
 /** A new toast replaces the old one to avoid a stack of toasts. */
 const editToast = new Map<string, string>()
@@ -152,6 +152,7 @@ export function useCellWrites(databaseId: string, rows: readonly DatabaseRow[] |
         if (counts.misfit > 0) parts.push(tPlural(t, "NotesEditor", "DatabasePasteMisfit", counts.misfit))
         if (counts.columnsDropped > 0) parts.push(tPlural(t, "NotesEditor", "DatabasePasteColumnsDropped", counts.columnsDropped))
         if (counts.readOnly > 0) parts.push(t("NotesEditor", "DatabasePasteReadOnly"))
+        if (counts.collapsed) parts.push(tPlural(t, "NotesEditor", "DatabaseBulkCollapsed", counts.collapsed))
         const text = parts.join(". ")
         if (!recorded) {
           toast.info(text)

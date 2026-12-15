@@ -438,6 +438,22 @@ describe("drag", () => {
     expect(host.querySelector("[data-drop-line]")).toBeNull()
   })
 
+  it("waits for a touch press to hold still before it drags, so a swipe is left to scroll", async () => {
+    mount(tableView)
+    pointer(handle("r1"), "pointerdown", { clientX: 5, clientY: 5, pointerType: "touch" })
+    pointer(window, "pointermove", { clientX: 5, clientY: LINE(2), buttons: 1, pointerType: "touch" })
+    expect(host.querySelector("[data-drop-line]")).toBeNull()
+    pointer(window, "pointerup", { clientX: 5, clientY: LINE(2), pointerType: "touch" })
+
+    pointer(handle("r1"), "pointerdown", { clientX: 5, clientY: 5, pointerType: "touch" })
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 320)))
+    pointer(window, "pointermove", { clientX: 5, clientY: LINE(2), buttons: 1, pointerType: "touch" })
+    expect(host.querySelector("[data-drop-line]")).not.toBeNull()
+    pointer(window, "pointerup", { clientX: 5, clientY: LINE(2), pointerType: "touch" })
+    await settle()
+    expect(writesTo(/\/rows\/r1\/position$/)).toHaveLength(1)
+  })
+
   it("is cancelled by Escape, which goes no further than the drag", async () => {
     mount(tableView)
     const later = vi.fn()

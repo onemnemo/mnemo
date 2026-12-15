@@ -20,6 +20,8 @@ export interface PlanInput {
 }
 
 export interface PlanCounts {
+  /** Selected rows that were skipped because their group is collapsed. */
+  collapsed?: number
   /** Includes cleared cells and cells in new rows. */
   written: number
   /** Cells skipped because the text does not fit the column type. */
@@ -45,8 +47,18 @@ interface Collected {
   title?: string
 }
 
-function emptyCounts(): PlanCounts {
+export function emptyCounts(): PlanCounts {
   return { written: 0, misfit: 0, readOnly: 0, columnsDropped: 0, tooManyRows: false }
+}
+
+function writesOf(collected: ReadonlyMap<string, Collected>): BatchWrite[] {
+  const writes: BatchWrite[] = []
+  for (const [noteId, { set, clear, title }] of collected) {
+    const sets = Object.keys(set).length > 0
+    if (!sets && clear.length === 0 && title === undefined) continue
+    writes.push({ noteId, ...(sets ? { set } : {}), ...(clear.length > 0 ? { clear } : {}), ...(title !== undefined ? { title } : {}) })
+  }
+  return writes
 }
 
 /** One value fills the whole range. A block repeats if it fits the range exactly. Otherwise it is pasted once. */
@@ -110,11 +122,6 @@ export function planPaste(values: readonly (readonly string[])[], range: GridRan
       else target.set[columnId] = parsed.cell
     }
   }
-  const writes: BatchWrite[] = []
-  for (const [noteId, one] of collected) {
-    if (Object.keys(one.set).length === 0 && one.clear.length === 0 && one.title === undefined) continue
-    writes.push({ noteId, ...(Object.keys(one.set).length > 0 ? { set: one.set } : {}), ...(one.clear.length > 0 ? { clear: one.clear } : {}), ...(one.title !== undefined ? { title: one.title } : {}) })
-  }
   // Skip new rows where every value was skipped.
   const newRows: BatchNewRow[] = fresh.filter((one) => one.title !== undefined || Object.keys(one.set).length > 0).map((one) => {
     // Pasted values replace the default values for a new row.
@@ -122,7 +129,7 @@ export function planPaste(values: readonly (readonly string[])[], range: GridRan
     const clear = (input.newRow?.clear ?? []).filter((id) => !(id in set))
     return { ...(one.title !== undefined ? { title: one.title } : {}), ...(Object.keys(set).length > 0 ? { set } : {}), ...(clear.length > 0 ? { clear } : {}) }
   })
-  return { writes, newRows, afterRowId: input.rowIds.at(-1), counts, extent: { rows: extent.rows, columns } }
+  return { writes: writesOf(collected), newRows, afterRowId: input.rowIds.at(-1), counts, extent: { rows: extent.rows, columns } }
 }
 
 /** Names are only cleared if nothing else is selected. */
@@ -205,12 +212,7 @@ export function planFill(range: GridRange, input: PlanInput): Plan {
       counts.written++
     }
   }
-  return {
-    writes: [...writes].map(([noteId, one]) => ({ noteId, ...(Object.keys(one.set).length > 0 ? { set: one.set } : {}), ...(one.clear.length > 0 ? { clear: one.clear } : {}), ...(one.title !== undefined ? { title: one.title } : {}) })),
-    newRows: [],
-    afterRowId: undefined,
-    counts,
-  }
+  return { writes: writesOf(writes), newRows: [], afterRowId: undefined, counts }
 }
 
 export function rangeCopy(range: GridRange, input: PlanInput): CopiedBlock {

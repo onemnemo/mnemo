@@ -50,12 +50,15 @@ export function OptionChip({ property, option }: { property: Property; option: S
   return <OptionPill name={option.name ?? ""} color={option.color} glyph={glyph} />
 }
 
-export function OptionMenu({ gridId, cellDomId, row, property, seed, onClose }: CellEditorProps) {
+export function OptionMenu({ gridId, cellDomId, row, property, seed, beside, onClose }: CellEditorProps) {
   const t = useT()
   const editing = useContext(CellEditingContext)
   const addOption = useAddDatabaseOption()
   const [query, setQuery] = useState(seed ?? "")
-  const [chosen, setChosen] = useState(() => chosenOf(row, property))
+  const [picked, setPicked] = useState(() => chosenOf(row, property))
+  // In a bulk edit `chosen` has the options that every row has.
+  const bulkMulti = editing?.bulk?.multi
+  const chosen = bulkMulti ? bulkMulti.chosen : picked
   const [highlight, setHighlight] = useState(0)
   const [menuFor, setMenuFor] = useState<string | null>(null)
   const searchRef = useRef<HTMLInputElement>(null)
@@ -70,10 +73,17 @@ export function OptionMenu({ gridId, cellDomId, row, property, seed, onClose }: 
   const at = Math.min(highlight, Math.max(0, count - 1))
 
   // A create can finish after more options are picked. It reads this ref to add to the current value.
-  const chosenRef = useRef(chosen)
+  const chosenRef = useRef<readonly string[]>(chosen)
+  if (bulkMulti) chosenRef.current = bulkMulti.chosen
   const write = (ids: string[]) => {
+    const before = chosenRef.current
     chosenRef.current = ids
-    setChosen(ids)
+    if (bulkMulti) {
+      for (const id of ids) if (!before.includes(id)) bulkMulti.toggle(id, true)
+      for (const id of before) if (!ids.includes(id)) bulkMulti.toggle(id, false)
+      return
+    }
+    setPicked(ids)
     if (!editing) return
     if (ids.length === 0) editing.writes.write(rowId, propertyId, null)
     else if (multi) editing.writes.write(rowId, propertyId, { kind: "multi", optionIds: ids })
@@ -152,7 +162,8 @@ export function OptionMenu({ gridId, cellDomId, row, property, seed, onClose }: 
       gridId={gridId}
       cellDomId={cellDomId}
       onClose={onClose}
-      cover
+      cover={!beside}
+      keepPlace={beside}
       label={property.name ?? t("NotesEditor", "DatabaseCellEdit")}
       className="w-[max(var(--radix-popper-anchor-width),280px)] max-w-[min(360px,calc(100vw-16px))] rounded-[6px] p-0 data-[state=open]:animate-none"
     >
@@ -187,6 +198,7 @@ export function OptionMenu({ gridId, cellDomId, row, property, seed, onClose }: 
                 property={property}
                 option={option}
                 chosen={chosen.includes(option.id)}
+                mixed={bulkMulti?.some.has(option.id) ?? false}
                 highlighted={index === at}
                 onHover={() => setHighlight(index)}
                 onPick={() => pick(option.id)}
@@ -212,6 +224,19 @@ export function OptionMenu({ gridId, cellDomId, row, property, seed, onClose }: 
           </div>
         ) : null}
         {count === 0 ? <div className="px-2 py-1.5 text-[13.5px] text-ink-3">{t("NotesEditor", "DatabaseOptionNone")}</div> : null}
+        {editing?.bulk?.mixed && property.type === "select" && query === "" ? (
+          <button
+            type="button"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => {
+              write([])
+              onClose("enter")
+            }}
+            className="flex min-h-[30px] w-full items-center rounded-md px-2 text-left text-[13.5px] text-ink-2 hover:bg-frame-hover hover:text-ink"
+          >
+            {t("NotesEditor", "DatabaseBulkClear")}
+          </button>
+        ) : null}
       </div>
     </EditorPanel>
   )
@@ -257,6 +282,7 @@ function OptionRow({
   property,
   option,
   chosen,
+  mixed,
   highlighted,
   onHover,
   onPick,
@@ -267,6 +293,8 @@ function OptionRow({
   property: Property
   option: SelectOption
   chosen: boolean
+  /** Only some of the rows in a bulk edit have this option. */
+  mixed: boolean
   highlighted: boolean
   onHover: () => void
   onPick: () => void
@@ -291,6 +319,12 @@ function OptionRow({
         <OptionChip property={property} option={option} />
       </span>
       {chosen ? <AppIcon name="common/check" size={13} className="shrink-0 text-ink-2" /> : null}
+      {mixed ? (
+        <span data-mixed className="flex shrink-0 text-ink-3">
+          <AppIcon name="minus" size={13} />
+          <span className="sr-only">{t("NotesEditor", "DatabaseBulkMixed")}</span>
+        </span>
+      ) : null}
       <Menu open={menuOpen} onOpenChange={onMenuOpenChange}>
         <MenuTrigger asChild>
           <button

@@ -12,6 +12,8 @@ import { SplitButton } from "@/components/ui/split-button"
 import { Tabs } from "@/components/ui/tabs"
 import { intlLocale } from "@/i18n/intl-locale"
 import { useI18nStore } from "@/i18n/store"
+import { tPlural } from "@/i18n/plural"
+import { toast } from "@/stores/toast"
 import { useT } from "@/i18n/useT"
 import { NoteEditableContext } from "@/lib/scroller-context"
 import { DatabaseHeader } from "@/notes/editor/blocks/DatabaseBlock"
@@ -27,6 +29,9 @@ import { FilterBar, type OpenPill } from "./FilterBar"
 import { itemsOf } from "./filter-model"
 import { pruneSelection } from "./row-select"
 import type { RowOps } from "./row-menu"
+import { planBulk, type BulkEdit } from "./bulk-edit"
+import { BulkEditMenu } from "./BulkEditMenu"
+import { BulkEditor } from "./BulkEditor"
 import { SelectionBar } from "./SelectionBar"
 import { TableGrid } from "./TableGrid"
 import { beginEntry } from "../history"
@@ -74,6 +79,8 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
   const [searchOpen, setSearchOpen] = useState(false)
   const [openPill, setOpenPill] = useState<OpenPill | null>(null)
   const [barHidden, setBarHidden] = useState(false)
+  // Bulk edit of the selected rows. The row ids are fixed when the editor opens.
+  const [bulk, setBulk] = useState<{ propertyId: string; rowIds: readonly string[]; collapsed: number; anchorId: string } | null>(null)
 
   const database = useDatabaseQuery(databaseId)
   const schemaQuery = useDatabaseSchema(databaseId)
@@ -145,6 +152,7 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
   const switchView = useCallback((viewId: string) => {
     setChosenViewId(viewId)
     setRowSelection(NO_ROWS)
+    setBulk(null)
     setOpenPill(null)
     setBarHidden(false)
   }, [])
@@ -264,6 +272,23 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
     return [...ids]
   }, [rowSelection, result, collapsedHere])
 
+  // A ref because some writes finish after the editor has closed. Creating an option is one.
+  const rowsRef = useRef(rows)
+  rowsRef.current = rows
+  const rowsOf = (ids: readonly string[]) => {
+    const byId = new Map((rowsRef.current ?? []).map((row) => [row.noteId, row]))
+    return ids.flatMap((id) => byId.get(id) ?? [])
+  }
+  const applyBulk = (property: Property, rowIds: readonly string[], hidden: number, edit: BulkEdit) => {
+    const plan = planBulk(rowsOf(rowIds), property, edit)
+    void writes.applyPlan({ ...plan, counts: { ...plan.counts, collapsed: hidden } }, "edit")
+  }
+  const pickBulk = (property: Property, anchorId: string) => {
+    const hidden = rowSelection.size - openTicked.length
+    if (property.type === "check") applyBulk(property, openTicked, hidden, { kind: "check" })
+    else setBulk({ propertyId: property.id, rowIds: openTicked, collapsed: hidden, anchorId })
+  }
+
   // Ctrl+D duplicates the selected rows even if the focus is elsewhere in the view.
   const duplicateTicked = (event: HistoryKeyEvent) => {
     const primary = isMac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey
@@ -271,6 +296,8 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
     if (!editable || !rowActions || openTicked.length === 0 || isTextTarget(event.target)) return
     event.preventDefault()
     event.stopPropagation()
+    const hidden = rowSelection.size - openTicked.length
+    if (hidden > 0) toast.info(tPlural(t, "NotesEditor", "DatabaseBulkCollapsed", hidden))
     void rowActions.duplicateMany(openTicked)
   }
   const onViewKey = (event: HistoryKeyEvent) => {
@@ -335,6 +362,9 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
     return selected.layout === TABLE_LAYOUT ? shown : shown.filter((property) => property.type === "title")
   }, [schema, selected])
 
+  const bulkProperty = bulk ? columns.find((property) => property.id === bulk.propertyId) : undefined
+  const bulkRows = bulk ? rowsOf(bulk.rowIds) : []
+
   if (isMissing(database.error) || isMissing(schemaQuery.error)) {
     return (
       <p data-database-state="missing" className="py-2 text-[13px] text-ink-3">
@@ -374,6 +404,17 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
   const layout = selected?.layout ?? ""
   const selectedLabel = selected ? viewLabel(selected) : ""
   const title = database.data.placement === "page" ? null : database.data.title
+  const selectionBar = (buttonId: string, announce: boolean) =>
+    editable && actions && viewActions && rowSelection.size > 0 && ops ? (
+      <SelectionBar count={rowSelection.size} announce={announce} onDelete={() => ops.trash([...rowSelection])} onClear={() => setRowSelection(NO_ROWS)}>
+        <BulkEditMenu
+          id={buttonId}
+          properties={columns.filter((property) => property.type !== "title")}
+          disabled={openTicked.length === 0}
+          onPick={pickBulk}
+        />
+      </SelectionBar>
+    ) : null
 
   return (
     <div data-database-state="ready" data-database-layout={layout} data-database-editable={editable ? "" : undefined} className="group/database" ref={viewRef} onKeyDown={onViewKey} onPointerDownCapture={keys.claim} onFocusCapture={keys.claim}>
@@ -385,7 +426,7 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
             tools={
               selected ? (
                 editable && actions && viewActions && rowSelection.size > 0 && ops ? (
-                  <SelectionBar count={rowSelection.size} onDelete={() => ops.trash([...rowSelection])} onClear={() => setRowSelection(NO_ROWS)} />
+                  selectionBar(`${panelId}-bulk`, true)
                 ) : (
                   <>
                     <span className={toolsClass(searchOpen)}>
@@ -482,8 +523,25 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
               pendingEdit={pendingEdit}
               awaitingRow={awaitingRow}
               onEditStarted={editStarted}
+              floatingBar={selectionBar(`${panelId}-bulk-float`, false)}
             />
           </CellEditingContext>
+        ) : null}
+        {cellEditing && bulk && bulkProperty && bulkRows.length > 0 ? (
+          <BulkEditor
+            key={`${bulk.propertyId} ${bulk.anchorId}`}
+            editing={cellEditing}
+            anchorId={bulk.anchorId}
+            property={bulkProperty}
+            rows={bulkRows}
+            locale={intlLocale(language)}
+            onEdit={(edit) => applyBulk(bulkProperty, bulk.rowIds, bulk.collapsed, edit)}
+            onClose={(how) => {
+              setBulk(null)
+              // Return focus to the button after a keyboard close. A click outside has already moved focus.
+              if (how !== "outside-grid" && how !== "outside-cell") (document.getElementById(bulk.anchorId) ?? document.getElementById(`${panelId}-bulk`))?.focus({ preventScroll: true })
+            }}
+          />
         ) : null}
         {selected && result && result.total > 0 && result.shown === 0 ? (
           <EmptyState
