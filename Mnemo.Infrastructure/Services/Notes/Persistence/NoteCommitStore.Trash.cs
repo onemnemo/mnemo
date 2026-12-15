@@ -28,8 +28,7 @@ public sealed partial class NoteCommitStore : INoteTrashStore
     {
         await InitializeAsync(cancellationToken).ConfigureAwait(false);
 
-        await using var connection = new SqliteConnection(_connectionString);
-        await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
+        await using var connection = await OpenReaderAsync(cancellationToken).ConfigureAwait(false);
         return await LibraryFolderSql.HeldFolderIdsAsync(connection, null, cancellationToken).ConfigureAwait(false);
     }
 
@@ -110,13 +109,39 @@ public sealed partial class NoteCommitStore : INoteTrashStore
         return restore;
     }
 
-    public Task PurgeNoteAsync(string entryId, CancellationToken cancellationToken = default) =>
-        WriteAsync(async (conn, tx, ct) =>
+    public async Task PurgeNoteAsync(string entryId, CancellationToken cancellationToken = default)
+    {
+        NoteDestruction? destruction = null;
+        await WriteAsync(async (conn, tx, ct) =>
         {
-            foreach (var noteId in await PurgeNotesAsync(conn, tx, entryId, ct).ConfigureAwait(false))
+            destruction = await PurgeNotesAsync(conn, tx, _participant, entryId, ct).ConfigureAwait(false);
+            foreach (var noteId in destruction.Destroyed)
                 HintNote(noteId);
             return true;
-        }, cancellationToken);
+        }, cancellationToken).ConfigureAwait(false);
+
+        AnnouncePurge(destruction);
+    }
+
+    /// <summary>
+    /// Call after the commit of a purge that ran <see cref="PurgeNotesAsync"/> in another store's transaction. When
+    /// the purge took more notes than were asked for, the text index is told and the library refreshes.
+    /// </summary>
+    internal void AnnouncePurge(NoteDestruction? destruction)
+    {
+        if (destruction is not { Expanded: true })
+            return;
+
+        AnnounceExpandedDestruction(destruction);
+        Raise(NoteChangeKind.Library, null, 0);
+    }
+
+    /// <summary>Tells the text index about the notes a purge took that nobody asked for by id.</summary>
+    private void AnnounceExpandedDestruction(NoteDestruction destruction)
+    {
+        foreach (var noteId in destruction.Destroyed.Skip(destruction.Requested))
+            NotesChanged?.Invoke(noteId);
+    }
 
     public async Task<bool> NoteHoldsAsync(string entryId, CancellationToken cancellationToken = default)
     {
@@ -143,37 +168,44 @@ public sealed partial class NoteCommitStore : INoteTrashStore
         }, cancellationToken);
 
     internal static async Task<int> CountLiveNotesInAsync(
-        SqliteConnection conn, SqliteTransaction? tx, IReadOnlySet<string> folderIds, CancellationToken ct)
+        SqliteConnection conn, SqliteTransaction? tx, INoteWriteParticipant? participant, IReadOnlySet<string> folderIds, CancellationToken ct)
     {
         if (!await HasNotesAsync(conn, tx, ct).ConfigureAwait(false))
             return 0;
 
         var held = await ReadMapAsync(conn, tx, NoteTrashKey, ct).ConfigureAwait(false);
-        return (await LiveNotesFiledInAsync(conn, tx, folderIds, held, ct).ConfigureAwait(false)).Count;
+        return (await LiveNotesFiledInAsync(conn, tx, participant, folderIds, held, ct).ConfigureAwait(false)).Count;
     }
 
     /// <summary>A note another entry holds is left alone.</summary>
     internal static async Task<int> HoldNotesInAsync(
-        SqliteConnection conn, SqliteTransaction tx, IReadOnlySet<string> folderIds, string entryId, CancellationToken ct)
+        SqliteConnection conn, SqliteTransaction tx, INoteWriteParticipant? participant, IReadOnlySet<string> folderIds, string entryId, CancellationToken ct)
     {
         if (!await HasNotesAsync(conn, tx, ct).ConfigureAwait(false))
             return 0;
 
         var held = await ReadMapAsync(conn, tx, NoteTrashKey, ct).ConfigureAwait(false);
-        foreach (var noteId in await LiveNotesFiledInAsync(conn, tx, folderIds, held, ct).ConfigureAwait(false))
+        foreach (var noteId in await LiveNotesFiledInAsync(conn, tx, participant, folderIds, held, ct).ConfigureAwait(false))
             held[noteId] = entryId;
 
         await WriteValueAsync(conn, tx, NoteTrashKey, held, ct).ConfigureAwait(false);
         return held.Values.Count(owner => owner == entryId);
     }
 
+    /// <summary>
+    /// The notes in one of the folders that no entry holds. Row notes of a database are left out because they are
+    /// trashed and destroyed with their database.
+    /// </summary>
     private static async Task<List<string>> LiveNotesFiledInAsync(
         SqliteConnection conn,
         SqliteTransaction? tx,
+        INoteWriteParticipant? participant,
         IReadOnlySet<string> folderIds,
         IReadOnlyDictionary<string, string> held,
         CancellationToken ct)
     {
+        await RequireParticipantWhenRecordsExistAsync(conn, tx, participant, ct).ConfigureAwait(false);
+
         var filed = new List<string>();
         foreach (var noteId in await ListNoteIdsAsync(conn, tx, ct).ConfigureAwait(false))
         {
@@ -185,6 +217,12 @@ public sealed partial class NoteCommitStore : INoteTrashStore
                 filed.Add(noteId);
         }
 
+        if (participant is null || filed.Count == 0)
+            return filed;
+
+        var owned = await participant.FindOwnedNotesAsync(conn, tx, filed, ct).ConfigureAwait(false);
+        if (owned.Count > 0)
+            filed.RemoveAll(owned.Contains);
         return filed;
     }
 
@@ -206,22 +244,18 @@ public sealed partial class NoteCommitStore : INoteTrashStore
     /// Destroys the notes the entry holds and everything the participant adds to them, with their index entries and
     /// commit marks. Returns the destroyed notes.
     /// </summary>
-    internal static async Task<List<string>> PurgeNotesAsync(
-        SqliteConnection conn, SqliteTransaction tx, string entryId, CancellationToken ct)
+    internal static async Task<NoteDestruction> PurgeNotesAsync(
+        SqliteConnection conn, SqliteTransaction tx, INoteWriteParticipant? participant, string entryId, CancellationToken ct)
     {
         if (!await HasNotesAsync(conn, tx, ct).ConfigureAwait(false))
-            return [];
+            return new NoteDestruction([], [], 0);
 
         var held = await ReadMapAsync(conn, tx, NoteTrashKey, ct).ConfigureAwait(false);
         var noteIds = held.Where(pair => pair.Value == entryId).Select(pair => pair.Key).ToList();
         if (noteIds.Count == 0)
-            return noteIds;
+            return new NoteDestruction([], [], 0);
 
-        await DestroyNoteRowsAsync(conn, tx, noteIds, ct).ConfigureAwait(false);
-        foreach (var noteId in noteIds)
-            held.Remove(noteId);
-        await WriteValueAsync(conn, tx, NoteTrashKey, held, ct).ConfigureAwait(false);
-        return noteIds;
+        return await DestroyNoteRowsAsync(conn, tx, participant, noteIds, entryId, ct).ConfigureAwait(false);
     }
 
     /// <summary>The table is missing on a database no note was ever written to.</summary>
@@ -275,23 +309,53 @@ public sealed partial class NoteCommitStore : INoteTrashStore
     private static async Task<List<string>> ListNoteIdsAsync(SqliteConnection conn, SqliteTransaction? tx, CancellationToken ct) =>
         await ReadValueAsync<List<string>>(conn, tx, IndexKey, ct).ConfigureAwait(false) ?? [];
 
-    private static async Task DestroyNoteRowsAsync(
-        SqliteConnection conn, SqliteTransaction tx, IReadOnlyCollection<string> noteIds, CancellationToken ct)
+    /// <summary>
+    /// The only place a note row is destroyed. The participant adds to the set first. There is no savepoint. A
+    /// failure rolls the whole purge back and the trash entry is tried again later.
+    /// </summary>
+    internal static async Task<NoteDestruction> DestroyNoteRowsAsync(
+        SqliteConnection conn,
+        SqliteTransaction tx,
+        INoteWriteParticipant? participant,
+        IReadOnlyCollection<string> noteIds,
+        string? purgingEntryId,
+        CancellationToken ct)
     {
-        var index = await ReadValueAsync<List<string>>(conn, tx, IndexKey, ct).ConfigureAwait(false) ?? [];
-        var changed = false;
-        foreach (var noteId in noteIds)
+        await RequireParticipantWhenRecordsExistAsync(conn, tx, participant, ct).ConfigureAwait(false);
+
+        IReadOnlyList<string> destroy = noteIds.Distinct(StringComparer.Ordinal).ToList();
+        IReadOnlyList<string> detached = [];
+        IReadOnlyList<string> databases = [];
+        if (participant is not null)
         {
-            changed |= index.Remove(noteId);
-            await DeleteValueAsync(conn, tx, NoteKey(noteId), ct).ConfigureAwait(false);
-            await DeleteValueAsync(conn, tx, CommitKey(noteId), ct).ConfigureAwait(false);
+            var expansion = await participant.ExpandDestroySetAsync(conn, tx, noteIds, purgingEntryId, ct).ConfigureAwait(false);
+            destroy = expansion.Destroy;
+            detached = expansion.Detached;
+            databases = expansion.Databases;
         }
 
-        await DeleteBlockRowsAsync(conn, tx, noteIds, ct).ConfigureAwait(false);
-        await DeleteHeightsAsync(conn, tx, noteIds, ct).ConfigureAwait(false);
+        var doomed = destroy.ToHashSet(StringComparer.Ordinal);
+        var index = await ReadValueAsync<List<string>>(conn, tx, IndexKey, ct).ConfigureAwait(false) ?? [];
+        var indexChanged = index.RemoveAll(doomed.Contains) > 0;
 
-        if (changed)
+        await DeleteKeysAsync(conn, tx, destroy.Select(NoteKey).Concat(destroy.Select(CommitKey)).ToList(), ct).ConfigureAwait(false);
+        await DeleteBlockRowsAsync(conn, tx, destroy, ct).ConfigureAwait(false);
+        await DeleteHeightsAsync(conn, tx, destroy, ct).ConfigureAwait(false);
+        if (indexChanged)
             await WriteValueAsync(conn, tx, IndexKey, index, ct).ConfigureAwait(false);
+
+        var held = await ReadMapAsync(conn, tx, NoteTrashKey, ct).ConfigureAwait(false);
+        if (held.Keys.Any(doomed.Contains))
+        {
+            foreach (var noteId in doomed)
+                held.Remove(noteId);
+            await WriteValueAsync(conn, tx, NoteTrashKey, held, ct).ConfigureAwait(false);
+        }
+
+        if (participant is not null)
+            await participant.OnNotesDestroyedAsync(conn, tx, destroy, detached, databases, ct).ConfigureAwait(false);
+
+        return new NoteDestruction(destroy, detached, noteIds.Count);
     }
 
     /// <summary>Releases every item the entries hold and returns their ids.</summary>
@@ -321,8 +385,7 @@ public sealed partial class NoteCommitStore : INoteTrashStore
     {
         await InitializeAsync(cancellationToken).ConfigureAwait(false);
 
-        await using var connection = new SqliteConnection(_connectionString);
-        await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
+        await using var connection = await OpenReaderAsync(cancellationToken).ConfigureAwait(false);
         return await LibraryFolderSql.HeldFolderEntryIdsAsync(connection, null, cancellationToken).ConfigureAwait(false);
     }
 
@@ -331,8 +394,7 @@ public sealed partial class NoteCommitStore : INoteTrashStore
     {
         await InitializeAsync(cancellationToken).ConfigureAwait(false);
 
-        await using var connection = new SqliteConnection(_connectionString);
-        await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
+        await using var connection = await OpenReaderAsync(cancellationToken).ConfigureAwait(false);
 
         await using var cmd = connection.CreateCommand();
         cmd.CommandText = "SELECT Value FROM Storage WHERE Key = $key";

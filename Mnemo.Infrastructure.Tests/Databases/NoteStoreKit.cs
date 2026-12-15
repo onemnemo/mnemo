@@ -25,6 +25,12 @@ internal sealed class RecordingHints : ISyncChangeHints
         }
     }
 
+    public void Clear()
+    {
+        lock (_gate)
+            _seen.Clear();
+    }
+
     public void Changed(string kind, string? entityId = null)
     {
         lock (_gate)

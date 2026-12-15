@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Data.Sqlite;
 using Mnemo.Core.Models;
+using Mnemo.Infrastructure.Storage;
 
 namespace Mnemo.Infrastructure.Services.Notes.Persistence;
 
@@ -114,5 +115,48 @@ public sealed partial class NoteCommitStore
 
             _logger.Error("Databases", $"Database bookkeeping failed for note {note.NoteId}; a repair is needed.", ex);
         }
+    }
+
+    /// <summary>
+    /// Throws when no participant is attached but the database tables hold records. A purge would leave rows without
+    /// their note and a folder capture would hold row notes.
+    /// </summary>
+    internal static async Task RequireParticipantWhenRecordsExistAsync(
+        SqliteConnection conn, SqliteTransaction? tx, INoteWriteParticipant? participant, CancellationToken ct)
+    {
+        if (participant is not null)
+            return;
+
+        foreach (var table in new[] { "Databases", "DatabaseRows" })
+        {
+            if (!await SqliteCommands.TableExistsAsync(conn, tx, table, ct).ConfigureAwait(false))
+                continue;
+
+            if (await SqliteCommands.ScalarAsync(conn, tx, $"SELECT 1 FROM {table} LIMIT 1;", ct).ConfigureAwait(false) is not null)
+                throw new InvalidOperationException($"The {table} table holds records but no database participant is attached to the note store.");
+        }
+    }
+
+    /// <summary>The notes a purge destroyed and the ones it left in the trash.</summary>
+    /// <param name="Destroyed">Every destroyed note id, the requested ones first.</param>
+    /// <param name="Detached">Row notes another entry holds. They were released from their database.</param>
+    /// <param name="Requested">The number of ids the purge was asked to destroy.</param>
+    internal sealed record NoteDestruction(IReadOnlyList<string> Destroyed, IReadOnlyList<string> Detached, int Requested)
+    {
+        /// <summary>Whether the purge took more notes than it was asked to.</summary>
+        public bool Expanded => Destroyed.Count > Requested;
+    }
+
+    /// <summary>Deletes storage rows by key in one statement.</summary>
+    private static async Task DeleteKeysAsync(SqliteConnection conn, SqliteTransaction tx, IReadOnlyCollection<string> keys, CancellationToken ct)
+    {
+        if (keys.Count == 0)
+            return;
+
+        await using var cmd = conn.CreateCommand();
+        cmd.Transaction = tx;
+        cmd.CommandText = "DELETE FROM Storage WHERE Key IN (SELECT value FROM json_each($keys));";
+        cmd.Parameters.AddWithValue("$keys", JsonSerializer.Serialize(keys));
+        await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
     }
 }

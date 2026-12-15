@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Mnemo.Core.Models.Flashcards;
 using Mnemo.Core.Models.Trash;
+using Mnemo.Infrastructure.Services.Notes.Persistence;
 using Mnemo.Infrastructure.Services.Flashcards;
 using Mnemo.Infrastructure.Services.Flashcards.Generation;
 using Mnemo.Infrastructure.Services.Flashcards.Persistence;
@@ -54,7 +55,7 @@ internal sealed class FlashcardStoreHarness : IAsyncDisposable
         var logger = new TestLogger();
         Store = new FlashcardStore(logger, _dbPath, Time, hints);
         LibraryStore = new LibraryStore(logger, _dbPath);
-        LibraryFolders = new LibraryFolderTrashSource(LibraryStore, logger);
+        LibraryFolders = new LibraryFolderTrashSource(LibraryStore, new NoteCommitStore(logger, _dbPath), logger);
         Materializer = new FlashcardCardMaterializer(Cards, Schedules, Facts);
 
         _trashDatabase = new TrashDatabase(logger, _dbPath);

@@ -13,6 +13,7 @@ using Mnemo.Host.Flashcards;
 using Mnemo.Host.Tests.Trash;
 using Mnemo.Host.Trash;
 using Mnemo.Infrastructure.Services;
+using Mnemo.Infrastructure.Services.Notes.Persistence;
 using Mnemo.Infrastructure.Services.Flashcards;
 using Mnemo.Infrastructure.Services.Flashcards.Generation;
 using Mnemo.Infrastructure.Services.Flashcards.Persistence;
@@ -114,7 +115,7 @@ internal sealed class FlashcardHttpHarness : IAsyncDisposable
         builder.Services.AddSingleton<ITrashStore>(new TrashStore(_trashDatabase));
         builder.Services.AddSingleton<IAssetCleanupStore>(new AssetCleanupStore(_trashDatabase));
         builder.Services.AddSingleton(new TrashSourceRegistry([
-            new LibraryFolderTrashSource(new LibraryStore(logger, _dbPath), logger),
+            new LibraryFolderTrashSource(new LibraryStore(logger, _dbPath), new NoteCommitStore(logger, _dbPath), logger),
             new FlashcardDeckTrashSource(Store, logger),
             new FlashcardFactTrashSource(Store, logger),
             new FlashcardCardTrashSource(Store, logger),

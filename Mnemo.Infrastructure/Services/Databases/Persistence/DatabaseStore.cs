@@ -13,7 +13,7 @@ namespace Mnemo.Infrastructure.Services.Databases.Persistence;
 /// through <see cref="NoteCommitStore.WriteSharedAsync{T}"/>. A database and the notes it makes then share one gate
 /// and one transaction. Reads open short-lived connections.
 /// </summary>
-public sealed class DatabaseStore : IDatabaseStore
+public sealed partial class DatabaseStore : IDatabaseStore
 {
     private readonly NoteCommitStore _notes;
     private readonly ILoggerService _logger;

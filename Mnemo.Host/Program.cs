@@ -420,6 +420,8 @@ public static class Program
         // is done.
         if (app.Services.GetRequiredService<INoteSidMigrator>().IsComplete)
             _ = Task.Run(() => app.Services.GetRequiredService<NoteCommitStore>().EnableBlockRowsAsync());
+        // Runs in the background. Skipped until both migrations have finished.
+        _ = HostComposition.StartDatabaseRepair(app.Services, app.Lifetime.ApplicationStopping);
 
         var apiBaseUrl = ResolveBoundAddress(app);
         logger.Info(CrashLog.Category, $"API listening on {apiBaseUrl}");

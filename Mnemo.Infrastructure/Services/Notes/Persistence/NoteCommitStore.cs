@@ -384,27 +384,28 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
         }, cancellationToken);
     }
 
-    public Task<bool> DeleteAsync(string noteId, CancellationToken cancellationToken = default)
+    public async Task<bool> DeleteAsync(string noteId, CancellationToken cancellationToken = default)
     {
-        return WriteNoteAsync(noteId, async (conn, tx, ct) =>
+        NoteDestruction? destruction = null;
+        var deleted = await WriteNoteAsync(noteId, async (conn, tx, ct) =>
         {
             // A held note is refused because a hard delete would destroy what recovery returns.
             if (await IsNoteHeldAsync(conn, tx, noteId, ct).ConfigureAwait(false))
                 return false;
 
-            var index = await ReadValueAsync<List<string>>(conn, tx, IndexKey, ct).ConfigureAwait(false) ?? new List<string>();
-            var removed = index.Remove(noteId);
-
-            await DeleteValueAsync(conn, tx, NoteKey(noteId), ct).ConfigureAwait(false);
-            await DeleteValueAsync(conn, tx, CommitKey(noteId), ct).ConfigureAwait(false);
-            await DeleteBlockRowsAsync(conn, tx, [noteId], ct).ConfigureAwait(false);
-            await DeleteHeightsAsync(conn, tx, [noteId], ct).ConfigureAwait(false);
-            if (removed)
-                await WriteValueAsync(conn, tx, IndexKey, index, ct).ConfigureAwait(false);
-
-            HintNote(noteId);
+            destruction = await DestroyNoteRowsAsync(conn, tx, _participant, [noteId], null, ct).ConfigureAwait(false);
+            foreach (var destroyedId in destruction.Destroyed)
+                HintNote(destroyedId);
             return true;
-        }, deleted => deleted ? (NoteChangeKind.Deleted, noteId, 0) : null, cancellationToken);
+        }, deleted => deleted ? (NoteChangeKind.Deleted, noteId, 0) : null, cancellationToken).ConfigureAwait(false);
+
+        if (destruction is { Expanded: true })
+        {
+            AnnounceExpandedDestruction(destruction);
+            Raise(NoteChangeKind.Library, null, 0);
+        }
+
+        return deleted;
     }
 
     private static async Task EnsureIndexedAsync(SqliteConnection conn, SqliteTransaction tx, string noteId, CancellationToken ct)
@@ -425,15 +426,6 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
 
     private static Task WriteValueAsync<T>(SqliteConnection conn, SqliteTransaction tx, string key, T value, CancellationToken ct) =>
         StorageJson.WriteAsync(conn, tx, key, StorageJson.ToBytes(value), ct);
-
-    private static async Task DeleteValueAsync(SqliteConnection conn, SqliteTransaction tx, string key, CancellationToken ct)
-    {
-        await using var cmd = conn.CreateCommand();
-        cmd.Transaction = tx;
-        cmd.CommandText = "DELETE FROM Storage WHERE Key = $key";
-        cmd.Parameters.AddWithValue("$key", key);
-        await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
-    }
 
     private async Task<T> WriteNoteAsync<T>(string noteId, Func<SqliteConnection, SqliteTransaction, CancellationToken, Task<T>> write, CancellationToken cancellationToken)
     {

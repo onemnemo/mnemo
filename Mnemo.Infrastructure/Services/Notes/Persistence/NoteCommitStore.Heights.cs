@@ -41,10 +41,8 @@ public sealed partial class NoteCommitStore : INoteBlockHeightStore
         var rows = new List<BlockHeightRow>();
         HashSet<string>? sids;
 
-        await using (var connection = new SqliteConnection(_connectionString))
+        await using (var connection = await OpenReaderAsync(cancellationToken).ConfigureAwait(false))
         {
-            await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
-            await SqliteCommands.ExecuteAsync(connection, "PRAGMA busy_timeout=5000;", cancellationToken).ConfigureAwait(false);
             // The default takes the write lock and would wait for a save.
             await using var tx = connection.BeginTransaction(deferred: true);
 

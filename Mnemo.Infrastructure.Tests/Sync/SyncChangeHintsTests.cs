@@ -156,7 +156,7 @@ public sealed class SyncChangeHintsTests : IDisposable
         await using var profile = await OldLayoutProfile.CreateAsync(oldLayout: false);
         await using var library = new LibraryStore(profile.Logger, profile.Path, hints);
         var folders = new LibraryFolderService(library);
-        var source = new LibraryFolderTrashSource(library);
+        var source = new LibraryFolderTrashSource(library, profile.Notes);
 
         var folder = (await folders.CreateAsync("F", null)).Value!.Id;
         Assert.Equal(new[] { AllFolders }, hints.Seen);

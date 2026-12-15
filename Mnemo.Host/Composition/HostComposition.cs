@@ -460,7 +460,30 @@ public static class HostComposition
             .ReconcileAsync().ConfigureAwait(false);
     }
 
-    /// <summary>A profile first read without descriptors keeps unseeded widgets for good.</summary>
+    public static Task? StartDatabaseRepair(IServiceProvider services, CancellationToken cancellationToken = default)
+    {
+        if (!services.GetRequiredService<ILibraryMigrator>().IsReady
+            || !services.GetRequiredService<INoteSidMigrator>().IsComplete)
+        {
+            return null;
+        }
+
+        return Task.Run(async () =>
+        {
+            try
+            {
+                await services.GetRequiredService<IDatabaseStore>().RepairAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+            }
+            catch (Exception ex)
+            {
+                services.GetRequiredService<ILoggerService>().Error("Mnemo.Host", "The database repair failed.", ex);
+            }
+        });
+    }
+
     public static void RegisterModuleWidgets(
         IReadOnlyList<IModule> modules,
         IWidgetRegistry registry,

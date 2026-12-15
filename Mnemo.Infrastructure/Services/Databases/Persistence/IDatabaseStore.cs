@@ -83,4 +83,11 @@ public interface IDatabaseStore
     /// throws <see cref="ArgumentException"/>.
     /// </summary>
     Task<DatabaseRow?> UpdateRowAsync(string noteId, Func<DatabaseRow, DatabaseRow?> change, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Brings <c>InHostBody</c> and the note fields copied to each row back in step with the stored notes. It writes
+    /// only what differs and removes the places of rows and views that are gone. A failure is logged and the next
+    /// start tries again. Only cancellation is thrown.
+    /// </summary>
+    Task RepairAsync(CancellationToken cancellationToken = default);
 }
