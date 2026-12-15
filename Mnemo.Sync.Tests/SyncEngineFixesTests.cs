@@ -89,7 +89,7 @@ public sealed class SyncEngineFixesTests
         good.Rows.Put("from-good", "{\"n\":2}");
         await bad.RunAsync();
         await good.RunAsync();
-        var name = _remote.Objects.Keys.Single(k => k.StartsWith("devices/bad/", StringComparison.Ordinal));
+        var name = _remote.Objects.Keys.Single(k => k.StartsWith("devices/bad/c/", StringComparison.Ordinal));
         _remote.Objects[name][^1] ^= 1;
 
         var result = await reader.RunAsync();
@@ -206,7 +206,7 @@ public sealed class SyncEngineFixesTests
         var reader = Device("reader");
         bad.Rows.Put("r1", "{\"n\":1}");
         await bad.RunAsync();
-        var name = _remote.Objects.Keys.Single(k => k.StartsWith("devices/bad/", StringComparison.Ordinal));
+        var name = _remote.Objects.Keys.Single(k => k.StartsWith("devices/bad/c/", StringComparison.Ordinal));
         var good = (byte[])_remote.Objects[name].Clone();
         _remote.Objects[name][^1] ^= 1;
         await reader.RunAsync();

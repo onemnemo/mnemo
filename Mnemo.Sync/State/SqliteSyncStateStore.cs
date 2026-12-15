@@ -163,6 +163,8 @@ public sealed class SqliteSyncStateStore : ISyncStateStore, ISyncStateOutlineSto
         if (meta.TryGetValue("rescan", out var rescan))
             state.RescanIds = new HashSet<string>(JsonSerializer.Deserialize<List<string>>(rescan, Json) ?? new(), StringComparer.Ordinal);
         state.BlobSeedDone = meta.GetValueOrDefault("blobSeed") == "1";
+        if (meta.TryGetValue("snapshots", out var snapshots))
+            state.Snapshots = JsonSerializer.Deserialize<SnapshotProgress>(snapshots, Json) ?? new();
 
         await ReadAsync(connection, "SELECT device, seq FROM sync_cursor", r => state.Cursors[r.GetString(0)] = r.GetInt64(1), cancellationToken).ConfigureAwait(false);
         await ReadAsync(
@@ -226,6 +228,7 @@ public sealed class SqliteSyncStateStore : ISyncStateStore, ISyncStateOutlineSto
         await SetMetaAsync(connection, transaction, "rescan", JsonSerializer.Serialize(state.RescanIds.Order(StringComparer.Ordinal).ToList(), Json), cancellationToken).ConfigureAwait(false);
         if (state.BlobSeedDone)
             await SetMetaAsync(connection, transaction, "blobSeed", "1", cancellationToken).ConfigureAwait(false);
+        await SetMetaAsync(connection, transaction, "snapshots", JsonSerializer.Serialize(state.Snapshots, Json), cancellationToken).ConfigureAwait(false);
 
         foreach (var (device, seq) in state.Cursors)
         {

@@ -121,7 +121,7 @@ public sealed class SyncEngineTests
 
         Assert.Equal(0, retry.Emitted);
         Assert.Equal("{\"n\":1}", b.Rows.Items["r1"]);
-        Assert.Single(_remote.Objects.Keys, k => k.StartsWith("devices/a/", StringComparison.Ordinal));
+        Assert.Single(_remote.Objects.Keys, k => k.StartsWith("devices/a/c/", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -434,7 +434,7 @@ public sealed class SyncEngineTests
         var b = Device("b");
         a.Rows.Put("r1", "{\"n\":1}");
         await a.RunAsync();
-        var name = _remote.Objects.Keys.Single(k => k.StartsWith("devices/a/", StringComparison.Ordinal));
+        var name = _remote.Objects.Keys.Single(k => k.StartsWith("devices/a/c/", StringComparison.Ordinal));
         _remote.Objects[name][^1] ^= 1;
 
         var result = await b.RunAsync();
@@ -450,7 +450,7 @@ public sealed class SyncEngineTests
         var b = Device("b");
         a.Rows.Put("r1", "{\"n\":1}");
         await a.RunAsync();
-        var name = _remote.Objects.Keys.Single(k => k.StartsWith("devices/a/", StringComparison.Ordinal));
+        var name = _remote.Objects.Keys.Single(k => k.StartsWith("devices/a/c/", StringComparison.Ordinal));
         _remote.Objects["devices/c/c/000000000001.chg"] = _remote.Objects[name];
         _remote.WrittenAt["devices/c/c/000000000001.chg"] = 0;
 
@@ -526,7 +526,7 @@ public sealed class SyncEngineTests
         await a.RunAsync();
         await b.RunAsync();
 
-        Assert.True(_remote.Objects.Keys.Count(k => k.StartsWith("devices/a/", StringComparison.Ordinal)) > 1);
+        Assert.True(_remote.Objects.Keys.Count(k => k.StartsWith("devices/a/c/", StringComparison.Ordinal)) > 1);
         Assert.Equal(40, b.Rows.Items.Count);
         Assert.All(_remote.Objects.Where(o => o.Key.StartsWith("devices/", StringComparison.Ordinal)), o => Assert.True(o.Value.Length < 4000));
     }

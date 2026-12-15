@@ -38,6 +38,9 @@ public sealed class SyncLagTests
         await a.RunAsync();
         var first = remote.Objects["devices/a/c/000000000001.chg"];
         remote.Objects.Remove("devices/a/c/000000000001.chg");
+        // No snapshot covers the gap. It can only be a late listing.
+        foreach (var snapshot in remote.Objects.Keys.Where(k => k.StartsWith("devices/a/s/", StringComparison.Ordinal)).ToList())
+            remote.Objects.Remove(snapshot);
 
         await b.RunAsync();
         Assert.Empty(b.Rows.Items);

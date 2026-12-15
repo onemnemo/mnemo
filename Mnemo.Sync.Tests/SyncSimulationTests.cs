@@ -19,6 +19,14 @@ public sealed class SyncSimulationTests
     [MemberData(nameof(Seeds))]
     public Task Devices_converge_and_keep_every_added_block(int seed) => RunSeedAsync(seed, _ => null);
 
+    /// <summary>
+    /// The same simulation with a snapshot every few changesets, old changesets deleted after a minute, parallel
+    /// reads and a device that joins halfway.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(Seeds))]
+    public Task Devices_converge_with_snapshots_and_cleanup(int seed) => RunSeedAsync(seed, _ => null, snapshots: true);
+
     /// <summary>The same simulation with every device keeping its state in its own SQLite file.</summary>
     [Theory]
     [InlineData(3)]
@@ -38,12 +46,29 @@ public sealed class SyncSimulationTests
         }
     }
 
-    private static async Task RunSeedAsync(int seed, Func<int, Mnemo.Sync.State.ISyncStateStore?> stores)
+    private static async Task RunSeedAsync(int seed, Func<int, Mnemo.Sync.State.ISyncStateStore?> stores, bool snapshots = false)
     {
         var random = new Random(seed);
         var remote = new FakeSyncStore();
         var time = new ManualTimeProvider();
         var devices = Enumerable.Range(0, 2 + random.Next(3)).Select(i => new SyncDevice("d" + i, remote, time, 1, stores(i))).ToList();
+        var options = new Mnemo.Sync.Engine.SyncOptions
+        {
+            SnapshotEvery = 3,
+            JoinFromSnapshotsAbove = 4,
+            KeepChangesetsFor = TimeSpan.FromMinutes(1),
+            QuietDeviceAfter = TimeSpan.FromMinutes(10),
+        };
+        void Prepare(SyncDevice device)
+        {
+            device.Options = options;
+            device.Transport.MaxParallelReads = 1 + random.Next(4);
+        }
+        if (snapshots)
+        {
+            remote.Clock = time.GetUtcNow;
+            devices.ForEach(Prepare);
+        }
         var added = new HashSet<string>();
         var edited = new HashSet<string>();
         var counter = 0;
@@ -54,6 +79,13 @@ public sealed class SyncSimulationTests
 
         for (var step = 0; step < 60; step++)
         {
+            if (snapshots && step == 30)
+            {
+                var late = new SyncDevice("late", remote, time);
+                Prepare(late);
+                await late.RunAsync();
+                devices.Add(late);
+            }
             var device = devices[random.Next(devices.Count)];
             time.Advance(TimeSpan.FromSeconds(random.Next(1, 30)));
             switch (random.Next(6))

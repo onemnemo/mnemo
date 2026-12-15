@@ -47,6 +47,37 @@ public sealed class WantedBlob
     public long NextTryMs { get; set; }
 }
 
+/// <summary>What this device knows of the snapshots of another device. Used to never read one twice.</summary>
+public sealed class PeerSnapshot
+{
+    /// <summary>Number of that device's progress object read last.</summary>
+    public long N { get; set; }
+
+    /// <summary>How far that device had read the changesets of this one when it wrote the progress object.</summary>
+    public long? CursorOfThisDevice { get; set; }
+
+    /// <summary>Number of that device's snapshot this device took in last.</summary>
+    public long JoinedN { get; set; }
+}
+
+/// <summary>This device's snapshots and what it knows of the others'.</summary>
+public sealed class SnapshotProgress
+{
+    /// <summary>Number of the newest snapshot of this device. 0 before the first.</summary>
+    public long N { get; set; }
+
+    /// <summary>The last changeset of its own that newest snapshot covers.</summary>
+    public long OwnSeq { get; set; }
+
+    /// <summary>Unix milliseconds when it was written.</summary>
+    public long AtMs { get; set; }
+
+    /// <summary>Changesets written and read since it was written.</summary>
+    public long Since { get; set; }
+
+    public Dictionary<string, PeerSnapshot> Peers { get; set; } = new(StringComparer.Ordinal);
+}
+
 /// <summary>Everything the engine persists between runs.</summary>
 public sealed class SyncState
 {
@@ -100,6 +131,8 @@ public sealed class SyncState
 
     /// <summary>Assets named by synced records that still have to be uploaded.</summary>
     public HashSet<string> UnsentBlobs { get; set; } = new(StringComparer.Ordinal);
+
+    public SnapshotProgress Snapshots { get; set; } = new();
 
     /// <summary>True once the asset names of every live entity have been checked. That happens once.</summary>
     public bool BlobSeedDone { get; set; }

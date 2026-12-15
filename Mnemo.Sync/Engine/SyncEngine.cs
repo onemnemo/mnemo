@@ -5,7 +5,25 @@ using Mnemo.Sync.State;
 
 namespace Mnemo.Sync.Engine;
 
-public sealed record SyncOptions(int BulkDeleteMinimum = 50, double BulkDeleteFraction = 0.2, int MaxBlobDownloadsPerRun = 500);
+public sealed record SyncOptions(int BulkDeleteMinimum = 50, double BulkDeleteFraction = 0.2, int MaxBlobDownloadsPerRun = 500)
+{
+    /// <summary>A device writes a snapshot once this many changesets were written or read since its last one.</summary>
+    public long SnapshotEvery { get; init; } = 256;
+
+    /// <summary>A device with anything new writes a snapshot at least this often.</summary>
+    public TimeSpan SnapshotMaxAge { get; init; } = TimeSpan.FromHours(24);
+
+    /// <summary>A device with more unread changesets than this reads the newest snapshots first.</summary>
+    public long JoinFromSnapshotsAbove { get; init; } = 300;
+
+    /// <summary>A changeset younger than this is never deleted.</summary>
+    public TimeSpan KeepChangesetsFor { get; init; } = TimeSpan.FromDays(7);
+
+    /// <summary>A device that wrote nothing for this long no longer holds back the deletion of old changesets.</summary>
+    public TimeSpan QuietDeviceAfter { get; init; } = TimeSpan.FromDays(90);
+
+    public int MaxDeletesPerRun { get; init; } = 100;
+}
 
 public sealed record SyncRunResult(
     int Emitted,
