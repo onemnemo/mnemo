@@ -31,8 +31,6 @@ public sealed class DatabaseImportPolicy(ISyncEnabled sync) : IDatabaseImportPol
 
 public static class DatabaseCreationGate
 {
-    public const string DeveloperModeKey = "App.DeveloperMode";
-
     /// <summary>
     /// Closes a route that makes a new database while sync is on and answers <c>databases_sync_on</c>. Existing
     /// databases can still be read and edited. Sync does not turn on or run while a database exists.
@@ -41,16 +39,6 @@ public static class DatabaseCreationGate
         builder.AddEndpointFilter(async (context, next) =>
         {
             var services = context.HttpContext.RequestServices;
-            var developerMode = await services.GetRequiredService<ISettingsService>()
-                .GetAsync(DeveloperModeKey, false)
-                .ConfigureAwait(false);
-            if (!developerMode)
-            {
-                return Results.Json(
-                    new ErrorDto("databases_creation_off", "Creating databases is not available."),
-                    statusCode: StatusCodes.Status403Forbidden);
-            }
-
             if (services.GetRequiredService<ISyncEnabled>().IsEnabled)
             {
                 return Results.Json(

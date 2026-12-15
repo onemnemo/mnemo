@@ -1,4 +1,5 @@
 import type { Root } from "@/components/transfer/folder-walk"
+import { useCsvImport } from "@/databases/import/store"
 import { useTransfer } from "@/flashcards/transfer/store"
 import { lazyView } from "@/lib/lazy-view"
 import { useMindmapTransfer } from "@/mindmap/transfer/store"
@@ -9,6 +10,7 @@ import { folderChain } from "./tree-model"
 import { filterKinds, type LibraryFilter, type LibraryFolder, type LibraryItem, type LibraryKind } from "./types"
 
 const NoteOverlay = lazyView(() => import("@/notes/transfer/NoteTransferOverlay").then((m) => m.NoteTransferOverlay))
+const CsvOverlay = lazyView(() => import("@/databases/import/ImportCsvDialog").then((m) => m.ImportCsvOverlay))
 const MindmapOverlay = lazyView(() =>
   import("@/mindmap/transfer/MindmapTransferOverlay").then((m) => m.MindmapTransferOverlay),
 )
@@ -16,10 +18,12 @@ const MindmapOverlay = lazyView(() =>
 export function LibraryTransferOverlays() {
   const note = useNoteTransfer((state) => state.target)
   const map = useMindmapTransfer((state) => state.target)
+  const csv = useCsvImport((state) => state.target)
   return (
     <>
       {note ? <NoteOverlay /> : null}
       {map ? <MindmapOverlay /> : null}
+      {csv ? <CsvOverlay /> : null}
     </>
   )
 }

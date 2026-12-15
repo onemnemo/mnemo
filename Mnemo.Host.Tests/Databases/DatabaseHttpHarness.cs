@@ -98,13 +98,16 @@ internal sealed class DatabaseHttpHarness : IAsyncDisposable
             builder.Services.AddSingleton<ITrashService>(new UnreachableTrashService());
         }
 
-        Settings = settings ?? new ProofingHttpHarness.MemorySettings().Seed(DatabaseCreationGate.DeveloperModeKey, true);
+        Settings = settings ?? new ProofingHttpHarness.MemorySettings();
         builder.Services.AddSingleton<ISettingsService>(Settings);
         SyncStore = new SyncConfigStore(Path.Combine(_directory, "sync"));
         if (storedSync)
             builder.Services.AddSingleton<ISyncEnabled>(new StoredSyncEnabled(SyncStore));
         else
             builder.Services.AddSingleton<ISyncEnabled>(SyncState);
+
+        builder.Services.AddSingleton<CsvImportRuns>();
+        builder.Services.AddSingleton<Mnemo.Host.Events.IAppEventPublisher>(Events);
 
         _app = builder.Build();
         _app.MapNotes();
@@ -126,6 +129,8 @@ internal sealed class DatabaseHttpHarness : IAsyncDisposable
 
     /// <summary>What the creation gate sees of sync. Starts off.</summary>
     public FakeSyncEnabled SyncState { get; } = new();
+
+    public RecordingEvents Events { get; } = new();
 
     /// <summary>The stored sync configuration the production seam reads when <c>storedSync</c> is set.</summary>
     public SyncConfigStore SyncStore { get; }
@@ -233,5 +238,23 @@ internal sealed class DatabaseHttpHarness : IAsyncDisposable
 
         private static NotSupportedException Unreachable() =>
             new("The database harness maps no trash behaviour.");
+    }
+}
+
+/// <summary>Keeps every published event so a test can read the progress an import sent.</summary>
+internal sealed class RecordingEvents : Mnemo.Host.Events.IAppEventPublisher
+{
+    private readonly ConcurrentQueue<Mnemo.Host.Events.AppEvent> _events = new();
+
+    public IReadOnlyList<Mnemo.Host.Events.AppEvent> Published => [.. _events];
+
+    /// <summary>Runs for each event as it is published, on the publisher's thread.</summary>
+    public Action<Mnemo.Host.Events.AppEvent>? OnPublish { get; set; }
+
+    public int Publish(Mnemo.Host.Events.AppEvent evt)
+    {
+        _events.Enqueue(evt);
+        OnPublish?.Invoke(evt);
+        return 1;
     }
 }

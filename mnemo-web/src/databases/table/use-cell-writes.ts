@@ -7,10 +7,14 @@ import { toast } from "@/stores/toast"
 
 import { tPlural } from "@/i18n/plural"
 
-import { useQueryClient } from "@tanstack/react-query"
+import { type QueryClient, useQueryClient } from "@tanstack/react-query"
 
-import { databaseRowsKey, type DatabaseRow, useApplyDatabaseBatch, useSetDatabaseCells, type WritableCell } from "../api"
+import type { DatabaseDto, NoteSummaryDto } from "@/api/types"
+import { noteListKey } from "@/notes/api"
+
+import { databaseKey, databaseRowsKey, type DatabaseRow, useApplyDatabaseBatch, useSetDatabaseCells, type WritableCell } from "../api"
 import { BatchLimitError, normalizeCell } from "../batch"
+import { warnPasteTooManyRows } from "../import/store"
 import { attachToast, beginEntry, type CellChange, type TitleChange, undo } from "../history"
 import { type CellValue, stringifyCell } from "../model/cell"
 import type { Plan } from "./range-plan"
@@ -19,6 +23,13 @@ export type PlanKind = "paste" | "clear" | "cut" | "fill" | "edit"
 
 const TOAST_KEY: Readonly<Record<PlanKind, string>> = { paste: "DatabasePasted", clear: "DatabaseRangeCleared", cut: "DatabaseRangeCut", fill: "DatabaseRangeFilled", edit: "DatabaseBulkEdited" }
 const ENTRY_LABEL: Readonly<Record<PlanKind, string>> = { paste: "Paste", clear: "Clear", cut: "Cut", fill: "Fill", edit: "Edit" }
+
+/** The folder of the database's note, from loaded data. A CSV import offered from the table goes in the same folder. */
+function hostFolder(client: QueryClient, databaseId: string): string | null {
+  const host = client.getQueryData<DatabaseDto>(databaseKey(databaseId))?.hostNoteId
+  if (!host) return null
+  return client.getQueryData<NoteSummaryDto[]>(noteListKey)?.find((note) => note.id === host)?.folderId ?? null
+}
 
 /** A new toast replaces the old one to avoid a stack of toasts. */
 const editToast = new Map<string, string>()
@@ -114,7 +125,7 @@ export function useCellWrites(databaseId: string, rows: readonly DatabaseRow[] |
     async (plan: Plan, kind: PlanKind) => {
       const { counts } = plan
       if (counts.tooManyRows) {
-        toast.warning(t("NotesEditor", "DatabasePasteTooManyRows"))
+        warnPasteTooManyRows(t, hostFolder(client, databaseId))
         return null
       }
       if (plan.writes.length === 0 && plan.newRows.length === 0) {
@@ -162,7 +173,8 @@ export function useCellWrites(databaseId: string, rows: readonly DatabaseRow[] |
         return { created: outcome.created }
       } catch (error) {
         recorder.cancel()
-        if (error instanceof BatchLimitError) toast.warning(t("NotesEditor", error.limit === "newRows" ? "DatabasePasteTooManyRows" : "DatabaseRangeTooLarge"))
+        if (error instanceof BatchLimitError && error.limit === "newRows") warnPasteTooManyRows(t, hostFolder(client, databaseId))
+        else if (error instanceof BatchLimitError) toast.warning(t("NotesEditor", "DatabaseRangeTooLarge"))
         else if ((error as { status?: number }).status === 400) toast.warning(t("NotesEditor", "DatabasePasteFailed"))
         else toast.warning(t("App", "MutationErrorTitle"))
         return null

@@ -259,6 +259,7 @@ public static class DatabaseEndpoints
 
         endpoints.MapDatabaseBatch();
         endpoints.MapDatabaseSchemaRestore();
+        endpoints.MapDatabaseCsvImport();
         endpoints.MapDatabaseSchema();
     }
 
@@ -475,7 +476,7 @@ public static class DatabaseEndpoints
 
         var record = NewDatabase(databaseId, hostNoteId, placement, placement == PlacementPage ? string.Empty : Blank(body.Title) ?? string.Empty);
         var result = await databases
-            .CreateAsync(record, newHost, [new NewRow(new Note { Title = string.Empty })], cancellationToken: cancellationToken)
+            .CreateAsync(record, newHost, [], cancellationToken: cancellationToken)
             .ConfigureAwait(false);
         if (!result.IsSuccess)
             return Refuse(result.Failure!, databaseId);

@@ -130,6 +130,7 @@ public static class HostComposition
         Sync.SyncComposition.AddMnemoSync(services);
         services.AddSingleton<Databases.ISyncEnabled>(_ => new Databases.StoredSyncEnabled(new Mnemo.Sync.Setup.SyncConfigStore(Mnemo.Infrastructure.Common.MnemoAppPaths.GetSyncDirectory())));
         services.AddSingleton<IDatabaseImportPolicy, Databases.DatabaseImportPolicy>();
+        services.AddSingleton<Databases.CsvImportRuns>();
         services.AddSingleton<ImageFileLocks>();
         services.AddSingleton<ISpellDictionaryCatalogService, SpellDictionaryCatalogService>();
         services.AddSingleton<IUserSpellbookService, UserSpellbookService>();
