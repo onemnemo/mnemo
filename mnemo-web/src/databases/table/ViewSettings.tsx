@@ -18,7 +18,8 @@ import { propertyLabel, visibleIdsOf } from "./column-edits"
 import { EditProperties } from "./EditProperties"
 import { pickableProperties } from "./filter-model"
 import { groupPropertyOf } from "../view/engine"
-import { DRAWN, LAYOUTS, layoutInfo } from "../layout/layouts"
+import { LAYOUTS, layoutInfo } from "../layout/layouts"
+import { canGroupBoard } from "../board/board-layout"
 import type { ColumnActions } from "./use-column-actions"
 import type { ViewActions } from "./use-view-actions"
 
@@ -86,9 +87,12 @@ function ChoiceRow({
 function GroupPanel({ schema, view, viewActions }: { schema: DatabaseSchema; view: View; viewActions: ViewActions }) {
   const t = useT()
   const grouped = groupPropertyOf(view, schema)
+  // A board must be grouped by a property that can make columns.
+  const board = view.layout === "board"
+  const pickable = pickableProperties(schema, true).filter((property) => !board || canGroupBoard(property))
   return (
     <div role="group" aria-label={t("NotesEditor", "DatabaseSettingsGroup")}>
-      {pickableProperties(schema, true).map((property) => (
+      {pickable.map((property) => (
         <ChoiceRow
           key={property.id}
           icon={specOf(property.type)?.icon}
@@ -100,13 +104,13 @@ function GroupPanel({ schema, view, viewActions }: { schema: DatabaseSchema; vie
       <label className={`${itemClass()} mt-1`}>
         <span className="flex-1 truncate">{t("NotesEditor", "DatabaseHideEmptyGroups")}</span>
         <Switch
-          checked={view.group?.hideEmpty ?? true}
+          checked={view.group?.hideEmpty ?? !board}
           disabled={view.group === undefined}
           onChange={viewActions.setHideEmpty}
           label={t("NotesEditor", "DatabaseHideEmptyGroups")}
         />
       </label>
-      {view.group ? (
+      {view.group && !board ? (
         <button type="button" onClick={() => viewActions.setGroup(null)} className={`${itemClass()} ${HOVER} w-full`}>
           <AppIcon name="x" size={15} className={ICON_CLASS} />
           <span className="flex-1 truncate text-left">{t("NotesEditor", "DatabaseColumnUngroup")}</span>
@@ -294,8 +298,6 @@ export function ViewSettings({
                       icon={info.icon}
                       label={t("NotesEditor", info.layoutKey)}
                       checked={view.layout === info.id}
-                      disabled={!DRAWN.has(info.id)}
-                      hint={DRAWN.has(info.id) ? undefined : t("NotesEditor", "DatabaseLayoutSoon")}
                       onSelect={() => viewActions.setLayout(info.id)}
                     />
                   ))}

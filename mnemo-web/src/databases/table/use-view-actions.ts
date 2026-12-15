@@ -3,8 +3,11 @@
 import { useQueryClient } from "@tanstack/react-query"
 import { useMemo } from "react"
 
+import { useT } from "@/i18n/useT"
+
 import {
   invalidateDatabase,
+  useAddDatabaseProperty,
   useAddDatabaseView,
   useAddViewFilter,
   useAddViewSort,
@@ -17,9 +20,13 @@ import {
   useEditViewSort,
   useMoveViewSort,
 } from "../api"
-import { decodeSchema, orderedViews, viewById, type DatabaseSchema, type Property, type View } from "../model/schema"
+import { boardFallbackGroup, boardGroupProperty } from "../board/board-layout"
+import type { Recorder } from "../history"
+import { inOneEntry, intoEntry } from "../history-schema"
 import type { Layout } from "../layout/layouts"
+import { decodeSchema, liveProperties, orderedViews, viewById, type DatabaseSchema, type Property, type View } from "../model/schema"
 import { itemsOf, newFilterOf } from "./filter-model"
+import { defaultStatusOptions } from "./status-options"
 import { isRecord, patchCachedView } from "./view-cache"
 
 export interface FilterChange {
@@ -47,7 +54,10 @@ export interface ViewActions {
   setOpenIn: (openIn: "peek" | "page") => void
   /** A blank name is not stored. */
   rename: (name: string) => void
+  /** Also clears the view name if it is just a layout name. */
   setLayout: (layout: Layout) => void
+  /** Adds a Status property. A board with nothing to group by then uses it. */
+  addStatusGroup: () => Promise<void>
   /** The id of the copy the host made, or null when it did not. */
   duplicate: () => Promise<string | null>
   remove: () => void
@@ -62,7 +72,10 @@ export function useViewActions(
   view: View | undefined,
   editable: boolean,
 ): ViewActions | null {
+  const t = useT()
   const client = useQueryClient()
+  const addProperty = useAddDatabaseProperty().mutateAsync
+  const editViewAsync = useEditDatabaseView(databaseId).mutateAsync
   const addFilter = useAddViewFilter(databaseId).mutateAsync
   const editFilter = useEditViewFilter(databaseId).mutate
   const deleteFilter = useDeleteViewFilter(databaseId).mutate
@@ -189,8 +202,23 @@ export function useViewActions(
       },
       setLayout: (layout) => {
         if (layout === view.layout) return
-        patch((json) => ({ ...json, layout }))
-        editView({ databaseId, viewId, set: { layout } }, { onError })
+        const fallback = layout === "board" && !boardGroupProperty(view, schema) ? boardFallbackGroup(schema) : undefined
+        const set = { layout, ...(fallback ? { group: { propertyId: fallback.id } } : {}) }
+        patch((json) => ({ ...json, ...set }))
+        editView({ databaseId, viewId, set }, { onError })
+      },
+      addStatusGroup: async () => {
+        const before = new Set(liveProperties(schema).map((property) => property.id))
+        try {
+          await inOneEntry(databaseId, "Property", async (entry) => {
+            const answer = await addProperty(intoEntry({ databaseId, name: t("NotesEditor", "DatabasePropertyTypeStatus"), type: "status", options: defaultStatusOptions(t) }, entry))
+            const added = liveProperties(decodeSchema(answer)).find((property) => !before.has(property.id))
+            if (!added) throw new Error("The new property is not in the answer.")
+            await editViewAsync(intoEntry({ databaseId, viewId, set: { group: { propertyId: added.id } } }, entry))
+          })
+        } catch {
+          onError()
+        }
       },
       duplicate: async () => {
         const before = new Set(orderedViews(schema).map((existing) => existing.id))
@@ -204,24 +232,47 @@ export function useViewActions(
       },
       remove: () => remove({ databaseId, viewId }, { onError }),
     }
-  }, [editable, client, databaseId, schema, view, addFilter, editFilter, deleteFilter, addSort, editSort, moveSort, deleteSort, editView, duplicate, remove])
+  }, [editable, t, client, databaseId, schema, view, addProperty, editViewAsync, addFilter, editFilter, deleteFilter, addSort, editSort, moveSort, deleteSort, editView, duplicate, remove])
 }
 
 /** Adds a view after the others and answers with its id, or null when the host did not add it. */
 export function useAddView(databaseId: string, schema: DatabaseSchema | undefined): ((layout: Layout, name: string) => Promise<string | null>) | null {
   const client = useQueryClient()
   const add = useAddDatabaseView().mutateAsync
+  const editView = useEditDatabaseView(databaseId).mutateAsync
   return useMemo(() => {
     if (!schema) return null
-    return async (layout: Layout, name: string) => {
+    const addOne = async (layout: Layout, name: string, entry?: Recorder) => {
       const before = new Set(orderedViews(schema).map((view) => view.id))
+      const request = { databaseId, name, layout }
+      const database = await add(entry ? intoEntry(request, entry) : request)
+      const id = orderedViews(decodeSchema(database)).find((view) => !before.has(view.id))?.id
+      if (id === undefined) throw new Error("The new view is not in the answer.")
+      return id
+    }
+    return async (layout: Layout, name: string) => {
       try {
-        const database = await add({ databaseId, name, layout })
-        return orderedViews(decodeSchema(database)).find((view) => !before.has(view.id))?.id ?? null
+        if (layout !== "board") return await addOne(layout, name)
+        return await inOneEntry(databaseId, "View", async (entry) => {
+          const id = await addOne(layout, name, entry)
+          const title = liveProperties(schema).find((property) => property.type === "title")
+          const group = boardFallbackGroup(schema)
+          await editView(
+            intoEntry(
+              {
+                databaseId,
+                viewId: id,
+                set: { ...(title ? { visible: [title.id] } : {}), ...(group ? { group: { propertyId: group.id, hideEmpty: false } } : {}) },
+              },
+              entry,
+            ),
+          )
+          return id
+        })
       } catch {
         void invalidateDatabase(client, databaseId)
         return null
       }
     }
-  }, [client, databaseId, schema, add])
+  }, [client, databaseId, schema, add, editView])
 }

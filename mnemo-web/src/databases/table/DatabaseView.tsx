@@ -24,7 +24,9 @@ import { openNoteInPeek } from "@/peek/store"
 
 import { invalidateDatabase, useDatabaseQuery, useRenameDatabase, useSetRowTitle } from "../api"
 import { useDatabaseRows, useDatabaseSchema, useDatabaseView } from "../hooks"
-import { DRAWN, isDrawn, LAYOUTS, layoutInfo } from "../layout/layouts"
+import { boardColumns, boardGroupProperty } from "../board/board-layout"
+import { BoardView } from "../board/BoardView"
+import { isDrawn, LAYOUTS, layoutInfo } from "../layout/layouts"
 import { ListView } from "../list/ListView"
 import { liveProperties, orderedViews, visiblePropertiesOf, type Property, type View } from "../model/schema"
 import { CellEditingContext, type CellEditing } from "./cell-editing"
@@ -54,6 +56,8 @@ import { ViewToolbar } from "./ViewToolbar"
 
 const TABLE_LAYOUT = "table"
 const LIST_LAYOUT = "list"
+const BOARD_LAYOUT = "board"
+const NO_KEYS: ReadonlySet<string> = new Set()
 
 const OPEN_AS_PAGE = "page"
 
@@ -115,7 +119,9 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
   const views = useMemo(() => (schema ? orderedViews(schema) : []), [schema])
   const selected = views.find((view) => view.id === chosenViewId) ?? views[0]
   const calcs = useMemo(() => (selected?.calcs), [selected])
-  const state = useDatabaseView(databaseId, selected?.id, { search, calcs, hideEmptyDefault: true })
+  const isBoard = selected?.layout === BOARD_LAYOUT
+  // Boards show empty columns by default because cards can be dropped there.
+  const state = useDatabaseView(databaseId, selected?.id, { search, calcs, hideEmptyDefault: !isBoard })
 
   const actions = useColumnActions(databaseId, schema, selected)
   const viewActions = useViewActions(databaseId, schema, selected, editable)
@@ -206,12 +212,14 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
   useEffect(() => {
     writeCollapsed(databaseId, collapsed)
   }, [databaseId, collapsed])
+  // Collapsed groups are stored per view id. A board ignores groups collapsed while the view was a table.
   const collapsedHere = useMemo(() => {
+    if (isBoard) return NO_KEYS
     const prefix = `${selected?.id ?? ""}:`
     const keys = new Set<string>()
     for (const key of collapsed) if (key.startsWith(prefix)) keys.add(key.slice(prefix.length))
     return keys
-  }, [collapsed, selected?.id])
+  }, [collapsed, selected?.id, isBoard])
 
   const setAllGroups = useCallback(
     (collapse: boolean) => {
@@ -239,11 +247,11 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
   }, [pendingEdit, rows, shownIds])
 
   const createAndEdit = useCallback(
-    (groupKey: string, afterRowId?: string) => {
+    (groupKey: string, afterRowId?: string, beforeRowId?: string) => {
       if (collapsedHere.has(groupKey)) toggleGroup(groupKey)
       if (!rowActions) return
       setAwaitingRow(true)
-      void rowActions.create(groupKey, afterRowId).then((id) => {
+      void rowActions.create(groupKey, afterRowId, beforeRowId).then((id) => {
         setAwaitingRow(false)
         if (id !== null) setPendingEdit(id)
       })
@@ -374,7 +382,16 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
     [schema, selected, known, columns],
   )
 
+  // Cards leave out the property the board is grouped by.
+  const boardProperty = schema && selected && isBoard ? boardGroupProperty(selected, schema) : undefined
   const lineProperties = useMemo(() => columns.filter((property) => property.type !== "title"), [columns])
+  const cardProperties = useMemo(() => columns.filter((property) => property.type !== "title" && property.id !== boardProperty?.id), [columns, boardProperty])
+  // New adds to the first board column that accepts cards. This may not be the first group.
+  const newRowGroup = (): string | null => {
+    if (!result) return null
+    if (!isBoard) return result.groups[0]?.key ?? "all"
+    return boardProperty ? (boardColumns(result.groups, boardProperty).find((column) => column.takesCards)?.key ?? null) : null
+  }
 
   const bulkProperty = bulk ? editableColumns.find((property) => property.id === bulk.propertyId) : undefined
   const bulkRows = bulk ? rowsOf(bulk.rowIds) : []
@@ -470,7 +487,10 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
                         icon="plus"
                         iconSize={13}
                         label={t("NotesEditor", "DatabaseNewRow")}
-                        onClick={() => createAndEdit(result?.groups[0]?.key ?? "all")}
+                        onClick={() => {
+                          const groupKey = newRowGroup()
+                          if (groupKey !== null) createAndEdit(groupKey)
+                        }}
                       />
                     ) : null}
                   </>
@@ -500,7 +520,7 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
                         <IconButton icon="plus" iconSize={14} label={t("NotesEditor", "DatabaseAddView")} className="shrink-0" />
                       </MenuTrigger>
                       <MenuContent align="start">
-                        {LAYOUTS.filter((info) => DRAWN.has(info.id)).map((info) => (
+                        {LAYOUTS.map((info) => (
                           <MenuItem
                             key={info.id}
                             icon={info.icon}
@@ -561,7 +581,30 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
             />
           </CellEditingContext>
         ) : null}
-        {selected && result && layout !== LIST_LAYOUT ? (
+        {selected && result && layout === BOARD_LAYOUT ? (
+          <CellEditingContext value={cellEditing}>
+            <BoardView
+              schema={schema}
+              view={selected}
+              groups={result.groups}
+              label={selectedLabel}
+              properties={cardProperties}
+              allProperties={editableColumns}
+              locale={intlLocale(language)}
+              editable={editable}
+              onSetTitle={setRowTitle}
+              onOpenRow={openRow}
+              ops={ops}
+              selection={rowSelection}
+              onSelectionChange={setRowSelection}
+              onCreateRow={createAndEdit}
+              onAddStatus={viewActions ? viewActions.addStatusGroup : null}
+              pendingEdit={pendingEdit}
+              onEditStarted={editStarted}
+            />
+          </CellEditingContext>
+        ) : null}
+        {selected && result && layout !== LIST_LAYOUT && layout !== BOARD_LAYOUT ? (
           <CellEditingContext value={cellEditing}>
             <TableGrid
               databaseId={databaseId}

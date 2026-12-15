@@ -215,23 +215,27 @@ export function useItemView(options: ItemViewOptions): ItemView {
     runEffects(result.effects)
   }
 
-  const pressItem = (rowId: string, event: MouseEvent) => {
-    const { selection, onSelectionChange, editable, ops, onOpenRow } = live.current
-    const primary = isMac ? event.metaKey : event.ctrlKey
-    setActive(rowId)
-    if (editable && ops && event.shiftKey) {
-      onSelectionChange(extendRange(selection, order(), anchor.current ?? activeRef.current, rowId))
-      anchor.current = rowId
-      return
-    }
-    if (editable && ops && primary) {
-      anchor.current = rowId
-      onSelectionChange(toggleId(selection, rowId))
-      return
-    }
-    openedFrom.current = rowId
-    onOpenRow(rowId)
-  }
+  // Stable so the items can skip redrawing.
+  const pressItem = useCallback(
+    (rowId: string, event: MouseEvent) => {
+      const { selection, onSelectionChange, editable, ops, onOpenRow, columns } = live.current
+      const primary = isMac ? event.metaKey : event.ctrlKey
+      setActive(rowId)
+      if (editable && ops && event.shiftKey) {
+        onSelectionChange(extendRange(selection, columns.flat(), anchor.current ?? activeRef.current, rowId))
+        anchor.current = rowId
+        return
+      }
+      if (editable && ops && primary) {
+        anchor.current = rowId
+        onSelectionChange(toggleId(selection, rowId))
+        return
+      }
+      openedFrom.current = rowId
+      onOpenRow(rowId)
+    },
+    [setActive],
+  )
 
   const onFocus = (event: FocusEvent<HTMLElement>) => {
     if (event.target !== event.currentTarget) return

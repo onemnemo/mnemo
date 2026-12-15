@@ -99,10 +99,11 @@ describe("autoScrollDelta", () => {
 })
 
 describe("groupCellChange", () => {
-  const select = { id: "st", type: "select" }
+  const options = (...ids: string[]) => ({ options: ids.map((id) => ({ kind: "item" as const, item: { id, deleted: id === "gone" } })) })
+  const select = { id: "st", type: "select", config: options("o1", "o2", "gone") }
   it("sets an option, a checkbox value, or clears for the group with no value", () => {
     expect(groupCellChange(select, "opt:o2")).toEqual({ set: { st: { kind: "option", tag: "select", optionId: "o2" } } })
-    expect(groupCellChange({ id: "s", type: "status" }, "opt:o1")).toEqual({ set: { s: { kind: "option", tag: "status", optionId: "o1" } } })
+    expect(groupCellChange({ id: "s", type: "status", config: options("o1") }, "opt:o1")).toEqual({ set: { s: { kind: "option", tag: "status", optionId: "o1" } } })
     expect(groupCellChange({ id: "ok", type: "check" }, "check:true")).toEqual({ set: { ok: { kind: "check", value: true } } })
     expect(groupCellChange(select, "none")).toEqual({ clear: ["st"] })
   })
@@ -110,6 +111,8 @@ describe("groupCellChange", () => {
   it("has no change for a group type a drop cannot set", () => {
     expect(groupCellChange({ id: "m", type: "multi" }, "opt:o1")).toBeNull()
     expect(groupCellChange(undefined, "opt:o1")).toBeNull()
+    expect(groupCellChange(select, "opt:gone")).toBeNull()
+    expect(groupCellChange(select, "opt:unknown")).toBeNull()
     expect(groupAcceptsDrops({ id: "m", type: "multi" })).toBe(false)
     expect(groupAcceptsDrops(select)).toBe(true)
   })

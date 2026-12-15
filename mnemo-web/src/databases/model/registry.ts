@@ -28,7 +28,6 @@ export const PROPERTY_TYPE_NAMES = [
 
 export type PropertyTypeName = (typeof PROPERTY_TYPE_NAMES)[number];
 
-export const LAYOUT_NAMES = ['table', 'board', 'list'] as const;
 export const STATUS_GROUP_NAMES = ['todo', 'doing', 'done'] as const;
 
 export interface PropertyTypeSpec {
@@ -126,14 +125,6 @@ function isTypeName(type: string): type is PropertyTypeName {
 /** Null for a type this build does not know. Those are shown read only. */
 export function specOf(type: string | undefined): PropertyTypeSpec | null {
   return type !== undefined && isTypeName(type) ? PROPERTY_TYPES[type] : null;
-}
-
-export function isKnownLayout(layout: string | undefined): boolean {
-  return layout !== undefined && (LAYOUT_NAMES as readonly string[]).includes(layout);
-}
-
-export function isKnownStatusGroup(group: string | undefined): boolean {
-  return group !== undefined && (STATUS_GROUP_NAMES as readonly string[]).includes(group);
 }
 
 // ---- Conversion ------------------------------------------------------------------------------

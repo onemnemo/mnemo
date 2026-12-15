@@ -185,7 +185,7 @@ describe("DatabaseView", () => {
   })
 
   it("keeps the fallback line for a layout it does not draw", () => {
-    seed(databaseDto([{ id: "v2", name: "Shelf", layout: "board", order: "a" }]), [rowDto(1)])
+    seed(databaseDto([{ id: "v2", name: "Shelf", layout: "calendar", order: "a" }]), [rowDto(1)])
     mount()
     expect(host.querySelector("[data-database-layout-note]")?.textContent).toContain("Name column")
     expect([...host.querySelectorAll('[role="columnheader"]')].map((cell) => cell.textContent)).toEqual(["Name"])

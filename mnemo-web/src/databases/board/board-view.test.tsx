@@ -1,0 +1,259 @@
+// @vitest-environment jsdom
+
+
+import { act } from "react"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+
+import { entriesForTests, undo } from "../history"
+import { button, click, key, menuItem, pointer, rowDto, settle, ViewHarness } from "../layout/view-test-support"
+
+const hoisted = vi.hoisted(() => ({ undo: vi.fn(), peek: vi.fn(), page: vi.fn() }))
+vi.mock("@/trash/undo", () => ({ useUndoDelete: () => hoisted.undo }))
+vi.mock("@/peek/store", async (original) => ({ ...(await original<typeof import("@/peek/store")>()), openNoteInPeek: hoisted.peek }))
+vi.mock("@/app/router", async (original) => ({ ...(await original<typeof import("@/app/router")>()), navigateTo: hoisted.page }))
+vi.mock("@/keybinds/chord", async (original) => ({ ...(await original<typeof import("@/keybinds/chord")>()), isMac: false }))
+
+const statusProperty = {
+  id: "s",
+  name: "Status",
+  type: "status",
+  config: {
+    options: [
+      { id: "todo", name: "Not started", group: "todo" },
+      { id: "doing", name: "In progress", group: "doing" },
+      { id: "done", name: "Done", group: "done" },
+    ],
+  },
+}
+const properties = [{ id: "title", name: "Name", type: "title" }, { id: "qty", name: "Pages", type: "number" }, statusProperty]
+const boardView = { id: "v1", name: "Board", layout: "board", order: "a", group: { propertyId: "s" }, visible: ["title", "qty", "s"] }
+const at = (id: string) => ({ s: { t: "status", v: id } })
+const rows = [rowDto(1, { ...at("todo"), qty: { t: "number", v: 4 } }), rowDto(2, at("todo")), rowDto(3, at("done"))]
+
+let harness: ViewHarness
+
+beforeEach(() => {
+  harness = new ViewHarness()
+  hoisted.peek.mockClear()
+})
+
+afterEach(() => harness.dispose())
+
+const board = () => harness.host.querySelector<HTMLElement>("[data-database-board]")!
+const columnKeys = () => [...harness.host.querySelectorAll<HTMLElement>("[data-column-key]")].map((el) => el.dataset.columnKey)
+const cardsIn = (key: string) => [...harness.host.querySelectorAll<HTMLElement>(`[data-column-key="${key}"] [data-row-id]`)].map((el) => el.dataset.rowId)
+const card = (rowId: string) => harness.host.querySelector<HTMLElement>(`[data-row-id="${rowId}"]`)!
+const active = () => harness.host.querySelector<HTMLElement>("[data-active]")?.dataset.rowId
+const ticked = () => [...harness.host.querySelectorAll<HTMLElement>("[data-row-id][aria-selected='true']")].map((el) => el.dataset.rowId)
+const startsWith = (selector: string, prefix: string) => [...document.querySelectorAll<HTMLElement>(selector)].find((el) => el.textContent?.trim().startsWith(prefix))
+const labels = () => entriesForTests("db").undo.map((entry) => entry.label)
+
+describe("columns and cards", () => {
+  it("draws a column per option in option order, empty ones included", () => {
+    harness.mount([boardView], { rows, props: properties })
+    // A Status always has a value. Its empty No value column is hidden.
+    expect(columnKeys()).toEqual(["opt:todo", "opt:doing", "opt:done"])
+    expect(cardsIn("opt:todo")).toEqual(["r1", "r2"])
+    expect(cardsIn("opt:doing")).toEqual([])
+    expect(cardsIn("opt:done")).toEqual(["r3"])
+  })
+
+  it("shows the title and the values a card has, without the column's own property", () => {
+    harness.mount([boardView], { rows, props: properties })
+    expect(card("r1").textContent).toContain("Row 1")
+    expect(card("r1").querySelector("[data-property-id='qty']")?.textContent).toBe("4")
+    expect(card("r1").querySelector("[data-property-id='s']")).toBeNull()
+    expect(card("r2").querySelectorAll("[data-property-id]")).toHaveLength(0)
+  })
+
+  it("shows fifty cards in a column and fifty more on Load more", () => {
+    const many = Array.from({ length: 120 }, (_, index) => rowDto(index + 1, at("todo")))
+    harness.mount([boardView], { rows: many, props: properties })
+    expect(cardsIn("opt:todo")).toHaveLength(50)
+    act(() => harness.host.querySelector<HTMLElement>("[data-load-more='opt:todo']")!.click())
+    expect(cardsIn("opt:todo")).toHaveLength(100)
+    act(() => harness.host.querySelector<HTMLElement>("[data-load-more='opt:todo']")!.click())
+    expect(cardsIn("opt:todo")).toHaveLength(120)
+    expect(harness.host.querySelector("[data-load-more='opt:todo']")).toBeNull()
+  })
+
+  it("opens a card on a click and ticks it on Ctrl+click", () => {
+    harness.mount([boardView], { rows, props: properties })
+    click(card("r3"))
+    expect(hoisted.peek).toHaveBeenCalledWith("r3")
+    click(card("r1"), { ctrlKey: true })
+    click(card("r3"), { ctrlKey: true })
+    expect(ticked()).toEqual(["r1", "r3"])
+  })
+
+  it("does not open a card when its menu is used", async () => {
+    harness.mount([boardView], { rows, props: properties })
+    click(card("r1").querySelector("[aria-label='Page options']")!)
+    await settle()
+    const edit = menuItem("Edit property")!
+    pointer(edit, "pointerdown")
+    click(edit)
+    await settle()
+    expect(hoisted.peek).not.toHaveBeenCalled()
+  })
+
+  it("writes a value picked from Edit property on a card", async () => {
+    harness.mount([boardView], { rows, props: properties })
+    click(card("r1").querySelector("[aria-label='Page options']")!)
+    await settle()
+    pointer(menuItem("Edit property")!, "pointerdown")
+    click(menuItem("Edit property")!)
+    await settle()
+    act(() => menuItem("Status")!.click())
+    await settle()
+    const done = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((el) => el.textContent?.startsWith("Done"))!
+    pointer(done, "pointerdown")
+    act(() => done.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true })))
+    click(done)
+    await settle()
+    expect(harness.writesTo(/\/cells/)[0]?.body).toMatchObject({ set: { s: { t: "status", v: "done" } } })
+  })
+})
+
+describe("new cards", () => {
+  it("adds a card at the top of a column with the column's value, as one entry", async () => {
+    harness.mount([boardView], { rows, props: properties })
+    const plus = harness.host.querySelector<HTMLElement>(`[data-column-key="opt:todo"] button[aria-label="Add a page to this column"]`)!
+    act(() => plus.click())
+    await settle()
+    const made = harness.writesTo(/\/rows$/)
+    expect(made).toHaveLength(1)
+    expect(made[0].body).toMatchObject({ beforeRowId: "r1", cells: { s: { t: "status", v: "todo" } } })
+    expect(labels()).toEqual(["Rows"])
+  })
+
+  it("adds a card at the bottom of an empty column from New page", async () => {
+    harness.mount([boardView], { rows, props: properties })
+    const line = startsWith(`[data-column-key="opt:doing"] button`, "New page")!
+    act(() => line.click())
+    await settle()
+    const made = harness.writesTo(/\/rows$/)
+    expect(made).toHaveLength(1)
+    expect(made[0].body).toMatchObject({ cells: { s: { t: "status", v: "doing" } } })
+    expect((made[0].body as { beforeRowId?: string | null }).beforeRowId ?? null).toBeNull()
+  })
+
+  it("adds no card to a deleted option's column, and keeps its cards", () => {
+    const gone = { ...statusProperty, config: { options: [...statusProperty.config.options, { id: "old", name: "Old", group: "done", deleted: true }] } }
+    harness.mount([boardView], { rows: [...rows, rowDto(4, at("old"))], props: [properties[0], properties[1], gone] })
+    expect(cardsIn("opt:old")).toEqual(["r4"])
+    expect(harness.host.querySelector(`[data-column-key="opt:old"] button[aria-label="Add a page to this column"]`)).toBeNull()
+    expect(startsWith(`[data-column-key="opt:old"] button`, "New page")).toBeUndefined()
+  })
+})
+
+describe("keys", () => {
+  it("moves across columns, skipping an empty one, and trashes the active card with Delete", async () => {
+    harness.mount([boardView], { rows, props: properties })
+    act(() => board().focus())
+    key(board(), "ArrowDown")
+    expect(active()).toBe("r1")
+    key(board(), "ArrowRight")
+    expect(active()).toBe("r3")
+    key(board(), "ArrowLeft")
+    expect(active()).toBe("r1")
+    key(board(), "Delete")
+    await settle()
+    expect(harness.writesTo(/\/rows\/trash$/)[0]?.body).toMatchObject({ noteIds: ["r1"] })
+  })
+
+  it("makes no card active on a press in the board, where the browser calls the focus visible", () => {
+    const matches = Element.prototype.matches
+    const spy = vi.spyOn(Element.prototype, "matches").mockImplementation(function (this: Element, selector: string) {
+      return selector === ":focus-visible" ? true : matches.call(this, selector)
+    })
+    try {
+      harness.mount([boardView], { rows, props: properties })
+      pointer(harness.host.querySelector('[data-column-key="opt:doing"]')!, "pointerdown")
+      expect(document.activeElement).toBe(board())
+      expect(active()).toBeUndefined()
+      key(board(), "ArrowDown")
+      expect(active()).toBe("r1")
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
+  it("renames the active card with F2", async () => {
+    harness.mount([boardView], { rows, props: properties })
+    act(() => board().focus())
+    key(board(), "ArrowDown")
+    key(board(), "F2")
+    const input = document.querySelector<HTMLInputElement>('input[aria-label="Row name"]')!
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "Renamed")
+      input.dispatchEvent(new Event("input", { bubbles: true }))
+    })
+    key(input, "Enter")
+    await settle()
+    expect(JSON.stringify(harness.writes().filter((call) => /\/notes\/r1/.test(call.url)))).toContain("Renamed")
+  })
+})
+
+describe("read only", () => {
+  it("has no add, rename or menu, and a card still opens", () => {
+    harness.mount([boardView], { rows, props: properties, editable: false })
+    expect(button("Add a page to this column")).toBeUndefined()
+    expect(startsWith("button", "New page")).toBeUndefined()
+    expect(button("Rename")).toBeUndefined()
+    click(card("r1"))
+    expect(hoisted.peek).toHaveBeenCalledWith("r1")
+  })
+})
+
+describe("the group a board needs", () => {
+  it("groups by the first Status when a table switches to Board, as one entry", async () => {
+    harness.mount([{ id: "v1", name: "All", layout: "table", order: "a" }], { rows, props: properties })
+    act(() => button("View settings")!.click())
+    act(() => startsWith("button", "Layout")!.click())
+    act(() => startsWith("button[aria-pressed]", "Board")!.click())
+    await settle()
+    expect(harness.writesTo(/\/views\/v1$/).map((call) => call.body)).toEqual([{ set: { layout: "board", group: { propertyId: "s" } } }])
+    expect(labels()).toEqual(["View"])
+    await act(() => undo("db"))
+    await settle()
+    const restore = JSON.stringify(harness.writes().at(-1))
+    expect(restore).toContain('"layout":"table"')
+  })
+
+  it("offers to add a Status property, which adds it and groups by it as one entry", async () => {
+    harness.mount([{ id: "v1", name: "Board", layout: "board", order: "a" }], { rows: [rowDto(1)], props: [properties[0], properties[1]] })
+    expect(harness.host.querySelector("[data-board-empty]")?.textContent).toContain("A board needs a Select, Status or Checkbox property.")
+    // A second click while the first is still running adds nothing.
+    act(() => {
+      button("Add a Status property")!.click()
+      button("Add a Status property")!.click()
+    })
+    await settle()
+    const added = harness.writesTo(/\/properties$/)
+    expect(added).toHaveLength(1)
+    expect(added[0].body).toMatchObject({ name: "Status", type: "status" })
+    expect(harness.writesTo(/\/views\/v1$/).map((call) => call.body)).toEqual([{ set: { group: { propertyId: "pnew" } } }])
+    expect(labels()).toEqual(["Property"])
+  })
+
+  it("starts a new board with only the title shown and its empty columns kept", async () => {
+    harness.mount([{ id: "v1", name: "All", layout: "table", order: "a" }], { rows, props: properties })
+    const plus = button("Add a view")!
+    pointer(plus, "pointerdown")
+    pointer(plus, "pointerup")
+    act(() => menuItem("Board")!.click())
+    await settle()
+    expect(harness.writesTo(/\/views$/)[0]?.body).toMatchObject({ name: "Board", layout: "board" })
+    expect(harness.writesTo(/\/views\/vnew$/).map((call) => call.body)).toEqual([{ set: { visible: ["title"], group: { propertyId: "s", hideEmpty: false } } }])
+    expect(labels()).toEqual(["View"])
+  })
+
+  it("lists only what a board can group by, with no way to ungroup", () => {
+    harness.mount([boardView], { rows, props: [...properties, { id: "m", name: "Tags", type: "multi" }] })
+    act(() => button("View settings")!.click())
+    act(() => startsWith("button", "Group")!.click())
+    expect([...document.querySelectorAll("button[aria-pressed]")].map((el) => el.textContent?.trim())).toEqual(["Status"])
+    expect(startsWith("button", "Ungroup")).toBeUndefined()
+  })
+})

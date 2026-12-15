@@ -103,9 +103,11 @@ export function groupCellChange(
   }
   if (property.type !== "select" && property.type !== "status") return null
   if (groupKey === "none") return { clear: [property.id] }
-  return groupKey.startsWith("opt:")
-    ? { set: { [property.id]: { kind: "option", tag: property.type, optionId: groupKey.slice(4) } } }
-    : null
+  if (!groupKey.startsWith("opt:")) return null
+  const optionId = groupKey.slice(4)
+  // A deleted or unknown option keeps the rows it holds, but takes no new ones.
+  const live = (property.config?.options ?? []).some((element) => element.kind === "item" && element.item.id === optionId && element.item.deleted !== true)
+  return live ? { set: { [property.id]: { kind: "option", tag: property.type, optionId } } } : null
 }
 
 export function groupAcceptsDrops(property: Property | undefined): boolean {

@@ -35,7 +35,7 @@ export interface RowActions {
    * Adds a row with the cells the view and group give it. It goes after `afterRowId`, before `beforeRowId` or at the end.
    * Returns null when the host refused.
    */
-  create: (groupKey: string, afterRowId?: string) => Promise<string | null>
+  create: (groupKey: string, afterRowId?: string, beforeRowId?: string) => Promise<string | null>
   duplicate: (rowId: string) => void
   /** Copies each row below itself as one history entry. */
   duplicateMany: (rowIds: readonly string[]) => Promise<void>
@@ -70,7 +70,7 @@ export function useRowActions(
   return useMemo<RowActions | null>(() => {
     if (!schema || !view) return null
     return {
-      create: async (groupKey, afterRowId) => {
+      create: async (groupKey, afterRowId, beforeRowId) => {
         const cells = newRowCells(view, schema, groupKey)
         const clear = newRowClear(view, schema, groupKey, cells)
         const recorder = beginEntry(databaseId, "Rows")
@@ -78,6 +78,7 @@ export function useRowActions(
           const row = await createRow({
             databaseId,
             ...(afterRowId === undefined ? {} : { afterRowId }),
+            ...(beforeRowId === undefined || afterRowId !== undefined ? {} : { beforeRowId }),
             ...(Object.keys(cells).length === 0 ? {} : { cells }),
             ...(clear.length === 0 ? {} : { clear }),
           })
@@ -154,6 +155,7 @@ export function useRowActions(
       move: async ({ rowId, sourceGroupKey, place }) => {
         // A drop into another group also sets that group's value, if the group type supports it.
         const change = place.groupKey === sourceGroupKey ? null : groupCellChange(groupPropertyOf(view, schema), place.groupKey)
+        if (place.groupKey !== sourceGroupKey && change === null) return null
         // With the sort kept, a drop into another group still changes the value. A drop within the group does nothing.
         let unsort = false
         if (sorted) {
