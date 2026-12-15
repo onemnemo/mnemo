@@ -7,7 +7,6 @@ import { AccentRow } from "./custom/AccentRow"
 import { CheckForUpdatesRow } from "./custom/CheckForUpdatesRow"
 import { DayStartHourRow } from "./custom/DayStartHourRow"
 import { LanguageRow } from "./custom/LanguageRow"
-import { LogoGalleryRow } from "./custom/LogoGalleryRow"
 import { SharedLimitRow } from "./custom/SharedLimitRow"
 import { ProfileColourRow } from "./custom/ProfileColourRow"
 import { ProfilePictureRow } from "./custom/ProfilePictureRow"
@@ -33,9 +32,6 @@ export function CustomRow({ row }: { row: CustomRowSchema }) {
 
     case "accent-picker":
       return <AccentRow {...shared} onFloat />
-
-    case "logo-gallery":
-      return <LogoGalleryRow {...shared} />
 
     case "profile-picture":
       return <ProfilePictureRow {...shared} />

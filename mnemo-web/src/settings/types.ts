@@ -100,7 +100,6 @@ export type CustomRowId =
   | "theme-gallery"
   | "reduce-motion"
   | "accent-picker"
-  | "logo-gallery"
   | "profile-picture"
   | "profile-colour"
   | "check-for-updates"

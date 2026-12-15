@@ -23,8 +23,7 @@ export function AboutIdentityRow() {
 
   return (
     <div className="flex items-center gap-4 py-1">
-      {/* The mark is 60x50 so a square box letterboxes it. */}
-      <BrandLogo variant="icon" width={48} height={40} className="shrink-0" />
+      <BrandLogo width={48} height={37} />
       <div className="min-w-0">
         <p className="text-[15px] font-[650] text-ink">Mnemo</p>
         {/* Plain text so the developer unlock stays hidden. */}
