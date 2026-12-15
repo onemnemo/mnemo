@@ -3,6 +3,7 @@
 import { memo, useContext } from "react"
 
 import { AppIcon } from "@/components/icon/AppIcon"
+import type { IconName } from "@/components/icon/icon-registry"
 import { Checkbox } from "@/components/ui/checkbox"
 import { TagPill } from "@/components/ui/tag-pill"
 import { useT } from "@/i18n/useT"
@@ -15,28 +16,37 @@ import type { Property } from "../model/schema"
 import { formatDateCell, formatInstantCell, formatNumberCell } from "./format"
 import { CellEditingContext } from "./cell-editing"
 import { linkTarget } from "./link-target"
+import { statusGroupOf } from "./option-list"
 import { hueOf, optionOf } from "./option-tint"
+import { STATUS_GLYPH } from "./status-glyph"
 
 const MUTED = "truncate text-ink-3"
 const LINK = "truncate cursor-pointer text-accent-ink hover:underline"
 
 /** A status is a round pill with a group icon to set it apart from a select. A colour with no hue is drawn neutral. */
-export function OptionPill({ name, color }: { name: string; color: string | undefined }) {
+export function OptionPill({ name, color, glyph }: { name: string; color: string | undefined; glyph?: IconName }) {
   const hue = hueOf(color)
-  const shape = "shrink-0 rounded-[4px] px-2 py-0.5 text-[12px] leading-4 font-medium whitespace-nowrap"
+  const shape = cn("max-w-full shrink-0 rounded-[4px] px-2 py-0.5 text-[12px] leading-4 font-medium whitespace-nowrap", glyph && "gap-1 pl-1.5")
+  const content = (
+    <>
+      {glyph ? <AppIcon name={glyph} size={12} strokeWidth={2.2} className="shrink-0" /> : null}
+      <span className="truncate">{name}</span>
+    </>
+  )
   return hue === null ? (
-    <span className={cn(shape, "bg-frame-active text-ink-2")}>{name}</span>
+    <span className={cn(shape, "inline-flex items-center bg-frame-active text-ink-2")}>{content}</span>
   ) : (
     <TagPill hue={hue} className={shape}>
-      {name}
+      {content}
     </TagPill>
   )
 }
 
+/** A deleted or unnamed option draws nothing. */
 function Pill({ property, optionId }: { property: Property; optionId: string }) {
   const option = optionOf(property, optionId)
-  if (option?.name === undefined || option.name === "") return null
-  return <OptionPill name={option.name} color={option.color} />
+  if (option === undefined || option.deleted === true || option.name === undefined || option.name === "") return null
+  return <OptionPill name={option.name} color={option.color} glyph={property.type === "status" ? STATUS_GLYPH[statusGroupOf(option)] : undefined} />
 }
 
 function describeRaw(value: unknown): string {

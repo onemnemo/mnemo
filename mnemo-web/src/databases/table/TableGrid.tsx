@@ -763,6 +763,9 @@ export function TableGrid({
         onEditStart(rowId, columnId, "", caretFromPoint(event.currentTarget, event.clientX, event.clientY))
         return
       }
+      const kind = editKindOf(property)
+      // Select, status and date open on one click. A text cell needs a key or a double click.
+      if (kind === "menu") onEditStart(rowId, columnId, "")
     },
     [propertyOf, follow, onEditStart],
   )
