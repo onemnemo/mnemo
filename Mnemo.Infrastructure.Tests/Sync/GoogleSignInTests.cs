@@ -51,6 +51,11 @@ public sealed class GoogleSignInTests
 
         public string? Error { get; set; }
 
+        /// <summary>A refresh hands out this new refresh token, as Google may.</summary>
+        public string? RotateTo { get; set; }
+
+        public string? Scope { get; set; }
+
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             var text = await request.Content!.ReadAsStringAsync(cancellationToken);
@@ -58,7 +63,7 @@ public sealed class GoogleSignInTests
             Forms.Add(form);
             if (Error is not null)
                 return new HttpResponseMessage(Status) { Content = new StringContent(JsonSerializer.Serialize(new { error = Error }), Encoding.UTF8, "application/json") };
-            var json = JsonSerializer.Serialize(new { access_token = "access-" + Forms.Count, expires_in = 3600, refresh_token = form["grant_type"] == "authorization_code" ? RefreshToken : null });
+            var json = JsonSerializer.Serialize(new { access_token = "access-" + Forms.Count, expires_in = 3600, refresh_token = form["grant_type"] == "authorization_code" ? RefreshToken : RotateTo, scope = Scope });
             return new HttpResponseMessage(Status) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
         }
     }
@@ -246,6 +251,78 @@ public sealed class GoogleSignInTests
         var ex = await Assert.ThrowsAsync<SyncTransportException>(() => tokens.GetAccessTokenAsync(false, default));
 
         Assert.Equal(SyncTransportFailure.Transient, ex.Failure);
+    }
+
+    [Fact]
+    public async Task A_refresh_token_Google_rotates_is_stored_and_used_next()
+    {
+        var (tokens, _, endpoint, secrets, _) = Build();
+        secrets.Values[GoogleSecretKeys.RefreshToken] = "refresh-1";
+        endpoint.RotateTo = "refresh-2";
+
+        await tokens.GetAccessTokenAsync(false, default);
+        endpoint.RotateTo = null;
+        await tokens.GetAccessTokenAsync(true, default);
+
+        Assert.Equal("refresh-2", secrets.Values[GoogleSecretKeys.RefreshToken]);
+        Assert.Equal("refresh-2", endpoint.Forms[1]["refresh_token"]);
+    }
+
+    [Fact]
+    public async Task A_sign_in_that_did_not_grant_the_drive_folder_is_refused_and_stores_nothing()
+    {
+        var (_, signIn, endpoint, secrets, _) = Build();
+        endpoint.Scope = "openid email";
+
+        var ex = await Assert.ThrowsAsync<SyncTransportException>(() => signIn.SignInAsync(uri => Answer(uri), default));
+
+        Assert.Equal(SyncTransportFailure.Unauthorized, ex.Failure);
+        Assert.Empty(secrets.Values);
+    }
+
+    [Fact]
+    public async Task A_sign_in_that_granted_the_drive_folder_among_others_is_kept()
+    {
+        var (_, signIn, endpoint, secrets, _) = Build();
+        endpoint.Scope = "openid " + GoogleDesktopSignIn.DriveAppDataScope;
+
+        await signIn.SignInAsync(uri => Answer(uri), default);
+
+        Assert.Equal("refresh-1", secrets.Values[GoogleSecretKeys.RefreshToken]);
+    }
+
+    [Fact]
+    public async Task A_browser_that_drops_the_connection_after_sending_the_code_still_signs_in()
+    {
+        var (_, signIn, _, secrets, _) = Build();
+
+        await signIn.SignInAsync(
+            async uri =>
+            {
+                var query = HttpUtility.ParseQueryString(uri.Query);
+                var port = new Uri(query["redirect_uri"]!).Port;
+                using var browser = new System.Net.Sockets.TcpClient();
+                await browser.ConnectAsync(IPAddress.Loopback, port);
+                browser.LingerState = new System.Net.Sockets.LingerOption(true, 0);
+                await browser.GetStream().WriteAsync(Encoding.ASCII.GetBytes($"GET /?code=abc&state={query["state"]} HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n"));
+                browser.Close();
+            },
+            default);
+
+        Assert.Equal("refresh-1", secrets.Values[GoogleSecretKeys.RefreshToken]);
+    }
+
+    private sealed class DroppedStream : MemoryStream
+    {
+        public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default) =>
+            ValueTask.FromException(new IOException("The browser went away."));
+    }
+
+    [Fact]
+    public async Task A_reply_to_a_browser_that_went_away_reports_it_instead_of_throwing()
+    {
+        Assert.False(await GoogleDesktopSignIn.TryReplyAsync(new DroppedStream(), "done", default));
+        Assert.True(await GoogleDesktopSignIn.TryReplyAsync(new MemoryStream(), "done", default));
     }
 
     [Fact]

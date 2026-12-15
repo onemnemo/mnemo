@@ -31,6 +31,31 @@ public sealed class FlashcardReviewDaySyncTests
     }
 
     [Fact]
+    public void A_review_day_id_is_the_card_id_and_the_utc_date_of_the_answer()
+    {
+        Assert.Equal("card-1/2026-10-25", FlashcardReviewDayBody.EntityId("card-1", "2026-10-24T23:30:00-02:00"));
+        Assert.Equal("card-1/2026-10-24", FlashcardReviewDayBody.EntityId("card-1", "2026-10-24T00:00:00.0000000Z"));
+        Assert.True(FlashcardReviewDayBody.TrySplitId("a/b/2026-10-25", out var card));
+        Assert.Equal("a/b", card);
+        Assert.False(FlashcardReviewDayBody.TrySplitId("card-1/25.10.2026", out _));
+    }
+
+    [Fact]
+    public async Task A_hint_built_from_a_stored_answer_names_the_day_a_partial_scan_returns()
+    {
+        await using var h = new FlashcardSyncHarness();
+        await h.SeedAsync();
+        var reviewId = await h.ReviewAsync("card-1", "deck-1", FlashcardSyncHarness.Now);
+        var at = (string)(await h.ScalarAsync("SELECT ReviewedAt FROM FlashcardReviews WHERE Id = $id;", ("$id", reviewId)))!;
+
+        var hint = FlashcardReviewDayBody.EntityId("card-1", at);
+        var read = await ((ISyncPartialScanAdapter)h[FlashcardSyncKinds.ReviewDay]).ScanAsync(new HashSet<string> { hint }, default);
+
+        Assert.Equal(DayId, hint);
+        Assert.Equal(hint, Assert.Single(read).Id);
+    }
+
+    [Fact]
     public async Task Undoing_a_review_leaves_a_tombstone_the_day_lists_instead_of_the_review()
     {
         await using var h = new FlashcardSyncHarness();

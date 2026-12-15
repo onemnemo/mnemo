@@ -41,6 +41,9 @@ public sealed class FakeSyncTransport : ISyncTransport
     /// <summary>A new object stays out of listings for this many list calls.</summary>
     public int ListLag { get; set; }
 
+    /// <summary>Names this matches are left out of listings while reads by name still find them.</summary>
+    public Func<string, bool>? HideFromListings { get; set; }
+
     /// <summary>The next write succeeds but reports a transient failure.</summary>
     public bool LoseNextPutReply { get; set; }
 
@@ -70,6 +73,7 @@ public sealed class FakeSyncTransport : ISyncTransport
             .Where(o => o.Key.StartsWith(prefix, StringComparison.Ordinal))
             .Where(o => afterName is null || string.CompareOrdinal(o.Key, afterName) > 0)
             .Where(o => _store.ListCalls - _store.WrittenAt[o.Key] >= ListLag)
+            .Where(o => HideFromListings?.Invoke(o.Key) != true)
             .Select(o => new SyncObjectInfo(o.Key, o.Value.Length))
             .ToList();
         return Task.FromResult(result);

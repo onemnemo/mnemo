@@ -37,7 +37,7 @@ internal sealed partial class SyncRun
                 _state.RescanIds.Remove(EntityKey(adapter.Kind, id));
 
             var entities = ids is not null
-                ? await ((ISyncPartialScanAdapter)adapter).ScanAsync(ids, ct).ConfigureAwait(false)
+                ? await ((ISyncPartialScanAdapter)adapter).ScanAsync(ids, LastKnownBodies(adapter.Kind, ids), ct).ConfigureAwait(false)
                 : await adapter.ScanAsync(ct).ConfigureAwait(false);
             var seen = new HashSet<string>(StringComparer.Ordinal);
             foreach (var entity in entities)
@@ -69,6 +69,17 @@ internal sealed partial class SyncRun
         foreach (var (adapter, gone) in missing)
             records.Add(Emit(adapter, gone.Id, null, false));
         return records;
+    }
+
+    private Dictionary<string, string> LastKnownBodies(string kind, IReadOnlySet<string> ids)
+    {
+        var bodies = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var id in ids)
+        {
+            if (_state.Entities.TryGetValue(EntityKey(kind, id), out var known) && !known.Deleted && known.Body is { } body)
+                bodies[id] = body;
+        }
+        return bodies;
     }
 
     private HashSet<string> RescanFor(string kind)

@@ -126,10 +126,50 @@ public sealed class SyncPartialScanAdapterTests
             });
         }
         await h.Notes.DeleteNoteAsync("n3");
-        var adapter = new NoteSyncAdapter(h.Notes, h.Folders, null!);
+        var adapter = new NoteSyncAdapter(h.Notes, h.Folders, null!, h.Storage, h.Store);
 
         await AssertMatchesFullAsync(adapter, "n1", "n3", "missing");
         Assert.Equal(new[] { "n1" }, (await adapter.ScanAsync(new HashSet<string> { "n1", "n3", "missing" }, default)).Select(e => e.Id));
+    }
+
+    [Fact]
+    public async Task A_note_the_index_has_lost_is_absent_from_both_scans()
+    {
+        await using var h = new NoteSidMigrationHarness();
+        foreach (var id in new[] { "n1", "n2" })
+        {
+            await h.Notes.SaveNoteAsync(new Note
+            {
+                NoteId = id,
+                Title = "Note " + id,
+                CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+                Blocks = [new Block { Id = id + "-b", Type = BlockType.Text, Spans = { InlineSpan.Plain("text") } }],
+            });
+        }
+        await h.Storage.SaveAsync("notes_index", new List<string> { "n1" });
+        var adapter = new NoteSyncAdapter(h.Notes, h.Folders, null!, h.Storage, h.Store);
+
+        await AssertMatchesFullAsync(adapter, "n1", "n2");
+        Assert.Equal(new[] { "n1" }, (await adapter.ScanAsync(new HashSet<string> { "n1", "n2" }, default)).Select(e => e.Id));
+        Assert.Equal(new[] { "n1" }, (await adapter.ScanAsync(default)).Select(e => e.Id));
+    }
+
+    [Fact]
+    public async Task A_card_removed_outright_under_a_trashed_deck_is_not_counted_as_a_direct_delete()
+    {
+        await using var h = new FlashcardSyncHarness();
+        await h.SeedAsync();
+        await h.Fc.SeedDeckAsync("deck-2");
+        await h.SeedCardAsync("card-3", "deck-2", null, null);
+        var card3 = (await h.BodyAsync(FlashcardSyncKinds.Card, "card-3"))!;
+        await h.Fc.Trash.DeleteAsync(new[] { new TrashDeleteRequest("deck", "deck-2") });
+        await h.ExecAsync("DELETE FROM FlashcardScheduling WHERE CardId = 'card-3'; DELETE FROM FlashcardCards WHERE Id = 'card-3';");
+        var cards = (ISyncPartialScanAdapter)h[FlashcardSyncKinds.Card];
+
+        var read = await cards.ScanAsync(new HashSet<string> { "card-3" }, new Dictionary<string, string> { ["card-3"] = card3 }, default);
+
+        Assert.Empty(read);
+        Assert.False(cards.CountsAsDirectDelete("card-3", card3));
     }
 
     [Fact]
@@ -232,7 +272,7 @@ public sealed class SyncPartialScanAdapterTests
         var kept = await h.SeedNoteAsync("Kept");
         var trashed = await h.SeedNoteAsync("Trashed");
         await h.Trash.DeleteAsync(new[] { new TrashDeleteRequest("note", trashed.NoteId) });
-        var adapter = new NoteSyncAdapter(h.Notes, h.Folders, h.Trash);
+        var adapter = new NoteSyncAdapter(h.Notes, h.Folders, h.Trash, h.Storage, h.Store);
 
         await AssertMatchesFullAsync(adapter, kept.NoteId, trashed.NoteId);
         Assert.Equal(new[] { kept.NoteId }, (await adapter.ScanAsync(new HashSet<string> { kept.NoteId, trashed.NoteId }, default)).Select(e => e.Id));

@@ -93,7 +93,12 @@ public sealed class GoogleDesktopSignIn
                 cancellationToken).ConfigureAwait(false);
             if (string.IsNullOrEmpty(response.RefreshToken))
                 throw new SyncTransportException(SyncTransportFailure.Unauthorized, "Google returned no refresh token.");
+
+            // The consent screen lets the user untick the Drive permission, and the sign-in still succeeds.
+            if (response.Scope is { } granted && !granted.Split(' ', StringSplitOptions.RemoveEmptyEntries).Contains(DriveAppDataScope, StringComparer.Ordinal))
+                throw new SyncTransportException(SyncTransportFailure.Unauthorized, "The sign-in did not allow access to the app's Google Drive folder.");
             await _secrets.SetAsync(GoogleSecretKeys.RefreshToken, response.RefreshToken, cancellationToken).ConfigureAwait(false);
+            _tokens.Forget();
             _tokens.Remember(response);
         }
         finally
@@ -139,11 +144,12 @@ public sealed class GoogleDesktopSignIn
             // Browsers also ask for a favicon, and other programs on this machine can knock. Neither is an answer.
             if ((values["code"] is null && values["error"] is null) || values["state"] != expectedState)
             {
-                await ReplyAsync(stream, "Mnemo is waiting for the sign-in.", cancellationToken).ConfigureAwait(false);
+                await TryReplyAsync(stream, "Mnemo is waiting for the sign-in.", cancellationToken).ConfigureAwait(false);
                 continue;
             }
 
-            await ReplyAsync(stream, "You can close this tab and go back to Mnemo.", cancellationToken).ConfigureAwait(false);
+            // The answer is in hand, so a browser that drops the connection before the page arrives changes nothing.
+            await TryReplyAsync(stream, "You can close this tab and go back to Mnemo.", cancellationToken).ConfigureAwait(false);
             if (values["error"] is not null)
                 throw new SyncTransportException(SyncTransportFailure.Unauthorized, "The sign-in was declined.");
             return values["code"]!;
@@ -168,13 +174,22 @@ public sealed class GoogleDesktopSignIn
         return end < 0 ? text : text[..end];
     }
 
-    private static async Task ReplyAsync(NetworkStream stream, string message, CancellationToken cancellationToken)
+    /// <summary>Writes the page for the browser. Returns false when the browser has already gone.</summary>
+    internal static async Task<bool> TryReplyAsync(Stream stream, string message, CancellationToken cancellationToken)
     {
         var body = Encoding.UTF8.GetBytes($"<!doctype html><meta charset=\"utf-8\"><title>Mnemo</title><p>{WebUtility.HtmlEncode(message)}</p>");
         var head = Encoding.ASCII.GetBytes($"HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {body.Length}\r\nConnection: close\r\n\r\n");
-        await stream.WriteAsync(head, cancellationToken).ConfigureAwait(false);
-        await stream.WriteAsync(body, cancellationToken).ConfigureAwait(false);
-        await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await stream.WriteAsync(head, cancellationToken).ConfigureAwait(false);
+            await stream.WriteAsync(body, cancellationToken).ConfigureAwait(false);
+            await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
+            return true;
+        }
+        catch (IOException)
+        {
+            return false;
+        }
     }
 
     internal static string Base64Url(byte[] bytes) =>

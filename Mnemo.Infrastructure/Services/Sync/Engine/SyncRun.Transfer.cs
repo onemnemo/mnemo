@@ -96,7 +96,8 @@ internal sealed partial class SyncRun
                 continue;
             try
             {
-                await PullDeviceAsync(device, ct).ConfigureAwait(false);
+                var prefix = $"devices/{device}/c/";
+                await PullDeviceAsync(device, all.Select(i => i.Name).Where(n => n.StartsWith(prefix, StringComparison.Ordinal)), ct).ConfigureAwait(false);
             }
             catch (SyncIntegrityException ex)
             {
@@ -107,28 +108,39 @@ internal sealed partial class SyncRun
         }
     }
 
-    private async Task PullDeviceAsync(string device, CancellationToken ct)
+    /// <param name="seen">Names of this device's changesets an earlier listing in the run already showed.</param>
+    private async Task PullDeviceAsync(string device, IEnumerable<string> seen, CancellationToken ct)
     {
         _state.Cursors.TryGetValue(device, out var cursor);
         var after = cursor > 0 ? ChangesetName(device, cursor) : null;
         var listed = await _transport.ListAsync($"devices/{device}/c/", after, ct).ConfigureAwait(false);
-        var expected = cursor + 1;
+
+        // Two listings can each miss a fresh object, so what either one showed counts.
+        var seqs = new SortedSet<long>();
+        foreach (var name in listed.Select(i => i.Name).Concat(seen))
+        {
+            if (TryParseSeq(name, out var seq) && seq > cursor)
+                seqs.Add(seq);
+        }
         var fetched = new List<SyncRecord>();
         try
         {
-            foreach (var info in listed.OrderBy(i => i.Name, StringComparer.Ordinal))
+            for (var seq = cursor + 1; seqs.Count > 0 && seq <= seqs.Max; seq++)
             {
-                // A gap means a later object is visible before an earlier one. Waiting is safe,
-                // skipping would lose the earlier changes for good.
-                if (!TryParseSeq(info.Name, out var seq) || seq != expected)
+                // A gap means a later object is visible before an earlier one. The earlier one is
+                // read by name, and if it really is not there yet the pull waits: skipping would
+                // lose its changes for good.
+                var name = ChangesetName(device, seq);
+                var bytes = seqs.Contains(seq)
+                    ? await _transport.GetAsync(name, ct).ConfigureAwait(false)
+                    : await TryGetAsync(name, ct).ConfigureAwait(false);
+                if (bytes is null)
                     break;
-                var bytes = await _transport.GetAsync(info.Name, ct).ConfigureAwait(false);
                 var changeset = SyncCodec.Unpack(_library.Sealer.Open(bytes, Aad(_library.LibraryId, device, seq)));
                 if (changeset.DeviceId != device || changeset.Seq != seq)
                     throw new SyncIntegrityException("A changeset does not belong to the slot it was found in.");
                 fetched.AddRange(changeset.Records);
                 cursor = seq;
-                expected++;
             }
         }
         finally
@@ -137,6 +149,18 @@ internal sealed partial class SyncRun
             _state.Pending.AddRange(fetched);
             _fetched += fetched.Count;
             _state.Cursors[device] = cursor;
+        }
+    }
+
+    private async Task<byte[]?> TryGetAsync(string name, CancellationToken ct)
+    {
+        try
+        {
+            return await _transport.GetAsync(name, ct).ConfigureAwait(false);
+        }
+        catch (SyncTransportException ex) when (ex.Failure == SyncTransportFailure.NotFound)
+        {
+            return null;
         }
     }
 }
