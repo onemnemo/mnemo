@@ -113,8 +113,9 @@ public sealed class SyncEngine
     /// <summary>
     /// One full run. Safe to call again after any failure, a run resumes where the last one stopped.
     /// <paramref name="confirmBulkDelete"/> is the user's yes after a run paused on a mass delete.
+    /// <paramref name="scan"/> limits which adapters are read for local edits, everything by default.
     /// </summary>
-    public async Task<SyncRunResult> SyncOnceAsync(CancellationToken cancellationToken, bool confirmBulkDelete = false)
+    public async Task<SyncRunResult> SyncOnceAsync(CancellationToken cancellationToken, bool confirmBulkDelete = false, SyncScan? scan = null)
     {
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
@@ -129,7 +130,7 @@ public sealed class SyncEngine
             }
             state.LibraryId = _library.LibraryId;
             state.PinnedLibraryVersion = Math.Max(state.PinnedLibraryVersion, _library.HeaderVersion);
-            var run = new SyncRun(_transport, _library, _adapters, _store, _time, _options, state, confirmBulkDelete, _assets, _pending);
+            var run = new SyncRun(_transport, _library, _adapters, _store, _time, _options, state, confirmBulkDelete, _assets, _pending) { Scan = scan ?? SyncScan.Full };
             return await run.ExecuteAsync(cancellationToken).ConfigureAwait(false);
         }
         finally

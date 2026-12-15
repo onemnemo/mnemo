@@ -9,12 +9,15 @@ using Mnemo.Infrastructure.Services.Sync.Merge;
 namespace Mnemo.Infrastructure.Services.Sync.Adapters.Flashcards;
 
 /// <summary>Syncs one flashcard table through SQL. A row the trash holds reads as absent.</summary>
-internal sealed class FlashcardRowSyncAdapter : ISyncEntityAdapter
+internal sealed partial class FlashcardRowSyncAdapter : ISyncPartialScanAdapter
 {
     private readonly FlashcardTableSpec _spec;
     private readonly IFlashcardStore _store;
     private readonly ITrashService _trash;
     private IReadOnlyDictionary<string, HashSet<string>> _liveParents = new Dictionary<string, HashSet<string>>();
+
+    // The parent ids the last scan looked up. Null after a full scan because that looks up all of them.
+    private IReadOnlyDictionary<string, HashSet<string>>? _checkedParents;
 
     public FlashcardRowSyncAdapter(FlashcardTableSpec spec, IFlashcardStore store, ITrashService trash)
     {
@@ -55,6 +58,7 @@ internal sealed class FlashcardRowSyncAdapter : ISyncEntityAdapter
         }, cancellationToken).ConfigureAwait(false);
 
         _liveParents = parents;
+        _checkedParents = null;
         return entities;
     }
 
@@ -88,9 +92,11 @@ internal sealed class FlashcardRowSyncAdapter : ISyncEntityAdapter
         var body = Parse(lastKnownBody);
         foreach (var parent in _spec.Parents)
         {
-            if (ParentValue(parent, entityId, body) is { } parentId
-                && _liveParents.TryGetValue(parent.Column, out var live)
-                && !live.Contains(parentId))
+            if (ParentValue(parent, entityId, body) is not { } parentId
+                || !_liveParents.TryGetValue(parent.Column, out var live)
+                || live.Contains(parentId))
+                continue;
+            if (_checkedParents is null || (_checkedParents.TryGetValue(parent.Column, out var checkedIds) && checkedIds.Contains(parentId)))
                 return false;
         }
         return true;

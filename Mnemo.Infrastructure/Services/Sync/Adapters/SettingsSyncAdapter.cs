@@ -10,7 +10,7 @@ namespace Mnemo.Infrastructure.Services.Sync.Adapters;
 /// Syncs the portable preferences. Values are read and written as raw JSON so a setting keeps its exact stored form.
 /// The settings cache is told after a write so open views see it.
 /// </summary>
-public sealed class SettingsSyncAdapter : ISyncEntityAdapter
+public sealed class SettingsSyncAdapter : ISyncPartialScanAdapter
 {
     public const string KindName = "setting";
 
@@ -58,6 +58,17 @@ public sealed class SettingsSyncAdapter : ISyncEntityAdapter
         {
             var body = await ReadAsync(key).ConfigureAwait(false);
             if (body is not null)
+                found.Add(new SyncEntity(key, body));
+        }
+        return found;
+    }
+
+    public async Task<IReadOnlyList<SyncEntity>> ScanAsync(IReadOnlySet<string> entityIds, CancellationToken cancellationToken)
+    {
+        var found = new List<SyncEntity>();
+        foreach (var key in SyncedKeys.Where(entityIds.Contains))
+        {
+            if (await ReadAsync(key).ConfigureAwait(false) is { } body)
                 found.Add(new SyncEntity(key, body));
         }
         return found;

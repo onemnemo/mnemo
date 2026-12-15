@@ -13,7 +13,7 @@ namespace Mnemo.Infrastructure.Services.Sync.Adapters;
 /// Syncs notes. A note is sent as its stored row without the sid, version, modified time and folder path because
 /// those only matter on this device. A remote delete goes to the local trash so the note can still be recovered here.
 /// </summary>
-public sealed class NoteSyncAdapter : ISyncEntityAdapter
+public sealed class NoteSyncAdapter : ISyncPartialScanAdapter
 {
     public const string KindName = "note";
 
@@ -49,6 +49,18 @@ public sealed class NoteSyncAdapter : ISyncEntityAdapter
             .Select(n => new SyncEntity(n.NoteId, Project(n)))
             .OrderBy(e => e.Id, StringComparer.Ordinal)
             .ToList();
+    }
+
+    public async Task<IReadOnlyList<SyncEntity>> ScanAsync(IReadOnlySet<string> entityIds, CancellationToken cancellationToken)
+    {
+        var found = new List<SyncEntity>();
+        foreach (var id in entityIds.Order(StringComparer.Ordinal))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (await _notes.GetNoteAsync(id).ConfigureAwait(false) is { } note)
+                found.Add(new SyncEntity(note.NoteId, Project(note)));
+        }
+        return found;
     }
 
     public async Task<SyncApplyResult> ApplyAsync(string entityId, string? body, string? expectedLocalBody, CancellationToken cancellationToken)

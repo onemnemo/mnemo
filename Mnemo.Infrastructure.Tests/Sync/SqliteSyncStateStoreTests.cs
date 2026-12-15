@@ -31,6 +31,19 @@ public sealed class SqliteSyncStateStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task Entities_to_read_again_survive_a_restart()
+    {
+        var state = new SyncState { DeviceId = "dev" };
+        state.RescanIds.Add("row/r1");
+        state.RescanIds.Add("flashcard-review-day/c1/2026-10-24");
+
+        await new SqliteSyncStateStore(Path1).SaveAsync(state, default);
+        var loaded = await new SqliteSyncStateStore(Path1).LoadAsync(default);
+
+        Assert.Equal(state.RescanIds.Order(StringComparer.Ordinal), loaded!.RescanIds.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
     public async Task State_survives_a_restart()
     {
         var state = new SyncState { DeviceId = "dev", NextSeq = 4, LibraryId = "lib", PinnedLibraryVersion = 2, ClockWall = 99, ClockCounter = 3 };
