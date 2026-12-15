@@ -4,8 +4,10 @@ import '../page/notes-editor.css';
 import '../proofing/proofing.css';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Selection, type EditorState } from 'prosemirror-state';
 
+import { describeError } from '@/api/error-copy';
 import { useTabScroll, type ScrollAnchors } from '@/app/tabs/scroll';
 import { useT } from '@/i18n/useT';
 import { PageBarSlot } from '@/components/shell/pagebar/page-bar-slots';
@@ -27,12 +29,16 @@ import { NoteTitle } from './NoteTitle';
 import { PasteProgressOverlay } from '../clipboard/PasteProgressOverlay';
 import { windowingOf } from '../editor/windowing/live-plugin';
 import type { DocumentMapper } from '../editor/mapper/document';
+import { createMarkdownSerializer } from '../editor/mapper/serialize-markdown';
 import type { BlockRegistry } from '../editor/registry/build';
 import type { EditorServices } from '../editor/registry/types';
+import { editorSchema } from '../editor/schema';
 import { documentWordCount } from '../editor/projection/word-count';
+import { useReadOnly } from '../edit/useReadOnly';
+import { restoreDeletedNote } from '../edit/restore-deleted-note';
+import { useNoteLiveRefresh } from '../edit/useNoteLiveRefresh';
 import { useNoteSession } from '../edit/useNoteSession';
 import { useReloadAfterImport } from '../edit/useReloadAfterImport';
-import { useSyncReload } from './useSyncReload';
 import { useSpellcheck } from '../edit/useSpellcheck';
 import { useEquationAlign } from '../page/useEquationAlign';
 import { useProofing } from '../proofing/useProofing';
@@ -48,6 +54,8 @@ import { useSaveShortcut } from '../save/useSaveShortcut';
 import { BlockSelectionAnnouncer } from '../selection/BlockSelectionAnnouncer';
 import { BlockSelectionOverlay } from '../selection/BlockSelectionOverlay';
 import { SelectionBands } from '../selection/SelectionBands';
+import { toast } from '@/stores/toast';
+import { NoteRemoteBanner } from './NoteRemoteBanner';
 import { PaneActions } from './PaneActions';
 import { SaveStateIndicator } from './SaveStateIndicator';
 import { useEditorMeasure } from './useEditorMeasure';
@@ -65,6 +73,7 @@ export function NoteSurface({
   mapper,
   services,
   onReload,
+  onRefetch,
   onRemount,
   note,
 }: {
@@ -76,11 +85,13 @@ export function NoteSurface({
   mapper: DocumentMapper;
   services?: Partial<EditorServices>;
   onReload: () => void;
+  onRefetch: () => Promise<unknown>;
   onRemount: () => void;
   note: NoteSummaryDto;
 }) {
   const t = useT();
   const nt = (key: string, params?: Record<string, string | number>) => t('Notes', key, params);
+  const queryClient = useQueryClient();
   const commit = useNoteContentCommitter();
   const commitChange = useNoteChangeCommitter();
   const updateNote = useUpdateNoteMetadata();
@@ -112,7 +123,7 @@ export function NoteSurface({
   const portals = useMemo(() => createPortalRegistry({ lazyRoot: () => scrollRef.current }), []);
   const viewServices = { ...services, portals };
 
-  const { ref, saveState, view, save, status, subscribe } = useNoteSession({
+  const { ref, saveState, view, save, status, subscribe, keepMine } = useNoteSession({
     noteId,
     sid,
     ver,
@@ -121,6 +132,58 @@ export function NoteSurface({
     persist,
     services: viewServices,
   });
+  const live = useNoteLiveRefresh({
+    noteId,
+    status,
+    save,
+    activity: () => ({
+      // A rebuild removes the title field without a blur, so a title being typed would be lost.
+      focused: (view?.hasFocus() ?? false) || (titleRef.current !== null && document.activeElement === titleRef.current),
+      composing: view?.composing ?? false,
+    }),
+    refetch: onRefetch,
+    remount: onRemount,
+  });
+  const deleted = live.remote === 'deleted';
+
+  // A note deleted elsewhere can no longer be saved, so it stops taking edits.
+  useReadOnly(view, deleted);
+
+  const keepMineOnScreen = () =>
+    void keepMine().then((result) => {
+      // The text on screen is the newest version now, so the offer of a newer one is out of date.
+      if (result?.status === 'saved') live.clear();
+    });
+
+  const copyText = async () => {
+    if (!view) return;
+    const markdown = createMarkdownSerializer(registry, editorSchema().inline, { emptyParagraph: 'blank' });
+    try {
+      await navigator.clipboard.writeText(markdown.document(view.state.doc));
+      toast.success(t('NotesEditor', 'CodeCopiedLabel'));
+    } catch {
+      toast.warning(t('Errors', 'RequestFailed'));
+    }
+  };
+
+  const restore = () => {
+    restoreDeletedNote(queryClient, noteId).then(
+      (restored) => {
+        if (!restored) {
+          toast.warning(nt('NoteRestoreMissing'));
+          return;
+        }
+        // Unsaved text stays and saves normally now; a clean editor rebuilds on the restored note.
+        if (status()?.dirty) {
+          live.clear();
+          save();
+        } else {
+          void onRefetch().then(onRemount);
+        }
+      },
+      (error: unknown) => toast.warning(describeError(t, error) ?? t('Errors', 'RequestFailed')),
+    );
+  };
 
   useReloadAfterImport({ noteId, status, onRemount });
 
@@ -160,7 +223,6 @@ export function NoteSurface({
   // Read reactively so a change to autosave applies to an unsaved edit at once.
   const autosave = useSettingValue('Editor.AutoSave', true);
   useSaveShortcut(save);
-  useSyncReload(noteId, saveState, onReload);
 
   const [wordCount, setWordCount] = useState(0);
   const refreshWordCount = useCallback(
@@ -188,7 +250,9 @@ export function NoteSurface({
   return (
     <div ref={paneRef} className="relative flex h-full min-h-0 flex-col">
       <PageBarSlot slot="meta">
-        <SaveStateIndicator state={saveState} autosave={autosave} onReload={onReload} onSave={save} />
+        {deleted ? null : (
+          <SaveStateIndicator state={saveState} autosave={autosave} onReload={onReload} onKeepMine={keepMineOnScreen} onSave={save} />
+        )}
         <span className="whitespace-nowrap text-[12.5px] tabular-nums text-ink-3">
           {nt('EditedFormat', { 0: formatRelative(note.modifiedAt, Date.now(), t) })}
         </span>
@@ -196,6 +260,7 @@ export function NoteSurface({
       <PageBarSlot slot="actions">
         <PaneActions note={note} wordCount={wordCount} onMenuOpen={refreshWordCount} measureBandAspect={measureBandAspect} />
       </PageBarSlot>
+      <NoteRemoteBanner remote={live.remote} onShowNewer={live.showNewer} onCopyText={() => void copyText()} onRestore={restore} />
       <div ref={scrollRef} className="scroll-thin relative min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]">
         {/* Hovering the cover or anything from the title up shows the add icon and add cover buttons. */}
         <div ref={coverHeadRef} data-note-head>

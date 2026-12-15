@@ -8,8 +8,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { NoteDto, NoteSummaryDto } from '@/api/types';
 import { queryClient } from '@/app/query-client';
+import { notifySubscribers } from '@/events/subscribers';
+import { EventType } from '@/events/types';
 import { useImageEditorStore } from '@/components/ui/image-editor/store';
 import { useSettingsStore } from '@/settings/store';
+import { useToastStore } from '@/stores/toast';
 import { noteKey, refreshNotesAfterImport } from '../api';
 import { buildNoteEditState, type NoteEditState } from '../edit/build-edit-state';
 import { block, span } from '../editor/mapper/fixtures';
@@ -20,6 +23,14 @@ import { COVER_BANNER_HEIGHT } from './CoverBanner';
 import { PageBar } from '@/components/shell/pagebar/PageBar';
 
 import { NoteSurface } from './NoteSurface';
+
+const mocks = vi.hoisted(() => ({ commit: vi.fn(), restore: vi.fn() }));
+
+vi.mock('../api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../api')>()),
+  useNoteContentCommitter: () => mocks.commit,
+}));
+vi.mock('../edit/restore-deleted-note', () => ({ restoreDeletedNote: mocks.restore }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -52,6 +63,7 @@ function surfaceOf(over: Partial<NoteSummaryDto>, blocks: Parameters<typeof buil
       registry={built.registry}
       mapper={built.mapper}
       onReload={() => undefined}
+      onRefetch={() => Promise.resolve()}
       onRemount={remount}
       note={{ ...note, ...over }}
     />
@@ -313,6 +325,75 @@ describe('the cover editor aspect', () => {
 
       expect(useImageEditorStore.getState().pending?.aspect).toBeCloseTo(860 / COVER_BANNER_HEIGHT);
     });
+  });
+});
+
+describe('a note changed elsewhere', () => {
+  const hear = (kind: 'content' | 'deleted', ver: number) =>
+    act(async () => {
+      notifySubscribers({ type: EventType.NoteChanged, data: { noteId: 'n1', ver, kind, origin: 'another-window' } });
+    });
+  const banner = () => container.querySelector<HTMLElement>('[data-testid="note-remote-banner"]')?.dataset.remote;
+  const toasts = () => useToastStore.getState().toasts.map((entry) => [entry.type, entry.title]);
+  const press = (label: string) => act(async () => button(label)!.click());
+
+  beforeEach(() => {
+    autosave(false);
+    useToastStore.setState({ toasts: [] });
+  });
+
+  it('is not rebuilt while the title is being typed', async () => {
+    render(surface(block('Text', [span('x')])));
+    container.querySelector<HTMLElement>('h1')!.focus();
+    await hear('content', 2);
+    expect(remount).not.toHaveBeenCalled();
+    expect(banner()).toBe('newer');
+  });
+
+  it('stops offering the newer version once the text here was kept over it', async () => {
+    render(surface(block('Text', [span('x')])));
+    container.querySelector<HTMLElement>('h1')!.focus();
+    await hear('content', 2);
+    mocks.commit.mockResolvedValueOnce({ outcome: 'Stale', ver: 3 });
+    mocks.commit.mockResolvedValueOnce({ outcome: 'Applied', ver: 4 });
+    edit();
+    await hear('content', 3);
+    expect(saveState()?.dataset.saveState).toBe('version_conflict');
+    expect(banner()).toBe('newer');
+
+    await press('SaveStateKeepMine');
+    expect(saveState()?.dataset.saveState).not.toBe('version_conflict');
+    expect(banner()).toBeUndefined();
+  });
+
+  it('copies the text of a deleted note with its line breaks, and says whether it worked', async () => {
+    const writeText = vi.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('denied'));
+    vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { clipboard: { writeText } }));
+    try {
+      render(surface(block('Text', [span('one')]), block('Text', [span('two')])));
+      await hear('deleted', 0);
+      await press('NoteCopyText');
+      expect(writeText.mock.calls[0][0]).toMatch(/^one\n+two/);
+      await press('NoteCopyText');
+      expect(toasts()).toEqual([
+        ['success', 'CodeCopiedLabel'],
+        ['warning', 'RequestFailed'],
+      ]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('says a note is not in Trash only when Trash was read', async () => {
+    mocks.restore.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(false);
+    render(surface(block('Text', [span('x')])));
+    await hear('deleted', 0);
+    await press('NoteRestoreFromTrash');
+    await press('NoteRestoreFromTrash');
+    expect(toasts()).toEqual([
+      ['warning', 'RequestFailed'],
+      ['warning', 'NoteRestoreMissing'],
+    ]);
   });
 });
 

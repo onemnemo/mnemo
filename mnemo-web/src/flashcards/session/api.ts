@@ -1,4 +1,4 @@
-import { ApiError, apiFetch, apiSend, apiToken } from "@/api/client"
+import { ApiError, apiFetch, apiRequest, apiSend, jsonBody } from "@/api/client"
 import type { CardDto, GradeCardDto, StartStudySessionDto, StudySessionDto } from "@/api/types"
 import { afterStudyWrite } from "@/flashcards/api"
 
@@ -6,12 +6,8 @@ import { afterStudyWrite } from "@/flashcards/api"
 
 const BASE = "/study/sessions"
 
-function json(body: unknown): RequestInit {
-  return { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }
-}
-
 export function startSession(body: StartStudySessionDto): Promise<StudySessionDto> {
-  return apiFetch<StudySessionDto>(BASE, json(body))
+  return apiFetch<StudySessionDto>(BASE, jsonBody(body))
 }
 
 export function getSession(sessionId: string): Promise<StudySessionDto> {
@@ -25,12 +21,7 @@ export function gradeCard(sessionId: string, body: GradeCardDto): Promise<StudyS
 
 async function postGrade(sessionId: string, body: GradeCardDto): Promise<StudySessionDto> {
   const headers = new Headers({ "Content-Type": "application/json", Accept: "application/json" })
-  const token = apiToken()
-  if (token) {
-    headers.set("Authorization", `Bearer ${token}`)
-  }
-
-  const response = await fetch(`/api${BASE}/${encodeURIComponent(sessionId)}/grade`, {
+  const response = await apiRequest(`${BASE}/${encodeURIComponent(sessionId)}/grade`, {
     method: "POST",
     headers,
     body: JSON.stringify(body),
@@ -49,7 +40,7 @@ export function undoGrade(sessionId: string): Promise<StudySessionDto> {
 }
 
 export function dropCard(sessionId: string, cardId: string): Promise<StudySessionDto> {
-  return afterStudyWrite(apiFetch<StudySessionDto>(`${BASE}/${encodeURIComponent(sessionId)}/drop`, json({ cardId })))
+  return afterStudyWrite(apiFetch<StudySessionDto>(`${BASE}/${encodeURIComponent(sessionId)}/drop`, jsonBody({ cardId })))
 }
 
 /** The server ends sessions idempotently so repeat calls are harmless. */

@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo } from 'react';
 
 import type { NoteSummaryDto } from '@/api/types';
-import { navigate } from '@/app/router';
 import { useT } from '@/i18n/useT';
 import { isEditableTarget, isMac } from '@/keybinds/chord';
 import { isModalOpen } from '@/lib/modal';
@@ -11,7 +10,7 @@ import { useLibraryData } from '@/library/api';
 import { usePublishTrail } from '@/nav/trail';
 import { usePaletteStore } from '@/stores/palette';
 
-import { useNoteQuery, useNotesQuery } from '../api';
+import { useNotesQuery } from '../api';
 import { NotesOverview } from '../overview/NotesOverview';
 import { NotePdfExportOverlay } from '../pdf/NotePdfExportOverlay';
 import { NotePane } from './NotePane';
@@ -35,14 +34,6 @@ export function NotesWorkspace({ noteId }: { noteId?: string }) {
     [noteId, notes, folders, rootLabel, untitled],
   );
   usePublishTrail(trail);
-
-  // Only a 404 counts as gone so other errors keep the pane's retry.
-  const openNote = useNoteQuery(noteId);
-  const noteGone = Boolean(noteId) && openNote.error?.status === 404;
-
-  useEffect(() => {
-    if (noteGone) navigate('notes', { replace: true });
-  }, [noteGone]);
 
   const newNote = useNewPage();
 
@@ -73,7 +64,7 @@ export function NotesWorkspace({ noteId }: { noteId?: string }) {
   return (
     <div className="flex h-full min-h-0 w-full overflow-hidden">
       <div className="flex min-w-0 flex-1 flex-col">
-        {noteId && !noteGone ? (
+        {noteId ? (
           <div className="min-h-0 flex-1">
             <NotePane noteId={noteId} />
           </div>

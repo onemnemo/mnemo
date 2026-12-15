@@ -68,7 +68,12 @@ describe('describeSaveState', () => {
 
   it('is the only state that offers a reload, because a conflict must not be overwritten', () => {
     const view = describeSaveState('version_conflict', off);
-    expect(view).toMatchObject({ labelKey: 'SaveStateConflict', tone: 'danger', showReload: true });
+    expect(view).toMatchObject({
+      labelKey: 'SaveStateConflict',
+      tone: 'danger',
+      showReload: true,
+      showKeepMine: true,
+    });
     expect(view?.descriptionKey).toBe('SaveStateConflictDescription');
     expect(view?.showRetrySave).toBe(false);
   });

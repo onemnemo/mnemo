@@ -13,6 +13,8 @@ export interface SaveStateView {
   readonly descriptionKey?: string;
   readonly tone: SaveTone;
   readonly showReload: boolean;
+  /** Whether to offer saving this text over the stored version. Only a version conflict does. */
+  readonly showKeepMine: boolean;
   readonly showRetrySave: boolean;
 }
 
@@ -34,14 +36,15 @@ export function describeSaveState(state: SaveState, options: SaveStateViewOption
       // Shown with autosave on too so an earlier failure message clears.
       return quiet('SaveStateRecovered');
     case 'retrying':
-      return { labelKey: 'SaveStateRetrying', tone: 'warning', showReload: false, showRetrySave: false };
+      return { labelKey: 'SaveStateRetrying', tone: 'warning', showReload: false, showKeepMine: false, showRetrySave: false };
     case 'save_failed':
       return {
         labelKey: 'SaveStateFailed',
-        // A retry is promised only under autosave so without it the offer is a button.
+        // Failed saves are only retried under autosave. Without it the user gets a button.
         descriptionKey: autosave ? 'SaveStateFailedDescription' : undefined,
         tone: 'danger',
         showReload: false,
+        showKeepMine: false,
         showRetrySave: !autosave,
       };
     case 'version_conflict':
@@ -50,11 +53,12 @@ export function describeSaveState(state: SaveState, options: SaveStateViewOption
         descriptionKey: 'SaveStateConflictDescription',
         tone: 'danger',
         showReload: true,
+        showKeepMine: true,
         showRetrySave: false,
       };
   }
 }
 
 function quiet(labelKey: string): SaveStateView {
-  return { labelKey, tone: 'quiet', showReload: false, showRetrySave: false };
+  return { labelKey, tone: 'quiet', showReload: false, showKeepMine: false, showRetrySave: false };
 }

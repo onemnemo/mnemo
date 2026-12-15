@@ -13,5 +13,7 @@ describe("server event names", () => {
     expect(EventType.MindmapChanged).toBe("mindmap-changed")
     expect(EventType.UpdateStatus).toBe("update-status")
     expect(EventType.InboxChanged).toBe("inbox-changed")
+    expect(EventType.NoteChanged).toBe("note-changed")
+    expect(EventType.LibraryChanged).toBe("library-changed")
   })
 })

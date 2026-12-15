@@ -1,7 +1,7 @@
 import { dialog } from "@/stores/dialog"
 import { toast } from "@/stores/toast"
 
-import { apiFetch, ApiError, apiToken } from "./client"
+import { apiFetch, ApiError, apiRequest, jsonBody } from "./client"
 
 // A browser download cannot report where the file went.
 
@@ -163,10 +163,7 @@ function exportReport(outcome: ExportOutcome, downloadedText: string): string | 
 }
 
 export function exportRequest(path: string, init?: RequestInit): Promise<Response> {
-  const headers = new Headers(init?.headers)
-  const token = apiToken()
-  if (token) headers.set("Authorization", `Bearer ${token}`)
-  return fetch(`/api${path}`, { ...init, headers })
+  return apiRequest(path, init)
 }
 
 export type ChosenTarget =
@@ -176,11 +173,7 @@ export type ChosenTarget =
 
 // Public because a dialog that names the destination must settle it before it writes.
 export async function chooseExportTarget(request: ExportRequest): Promise<ChosenTarget> {
-  const target = await apiFetch<SaveTarget>("/app/export-file/target", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ title: request.dialogTitle, fileName: request.fileName }),
-  })
+  const target = await apiFetch<SaveTarget>("/app/export-file/target", jsonBody({ title: request.dialogTitle, fileName: request.fileName }))
 
   // No window means a browser tab on the dev server. The browser download is the only option.
   if (!target.available) return { status: "unavailable", outcome: { status: "downloaded" } }

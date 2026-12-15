@@ -1,4 +1,4 @@
-import { ApiError, apiFetch, apiToken } from "@/api/client"
+import { ApiError, apiFetch, apiRequest } from "@/api/client"
 import {
   exportRequest,
   saveServerExport,
@@ -16,10 +16,7 @@ async function preview(
   signal?: AbortSignal,
 ): Promise<Response> {
   const headers = new Headers({ "Content-Type": "application/json", Accept: "application/pdf" })
-  const token = apiToken()
-  if (token) headers.set("Authorization", `Bearer ${token}`)
-
-  const response = await fetch(`/api/notes/${encodeURIComponent(noteId)}/pdf/preview`, {
+  const response = await apiRequest(`/notes/${encodeURIComponent(noteId)}/pdf/preview`, {
     method: "POST",
     headers,
     body: JSON.stringify(toRequestBody(options, text)),

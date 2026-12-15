@@ -1,6 +1,6 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query"
 
-import { apiFetch, apiSend, ApiError } from "@/api/client"
+import { apiFetch, apiSend, ApiError, jsonBody } from "@/api/client"
 import type {
   CreateDeckDto,
   DeckSummaryDto,
@@ -25,12 +25,13 @@ const DECKS_STALE_MS = 2_000
 export const aggregateDueKey = [...libraryKey, "due"] as const
 export const forecastKey = (days: number) => [...libraryKey, "forecast", days] as const
 
-function json(body: unknown): RequestInit {
-  return {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  }
+/** Refetches the library, every open deck and the card browser after a change made elsewhere. */
+export function invalidateFlashcardLibrary(client: QueryClient): Promise<void[]> {
+  return Promise.all([
+    client.invalidateQueries({ queryKey: libraryKey }),
+    client.invalidateQueries({ queryKey: ["flashcards", "deck"] }),
+    client.invalidateQueries({ queryKey: ["flashcards", "browse"] }),
+  ])
 }
 
 export function useDecksQuery(enabled = true) {
@@ -106,13 +107,13 @@ function useLibraryMutation<TArgs, TResult = unknown>(
 }
 
 export function useCreateDeck() {
-  return useLibraryMutation((body: CreateDeckDto) => apiFetch<DeckSummaryDto>("/decks", json(body)))
+  return useLibraryMutation((body: CreateDeckDto) => apiFetch<DeckSummaryDto>("/decks", jsonBody(body)))
 }
 
 export function useUpdateDeck() {
   return useLibraryMutation(
     ({ id, ...body }: UpdateDeckDto & { id: string }) =>
-      apiSend(`/decks/${id}`, { ...json(body), method: "PUT" }),
+      apiSend(`/decks/${id}`, jsonBody(body, "PUT")),
     // The deck page reads its summary outside the library key. Invalidate it here too.
     ({ id }) => [[...deckKey(id), "summary"]],
   )
@@ -128,7 +129,7 @@ export function useDeleteDeck() {
 
 export function useMoveDeck() {
   return useLibraryMutation(
-    ({ id, ...body }: MoveDeckDto & { id: string }) => apiSend(`/decks/${id}/move`, json(body)),
+    ({ id, ...body }: MoveDeckDto & { id: string }) => apiSend(`/decks/${id}/move`, jsonBody(body)),
     ({ id }) => [deckKey(id)],
   )
 }

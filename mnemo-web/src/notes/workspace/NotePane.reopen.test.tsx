@@ -124,7 +124,7 @@ beforeEach(() => {
   container = document.createElement('div');
   document.body.appendChild(container);
   root = createRoot(container);
-  client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  client = new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0 }, mutations: { retry: false } } });
   commit = null;
   serverText = {};
   pendingRead = null;
@@ -147,7 +147,7 @@ beforeEach(() => {
     }
     const id = url.split('/').pop() ?? '';
     reads[id] = (reads[id] ?? 0) + 1;
-    if (failReads) return new Response('{}', { status: 404 });
+    if (failReads) return new Response('{}', { status: 500 });
     if (holdReads) {
       await new Promise<void>((resolve) => {
         pendingRead = { resolve };
@@ -295,7 +295,7 @@ describe('a read that fails after the cached text was marked stale', () => {
     render('n1');
     await settle();
     expect(shown()).toBeNull();
-    expect(reads.n1).toBe(1);
+    expect(reads.n1).toBe(2);
 
     failReads = false;
     serverText.n1 = 'text from the host';

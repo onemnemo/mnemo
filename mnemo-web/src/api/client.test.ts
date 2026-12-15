@@ -2,7 +2,8 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-import { ApiError, apiFetch, apiFetchExpecting, apiFetchOptional } from "./client"
+import { getPageOrigin, ORIGIN_HEADER } from "@/events/origin"
+import { ApiError, apiFetch, apiFetchExpecting, apiFetchOptional, retryUnlessMissing } from "./client"
 
 function respondWith(status: number, body: unknown): void {
   vi.stubGlobal(
@@ -23,6 +24,15 @@ function lastRequest(): { url: string; init: RequestInit } {
   const [url, init] = mock.mock.calls[mock.mock.calls.length - 1]
   return { url, init }
 }
+
+describe("retryUnlessMissing", () => {
+  it("retries a failed read once and a missing one not at all", () => {
+    expect(retryUnlessMissing(0, new ApiError("broken", 500))).toBe(true)
+    expect(retryUnlessMissing(1, new ApiError("broken", 500))).toBe(false)
+    expect(retryUnlessMissing(0, new TypeError("offline"))).toBe(true)
+    expect(retryUnlessMissing(0, new ApiError("missing", 404))).toBe(false)
+  })
+})
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -70,6 +80,14 @@ describe("apiFetch", () => {
     respondWith(200, {})
     await apiFetch("/notes")
     expect(new Headers(lastRequest().init.headers).get("Authorization")).toBe("Bearer tok")
+  })
+})
+
+describe("the window's origin", () => {
+  it("names this window on every call, so its own writes can be told from another's", async () => {
+    respondWith(200, {})
+    await apiFetch("/notes")
+    expect(new Headers(lastRequest().init.headers).get(ORIGIN_HEADER)).toBe(getPageOrigin())
   })
 })
 

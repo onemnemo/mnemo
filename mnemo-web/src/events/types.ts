@@ -10,6 +10,10 @@ export const EventType = {
   Shutdown: "shutdown",
   // The open editor skips its own echo and refetches unless it applied the revision.
   MindmapChanged: "mindmap-changed",
+  /** A note was written. */
+  NoteChanged: "note-changed",
+  /** A list is out of date. */
+  LibraryChanged: "library-changed",
   // Pushed because the window that started a download may not be open.
   UpdateStatus: "update-status",
   // The payload is empty so clients refetch.
@@ -18,6 +22,8 @@ export const EventType = {
   SyncStatus: "sync-status",
   /** A sync run wrote into this library. */
   SyncApplied: "sync-applied",
+  /** Raised in the client only. The event stream came back after a drop and notices may have been missed. */
+  Reconnected: "reconnected",
 } as const
 
 /**
@@ -42,6 +48,26 @@ export interface MindmapChangedEventData {
   revision: number
   baseRevision: number
   kind: "created" | "edited" | "renamed" | "deleted"
+}
+
+/** Mirrors Mnemo.Host/Notes/NoteChangeBridge.cs. */
+export interface NoteChangedEventData {
+  noteId: string
+  /** The note's version after the write. 0 when the write carried none. */
+  ver: number
+  kind: "content" | "metadata" | "deleted"
+  /** The window that made the write. Null when none is known. */
+  origin: string | null
+}
+
+/** Mirrors Mnemo.Host/Events/LibraryChangeNotifier.cs. */
+export interface LibraryChangedEventData {
+  /** "library" is the shared folder tree. Every module lists it. */
+  scope: "notes" | "flashcards" | "library"
+  /** Every window that wrote in the burst. */
+  origins: string[]
+  /** True when some write in the burst named no window. AI edits name none. */
+  unknown: boolean
 }
 
 export interface ShutdownEventData {

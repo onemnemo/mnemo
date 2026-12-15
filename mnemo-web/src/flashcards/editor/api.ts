@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
-import { apiFetch, apiSend, ApiError } from "@/api/client"
+import { apiFetch, apiSend, ApiError, jsonBody, retryUnlessMissing } from "@/api/client"
 import type { CardDto, CreateCardDto, UpdateCardDto } from "@/api/types"
 
 import { deckKey } from "../deck/api"
@@ -11,16 +11,8 @@ export function useCardQuery(deckId: string, cardId: string | null) {
     queryKey: [...deckKey(deckId), "card", cardId],
     queryFn: () => apiFetch<CardDto>(`/cards/${cardId}`),
     enabled: cardId !== null,
-    retry: (_count, error) => error.status !== 404,
+    retry: retryUnlessMissing,
   })
-}
-
-function json(body: unknown): RequestInit {
-  return {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  }
 }
 
 // Saving invalidates every flashcard query because a card can move to another deck.
@@ -37,12 +29,12 @@ function useEditorSave<TArgs>(mutationFn: (args: TArgs) => Promise<unknown>) {
 
 export function useCreateCard() {
   return useEditorSave(({ deckId, ...body }: CreateCardDto & { deckId: string }) =>
-    apiFetch<CardDto>(`/decks/${deckId}/cards`, json(body)),
+    apiFetch<CardDto>(`/decks/${deckId}/cards`, jsonBody(body)),
   )
 }
 
 export function useUpdateCard() {
   return useEditorSave(({ cardId, ...body }: UpdateCardDto & { cardId: string }) =>
-    apiSend(`/cards/${cardId}`, { ...json(body), method: "PUT" }),
+    apiSend(`/cards/${cardId}`, jsonBody(body, "PUT")),
   )
 }

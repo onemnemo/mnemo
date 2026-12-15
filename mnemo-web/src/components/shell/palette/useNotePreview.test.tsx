@@ -10,7 +10,7 @@ import { noteKey } from "@/notes/api"
 
 import { NOTE_DEBOUNCE_MS, useNotePreview, type NotePreview } from "./useNotePreview"
 
-vi.mock("@/api/client", () => ({ apiFetch: vi.fn() }))
+vi.mock("@/api/client", async (original) => ({ ...(await original<object>()), apiFetch: vi.fn() }))
 
 const fetchNote = vi.mocked(apiFetch)
 
