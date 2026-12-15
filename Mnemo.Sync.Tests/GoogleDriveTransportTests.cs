@@ -57,6 +57,26 @@ public sealed class GoogleDriveTransportTests
     }
 
     [Fact]
+    public async Task Objects_carry_their_created_time_read_side_by_side_and_delete_in_one_pass()
+    {
+        var rig = new Rig();
+        var names = Enumerable.Range(1, 9).Select(i => $"devices/a/c/{i:D12}.chg").ToList();
+        foreach (var name in names)
+            await rig.Transport.PutNewAsync(name, Bytes(name), default);
+
+        var listed = await rig.Transport.ListAsync("devices/", null, default);
+        Assert.All(listed, o => Assert.NotNull(o.Created));
+        Assert.Equal(4, rig.Transport.Capabilities.MaxParallelReads);
+        var read = await Task.WhenAll(names.Select(n => rig.Transport.GetAsync(n, default)));
+        Assert.Equal(names, read.Select(b => System.Text.Encoding.UTF8.GetString(b)));
+
+        await rig.Transport.DeleteManyAsync(names.Take(8).ToList(), default);
+
+        Assert.Equal(names[8], Assert.Single(await rig.Transport.ListAsync("devices/", null, default)).Name);
+        Assert.Empty(rig.Delays);
+    }
+
+    [Fact]
     public async Task A_missing_object_is_reported_as_not_found()
     {
         var rig = new Rig();

@@ -8,9 +8,16 @@ public sealed record SyncObjectInfo(string Name, long Size)
     /// under the same name gets a new one. Null when the transport cannot tell the two apart.
     /// </summary>
     public string? Tag { get; init; }
+
+    /// <summary>When the store says the object was created. Null when it cannot say. Never a time read from inside an object.</summary>
+    public DateTimeOffset? Created { get; init; }
 }
 
-public sealed record TransportCapabilities(long MaxObjectBytes);
+public sealed record TransportCapabilities(long MaxObjectBytes)
+{
+    /// <summary>How many reads the engine may have in flight at once.</summary>
+    public int MaxParallelReads { get; init; } = 1;
+}
 
 public enum SyncTransportFailure
 {
@@ -61,4 +68,11 @@ public interface ISyncTransport
     Task<bool> PutNewAsync(string name, ReadOnlyMemory<byte> data, CancellationToken cancellationToken);
 
     Task DeleteAsync(string name, CancellationToken cancellationToken);
+
+    /// <summary>Deletes several objects. A store that can batch the work overrides this.</summary>
+    async Task DeleteManyAsync(IReadOnlyList<string> names, CancellationToken cancellationToken)
+    {
+        foreach (var name in names)
+            await DeleteAsync(name, cancellationToken).ConfigureAwait(false);
+    }
 }
