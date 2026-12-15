@@ -5,6 +5,9 @@ using Mnemo.Core.Services.Sync;
 
 namespace Mnemo.Infrastructure.Services.Sync.State;
 
+/// <param name="LibraryId">Empty when no run has linked the state to a library yet.</param>
+public sealed record SyncStateLink(string LibraryId, int PinnedVersion, int Quarantined);
+
 /// <summary>
 /// Keeps the engine state in its own SQLite file. Entities, the outbox and pending records are
 /// rows, and a save writes only what changed since the last one, all in one transaction. The sync
@@ -57,6 +60,34 @@ public sealed class SqliteSyncStateStore : ISyncStateStore
         try
         {
             await SaveCoreAsync(state, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
+
+    /// <summary>
+    /// The library this state is pinned to and how many devices are quarantined, without loading the
+    /// entities. Null when the file holds no state yet.
+    /// </summary>
+    public async Task<SyncStateLink?> ReadLinkAsync(CancellationToken cancellationToken)
+    {
+        await _lock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await using var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
+            var meta = new Dictionary<string, string>(StringComparer.Ordinal);
+            await ReadAsync(connection, "SELECT key, value FROM sync_meta WHERE key IN ('deviceId', 'libraryId', 'pinnedVersion', 'quarantined')", r => meta[r.GetString(0)] = r.GetString(1), cancellationToken).ConfigureAwait(false);
+            if (!meta.ContainsKey("deviceId"))
+                return null;
+            var quarantined = meta.TryGetValue("quarantined", out var text)
+                ? JsonSerializer.Deserialize<Dictionary<string, string>>(text, Json)?.Count ?? 0
+                : 0;
+            return new SyncStateLink(
+                meta.GetValueOrDefault("libraryId", ""),
+                int.Parse(meta.GetValueOrDefault("pinnedVersion", "0"), CultureInfo.InvariantCulture),
+                quarantined);
         }
         finally
         {
@@ -242,19 +273,28 @@ public sealed class SqliteSyncStateStore : ISyncStateStore
     private async Task<SqliteConnection> OpenAsync(CancellationToken cancellationToken)
     {
         var connection = new SqliteConnection(_connectionString);
-        await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
-        await ExecuteAsync(connection, null, Schema, cancellationToken).ConfigureAwait(false);
-        if (!_outboxChecked)
+        try
         {
-            // A file written before outbox items named their assets lacks the column.
-            var columns = new List<string>();
-            await ReadAsync(connection, "SELECT name FROM pragma_table_info('sync_outbox')", r => columns.Add(r.GetString(0)), cancellationToken).ConfigureAwait(false);
-            if (!columns.Contains("blobs"))
-                await ExecuteAsync(connection, null, "ALTER TABLE sync_outbox ADD COLUMN blobs TEXT NOT NULL DEFAULT '[]'", cancellationToken).ConfigureAwait(false);
-            _outboxChecked = true;
+            await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
+            await ExecuteAsync(connection, null, Schema, cancellationToken).ConfigureAwait(false);
+            if (!_outboxChecked)
+            {
+                // A file written before outbox items named their assets lacks the column.
+                var columns = new List<string>();
+                await ReadAsync(connection, "SELECT name FROM pragma_table_info('sync_outbox')", r => columns.Add(r.GetString(0)), cancellationToken).ConfigureAwait(false);
+                if (!columns.Contains("blobs"))
+                    await ExecuteAsync(connection, null, "ALTER TABLE sync_outbox ADD COLUMN blobs TEXT NOT NULL DEFAULT '[]'", cancellationToken).ConfigureAwait(false);
+                _outboxChecked = true;
+            }
+            await ExecuteAsync(connection, null, $"PRAGMA user_version = {SchemaVersion}", cancellationToken).ConfigureAwait(false);
+            return connection;
         }
-        await ExecuteAsync(connection, null, $"PRAGMA user_version = {SchemaVersion}", cancellationToken).ConfigureAwait(false);
-        return connection;
+        catch
+        {
+            // A cancelled open would otherwise keep the file locked until the collector runs.
+            await connection.DisposeAsync().ConfigureAwait(false);
+            throw;
+        }
     }
 
     private static Task SetMetaAsync(SqliteConnection connection, SqliteTransaction transaction, string key, string value, CancellationToken cancellationToken) =>

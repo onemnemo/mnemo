@@ -48,11 +48,14 @@ public sealed class LibrarySession
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    private LibrarySession(string libraryId, int headerVersion, RecordSealer sealer)
+    private readonly LibraryKeyRing _ring;
+
+    private LibrarySession(string libraryId, int headerVersion, LibraryKeyRing ring)
     {
         LibraryId = libraryId;
         HeaderVersion = headerVersion;
-        Sealer = sealer;
+        _ring = ring;
+        Sealer = new RecordSealer(ring);
     }
 
     public string LibraryId { get; }
@@ -64,52 +67,122 @@ public sealed class LibrarySession
     public static string HeaderName(int version) => $"library/{version:D8}.json";
 
     /// <summary>
-    /// Opens the library, or creates it when the store has none and <paramref name="pinnedVersion"/>
-    /// is zero. A store that lost a header this device has seen is reported, never re-initialised.
+    /// Opens the library the store holds: the newest listed header, or the pinned or first header by
+    /// name when the listing is empty. Never creates one. Throws <see cref="LibraryMissingException"/>
+    /// when a library this device knew is gone and <see cref="NoLibraryException"/> when there never was one.
     /// </summary>
-    public static async Task<LibrarySession> OpenOrCreateAsync(
+    public static async Task<LibrarySession> OpenExistingAsync(
         ISyncTransport transport,
         string passphrase,
         int pinnedVersion,
-        PassphraseKdf? newLibraryKdf,
         CancellationToken cancellationToken,
         int minimumIterations = MinimumIterations)
     {
-        var headers = await transport.ListAsync("library/", null, cancellationToken).ConfigureAwait(false);
-        if (headers.Count == 0)
+        var (name, bytes) = await FindHeaderAsync(transport, pinnedVersion, cancellationToken).ConfigureAwait(false);
+        if (bytes is null)
         {
-            // A listing can trail a write, so an empty one is checked against the header this device
-            // knows, or the first header, before anything is concluded from it.
-            var expected = HeaderName(Math.Max(1, pinnedVersion));
-            if (await TryGetAsync(transport, expected, cancellationToken).ConfigureAwait(false) is { } found)
-                return Open(expected, found, passphrase, pinnedVersion, minimumIterations);
             if (pinnedVersion > 0)
                 throw new LibraryMissingException("The cloud copy of this library was removed. Nothing was recreated.");
-            var created = await CreateAsync(transport, passphrase, newLibraryKdf ?? DefaultKdf(), cancellationToken).ConfigureAwait(false);
-            if (created is not null)
-                return created;
-
-            // Another device created it first, so this one joins that library.
-            var theirs = await transport.GetAsync(HeaderName(1), cancellationToken).ConfigureAwait(false);
-            return Open(HeaderName(1), theirs, passphrase, pinnedVersion, minimumIterations);
+            throw new NoLibraryException();
         }
-
-        var newest = headers.OrderBy(h => h.Name, StringComparer.Ordinal).Last();
-        var bytes = await transport.GetAsync(newest.Name, cancellationToken).ConfigureAwait(false);
-        return Open(newest.Name, bytes, passphrase, pinnedVersion, minimumIterations);
+        var header = ReadHeader(name, bytes, pinnedVersion);
+        ValidateKdf(header.Kdf, minimumIterations);
+        return Unlock(header, passphrase);
     }
 
-    private static LibrarySession Open(string name, byte[] bytes, string passphrase, int pinnedVersion, int minimumIterations)
+    /// <summary>
+    /// Creates a library in an empty store. Throws <see cref="LibraryExistsException"/> when the store
+    /// already holds one, including one another device wrote between the check and the write. Never opens.
+    /// </summary>
+    public static async Task<LibrarySession> CreateNewAsync(
+        ISyncTransport transport,
+        string passphrase,
+        PassphraseKdf? kdf,
+        CancellationToken cancellationToken)
     {
-        var header = JsonSerializer.Deserialize<LibraryHeader>(bytes, Json)
-            ?? throw new SyncIntegrityException("The library header is empty.");
+        var (_, existing) = await FindHeaderAsync(transport, 0, cancellationToken).ConfigureAwait(false);
+        if (existing is not null)
+            throw new LibraryExistsException();
+        return await CreateAsync(transport, passphrase, kdf ?? DefaultKdf(), cancellationToken).ConfigureAwait(false)
+            ?? throw new LibraryExistsException();
+    }
+
+    /// <summary>
+    /// Opens the library from a key ring saved by <see cref="ExportRing"/>, without the passphrase.
+    /// The newest header must belong to the ring's library and be no newer than the ring, otherwise
+    /// <see cref="LibraryChangedException"/> or <see cref="PassphraseNeededException"/> says why not.
+    /// </summary>
+    public static async Task<LibrarySession> ResumeAsync(
+        ISyncTransport transport,
+        string savedRing,
+        int pinnedVersion,
+        CancellationToken cancellationToken)
+    {
+        var saved = ReadRing(savedRing);
+        var (name, bytes) = await FindHeaderAsync(transport, Math.Max(pinnedVersion, saved.Version), cancellationToken).ConfigureAwait(false);
+        if (bytes is null)
+            throw new LibraryMissingException("The cloud copy of this library was removed. Nothing was recreated.");
+        var header = ReadHeader(name, bytes, pinnedVersion);
+        if (header.LibraryId != saved.LibraryId)
+            throw new LibraryChangedException();
+        if (header.Version > saved.Version)
+            throw new PassphraseNeededException("The library has a newer key version than this device holds.");
+        if (header.Version < saved.Version)
+            throw new SyncIntegrityException("The cloud library went back to an older key version.");
+        return new LibrarySession(saved.LibraryId, saved.Version, RingFrom(saved.Ring));
+    }
+
+    /// <summary>The unlocked key ring as text, to keep in a secret store. It never holds the passphrase.</summary>
+    public string ExportRing() =>
+        JsonSerializer.Serialize(new SavedRing(LibraryId, HeaderVersion, RingToJson(_ring)), Json);
+
+    private static SavedRing ReadRing(string text)
+    {
+        try
+        {
+            var saved = JsonSerializer.Deserialize<SavedRing>(text, Json);
+            if (saved?.Ring?.Keys is null || string.IsNullOrEmpty(saved.LibraryId) || saved.Version < 1)
+                throw new PassphraseNeededException("The saved key ring is empty.");
+            _ = RingFrom(saved.Ring);
+            return saved;
+        }
+        catch (Exception ex) when (ex is JsonException or FormatException or ArgumentException)
+        {
+            throw new PassphraseNeededException("The saved key ring cannot be read.");
+        }
+    }
+
+    /// <summary>The newest header and its bytes, or the expected one by name when a listing trails a write. Null bytes when none exists.</summary>
+    private static async Task<(string Name, byte[]? Bytes)> FindHeaderAsync(ISyncTransport transport, int pinnedVersion, CancellationToken cancellationToken)
+    {
+        var headers = await transport.ListAsync("library/", null, cancellationToken).ConfigureAwait(false);
+        if (headers.Count > 0)
+        {
+            var newest = headers.OrderBy(h => h.Name, StringComparer.Ordinal).Last();
+            return (newest.Name, await transport.GetAsync(newest.Name, cancellationToken).ConfigureAwait(false));
+        }
+        var expected = HeaderName(Math.Max(1, pinnedVersion));
+        return (expected, await TryGetAsync(transport, expected, cancellationToken).ConfigureAwait(false));
+    }
+
+    private static LibraryHeader ReadHeader(string name, byte[] bytes, int pinnedVersion)
+    {
+        LibraryHeader? header;
+        try
+        {
+            header = JsonSerializer.Deserialize<LibraryHeader>(bytes, Json);
+        }
+        catch (JsonException ex)
+        {
+            throw new SyncIntegrityException("The library header is not valid.", ex);
+        }
+        if (header is null)
+            throw new SyncIntegrityException("The library header is empty.");
         if (name != HeaderName(header.Version))
             throw new SyncIntegrityException("The library header does not match its name.");
         if (header.Version < pinnedVersion)
             throw new SyncIntegrityException("The cloud library went back to an older key version.");
-        ValidateKdf(header.Kdf, minimumIterations);
-
-        return Unlock(header, passphrase);
+        return header;
     }
 
     private static async Task<byte[]?> TryGetAsync(ISyncTransport transport, string name, CancellationToken cancellationToken)
@@ -167,7 +240,7 @@ public sealed class LibrarySession
         var created = await transport
             .PutNewAsync(HeaderName(1), JsonSerializer.SerializeToUtf8Bytes(header, Json), cancellationToken)
             .ConfigureAwait(false);
-        return created ? new LibrarySession(libraryId, 1, new RecordSealer(ring)) : null;
+        return created ? new LibrarySession(libraryId, 1, ring) : null;
     }
 
     private static LibrarySession Unlock(LibraryHeader header, string passphrase)
@@ -200,15 +273,18 @@ public sealed class LibrarySession
 
         var stored = JsonSerializer.Deserialize<RingJson>(plain, Json)
             ?? throw new SyncIntegrityException("The key ring is empty.");
-        var keys = stored.Keys.ToDictionary(k => int.Parse(k.Key, System.Globalization.CultureInfo.InvariantCulture), k => Convert.FromBase64String(k.Value));
-        return new LibrarySession(header.LibraryId, header.Version, new RecordSealer(new LibraryKeyRing(keys, stored.Current)));
+        return new LibrarySession(header.LibraryId, header.Version, RingFrom(stored));
     }
+
+    private static LibraryKeyRing RingFrom(RingJson stored) =>
+        new(stored.Keys.ToDictionary(k => int.Parse(k.Key, System.Globalization.CultureInfo.InvariantCulture), k => Convert.FromBase64String(k.Value)), stored.Current);
+
+    private static RingJson RingToJson(LibraryKeyRing ring) =>
+        new(ring.CurrentKeyId, ring.Keys.ToDictionary(k => k.Key.ToString(System.Globalization.CultureInfo.InvariantCulture), k => Convert.ToBase64String(k.Value)));
 
     private static string Wrap(LibraryKeyRing ring, string passphrase, PassphraseKdf kdf, string libraryId, int version)
     {
-        var plain = JsonSerializer.SerializeToUtf8Bytes(
-            new RingJson(ring.CurrentKeyId, ring.Keys.ToDictionary(k => k.Key.ToString(System.Globalization.CultureInfo.InvariantCulture), k => Convert.ToBase64String(k.Value))),
-            Json);
+        var plain = JsonSerializer.SerializeToUtf8Bytes(RingToJson(ring), Json);
         var output = new byte[28 + plain.Length];
         RandomNumberGenerator.Fill(output.AsSpan(0, 12));
         using var aes = new AesGcm(Derive(passphrase, kdf), 16);
@@ -232,4 +308,10 @@ public sealed class LibrarySession
         Encoding.UTF8.GetBytes($"mnemo/ring/v1|{libraryId}|{version}");
 
     private sealed record RingJson(int Current, Dictionary<string, string> Keys);
+
+    private sealed record SavedRing(string LibraryId, int Version, RingJson Ring)
+    {
+        // The generated text would print the keys.
+        public override string ToString() => nameof(SavedRing);
+    }
 }

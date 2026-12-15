@@ -29,6 +29,7 @@ public sealed class TranslationNamespaceGuardTests
         "Settings",
         "Sidebar",
         "StudyGoals",
+        "Sync",
         "Topbar",
         "TransferWarnings",
         "Trash",

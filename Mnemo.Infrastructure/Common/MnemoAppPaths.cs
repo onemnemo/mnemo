@@ -38,6 +38,15 @@ public static class MnemoAppPaths
         return localAppData;
     }
 
+    /// <summary>
+    /// Returns <c>%LocalAppData%\Mnemo\sync\</c>. It holds the state, settings and secrets of sync. It is not a
+    /// managed profile directory so a backup never contains it.
+    /// </summary>
+    public static string GetSyncDirectory()
+        => Path.Combine(GetLocalUserDataRoot(), SyncDirectoryName);
+
+    public const string SyncDirectoryName = "sync";
+
     public static string GetLocalUserDataFile(string fileName)
         => Path.Combine(GetLocalUserDataRoot(), fileName);
 

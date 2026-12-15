@@ -51,11 +51,11 @@ public sealed class SyncLagTests
     public async Task A_library_hidden_by_a_lagging_listing_is_joined_and_never_created_twice()
     {
         var store = new FakeSyncStore();
-        var created = await LibrarySession.OpenOrCreateAsync(new FakeSyncTransport(store), "pw", 0, SyncDevice.FastKdf, default, minimumIterations: 1000);
+        var created = await LibraryTestKit.OpenOrCreateAsync(new FakeSyncTransport(store), "pw", 0, SyncDevice.FastKdf, default, minimumIterations: 1000);
         var lagging = new FakeSyncTransport(store) { HideFromListings = n => n.StartsWith("library/", StringComparison.Ordinal) };
 
-        var joined = await LibrarySession.OpenOrCreateAsync(lagging, "pw", 0, SyncDevice.FastKdf, default, minimumIterations: 1000);
-        var known = await LibrarySession.OpenOrCreateAsync(lagging, "pw", 1, SyncDevice.FastKdf, default, minimumIterations: 1000);
+        var joined = await LibraryTestKit.OpenOrCreateAsync(lagging, "pw", 0, SyncDevice.FastKdf, default, minimumIterations: 1000);
+        var known = await LibraryTestKit.OpenOrCreateAsync(lagging, "pw", 1, SyncDevice.FastKdf, default, minimumIterations: 1000);
 
         Assert.Equal(created.LibraryId, joined.LibraryId);
         Assert.Equal(created.LibraryId, known.LibraryId);

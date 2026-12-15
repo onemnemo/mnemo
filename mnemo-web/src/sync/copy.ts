@@ -17,6 +17,11 @@ export const SYNC_ERROR_KEYS: Readonly<Record<string, string>> = {
   sign_in_in_progress: "SignInInProgress",
   other_instance: "OtherInstance",
   nothing_to_resolve: "NothingToResolve",
+  cloud_unavailable: "CloudUnavailable",
+  cloud_damaged: "CloudDamagedBody",
+  confirm_required: "ConfirmRequired",
+  invalid_request: "InvalidRequest",
+  already_connected: "AlreadyConnected",
   unsupported: "NotConfigured",
   not_configured: "NotConfigured",
 }

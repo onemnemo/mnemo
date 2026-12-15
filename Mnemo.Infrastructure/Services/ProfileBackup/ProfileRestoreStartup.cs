@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using Mnemo.Core.Enums;
 using Mnemo.Core.Services;
+using Mnemo.Infrastructure.Services.Sync.Setup;
 
 namespace Mnemo.Infrastructure.Services.ProfileBackup;
 
@@ -118,6 +119,7 @@ public static class ProfileRestoreStartup
 
             journal = journal with { Phase = RestorePhase.Committed };
             await WriteJournalAsync(journalPath, journal, cancellationToken).ConfigureAwait(false);
+            await ResetSyncAsync(root, logger, cancellationToken).ConfigureAwait(false);
             ProfileBackupService.TryDeleteFile(pendingPath, logger);
             ProfileBackupService.TryDeleteFile(archivePath, logger);
             ProfileBackupService.TryDeleteDirectory(extraction, logger);
@@ -230,6 +232,7 @@ public static class ProfileRestoreStartup
                 null,
                 journal.BackupCreatedAtUtc,
                 journal.BackupAppVersion);
+            await ResetSyncAsync(root, logger, cancellationToken).ConfigureAwait(false);
             logger.Info(LogCategory, $"Completed cleanup for committed restore {journal.OperationId}.");
         }
         else
@@ -304,6 +307,25 @@ public static class ProfileRestoreStartup
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
         {
             return null;
+        }
+    }
+
+    /// <summary>
+    /// Runs while the journal still exists so a crash before the journal is deleted repeats it. A failure is logged
+    /// and not thrown because the profile is already installed. Returns false when not even the reset marker could be
+    /// written. The caller must then keep the journal. That keeps sync off.
+    /// </summary>
+    private static async Task ResetSyncAsync(string root, ILoggerService logger, CancellationToken cancellationToken)
+    {
+        var syncDirectory = Path.Combine(root, Mnemo.Infrastructure.Common.MnemoAppPaths.SyncDirectoryName);
+        try
+        {
+            await SyncRestoreReset.ApplyAsync(syncDirectory, SyncFiles.CreateSecretStore(syncDirectory), cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException)
+        {
+            logger.Error(LogCategory, $"Could not turn sync off after the restore. Sync folder: {syncDirectory}", ex);
         }
     }
 

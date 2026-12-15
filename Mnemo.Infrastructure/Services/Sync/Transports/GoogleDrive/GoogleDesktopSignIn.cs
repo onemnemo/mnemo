@@ -7,6 +7,23 @@ using Mnemo.Core.Services.Sync;
 
 namespace Mnemo.Infrastructure.Services.Sync.Transports.GoogleDrive;
 
+/// <summary>Why a sign-in did not finish, as the settings page words it.</summary>
+public enum GoogleSignInFailure
+{
+    Declined,
+    TimedOut,
+    ScopeMissing,
+    Failed,
+}
+
+/// <summary>The sentences the browser tab shows when the sign-in comes back, in the app language.</summary>
+public sealed record GoogleSignInPages(string SignedIn, string Failed)
+{
+    public static readonly GoogleSignInPages English = new(
+        "Mnemo is connected. You can close this tab.",
+        "Mnemo could not connect. Go back to Mnemo to try again.");
+}
+
 /// <summary>
 /// Signs in with the system browser. The authorization code comes back to a listener on
 /// 127.0.0.1 and is traded for tokens with PKCE, so a code another program sees on the loopback is of no use to it.
@@ -29,11 +46,25 @@ public sealed class GoogleDesktopSignIn
         _secrets = secrets;
     }
 
+    /// <summary>Where a failed sign-in keeps its <see cref="GoogleSignInFailure"/> in the exception's data.</summary>
+    public const string FailureKey = "signInFailure";
+
+    /// <summary>Why <paramref name="error"/> ended a sign-in. Anything not marked by the sign-in itself is <see cref="GoogleSignInFailure.Failed"/>.</summary>
+    public static GoogleSignInFailure FailureOf(Exception error) =>
+        error.Data[FailureKey] is GoogleSignInFailure failure ? failure : GoogleSignInFailure.Failed;
+
     /// <param name="openBrowser">Opens the given address in the user's browser.</param>
     /// <param name="timeout">How long to wait for the user to finish in the browser.</param>
     /// <param name="connectionTimeout">How long a connection may stay silent before it is dropped.</param>
-    public async Task SignInAsync(Func<Uri, Task> openBrowser, CancellationToken cancellationToken, TimeSpan? timeout = null, TimeSpan? connectionTimeout = null)
+    /// <param name="pages">What the browser tab says at the end; English when null.</param>
+    public async Task SignInAsync(
+        Func<Uri, Task> openBrowser,
+        CancellationToken cancellationToken,
+        TimeSpan? timeout = null,
+        TimeSpan? connectionTimeout = null,
+        GoogleSignInPages? pages = null)
     {
+        pages ??= GoogleSignInPages.English;
         var listener = new TcpListener(IPAddress.Loopback, 0) { ExclusiveAddressUse = true };
         listener.Start();
         try
@@ -59,7 +90,7 @@ public sealed class GoogleDesktopSignIn
             var address = new Uri(_client.AuthUri + "?" + string.Join('&', query.Select(p => $"{p.Key}={Uri.EscapeDataString(p.Value)}")));
             using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             limit.CancelAfter(timeout ?? DefaultTimeout);
-            var waiting = WaitForCodeAsync(listener, state, connectionTimeout ?? DefaultConnectionTimeout, limit.Token);
+            var waiting = WaitForCodeAsync(listener, state, connectionTimeout ?? DefaultConnectionTimeout, pages, limit.Token);
             try
             {
                 await openBrowser(address).ConfigureAwait(false);
@@ -77,7 +108,7 @@ public sealed class GoogleDesktopSignIn
             }
             catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
             {
-                throw new SyncTransportException(SyncTransportFailure.Unauthorized, "The sign-in was not finished in time.");
+                throw Failure(GoogleSignInFailure.TimedOut, "The sign-in was not finished in time.");
             }
 
             var response = await _tokens.PostAsync(
@@ -92,11 +123,11 @@ public sealed class GoogleDesktopSignIn
                 },
                 cancellationToken).ConfigureAwait(false);
             if (string.IsNullOrEmpty(response.RefreshToken))
-                throw new SyncTransportException(SyncTransportFailure.Unauthorized, "Google returned no refresh token.");
+                throw Failure(GoogleSignInFailure.Failed, "Google returned no refresh token.");
 
             // The consent screen lets the user untick the Drive permission, and the sign-in still succeeds.
             if (response.Scope is { } granted && !granted.Split(' ', StringSplitOptions.RemoveEmptyEntries).Contains(DriveAppDataScope, StringComparer.Ordinal))
-                throw new SyncTransportException(SyncTransportFailure.Unauthorized, "The sign-in did not allow access to the app's Google Drive folder.");
+                throw Failure(GoogleSignInFailure.ScopeMissing, "The sign-in did not allow access to the app's Google Drive folder.");
             await _secrets.SetAsync(GoogleSecretKeys.RefreshToken, response.RefreshToken, cancellationToken).ConfigureAwait(false);
             _tokens.Forget();
             _tokens.Remember(response);
@@ -113,7 +144,14 @@ public sealed class GoogleDesktopSignIn
         await _secrets.DeleteAsync(GoogleSecretKeys.RefreshToken, cancellationToken).ConfigureAwait(false);
     }
 
-    private static async Task<string> WaitForCodeAsync(TcpListener listener, string expectedState, TimeSpan connectionTimeout, CancellationToken cancellationToken)
+    private static SyncTransportException Failure(GoogleSignInFailure failure, string message)
+    {
+        var error = new SyncTransportException(SyncTransportFailure.Unauthorized, message);
+        error.Data[FailureKey] = failure;
+        return error;
+    }
+
+    private static async Task<string> WaitForCodeAsync(TcpListener listener, string expectedState, TimeSpan connectionTimeout, GoogleSignInPages pages, CancellationToken cancellationToken)
     {
         while (true)
         {
@@ -149,9 +187,10 @@ public sealed class GoogleDesktopSignIn
             }
 
             // The answer is in hand, so a browser that drops the connection before the page arrives changes nothing.
-            await TryReplyAsync(stream, "You can close this tab and go back to Mnemo.", cancellationToken).ConfigureAwait(false);
-            if (values["error"] is not null)
-                throw new SyncTransportException(SyncTransportFailure.Unauthorized, "The sign-in was declined.");
+            var declined = values["error"] is not null;
+            await TryReplyAsync(stream, declined ? pages.Failed : pages.SignedIn, cancellationToken).ConfigureAwait(false);
+            if (declined)
+                throw Failure(GoogleSignInFailure.Declined, "The sign-in was declined.");
             return values["code"]!;
         }
     }

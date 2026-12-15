@@ -33,10 +33,21 @@ public sealed class SyncHints : ISyncChangeHints
         }
     }
 
+    /// <summary>Raised after every hint, outside the lock, on the thread that wrote.</summary>
+    public event Action? Hinted;
+
     public void Changed(string kind, string? entityId = null)
     {
         lock (_lock)
             Add(kind, entityId is null ? null : new[] { entityId });
+        Hinted?.Invoke();
+    }
+
+    /// <summary>Forgets everything, for a sync that is switched on and reads everything anyway.</summary>
+    public void Clear()
+    {
+        lock (_lock)
+            _kinds.Clear();
     }
 
     /// <summary>Everything hinted since the last take, a null set meaning the whole kind.</summary>

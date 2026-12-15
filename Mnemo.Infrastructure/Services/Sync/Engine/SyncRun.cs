@@ -27,9 +27,13 @@ internal sealed partial class SyncRun
     private int _applied;
     private int _merged;
     private int _failed;
+    private long _hintMark;
+    private readonly Dictionary<string, List<string>> _appliedIds = new(StringComparer.Ordinal);
 
     /// <summary>Which adapters this run scans for local edits. A device that is joining always scans everything.</summary>
     public SyncScan Scan { get; init; } = SyncScan.Full;
+
+    public SyncHints? Hints { get; init; }
 
     public SyncRun(
         ISyncTransport transport,
@@ -75,13 +79,25 @@ internal sealed partial class SyncRun
         if (!joining)
             await PullAsync(ct).ConfigureAwait(false);
         await ApplyPendingAsync(ct).ConfigureAwait(false);
+        _hintMark = Hints?.Sequence ?? 0;
         await SeedBlobsAsync(ct).ConfigureAwait(false);
         await DownloadWantedAsync(ct).ConfigureAwait(false);
 
         await UploadAsync(ct).ConfigureAwait(false);
         return new SyncRunResult(
             _emitted, _fetched, _applied, _merged, _state.Pending.Count, _state.Quarantined.Count, _failed,
-            _blobsUploaded, _blobsDownloaded, _state.WantedBlobs.Count, _blobsRejected, _blobsSkipped);
+            _blobsUploaded, _blobsDownloaded, _state.WantedBlobs.Count, _blobsRejected, _blobsSkipped)
+        {
+            AppliedIds = _appliedIds.ToDictionary(k => k.Key, k => (IReadOnlyList<string>)k.Value, StringComparer.Ordinal),
+            HintMark = _hintMark,
+        };
+    }
+
+    private void NoteApplied(string kind, string id)
+    {
+        if (!_appliedIds.TryGetValue(kind, out var ids))
+            _appliedIds[kind] = ids = new List<string>();
+        ids.Add(id);
     }
 
     internal static string HashOf(string? body) =>

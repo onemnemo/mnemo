@@ -86,6 +86,7 @@ internal sealed partial class SyncRun
                 }
                 stored = applied.StoredBody;
                 NoteWantedBlobs(stored);
+                NoteApplied(record.Kind, record.EntityId);
             }
             _applied++;
         }
