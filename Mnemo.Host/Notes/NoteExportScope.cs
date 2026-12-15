@@ -5,12 +5,14 @@ namespace Mnemo.Host.Notes;
 
 public static class NoteExportScope
 {
-    // A child page lives inside its parent so it is always exported with it.
+    // A child page lives inside its parent so it is always exported with it. So do the rows of a database the
+    // page hosts, wherever their notes were moved. A row whose note is not listed, because the trash holds it, stays out.
     public static IReadOnlyList<string> Expand(
         IReadOnlyList<NoteSummary> notes,
         IReadOnlyList<NoteFolder> folders,
         IEnumerable<string> noteIds,
-        IEnumerable<string> folderIds)
+        IEnumerable<string> folderIds,
+        ILookup<string, string>? rowsByHost = null)
     {
         var subtree = FolderSubtree.Of(folders, f => f.FolderId, f => f.ParentId, folderIds);
         var known = notes.Select(n => n.NoteId).ToHashSet(StringComparer.Ordinal);
@@ -31,6 +33,11 @@ public static class NoteExportScope
             result.Add(id);
             foreach (var child in childPages[id])
                 pendingNotes.Push(child.NoteId);
+            if (rowsByHost is not null)
+            {
+                foreach (var row in rowsByHost[id].Where(known.Contains))
+                    pendingNotes.Push(row);
+            }
         }
 
         return result;

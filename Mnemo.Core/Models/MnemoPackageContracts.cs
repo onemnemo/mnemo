@@ -42,6 +42,12 @@ public static class MnemoIdKinds
     public const string FlashcardDecks = "flashcards.decks";
     public const string FlashcardCards = "flashcards.cards";
 
+    /// <summary>
+    /// Every database the notes payload decided an id for, including the ones that keep theirs. A
+    /// database that is not listed was not imported with its host and is left out.
+    /// </summary>
+    public const string Databases = "databases";
+
     public static IReadOnlyDictionary<string, string> Of(
         IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> remapped, string kind) =>
         remapped.TryGetValue(kind, out var ids) ? ids : Empty;

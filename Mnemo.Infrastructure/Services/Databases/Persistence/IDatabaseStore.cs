@@ -101,6 +101,22 @@ public interface IDatabaseStore
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Stores a database that arrives with its notes, as a package import does, in one transaction. The
+    /// host and the row notes must already be stored. A database with this id is replaced in place when
+    /// it has the same host, keeping its creation time, and refused when another note hosts it. A new
+    /// one keeps the times it carries. Each row is attached with its cells, ref and raw cells included,
+    /// and its sort key, and takes its title and times from its note. Its note goes under the host and
+    /// into the host's folder, keeping its edit time. A row is left out, and counted, when its note is
+    /// missing, held, the host or above it, or a row of another database. Rows of the
+    /// database that are not named are left as they are. Refused, with nothing written, when the host is
+    /// missing or held or when the host is inside the database.
+    /// </summary>
+    Task<DatabaseResult<DatabaseAttached>> AttachAsync(
+        DatabaseRecord database,
+        IReadOnlyList<AttachedRow> rows,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Adds rows to a database. With <paramref name="afterRowId"/> they go right after that row, with
     /// <paramref name="beforeRowId"/> right before that row, with both between the two (which are refused
     /// unless the first sorts before the second), and with neither at the end. Each row note becomes a

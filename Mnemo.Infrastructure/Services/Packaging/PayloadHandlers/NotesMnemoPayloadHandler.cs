@@ -4,6 +4,7 @@ using Mnemo.Core.Enums;
 using Mnemo.Core.Models;
 using Mnemo.Core.Services;
 using Mnemo.Infrastructure.Common;
+using Mnemo.Infrastructure.Services.Databases.Persistence;
 using Mnemo.Infrastructure.Services.Notes.Persistence;
 
 namespace Mnemo.Infrastructure.Services.Packaging.PayloadHandlers;
@@ -18,14 +19,25 @@ public sealed class NotesMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPaylo
     private readonly INoteFolderService _folderService;
     private readonly INoteTrashStore? _trash;
     private readonly SharedImageStore _images;
+    private readonly IDatabaseStore? _databases;
+    private readonly IDatabaseImportPolicy? _databaseImport;
 
-    /// A null trash means nothing can be held.
-    public NotesMnemoPayloadHandler(INoteService noteService, INoteFolderService folderService, SharedImageStore images, INoteTrashStore? trash = null)
+    /// A null trash means nothing can be held. A null database store leaves database blocks as they are.
+    /// A null import policy means the package's databases come in.
+    public NotesMnemoPayloadHandler(
+        INoteService noteService,
+        INoteFolderService folderService,
+        SharedImageStore images,
+        INoteTrashStore? trash = null,
+        IDatabaseStore? databases = null,
+        IDatabaseImportPolicy? databaseImport = null)
     {
         _noteService = noteService;
         _folderService = folderService;
         _images = images;
         _trash = trash;
+        _databases = databases;
+        _databaseImport = databaseImport;
     }
 
     public string PayloadType => "notes";
@@ -112,6 +124,14 @@ public sealed class NotesMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPaylo
         var packageNoteIds = new HashSet<string>(snapshot.Notes.Select(n => n.NoteId), StringComparer.Ordinal);
         var planned = new List<(Note Source, Note Imported)>(snapshot.Notes.Count);
         var noteIdMap = new Dictionary<string, string>(StringComparer.Ordinal);
+        var hosts = await DatabaseHostsAsync(cancellationToken).ConfigureAwait(false);
+        // A copy of a row lands in a copy of its database, where its name clashes with nothing, so it keeps
+        // its title. That holds only while the package's databases come in and the row travels with its host.
+        var rowsHere = hosts is not null
+                       && policy == ImportConflictPolicy.KeepBoth
+                       && (_databaseImport is null || await _databaseImport.IsOpenAsync(cancellationToken).ConfigureAwait(false))
+            ? await _databases!.ListRowDatabaseIdsAsync(cancellationToken).ConfigureAwait(false)
+            : null;
         foreach (var note in snapshot.Notes)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -132,7 +152,12 @@ public sealed class NotesMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPaylo
                 if (policy == ImportConflictPolicy.KeepBoth)
                 {
                     imported.NoteId = Guid.NewGuid().ToString();
-                    imported.Title = ImportNaming.NextAvailableName(imported.Title, usedTitles);
+                    var copiedRow = rowsHere is not null
+                                    && rowsHere.ContainsKey(existing.NoteId)
+                                    && !string.IsNullOrWhiteSpace(note.ParentNoteId)
+                                    && packageNoteIds.Contains(note.ParentNoteId);
+                    if (!copiedRow)
+                        imported.Title = ImportNaming.NextAvailableName(imported.Title, usedTitles);
                     result.DuplicatedCount++;
                 }
                 else if (targetFolderId is not null)
@@ -158,10 +183,12 @@ public sealed class NotesMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPaylo
             planned.Add((note, imported));
         }
 
+        var databaseIds = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var (note, imported) in planned)
         {
             cancellationToken.ThrowIfCancellationRequested();
             PackageReferenceRewriter.RewriteNote(imported, noteIdMap);
+            var decided = hosts is null ? [] : DecideDatabaseIds(note, imported, hosts, databaseIds);
 
             var save = await _noteService.SaveNoteAsync(imported).ConfigureAwait(false);
             if (!save.IsSuccess)
@@ -172,6 +199,8 @@ public sealed class NotesMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPaylo
 
             // Recorded only after a successful save so a remap never points at a note that was not written.
             result.Remap(MnemoIdKinds.Notes, note.NoteId, imported.NoteId);
+            foreach (var (from, to) in decided)
+                PublishDatabaseId(result, from, to);
             result.ImportedCount++;
         }
 
@@ -204,6 +233,67 @@ public sealed class NotesMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPaylo
         evidence.NewHere = evidence.InPackage - evidence.AlreadyHere;
         evidence.ReplaceWouldDiscard = evidence.AlreadyHere;
         return evidence;
+    }
+
+    /// <summary>Database id to host note id for every database here, or null when there is no database store.</summary>
+    private async Task<IReadOnlyDictionary<string, string>?> DatabaseHostsAsync(CancellationToken cancellationToken)
+    {
+        if (_databases is null)
+            return null;
+        var all = await _databases.ListAsync(cancellationToken).ConfigureAwait(false);
+        return all.ToDictionary(d => d.Id, d => d.HostNoteId, StringComparer.Ordinal);
+    }
+
+    /// <summary>
+    /// Settles the id of each database whose block the note holds and points the block at it. A database
+    /// keeps its id when its host keeps its id and the id is unknown here or hosted by that same note, so
+    /// a replace updates it in place. Otherwise it gets a fresh id, so it never lands on another note's
+    /// database. A database named by two notes is settled by the first.
+    /// </summary>
+    private static List<(string From, string To)> DecideDatabaseIds(
+        Note source,
+        Note imported,
+        IReadOnlyDictionary<string, string> hosts,
+        Dictionary<string, string> decided)
+    {
+        var mine = new List<(string From, string To)>();
+        var keepsId = string.Equals(source.NoteId, imported.NoteId, StringComparison.Ordinal);
+        RewriteDatabaseBlocks(imported.Blocks, id =>
+        {
+            if (decided.TryGetValue(id, out var settled))
+                return settled;
+            var keep = keepsId && (!hosts.TryGetValue(id, out var host) || string.Equals(host, source.NoteId, StringComparison.Ordinal));
+            var next = keep ? id : Guid.NewGuid().ToString();
+            decided[id] = next;
+            mine.Add((id, next));
+            return next;
+        });
+        return mine;
+    }
+
+    private static void RewriteDatabaseBlocks(List<Block>? blocks, Func<string, string> settle)
+    {
+        if (blocks is null)
+            return;
+        foreach (var block in blocks)
+        {
+            if (block.Payload is DatabasePayload database && !string.IsNullOrEmpty(database.DatabaseId))
+            {
+                var next = settle(database.DatabaseId);
+                if (!string.Equals(next, database.DatabaseId, StringComparison.Ordinal))
+                    block.Payload = database with { DatabaseId = next };
+            }
+
+            RewriteDatabaseBlocks(block.Children, settle);
+        }
+    }
+
+    /// <summary>Lists the decision even when the id stays, because the databases payload imports only what is listed.</summary>
+    private static void PublishDatabaseId(MnemoPayloadImportResult result, string from, string to)
+    {
+        if (!result.RemappedIds.TryGetValue(MnemoIdKinds.Databases, out var ids))
+            result.RemappedIds[MnemoIdKinds.Databases] = ids = new Dictionary<string, string>(StringComparer.Ordinal);
+        ids[from] = to;
     }
 
     private async Task<IReadOnlyDictionary<string, string>> HeldIdsAsync(

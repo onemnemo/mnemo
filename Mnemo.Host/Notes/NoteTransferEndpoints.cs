@@ -17,6 +17,7 @@ using Mnemo.Host.Assets;
 using Mnemo.Infrastructure.Common;
 using Mnemo.Infrastructure.Services;
 using Mnemo.Infrastructure.Services.ImportExport;
+using Mnemo.Infrastructure.Services.Databases.Persistence;
 
 namespace Mnemo.Host.Notes;
 
@@ -339,6 +340,17 @@ public static class NoteTransferEndpoints
             .RequireNotesMigrated().RequireLibraryReady().RequireTrash();
     }
 
+    /// <summary>The row note ids of each database, keyed by the note that hosts it.</summary>
+    private static async Task<ILookup<string, string>> RowsByHostAsync(IDatabaseStore databases, CancellationToken cancellationToken)
+    {
+        var hosts = (await databases.ListAsync(cancellationToken).ConfigureAwait(false))
+            .ToDictionary(database => database.Id, database => database.HostNoteId, StringComparer.Ordinal);
+        var rows = await databases.ListRowDatabaseIdsAsync(cancellationToken).ConfigureAwait(false);
+        return rows
+            .Where(row => hosts.ContainsKey(row.Value))
+            .ToLookup(row => hosts[row.Value], row => row.Key, StringComparer.Ordinal);
+    }
+
     private static void MapExport(IEndpointRouteBuilder endpoints)
     {
         endpoints.MapPost("/api/notes/transfer/export", async (
@@ -349,6 +361,7 @@ public static class NoteTransferEndpoints
                 ExportGrants grants,
                 ISettingsService settings,
                 ILoggerService logger,
+                [FromServices] IDatabaseStore? databases,
                 CancellationToken cancellationToken) =>
             {
                 var noteIds = (body.NoteIds ?? []).Where(id => !string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.Ordinal).ToArray();
@@ -384,7 +397,12 @@ public static class NoteTransferEndpoints
                         return Results.BadRequest(new ErrorDto("unknown_folder", $"No note folder '{unknown}'."));
 
                     var summaries = await notes.GetAllNoteSummariesAsync().ConfigureAwait(false);
-                    var expanded = NoteExportScope.Expand(summaries, allFolders, noteIds, folderIds);
+                    var expanded = NoteExportScope.Expand(
+                        summaries,
+                        allFolders,
+                        noteIds,
+                        folderIds,
+                        databases is null ? null : await RowsByHostAsync(databases, cancellationToken).ConfigureAwait(false));
                     if (expanded.Count == 0)
                         return Results.BadRequest(new ErrorDto("no_notes", "No notes were selected to export."));
 
