@@ -1,0 +1,87 @@
+using Mnemo.Core.Services.Sync;
+
+namespace Mnemo.Infrastructure.Services.Sync.State;
+
+/// <summary>
+/// What this device knows about one entity. The heads are the newest records seen, none of them an
+/// ancestor of another. One head is the usual case. Several heads are concurrent edits, and the
+/// entity's value is then worked out from the whole set, so every device that holds the same
+/// records holds the same value.
+/// </summary>
+public sealed class EntityState
+{
+    public string Kind { get; set; } = "";
+
+    public string Id { get; set; } = "";
+
+    public List<SyncRecord> Heads { get; set; } = new();
+
+    /// <summary>The body last written to or read from the local store, null when the entity is deleted.</summary>
+    public string? Body { get; set; }
+
+    public bool Deleted { get; set; }
+
+    /// <summary>Hash of <see cref="Body"/>, used to tell a local edit from the echo of an applied record.</summary>
+    public string Hash { get; set; } = "";
+}
+
+/// <summary>A sealed changeset waiting for upload. The bytes are fixed so a retry writes the same object.</summary>
+public sealed class OutboxItem
+{
+    public long Seq { get; set; }
+
+    public byte[] Bytes { get; set; } = Array.Empty<byte>();
+
+    public string Hash { get; set; } = "";
+}
+
+/// <summary>Everything the engine persists between runs.</summary>
+public sealed class SyncState
+{
+    public string DeviceId { get; set; } = "";
+
+    public long NextSeq { get; set; } = 1;
+
+    public long ClockWall { get; set; }
+
+    public int ClockCounter { get; set; }
+
+    /// <summary>The library this device was linked to. A different one is never merged in silently.</summary>
+    public string LibraryId { get; set; } = "";
+
+    /// <summary>Highest library header version seen, so a store cannot roll the keys back.</summary>
+    public int PinnedLibraryVersion { get; set; }
+
+    /// <summary>Per remote device, the last changeset fetched and saved.</summary>
+    public Dictionary<string, long> Cursors { get; set; } = new();
+
+    public Dictionary<string, EntityState> Entities { get; set; } = new();
+
+    public List<OutboxItem> Outbox { get; set; } = new();
+
+    /// <summary>Fetched records not applied yet: waiting on a parent, or from a newer schema.</summary>
+    public List<SyncRecord> Pending { get; set; } = new();
+}
+
+/// <summary>Saves the engine state. A save is atomic: a reader sees the whole old state or the whole new one.</summary>
+public interface ISyncStateStore
+{
+    Task<SyncState?> LoadAsync(CancellationToken cancellationToken);
+
+    Task SaveAsync(SyncState state, CancellationToken cancellationToken);
+}
+
+/// <summary>Keeps the state as serialized text, so each load is a copy and nothing is shared by reference.</summary>
+public sealed class InMemorySyncStateStore : ISyncStateStore
+{
+    private string? _json;
+
+    public Task<SyncState?> LoadAsync(CancellationToken cancellationToken) =>
+        Task.FromResult(_json is null ? null : System.Text.Json.JsonSerializer.Deserialize<SyncState>(_json));
+
+    public Task SaveAsync(SyncState state, CancellationToken cancellationToken)
+    {
+        _json = System.Text.Json.JsonSerializer.Serialize(state);
+        return Task.CompletedTask;
+    }
+}

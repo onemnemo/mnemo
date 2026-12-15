@@ -1,0 +1,55 @@
+namespace Mnemo.Core.Services.Sync;
+
+/// <summary>An object listed in the remote store.</summary>
+public sealed record SyncObjectInfo(string Name, long Size);
+
+public sealed record TransportCapabilities(long MaxObjectBytes);
+
+public enum SyncTransportFailure
+{
+    Unauthorized,
+    RateLimited,
+    Transient,
+    QuotaExceeded,
+    NotFound,
+}
+
+/// <summary>A transport failure, classified so the engine can decide whether to retry.</summary>
+public sealed class SyncTransportException : Exception
+{
+    public SyncTransportException(SyncTransportFailure failure, string message, TimeSpan? retryAfter = null, Exception? inner = null)
+        : base(message, inner)
+    {
+        Failure = failure;
+        RetryAfter = retryAfter;
+    }
+
+    public SyncTransportFailure Failure { get; }
+
+    public TimeSpan? RetryAfter { get; }
+}
+
+/// <summary>
+/// A dumb object store the sync engine can run on. It needs no ordering, no transactions and no
+/// conditional overwrite. Every object is written once and never changed, and each device only
+/// writes under its own prefix. Names use <c>/</c> and sort ordinally.
+/// </summary>
+public interface ISyncTransport
+{
+    TransportCapabilities Capabilities { get; }
+
+    /// <summary>
+    /// Lists object names under <paramref name="prefix"/> in ordinal order, only those after
+    /// <paramref name="afterName"/> when given. A fresh object may be missing from a list for a
+    /// while after it was written.
+    /// </summary>
+    Task<IReadOnlyList<SyncObjectInfo>> ListAsync(string prefix, string? afterName, CancellationToken cancellationToken);
+
+    /// <summary>Reads one object. Throws <see cref="SyncTransportException"/> with NotFound when it is absent.</summary>
+    Task<byte[]> GetAsync(string name, CancellationToken cancellationToken);
+
+    /// <summary>Creates an object. Returns false, writing nothing, when the name already exists.</summary>
+    Task<bool> PutNewAsync(string name, ReadOnlyMemory<byte> data, CancellationToken cancellationToken);
+
+    Task DeleteAsync(string name, CancellationToken cancellationToken);
+}

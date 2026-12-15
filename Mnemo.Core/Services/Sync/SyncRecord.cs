@@ -1,0 +1,31 @@
+namespace Mnemo.Core.Services.Sync;
+
+/// <summary>
+/// One version of one entity as it travels between devices. The body is the adapter's canonical
+/// projection of the entity, never a local-only field such as a revision counter.
+/// </summary>
+/// <param name="Kind">Entity kind, the adapter that owns it.</param>
+/// <param name="EntityId">Id of the entity within its kind.</param>
+/// <param name="Hlc">Stamp of this version, only used to break ties between concurrent edits.</param>
+/// <param name="Vv">The edits this version contains, see <see cref="VersionVector"/>.</param>
+/// <param name="SchemaVersion">Schema version of <paramref name="Body"/> for this kind.</param>
+/// <param name="Deleted">True for a tombstone, whose body is null.</param>
+/// <param name="Body">Canonical JSON of the entity, null for a tombstone.</param>
+/// <param name="BaseVv">The version this one was made from on the writing device, when there was one.</param>
+/// <param name="BaseBody">
+/// Body of that version. A device that meets a concurrent edit has often never held the common
+/// ancestor, and the writer's own previous version is a real ancestor it can merge against.
+/// </param>
+public sealed record SyncRecord(
+    string Kind,
+    string EntityId,
+    string Hlc,
+    Dictionary<string, long> Vv,
+    int SchemaVersion,
+    bool Deleted,
+    string? Body,
+    Dictionary<string, long>? BaseVv = null,
+    string? BaseBody = null);
+
+/// <summary>All records one device wrote in one sync run, stored as one remote object.</summary>
+public sealed record SyncChangeset(string DeviceId, long Seq, List<SyncRecord> Records);
