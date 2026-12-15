@@ -149,6 +149,13 @@ public sealed partial class ReviewRepository : IReviewRepository
             exists.Parameters.AddWithValue("$uid", packaged);
             if (await exists.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is { } existing)
                 return Convert.ToInt64(existing);
+
+            await using var undone = conn.CreateCommand();
+            undone.Transaction = tx;
+            undone.CommandText = "SELECT 1 FROM FlashcardReviewUndone WHERE Uid = $uid LIMIT 1;";
+            undone.Parameters.AddWithValue("$uid", packaged);
+            if (await undone.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is not null)
+                return FlashcardReviewLog.Unassigned;
             uid = packaged;
         }
         else
@@ -294,6 +301,19 @@ public sealed partial class ReviewRepository : IReviewRepository
             select.CommandText = "SELECT ParamsId FROM FlashcardReviews WHERE Id = $id;";
             select.Parameters.AddWithValue("$id", reviewId);
             paramsId = await select.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) as string;
+        }
+
+        // The tombstone keeps the undo from being reversed by a device that still holds the answer.
+        await using (var tombstone = conn.CreateCommand())
+        {
+            tombstone.Transaction = tx;
+            tombstone.CommandText = """
+                INSERT OR IGNORE INTO FlashcardReviewUndone (Uid, CardId, ReviewedAt, UndoneAt)
+                SELECT Uid, CardId, ReviewedAt, $now FROM FlashcardReviews WHERE Id = $id AND Uid IS NOT NULL;
+                """;
+            tombstone.Parameters.AddWithValue("$id", reviewId);
+            tombstone.Parameters.AddWithValue("$now", FlashcardSqlMap.Ts(DateTimeOffset.UtcNow));
+            await tombstone.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         }
 
         await using var cmd = conn.CreateCommand();

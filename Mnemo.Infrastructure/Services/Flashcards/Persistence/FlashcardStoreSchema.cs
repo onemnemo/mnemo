@@ -262,6 +262,16 @@ internal static class FlashcardStoreSchema
             AfterBuriedUntil     TEXT NULL
         );
 
+        -- The answers an undo took back, kept so another device that still has one cannot bring it back.
+        CREATE TABLE IF NOT EXISTS FlashcardReviewUndone (
+            Uid        TEXT PRIMARY KEY,
+            CardId     TEXT NOT NULL,
+            ReviewedAt TEXT NOT NULL,
+            UndoneAt   TEXT NOT NULL
+        );
+
+        CREATE INDEX IF NOT EXISTS IX_ReviewUndone_Card ON FlashcardReviewUndone(CardId);
+
         CREATE UNIQUE INDEX IF NOT EXISTS UX_ReviewEvents_Uid ON FlashcardReviewEvents(Uid);
         CREATE INDEX IF NOT EXISTS IX_ReviewEvents_Card ON FlashcardReviewEvents(CardId, At);
         CREATE INDEX IF NOT EXISTS IX_ReviewEvents_Deck ON FlashcardReviewEvents(DeckId);
