@@ -31,7 +31,7 @@ public sealed partial class NoteCommitStore
             return await write(shared).ConfigureAwait(false);
         }, cancellationToken).ConfigureAwait(false);
 
-        if (shared is { CreatedCount: > 0 })
+        if (shared is { CreatedCount: > 0 } or { PlacedCount: > 0 })
             Raise(NoteChangeKind.Library, null, 0);
         if (shared is not null)
         {
@@ -78,6 +78,11 @@ public sealed partial class NoteCommitStore
         public CancellationToken CancellationToken { get; }
 
         internal int CreatedCount { get; private set; }
+
+        /// <summary>
+        /// The number of notes <see cref="PlaceNotesAsync"/> moved. The library change goes out after the commit.
+        /// </summary>
+        internal int PlacedCount { get; private set; }
 
         /// <summary>
         /// The notes <see cref="RenameNotesAsync"/> renamed with their versions. They are announced after the commit.
@@ -222,6 +227,42 @@ public sealed partial class NoteCommitStore
                 done.Add(noteId);
             }
 
+            return done;
+        }
+
+        /// <summary>The ids of every note the trash holds. Read once for a loop over many notes.</summary>
+        public async Task<IReadOnlySet<string>> ReadHeldNoteIdsAsync()
+        {
+            var held = await ReadMapAsync(Connection, Transaction, NoteTrashKey, CancellationToken).ConfigureAwait(false);
+            return held.Keys.ToHashSet(StringComparer.Ordinal);
+        }
+
+        /// <summary>
+        /// Puts each stored note under its parent note and in its folder. The edit time and version stay because the
+        /// note itself did not change. A note that is missing or already there is skipped. Returns the ids it moved.
+        /// </summary>
+        public async Task<IReadOnlyList<string>> PlaceNotesAsync(IReadOnlyList<(string NoteId, string? ParentNoteId, string? FolderId)> places)
+        {
+            ArgumentNullException.ThrowIfNull(places);
+            var done = new List<string>();
+            var ct = CancellationToken;
+            foreach (var (noteId, parentId, folderId) in places)
+            {
+                ct.ThrowIfCancellationRequested();
+                if (await ReadStoredAsync(Connection, Transaction, noteId, ct).ConfigureAwait(false) is not { } stored)
+                    continue;
+                if (stored.Note.ParentNoteId == parentId && stored.Note.FolderId == folderId)
+                    continue;
+
+                stored.Note.ParentNoteId = parentId;
+                stored.Note.FolderId = folderId;
+                await WriteStoredAsync(Connection, Transaction, noteId, stored, ct).ConfigureAwait(false);
+                await _store.NotifyNoteWrittenAsync(Connection, Transaction, stored, null, ct).ConfigureAwait(false);
+                _store.HintNote(noteId);
+                done.Add(noteId);
+            }
+
+            PlacedCount += done.Count;
             return done;
         }
 

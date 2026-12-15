@@ -5,8 +5,8 @@ namespace Mnemo.Infrastructure.Services.ImportExport.Adapters;
 
 public sealed class NotesMnemoFormatAdapter : IContentFormatAdapter
 {
-    /// <summary>Proofing belongs to each note so leaving it out would lose it on every export and restore.</summary>
-    private static readonly string[] PayloadTypes = ["notes", "proofing"];
+    /// <summary>Proofing and databases belong to notes so leaving them out would lose them on every export and restore.</summary>
+    private static readonly string[] PayloadTypes = ["notes", "proofing", "databases"];
 
     private readonly IMnemoPackageService _packageService;
 

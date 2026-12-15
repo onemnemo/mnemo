@@ -1,0 +1,373 @@
+using Mnemo.Core.Enums;
+using Mnemo.Core.Models;
+using Mnemo.Core.Services;
+using Mnemo.Infrastructure.Services;
+using Mnemo.Infrastructure.Services.Databases.Model;
+using Mnemo.Infrastructure.Services.Databases.Persistence;
+using Mnemo.Infrastructure.Services.ImportExport.Adapters;
+using Mnemo.Infrastructure.Services.Library;
+using Mnemo.Infrastructure.Services.Notes.Persistence;
+using Mnemo.Infrastructure.Services.Packaging;
+using Mnemo.Infrastructure.Services.Packaging.PayloadHandlers;
+using Mnemo.Infrastructure.Tests.Notes;
+using Mnemo.Infrastructure.Tests.Proofing;
+using static Mnemo.Infrastructure.Tests.Databases.NoteStoreKit;
+
+namespace Mnemo.Infrastructure.Tests.Databases;
+
+public sealed class DatabasePackageTests
+{
+    private const string Status = "k3m9x2ab";
+
+    [Fact]
+    public async Task A_database_arrives_in_another_profile_with_its_id_rows_and_cells()
+    {
+        await using var source = await Profile.CreateAsync();
+        var (host, database) = await source.SeedAsync();
+        await using var package = new PackageFile();
+        await source.ExportAsync(package, host.NoteId);
+
+        await using var target = await Profile.CreateAsync();
+        var import = await target.ImportAsync(package, ImportConflictPolicy.KeepBoth);
+
+        Assert.True(import.Success);
+        Assert.Empty(import.Warnings);
+        var arrived = Assert.Single(await target.Databases.ListAsync());
+        Assert.Equal(database.Id, arrived.Id);
+        Assert.Equal(host.NoteId, arrived.HostNoteId);
+        Assert.Equal(database.CreatedAt, arrived.CreatedAt);
+        Assert.True(await target.Databases.IsLiveAsync(arrived.Id));
+        var rows = await target.Databases.ListRowsAsync(arrived.Id);
+        Assert.Equal(["Row 0", "Row 1", "Row 2"], rows.Select(r => r.Title));
+        Assert.Equal("opt11111", Assert.IsType<OptionCell>(rows[1].Values[Status]).OptionId);
+        foreach (var row in rows)
+            Assert.Equal(host.NoteId, (await target.Notes.GetNoteAsync(row.NoteId))!.ParentNoteId);
+    }
+
+    [Fact]
+    public async Task Keep_both_makes_a_second_database_and_leaves_the_first_alone()
+    {
+        await using var profile = await Profile.CreateAsync();
+        var (host, database) = await profile.SeedAsync();
+        await using var package = new PackageFile();
+        await profile.ExportAsync(package, host.NoteId);
+
+        var import = await profile.ImportAsync(package, ImportConflictPolicy.KeepBoth);
+
+        Assert.Empty(import.Warnings);
+        var all = await profile.Databases.ListAsync();
+        Assert.Equal(2, all.Count);
+        var copy = Assert.Single(all, d => d.Id != database.Id);
+        Assert.NotEqual(host.NoteId, copy.HostNoteId);
+        var copyHost = (await profile.Notes.GetNoteAsync(copy.HostNoteId))!;
+        Assert.Equal(copy.Id, Assert.IsType<DatabasePayload>(Assert.Single(copyHost.Blocks!).Payload).DatabaseId);
+        Assert.True(await profile.Databases.IsLiveAsync(copy.Id));
+        var copyRows = await profile.Databases.ListRowsAsync(copy.Id);
+        Assert.Equal(3, copyRows.Count);
+        Assert.DoesNotContain(copyRows, r => r.NoteId.StartsWith("row-", StringComparison.Ordinal));
+        Assert.Equal(["Row 0", "Row 1", "Row 2"], copyRows.Select(r => r.Title));
+        Assert.StartsWith("Host host (", copyHost.Title, StringComparison.Ordinal);
+        Assert.Equal(3, (await profile.Databases.ListRowsAsync(database.Id)).Count);
+    }
+
+    [Fact]
+    public async Task Replace_puts_the_package_cells_back_in_place()
+    {
+        await using var profile = await Profile.CreateAsync();
+        var (host, database) = await profile.SeedAsync();
+        await using var package = new PackageFile();
+        await profile.ExportAsync(package, host.NoteId);
+        await profile.Databases.UpdateRowAsync("row-1", row => row with { Values = new Dictionary<string, CellValue>() });
+        Assert.Empty((await profile.Databases.GetRowAsync("row-1"))!.Values);
+        var extra = new NewRow(NewNote("row-extra", "Added later"));
+        Assert.True((await profile.Databases.CreateRowsAsync(database.Id, [extra], null)).IsSuccess);
+
+        var import = await profile.ImportAsync(package, ImportConflictPolicy.Replace);
+
+        Assert.Empty(import.Warnings);
+        var stored = Assert.Single(await profile.Databases.ListAsync());
+        Assert.Equal(database.Id, stored.Id);
+        var rows = await profile.Databases.ListRowsAsync(database.Id);
+        Assert.Equal("opt11111", Assert.IsType<OptionCell>(rows.Single(r => r.NoteId == "row-1").Values[Status]).OptionId);
+        Assert.Contains(rows, r => r.NoteId == "row-extra");
+        Assert.Equal(4, rows.Count);
+    }
+
+    [Fact]
+    public async Task Skip_leaves_a_database_that_is_already_here()
+    {
+        await using var profile = await Profile.CreateAsync();
+        var (host, _) = await profile.SeedAsync();
+        await using var package = new PackageFile();
+        await profile.ExportAsync(package, host.NoteId);
+
+        var import = await profile.ImportAsync(package, ImportConflictPolicy.Skip);
+
+        Assert.Empty(import.Warnings);
+        Assert.Single(await profile.Databases.ListAsync());
+    }
+
+    [Fact]
+    public async Task A_database_id_hosted_by_another_note_here_is_never_taken_over()
+    {
+        await using var source = await Profile.CreateAsync();
+        var (host, database) = await source.SeedAsync();
+        await using var package = new PackageFile();
+        await source.ExportAsync(package, host.NoteId);
+
+        await using var target = await Profile.CreateAsync();
+        var other = await target.SaveHostAsync("other-host", database.Id);
+        Assert.True((await target.Databases.CreateAsync(NewDatabase(other.NoteId, database.Id), null, [])).IsSuccess);
+
+        await target.ImportAsync(package, ImportConflictPolicy.Replace);
+
+        var all = await target.Databases.ListAsync();
+        Assert.Equal(2, all.Count);
+        Assert.Equal(other.NoteId, all.Single(d => d.Id == database.Id).HostNoteId);
+        Assert.Empty(await target.Databases.ListRowsAsync(database.Id));
+        var arrived = all.Single(d => d.Id != database.Id);
+        Assert.Equal(host.NoteId, arrived.HostNoteId);
+        Assert.Equal(3, (await target.Databases.ListRowsAsync(arrived.Id)).Count);
+    }
+
+    [Fact]
+    public async Task With_sync_on_the_notes_arrive_and_the_databases_are_skipped()
+    {
+        await using var source = await Profile.CreateAsync();
+        var (host, _) = await source.SeedAsync();
+        await using var package = new PackageFile();
+        await source.ExportAsync(package, host.NoteId);
+
+        await using var target = await Profile.CreateAsync(importOpen: false);
+        var import = await target.ImportAsync(package, ImportConflictPolicy.KeepBoth);
+
+        Assert.Contains(import.Warnings, w => w.Key == "PackageDatabasesSkipped");
+        Assert.Empty(await target.Databases.ListAsync());
+        Assert.NotNull(await target.Notes.GetNoteAsync(host.NoteId));
+    }
+
+    [Fact]
+    public async Task Keep_both_with_sync_on_names_row_copies_like_other_notes()
+    {
+        await using var profile = await Profile.CreateAsync();
+        var (host, _) = await profile.SeedAsync();
+        await using var package = new PackageFile();
+        await profile.ExportAsync(package, host.NoteId);
+        profile.ImportOpen = false;
+
+        var import = await profile.ImportAsync(package, ImportConflictPolicy.KeepBoth);
+
+        Assert.Contains(import.Warnings, w => w.Key == "PackageDatabasesSkipped");
+        var titles = (await profile.Notes.GetAllNoteSummariesAsync()).Select(n => n.Title).ToList();
+        Assert.Contains("Row 0 (2)", titles);
+        Assert.Contains("Row 2 (2)", titles);
+    }
+
+    [Fact]
+    public async Task With_sync_off_the_databases_arrive()
+    {
+        await using var source = await Profile.CreateAsync();
+        var (host, database) = await source.SeedAsync();
+        await using var package = new PackageFile();
+        await source.ExportAsync(package, host.NoteId);
+
+        await using var target = await Profile.CreateAsync();
+        var import = await target.ImportAsync(package, ImportConflictPolicy.KeepBoth);
+
+        Assert.Empty(import.Warnings);
+        Assert.Equal(database.Id, Assert.Single(await target.Databases.ListAsync()).Id);
+        Assert.Equal(3, (await target.Databases.ListRowsAsync(database.Id)).Count);
+    }
+
+    [Fact]
+    public async Task A_database_whose_host_lost_its_block_is_not_exported()
+    {
+        await using var profile = await Profile.CreateAsync();
+        var (host, _) = await profile.SeedAsync();
+        host.Blocks = [];
+        Assert.True((await profile.Notes.SaveNoteAsync(host)).IsSuccess);
+        await using var package = new PackageFile();
+        await profile.ExportAsync(package, host.NoteId);
+
+        await using var target = await Profile.CreateAsync();
+        await target.ImportAsync(package, ImportConflictPolicy.KeepBoth);
+
+        Assert.Empty(await target.Databases.ListAsync());
+    }
+
+    [Fact]
+    public async Task A_row_moved_under_another_page_comes_back_under_its_host()
+    {
+        await using var source = await Profile.CreateAsync();
+        var (host, database) = await source.SeedAsync();
+        var elsewhere = new Note { NoteId = "elsewhere", Title = "Elsewhere" };
+        Assert.True((await source.Notes.SaveNoteAsync(elsewhere)).IsSuccess);
+        var moved = (await source.Notes.GetNoteAsync("row-2"))!;
+        moved.ParentNoteId = elsewhere.NoteId;
+        Assert.True((await source.Notes.SaveNoteAsync(moved)).IsSuccess);
+        await using var package = new PackageFile();
+        await source.ExportIdsAsync(package, [host.NoteId, "row-0", "row-1", "row-2"]);
+
+        await using var target = await Profile.CreateAsync();
+        var import = await target.ImportAsync(package, ImportConflictPolicy.KeepBoth);
+
+        Assert.Empty(import.Warnings);
+        Assert.Equal(3, (await target.Databases.ListRowsAsync(database.Id)).Count);
+        var arrived = (await target.Notes.GetNoteAsync("row-2"))!;
+        Assert.Equal(host.NoteId, arrived.ParentNoteId);
+    }
+
+    [Fact]
+    public async Task A_package_without_databases_has_no_databases_payload()
+    {
+        await using var profile = await Profile.CreateAsync();
+        Assert.True((await profile.Notes.SaveNoteAsync(new Note { NoteId = "plain", Title = "Plain" })).IsSuccess);
+        await using var package = new PackageFile();
+        await profile.ExportIdsAsync(package, ["plain"]);
+
+        using var zip = System.IO.Compression.ZipFile.OpenRead(package.Path);
+        Assert.DoesNotContain(zip.Entries, entry => entry.FullName.StartsWith("payloads/databases/", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_damaged_databases_payload_is_a_warning_and_the_notes_still_arrive()
+    {
+        await using var source = await Profile.CreateAsync();
+        var (host, _) = await source.SeedAsync();
+        await using var package = new PackageFile();
+        await source.ExportAsync(package, host.NoteId);
+        using (var zip = System.IO.Compression.ZipFile.Open(package.Path, System.IO.Compression.ZipArchiveMode.Update))
+        {
+            var name = zip.Entries.Single(entry => entry.FullName.EndsWith("databases.json", StringComparison.Ordinal)).FullName;
+            zip.GetEntry(name)!.Delete();
+            await using var writer = new StreamWriter(zip.CreateEntry(name).Open());
+            await writer.WriteAsync("{ not json");
+        }
+
+        await using var target = await Profile.CreateAsync();
+        var import = await target.ImportAsync(package, ImportConflictPolicy.KeepBoth);
+
+        Assert.Contains(import.Warnings, w => w.Key == "DatabasesPayloadUnreadable");
+        Assert.Empty(await target.Databases.ListAsync());
+        Assert.NotNull(await target.Notes.GetNoteAsync(host.NoteId));
+    }
+
+    private sealed class Policy(Func<bool> open) : IDatabaseImportPolicy
+    {
+        public Task<bool> IsOpenAsync(CancellationToken cancellationToken = default) => Task.FromResult(open());
+    }
+
+    private sealed class Profile : IAsyncDisposable
+    {
+        private readonly string _directory;
+        private readonly NotesMnemoFormatAdapter _adapter;
+
+        private Profile(bool importOpen)
+        {
+            ImportOpen = importOpen;
+            _directory = Path.Combine(Path.GetTempPath(), "mnemo-db-package-tests", Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(_directory);
+            DatabasePath = Path.Combine(_directory, "mnemo.db");
+            var logger = new RecordingLogger();
+            Store = new NoteCommitStore(logger, DatabasePath);
+            Notes = new NoteService(new SqliteStorageProvider(logger, DatabasePath), Store, Store, Store);
+            Databases = new DatabaseStore(Store, logger);
+            var folders = new NoteFolderService(new LibraryStore(logger, DatabasePath));
+            var images = new SharedImageStore(new ImageFileLocks(), logger, Path.Combine(_directory, "image-assets"));
+            var handlers = new List<IMnemoPayloadHandler>
+            {
+                new NotesMnemoPayloadHandler(Notes, folders, images, Store, Databases, new Policy(() => ImportOpen)),
+                new DatabasesMnemoPayloadHandler(Databases, new Policy(() => ImportOpen)),
+            };
+            _adapter = new NotesMnemoFormatAdapter(new MnemoPackageService(handlers, new MemorySettings(), new SilentLogger()));
+        }
+
+        public string DatabasePath { get; }
+
+        /// <summary>Whether sync is off so a package may bring databases in.</summary>
+        public bool ImportOpen { get; set; }
+
+        public NoteCommitStore Store { get; }
+
+        public NoteService Notes { get; }
+
+        public DatabaseStore Databases { get; }
+
+        public static async Task<Profile> CreateAsync(bool importOpen = true)
+        {
+            var profile = new Profile(importOpen);
+            await profile.Databases.InitializeAsync();
+            return profile;
+        }
+
+        public async Task<Note> SaveHostAsync(string noteId, string databaseId)
+        {
+            var host = new Note
+            {
+                NoteId = noteId,
+                Title = "Host " + noteId,
+                Blocks = [new Block { Type = BlockType.Database, Payload = new DatabasePayload(databaseId) }],
+            };
+            Assert.True((await Notes.SaveNoteAsync(host)).IsSuccess);
+            return (await Notes.GetNoteAsync(noteId))!;
+        }
+
+        /// <summary>A host with a page database of three rows. The middle row has a status.</summary>
+        public async Task<(Note Host, DatabaseRecord Database)> SeedAsync()
+        {
+            var host = await SaveHostAsync("host", "db-1");
+            var rows = NewRows(3);
+            rows[1] = rows[1] with { Values = CellValueCodec.DecodeValues("""{"k3m9x2ab":{"t":"status","v":"opt11111"}}""") };
+            var created = await Databases.CreateAsync(NewDatabase(host.NoteId, "db-1"), null, rows);
+            Assert.True(created.IsSuccess, created.ErrorMessage);
+            return ((await Notes.GetNoteAsync(host.NoteId))!, created.Value!.Database);
+        }
+
+        public async Task ExportAsync(PackageFile package, string hostNoteId)
+        {
+            var summaries = await Notes.GetAllNoteSummariesAsync();
+            var ids = summaries.Where(n => n.NoteId == hostNoteId || n.ParentNoteId == hostNoteId).Select(n => n.NoteId).ToList();
+            var result = await _adapter.ExportAsync(new ImportExportRequest { FilePath = package.Path, Payload = new PackageSelection(ids, []) });
+            Assert.True(result.Success, result.ErrorMessage);
+        }
+
+        public async Task ExportIdsAsync(PackageFile package, IReadOnlyList<string> ids)
+        {
+            var result = await _adapter.ExportAsync(new ImportExportRequest { FilePath = package.Path, Payload = new PackageSelection(ids, []) });
+            Assert.True(result.Success, result.ErrorMessage);
+        }
+
+        public Task<ImportExportResult> ImportAsync(PackageFile package, ImportConflictPolicy policy) =>
+            _adapter.ImportAsync(new ImportExportRequest
+            {
+                FilePath = package.Path,
+                Options = new Dictionary<string, object?> { [ImportExportOptionKeys.ConflictPolicy] = policy.ToString() },
+            });
+
+        public async ValueTask DisposeAsync()
+        {
+            await Store.DisposeAsync();
+            SqliteTestPools.ClearPoolFor(DatabasePath);
+            try
+            {
+                Directory.Delete(_directory, recursive: true);
+            }
+            catch (IOException)
+            {
+                // A scratch folder that outlives the run does not fail the test.
+            }
+        }
+    }
+
+    private sealed class PackageFile : IAsyncDisposable
+    {
+        public string Path { get; } = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"mnemo-db-package-{Guid.NewGuid():N}.mnemo");
+
+        public ValueTask DisposeAsync()
+        {
+            if (File.Exists(Path))
+                File.Delete(Path);
+            return ValueTask.CompletedTask;
+        }
+    }
+}

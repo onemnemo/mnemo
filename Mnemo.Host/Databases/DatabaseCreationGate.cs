@@ -23,6 +23,12 @@ public sealed class StoredSyncEnabled(SyncConfigStore store) : ISyncEnabled
     public bool IsEnabled => store.Load().Enabled;
 }
 
+/// <summary>Lets a package bring databases in while sync is off.</summary>
+public sealed class DatabaseImportPolicy(ISyncEnabled sync) : IDatabaseImportPolicy
+{
+    public Task<bool> IsOpenAsync(CancellationToken cancellationToken = default) => Task.FromResult(!sync.IsEnabled);
+}
+
 public static class DatabaseCreationGate
 {
     public const string DeveloperModeKey = "App.DeveloperMode";

@@ -1,0 +1,259 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Mnemo.Core.Models;
+using Mnemo.Core.Services;
+using Mnemo.Infrastructure.Services.Databases.Model;
+using Mnemo.Infrastructure.Services.Databases.Persistence;
+
+namespace Mnemo.Infrastructure.Services.Packaging.PayloadHandlers;
+
+/// <summary>
+/// Databases and their rows. The notes payload carries the host and row notes and decides each database's id. This
+/// payload therefore imports after it and only imports the databases it listed.
+/// </summary>
+public sealed class DatabasesMnemoPayloadHandler : IMnemoPayloadHandler
+{
+    private const string FileName = "databases.json";
+
+    private const int PayloadSchemaVersion = 1;
+
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
+    {
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+    };
+
+    private readonly IDatabaseStore _databases;
+    private readonly IDatabaseImportPolicy? _import;
+
+    /// <param name="import">Whether a package may bring databases in. Null means it always may.</param>
+    public DatabasesMnemoPayloadHandler(IDatabaseStore databases, IDatabaseImportPolicy? import = null)
+    {
+        _databases = databases;
+        _import = import;
+    }
+
+    public string PayloadType => "databases";
+
+    public IReadOnlyCollection<string> ImportsAfter { get; } = ["notes"];
+
+    public async Task<MnemoPayloadExportData> ExportAsync(MnemoPayloadExportContext context, CancellationToken cancellationToken = default)
+    {
+        var selected = SelectedNoteIds(context.Options.PayloadOptions);
+        var all = await _databases.ListAsync(cancellationToken).ConfigureAwait(false);
+        var candidates = all.Where(d => selected is null || selected.Contains(d.HostNoteId)).ToList();
+        // A database whose block left its host or whose host is in the trash is not part of any note. It stays
+        // behind.
+        var live = await _databases.ListLiveAsync(candidates.Select(d => d.Id).ToList(), cancellationToken).ConfigureAwait(false);
+
+        var payload = new PackagedDatabases();
+        foreach (var database in candidates.Where(d => live.Contains(d.Id)))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var rows = await _databases.ListRowsAsync(database.Id, cancellationToken).ConfigureAwait(false);
+            payload.Databases.Add(PackagedDatabase.Of(database));
+            payload.Rows.AddRange(rows
+                .Where(r => selected is null || selected.Contains(r.NoteId))
+                .Select(PackagedRow.Of));
+        }
+
+        // A package without databases has no payload. An older version then does not list it as unknown content.
+        if (payload.Databases.Count == 0)
+            return new MnemoPayloadExportData { SchemaVersion = PayloadSchemaVersion, Files = new Dictionary<string, byte[]>() };
+
+        return new MnemoPayloadExportData
+        {
+            ItemCount = payload.Databases.Count,
+            SchemaVersion = PayloadSchemaVersion,
+            Files = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase)
+            {
+                [FileName] = JsonSerializer.SerializeToUtf8Bytes(payload, JsonOptions),
+            },
+        };
+    }
+
+    public async Task<MnemoPayloadImportResult> ImportAsync(MnemoPayloadImportContext context, CancellationToken cancellationToken = default)
+    {
+        var result = new MnemoPayloadImportResult();
+        if (context.Entry.SchemaVersion > PayloadSchemaVersion)
+        {
+            result.Warnings.Add(TransferWarning.Of("DatabasesPackageTooNew"));
+            return result;
+        }
+
+        if (!context.Files.TryGetValue(FileName, out var bytes))
+        {
+            result.Warnings.Add(TransferWarning.Of("DatabasesPayloadMissingFile"));
+            return result;
+        }
+
+        PackagedDatabases payload;
+        try
+        {
+            payload = JsonSerializer.Deserialize<PackagedDatabases>(bytes, JsonOptions) ?? new PackagedDatabases();
+        }
+        catch (JsonException)
+        {
+            result.Warnings.Add(TransferWarning.Of("DatabasesPayloadUnreadable"));
+            return result;
+        }
+
+        var decided = MnemoIdKinds.Of(context.RemappedIds, MnemoIdKinds.Databases);
+        var listed = payload.Databases.Where(d => decided.ContainsKey(d.Id)).ToList();
+        result.SkippedCount = payload.Databases.Count - listed.Count;
+        if (listed.Count == 0)
+            return result;
+
+        if (_import is not null && !await _import.IsOpenAsync(cancellationToken).ConfigureAwait(false))
+        {
+            result.SkippedCount += listed.Count;
+            result.Warnings.Add(TransferWarning.Of("PackageDatabasesSkipped"));
+            return result;
+        }
+
+        var noteIds = MnemoIdKinds.Of(context.RemappedIds, MnemoIdKinds.Notes);
+        var rowsByDatabase = payload.Rows.ToLookup(r => r.DatabaseId, StringComparer.Ordinal);
+        foreach (var packaged in listed)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var hostId = noteIds.GetValueOrDefault(packaged.HostNoteId, packaged.HostNoteId);
+            DatabaseRecord record;
+            List<AttachedRow> rows;
+            try
+            {
+                record = packaged.ToRecord(decided[packaged.Id], hostId);
+                rows = rowsByDatabase[packaged.Id]
+                    .Select(r => r.ToAttached(noteIds.GetValueOrDefault(r.NoteId, r.NoteId)))
+                    .ToList();
+            }
+            catch (JsonException ex)
+            {
+                result.SkippedCount++;
+                result.Warnings.Add(TransferWarning.Failed("DatabaseImportFailed", ex.Message, ("databaseTitle", DisplayTitle(packaged))));
+                continue;
+            }
+
+            var attached = await _databases.AttachAsync(record, rows, cancellationToken).ConfigureAwait(false);
+            if (!attached.IsSuccess)
+            {
+                result.SkippedCount++;
+                result.Warnings.Add(TransferWarning.Failed("DatabaseImportFailed", attached.ErrorMessage, ("databaseTitle", DisplayTitle(packaged))));
+                continue;
+            }
+
+            result.ImportedCount++;
+            if (attached.Value is { Skipped: > 0 })
+                result.Warnings.Add(TransferWarning.Of("PackageDatabaseRowsSkipped", ("databaseTitle", DisplayTitle(packaged))));
+        }
+
+        return result;
+    }
+
+    private static string DisplayTitle(PackagedDatabase database) =>
+        string.IsNullOrWhiteSpace(database.Title) ? database.Id : database.Title;
+
+    /// <summary>The note ids the export is narrowed to, or null for every note.</summary>
+    private static HashSet<string>? SelectedNoteIds(IReadOnlyDictionary<string, object?> options)
+    {
+        if (!options.TryGetValue(MnemoPayloadOptionKeys.NoteIds, out var value) || value is null)
+            return null;
+        if (value is IEnumerable<string> ids)
+            return new HashSet<string>(ids.Where(v => !string.IsNullOrWhiteSpace(v)), StringComparer.Ordinal);
+        throw new ArgumentException($"Payload option '{MnemoPayloadOptionKeys.NoteIds}' must be a collection of ids.", nameof(options));
+    }
+
+    private sealed class PackagedDatabases
+    {
+        public List<PackagedDatabase> Databases { get; set; } = [];
+
+        public List<PackagedRow> Rows { get; set; } = [];
+    }
+
+    /// <summary>
+    /// A database as stored. The schema columns are kept as their stored JSON text so fields from a newer version
+    /// come along.
+    /// </summary>
+    private sealed class PackagedDatabase
+    {
+        public string Id { get; set; } = string.Empty;
+
+        public string HostNoteId { get; set; } = string.Empty;
+
+        public string Placement { get; set; } = DatabaseNames.PlacementInline;
+
+        public string Title { get; set; } = string.Empty;
+
+        public JsonElement Properties { get; set; }
+
+        public JsonElement Views { get; set; }
+
+        public JsonElement? Extra { get; set; }
+
+        public DateTimeOffset CreatedAt { get; set; }
+
+        public DateTimeOffset UpdatedAt { get; set; }
+
+        public static PackagedDatabase Of(DatabaseRecord record) => new()
+        {
+            Id = record.Id,
+            HostNoteId = record.HostNoteId,
+            Placement = record.Placement,
+            Title = record.Title,
+            Properties = Parse(DatabaseSchemaCodec.EncodeProperties(record.Properties)),
+            Views = Parse(DatabaseSchemaCodec.EncodeViews(record.Views)),
+            Extra = DatabaseSchemaCodec.EncodeExtra(record.Extra) is { } extra ? Parse(extra) : null,
+            CreatedAt = record.CreatedAt,
+            UpdatedAt = record.UpdatedAt,
+        };
+
+        public DatabaseRecord ToRecord(string id, string hostNoteId) =>
+            new(
+                id,
+                hostNoteId,
+                Placement,
+                Title,
+                DatabaseSchemaCodec.DecodeProperties(Properties.ValueKind == JsonValueKind.Undefined ? null : Properties.GetRawText()),
+                DatabaseSchemaCodec.DecodeViews(Views.ValueKind == JsonValueKind.Undefined ? null : Views.GetRawText()),
+                CreatedAt,
+                UpdatedAt)
+            {
+                Extra = DatabaseSchemaCodec.DecodeExtra(Extra?.GetRawText()),
+            };
+    }
+
+    private sealed class PackagedRow
+    {
+        public string NoteId { get; set; } = string.Empty;
+
+        public string DatabaseId { get; set; } = string.Empty;
+
+        public string SortKey { get; set; } = string.Empty;
+
+        public JsonElement Values { get; set; }
+
+        public JsonElement? Extra { get; set; }
+
+        public DateTimeOffset UpdatedAt { get; set; }
+
+        public static PackagedRow Of(DatabaseRow row) => new()
+        {
+            NoteId = row.NoteId,
+            DatabaseId = row.DatabaseId,
+            SortKey = row.SortKey,
+            Values = Parse(CellValueCodec.EncodeValues(row.Values)),
+            Extra = DatabaseSchemaCodec.EncodeExtra(row.Extra) is { } extra ? Parse(extra) : null,
+            UpdatedAt = row.UpdatedAt,
+        };
+
+        public AttachedRow ToAttached(string noteId) =>
+            new(noteId, SortKey, CellValueCodec.DecodeValues(Values.ValueKind == JsonValueKind.Undefined ? "{}" : Values.GetRawText()), UpdatedAt)
+            {
+                Extra = DatabaseSchemaCodec.DecodeExtra(Extra?.GetRawText()),
+            };
+    }
+
+    private static JsonElement Parse(string json)
+    {
+        using var document = JsonDocument.Parse(json);
+        return document.RootElement.Clone();
+    }
+}

@@ -87,6 +87,18 @@ public interface IDatabaseStore
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Stores a database whose notes are already here. A package import does this. A database with the same id and
+    /// host is replaced and keeps its creation time. It is refused when another note hosts it, when the host is
+    /// missing or in the trash and when the host is inside the database. A row is left out and counted when its note
+    /// is missing, is in the trash, is the host or above it or is a row of another database. Rows the caller does not
+    /// name stay as they are.
+    /// </summary>
+    Task<DatabaseResult<DatabaseAttached>> AttachAsync(
+        DatabaseRecord database,
+        IReadOnlyList<AttachedRow> rows,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Adds rows after <paramref name="afterRowId"/> or before <paramref name="beforeRowId"/>. They go between the
     /// two when both are set and at the end when both are null. With <paramref name="viewId"/> that place is in the
     /// view alone and the rows go last in every other view. The notes and cells follow the rules of

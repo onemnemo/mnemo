@@ -33,4 +33,22 @@ public sealed class DatabaseBlockRowsTests
         Assert.Equal("Named", row.Title);
         Assert.Equal(["row body", "second"], row.Blocks!.Select(b => (b.Spans![0] as TextSpan)?.Text));
     }
+
+    [Fact]
+    public async Task Placing_a_note_saved_as_block_rows_under_a_parent_keeps_its_body()
+    {
+        await using var kit = new NoteStoreKit(blockRows: true);
+        await kit.Notes.PutAsync(NewNote("parent", "Parent"));
+        var child = NewNote("child", "Child");
+        child.Blocks = [TextBlock("one"), TextBlock("two")];
+        await kit.Notes.PutAsync(child);
+        Assert.Equal(1L, await kit.ScalarAsync("SELECT COUNT(*) FROM NoteBlockOrder WHERE NoteId = 'child'"));
+
+        var placed = await kit.Notes.WriteSharedAsync(write => write.PlaceNotesAsync([("child", "parent", null)]));
+
+        Assert.Equal(["child"], placed);
+        var note = (await kit.Notes.LoadAsync("child")).Value!;
+        Assert.Equal("parent", note.ParentNoteId);
+        Assert.Equal(["one", "two"], note.Blocks!.Select(b => (b.Spans![0] as TextSpan)?.Text));
+    }
 }

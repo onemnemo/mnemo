@@ -129,6 +129,7 @@ public static class HostComposition
         services.AddSingleton<ISyncChangeHints>(sp => sp.GetRequiredService<SyncHints>());
         Sync.SyncComposition.AddMnemoSync(services);
         services.AddSingleton<Databases.ISyncEnabled>(_ => new Databases.StoredSyncEnabled(new Mnemo.Sync.Setup.SyncConfigStore(Mnemo.Infrastructure.Common.MnemoAppPaths.GetSyncDirectory())));
+        services.AddSingleton<IDatabaseImportPolicy, Databases.DatabaseImportPolicy>();
         services.AddSingleton<ImageFileLocks>();
         services.AddSingleton<ISpellDictionaryCatalogService, SpellDictionaryCatalogService>();
         services.AddSingleton<IUserSpellbookService, UserSpellbookService>();
@@ -221,6 +222,7 @@ public static class HostComposition
         services.AddSingleton<IMnemoPayloadHandler, FlashcardsMnemoPayloadHandler>();
         services.AddSingleton<IMnemoPayloadHandler, MindmapsMnemoPayloadHandler>();
         services.AddSingleton<IMnemoPayloadHandler, ProofingMnemoPayloadHandler>();
+        services.AddSingleton<IMnemoPayloadHandler, DatabasesMnemoPayloadHandler>();
         services.AddSingleton<IImportExportCoordinator, ImportExportCoordinator>();
         services.AddSingleton<IContentFormatAdapter, NotesMnemoFormatAdapter>();
         services.AddSingleton<IContentFormatAdapter, NotesMarkdownFormatAdapter>();

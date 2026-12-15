@@ -23,6 +23,23 @@ public sealed class NoteExportScopeTests
     }
 
     [Fact]
+    public void Expand_TakesTheRowsOfAHostedDatabase_EvenOnesMovedElsewhere()
+    {
+        var notes = new[]
+        {
+            Summary("host"),
+            Summary("row-1", parentNoteId: "host"),
+            Summary("row-2", parentNoteId: "elsewhere"),
+            Summary("elsewhere"),
+        };
+        var rows = new[] { ("host", "row-1"), ("host", "row-2"), ("host", "held-row") }.ToLookup(r => r.Item1, r => r.Item2);
+
+        var ids = NoteExportScope.Expand(notes, Folders, ["host"], [], rows);
+
+        Assert.Equal(["host", "row-1", "row-2"], ids.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
     public void Expand_TakesChildPagesAtAnyDepth_WhereverTheyAreFiled()
     {
         var notes = new[]
