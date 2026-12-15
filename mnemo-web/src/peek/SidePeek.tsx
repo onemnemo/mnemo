@@ -2,7 +2,11 @@ import "./side-peek.css"
 
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react"
 
+import { getSnapshot, redo, undo } from "@/databases/history"
+import { useRowSteps } from "@/databases/row/row-order"
+import { historyKey } from "@/databases/table/history-keys"
 import { useT } from "@/i18n/useT"
+import { isMac } from "@/keybinds/chord"
 import { startEdgeResize, widthFromArrowKey } from "@/lib/edge-resize"
 import { cn } from "@/lib/utils"
 import { Z_LAYERS } from "@/lib/z-layers"
@@ -11,13 +15,14 @@ import { PEEK_BAR_INSET, PEEK_CARD_GAP } from "./bar-inset"
 import { FoldTab } from "./FoldTab"
 import { PeekBody } from "./PeekBody"
 import { PeekHeader } from "./PeekHeader"
-import { escapeContextOf, escapeShouldClosePeek } from "./escape"
+import { escapeContextOf, escapeShouldClosePeek, isEditableElement } from "./escape"
 import { overlayWidth } from "./overlay-geometry"
 import {
   dockedTooNarrow,
   PEEK_DEFAULT_WIDTH,
   PEEK_MAX_WIDTH,
   PEEK_MIN_WIDTH,
+  setPeekFlush,
   usePeekStore,
 } from "./store"
 import { usePeekSubject } from "./usePeekSubject"
@@ -31,6 +36,7 @@ export function SidePeek({ barInset = 0 }: { barInset?: number }) {
   const collapsed = usePeekStore((s) => s.collapsed)
 
   const subject = usePeekSubject(item)
+  const steps = useRowSteps(item)
   const panel = useRef<HTMLElement | null>(null)
   const endDrag = useRef<(() => void) | null>(null)
   const returnFocus = useRef<HTMLElement | null>(null)
@@ -81,9 +87,27 @@ export function SidePeek({ barInset = 0 }: { barInset?: number }) {
     }
   }, [open])
 
+  // A field saves its typed text on blur. Removing the field does not blur it.
+  useEffect(() => {
+    setPeekFlush(() => {
+      const active = document.activeElement
+      if (active instanceof HTMLElement && active !== panel.current && panel.current?.contains(active) && isEditableElement(active)) active.blur()
+    })
+    return () => setPeekFlush(null)
+  }, [])
+
   // A swap remounts the body so a focused panel takes focus back for Alt+Left.
   useEffect(() => {
     if (holdsFocus.current && document.activeElement === document.body) panel.current?.focus()
+  }, [nonce])
+
+  // Another row opened from a view takes focus as the first one did.
+  useEffect(() => {
+    const { item: shown } = usePeekStore.getState()
+    const active = document.activeElement
+    if (shown?.kind !== "note" || !shown.row || shown.stepped || panel.current?.contains(active)) return
+    if (active instanceof HTMLElement && active !== document.body) returnFocus.current = active
+    panel.current?.focus({ preventScroll: true })
   }, [nonce])
 
   useEffect(() => {
@@ -185,7 +209,35 @@ export function SidePeek({ barInset = 0 }: { barInset?: number }) {
         tabIndex={-1}
         style={style}
         onKeyDown={(event) => {
-          if (event.key !== "ArrowLeft" || !event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+          // Handled in the capture phase because the page's editor starts a new line with the same keys.
+          if (!(event.target instanceof Node) || !event.currentTarget.contains(event.target)) return
+          const typing = isEditableElement(event.target instanceof Element ? event.target : null)
+          if (subject.openFull && event.key === "Enter" && !event.altKey && !event.shiftKey && (isMac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey)) {
+            event.preventDefault()
+            event.stopPropagation()
+            subject.openFull()
+            return
+          }
+          const direction = subject.databaseId ? historyKey(event) : null
+          if (subject.databaseId && direction !== null) {
+            event.preventDefault()
+            event.stopPropagation()
+            const { canUndo, canRedo } = getSnapshot(subject.databaseId)
+            if (direction === "undo" && canUndo) void undo(subject.databaseId)
+            if (direction === "redo" && canRedo) void redo(subject.databaseId)
+            return
+          }
+          if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+          if (steps && (event.code === "KeyK" || event.code === "KeyJ")) {
+            // Option types a character on a Mac.
+            if (isMac && typing) return
+            event.preventDefault()
+            event.stopPropagation()
+            const to = event.code === "KeyK" ? steps.previous : steps.next
+            if (to !== null) usePeekStore.getState().stepPeek(to)
+            return
+          }
+          if (event.key !== "ArrowLeft" || typing) return
           if (usePeekStore.getState().back.length === 0) return
           event.preventDefault()
           event.stopPropagation()
@@ -228,8 +280,8 @@ export function SidePeek({ barInset = 0 }: { barInset?: number }) {
         </div>
 
         <div className={cn("flex min-h-0 flex-1 flex-col overflow-hidden rounded-[inherit]", collapsed && "hidden")}>
-          <PeekHeader title={subject.title} loading={subject.loading} emoji={subject.emoji} kind={item.kind} onOpenFull={subject.openFull} docked={docked} forcedFloat={forcedFloat} />
-          <PeekBody head={subject.head} key={`${item.kind}:${item.id}:${nonce}`} item={item} refresh={nonce} />
+          <PeekHeader title={subject.title} loading={subject.loading} emoji={subject.emoji} kind={item.kind} onOpenFull={subject.openFull} steps={steps} docked={docked} forcedFloat={forcedFloat} />
+          <PeekBody head={subject.head} databaseId={subject.databaseId} key={`${item.kind}:${item.id}:${nonce}`} item={item} refresh={nonce} />
         </div>
       </aside>
       {collapsed ? <FoldTab title={subject.title} emoji={subject.emoji} kind={item.kind} barInset={barInset} onShow={show} /> : null}

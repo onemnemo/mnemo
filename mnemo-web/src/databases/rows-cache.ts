@@ -257,8 +257,8 @@ export function writeRowToCaches(
   )
 
   if (single === undefined) return
-  if (incoming.held) client.removeQueries({ queryKey: keys.row, exact: true })
-  else client.setQueryData<DatabaseRow>(keys.row, mergeAnswer(single, incoming, takeSortKey))
+  // Keep a held row here because its page may be open.
+  client.setQueryData<DatabaseRow>(keys.row, mergeAnswer(single, incoming, takeSortKey))
 }
 
 /** Same rules as {@link writeRowToCaches}. The list is rebuilt once instead of once per row. */
@@ -295,8 +295,7 @@ export function writeRowsToCaches(
     }
 
     if (single === undefined) continue
-    if (incoming.held) client.removeQueries({ queryKey: singleKey, exact: true })
-    else client.setQueryData<DatabaseRow>(singleKey, mergeAnswer(single, incoming, false))
+    client.setQueryData<DatabaseRow>(singleKey, mergeAnswer(single, incoming, false))
   }
 
   if (!byId) return

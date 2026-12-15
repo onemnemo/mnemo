@@ -84,6 +84,26 @@ describe('NoteTitle', () => {
     expect(el.childNodes.length).toBe(0);
   });
 
+  it('leaves Ctrl+Enter to the page', () => {
+    const onCommit = vi.fn();
+    const el = mount({ title: 'Cells', placeholder: '', onCommit });
+    type(el, '');
+    const event = new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true, cancelable: true });
+    act(() => void el.dispatchEvent(event));
+    expect(event.defaultPrevented).toBe(false);
+    expect(onCommit).not.toHaveBeenCalled();
+    act(() => el.blur());
+    expect(onCommit).toHaveBeenCalledWith('');
+  });
+
+  it('commits once when Enter lets go of the focused field', () => {
+    const onCommit = vi.fn();
+    const el = mount({ title: 'Cells', placeholder: '', onCommit });
+    type(el, 'Cell biology');
+    press(el, 'Enter');
+    expect(onCommit).toHaveBeenCalledTimes(1);
+  });
+
   it('commits on Enter and hands the caret on', () => {
     const onCommit = vi.fn();
     const onEnter = vi.fn();
@@ -111,6 +131,73 @@ describe('NoteTitle', () => {
     act(() => el.blur());
     act(() => root!.render(<StrictMode><NoteTitle title="Saved" placeholder="" onCommit={() => {}} /></StrictMode>));
     expect(el.textContent).toBe('Saved');
+  });
+
+  it('takes a rename from elsewhere on blur when nothing was typed', () => {
+    const onCommit = vi.fn();
+    const el = mount({ title: 'Cells', placeholder: '', onCommit });
+    act(() => el.focus());
+    act(() => root!.render(<StrictMode><NoteTitle title="Renamed" placeholder="" onCommit={onCommit} /></StrictMode>));
+    expect(el.textContent).toBe('Cells');
+    act(() => el.blur());
+    expect(onCommit).not.toHaveBeenCalled();
+    expect(el.textContent).toBe('Renamed');
+  });
+
+  it('keeps typed text over a rename from elsewhere', () => {
+    const onCommit = vi.fn();
+    const el = mount({ title: 'Cells', placeholder: '', onCommit });
+    act(() => type(el, 'Mine'));
+    act(() => root!.render(<StrictMode><NoteTitle title="Renamed" placeholder="" onCommit={onCommit} /></StrictMode>));
+    act(() => el.blur());
+    expect(onCommit).toHaveBeenCalledExactlyOnceWith('Mine');
+    expect(el.textContent).toBe('Mine');
+  });
+
+  it('keeps the old title typed back while the save before it is still on its way', () => {
+    const onCommit = vi.fn();
+    const el = mount({ title: 'Cells', placeholder: '', onCommit });
+    act(() => type(el, 'Mine'));
+    act(() => el.blur());
+    act(() => el.focus());
+    act(() => root!.render(<StrictMode><NoteTitle title="Mine" placeholder="" onCommit={onCommit} /></StrictMode>));
+    act(() => type(el, 'Cells'));
+    act(() => el.blur());
+    expect(onCommit).toHaveBeenLastCalledWith('Cells');
+    expect(el.textContent).toBe('Cells');
+  });
+
+  it('saves the old title typed back before the save before it has come back', () => {
+    const onCommit = vi.fn();
+    const el = mount({ title: 'Cells', placeholder: '', onCommit });
+    act(() => type(el, 'Mine'));
+    act(() => el.blur());
+    act(() => el.focus());
+    act(() => type(el, 'Cells'));
+    act(() => el.blur());
+    expect(onCommit.mock.calls).toEqual([['Mine'], ['Cells']]);
+  });
+
+  it('commits again on blur when a save made while focused did not take', () => {
+    const onCommit = vi.fn();
+    const el = mount({ title: 'Cells', placeholder: '', onCommit });
+    act(() => type(el, 'Mine'));
+    // The spelling menu saves without leaving the field, as this Enter does while blur is held back.
+    vi.spyOn(el, 'blur').mockImplementationOnce(() => undefined);
+    press(el, 'Enter');
+    expect(onCommit).toHaveBeenCalledTimes(1);
+    act(() => el.blur());
+    expect(onCommit).toHaveBeenCalledTimes(2);
+  });
+
+  it('commits again on the next blur when a save did not take', () => {
+    const onCommit = vi.fn();
+    const el = mount({ title: 'Cells', placeholder: '', onCommit });
+    act(() => type(el, 'Mine'));
+    act(() => el.blur());
+    act(() => el.focus());
+    act(() => el.blur());
+    expect(onCommit).toHaveBeenCalledTimes(2);
   });
 
   it('keeps the typed text and the focus when proofing turns on and off', () => {

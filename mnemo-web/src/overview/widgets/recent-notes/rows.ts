@@ -1,9 +1,12 @@
 import type { NoteFolderDto, NoteSummaryDto } from "@/api/types"
+import type { DatabasePlaces } from "@/databases/places"
 import { folderChain } from "@/library/tree-model"
 
 export interface RecentNoteRow {
   noteId: string
   title: string
+  /** The database a row is in, shown in place of a folder. */
+  context?: string
   meta: string
   date: string
   emoji: string | null
@@ -12,6 +15,7 @@ export interface RecentNoteRow {
 export interface RecentNoteOptions {
   days: number
   limit: number
+  places: DatabasePlaces
   // Only the literal date means created. Anything else means modified.
   sortBy: string
   now: number
@@ -39,13 +43,15 @@ export function buildRecentNoteRows(
 
   return notes
     .filter((note) => stamp(note) >= cutoff)
+    // A new row has no name yet, so a list of them would say nothing.
+    .filter((note) => !note.databaseId || (note.title.trim() !== "" && !options.places.hides(note)))
     .slice()
     .sort((left, right) => stamp(right) - stamp(left))
     .slice(0, options.limit)
     .map((note) => {
       // The date shown is the one the window was drawn on. The row then explains why it is listed.
       const date = options.formatDate(byCreated ? note.createdAt : note.modifiedAt, options.now)
-      const path = folderPath(folders, note.folderId)
+      const path = note.databaseId ? "" : folderPath(folders, note.folderId)
       const title = note.title.trim()
 
       return {
@@ -53,6 +59,7 @@ export function buildRecentNoteRows(
         date,
         emoji: note.emoji ?? null,
         title: title === "" ? options.untitled : title,
+        context: options.places.nameFor(note),
         // Uses U+00B7 and only appears when there is a folder.
         meta: path === "" ? date : `${path} · ${date}`,
       }

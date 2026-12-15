@@ -7,15 +7,14 @@ import { Tooltip } from "@/components/ui/tooltip"
 import { Menu, MenuTrigger } from "@/components/ui/menu"
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { useT } from "@/i18n/useT"
-import { tPlural } from "@/i18n/plural"
 import { cn } from "@/lib/utils"
-import { dialog } from "@/stores/dialog"
 
 import type { DatabaseRow } from "../api"
 import { specOf } from "../model/registry"
 import type { Property, View } from "../model/schema"
 import { emptyAfterConversion } from "../view/newRow"
 import { AddPropertyPanel } from "./AddPropertyPanel"
+import { askChangeType } from "./ask-change-type"
 import { ADD_COLUMN_WIDTH, clampWidth, propertyLabel, reorderTarget, slotLeft, type InsertPlace } from "./column-edits"
 import { ColumnMenuContent } from "./ColumnMenu"
 import type { ColumnActions } from "./use-column-actions"
@@ -169,16 +168,9 @@ function HeaderCell({
       actions.changeType(property.id, type)
       return false
     }
-    void dialog
-      .confirm({
-        title: t("NotesEditor", "DatabaseChangeTypeTitle", { type: t("NotesEditor", specOf(type)?.labelKey ?? "") }),
-        message: tPlural(t, "NotesEditor", "DatabaseChangeTypeEmpty", count),
-        confirmLabel: t("NotesEditor", "DatabaseChangeTypeConfirm"),
-        cancelLabel: t("Common", "Cancel"),
-      })
-      .then((ok) => {
-        if (ok) actions.changeType(property.id, type)
-      })
+    void askChangeType(t, type, count).then((ok) => {
+      if (ok) actions.changeType(property.id, type)
+    })
     return true
   }
   const place: InsertPlace | null =

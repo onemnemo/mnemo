@@ -19,6 +19,10 @@ import { formatRelative } from '@/lib/relative-date';
 import { useSettingValue } from '@/settings/store';
 import type { NoteSummaryDto } from '@/api/types';
 
+import { RowProperties } from '@/databases/row/RowProperties';
+import { rowHintStyle } from '@/databases/row/row-hint';
+import { useRowTitle } from '@/databases/use-row-title';
+
 import { useEditNoteTags, useRenameNoteTag, useNoteChangeCommitter, useNoteContentCommitter, useUpdateNoteMetadata } from '../api';
 import { metadataUpdateOf } from '../note-metadata';
 import { hasCover } from './covers';
@@ -105,6 +109,9 @@ export function NoteSurface({
   const headRefs = useMemo(() => [coverHeadRef, titleHeadRef], []);
   const scrollAnchors = useRef<ScrollAnchors | null>(null);
   useTabScroll(scrollRef, scrollAnchors);
+
+  const databaseId = note.databaseId ?? null;
+  const renameRow = useRowTitle(databaseId ?? '');
 
   const patch = (next: Partial<Pick<NoteSummaryDto, 'title' | 'emoji' | 'cover' | 'coverCrop'>>) =>
     void updateNote.mutateAsync(metadataUpdateOf(note, next));
@@ -286,7 +293,7 @@ export function NoteSurface({
             <NoteTitle
               title={note.title}
               placeholder={nt('Untitled')}
-              onCommit={(next) => patch({ title: next })}
+              onCommit={(next) => (databaseId ? renameRow(noteId, note.title, next) : patch({ title: next }))}
               elementRef={titleRef}
               proofing={proofing.active ? titleProofing : null}
               onEnter={() => {
@@ -296,6 +303,11 @@ export function NoteSurface({
               }}
             />
           </div>
+          {databaseId ? (
+            <div className="mt-3">
+              <RowProperties databaseId={databaseId} noteId={noteId} editable={!deleted} />
+            </div>
+          ) : null}
           <NoteTags
             tags={note.tags}
             onAdd={(tag) => void editTags.mutateAsync({ id: noteId, add: [tag] })}
@@ -308,6 +320,8 @@ export function NoteSurface({
             <div
               ref={ref}
               className="notes-doc inline-marks"
+              data-row-hint={databaseId ? '' : undefined}
+              style={databaseId ? rowHintStyle(t('NotesEditor', 'DatabaseRowEmptyPage')) : undefined}
               data-equation-align={equationAlign}
               lang={lang}
               spellCheck={spellCheck}

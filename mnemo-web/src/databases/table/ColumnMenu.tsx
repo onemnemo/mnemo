@@ -4,6 +4,7 @@ import { useEffect, useRef, type RefObject } from "react"
 
 import { AppIcon } from "@/components/icon/AppIcon"
 import { MenuCheckItem, MenuContent, MenuItem, MenuSeparator, MenuSubMenu } from "@/components/ui/menu"
+import type { EditDatabasePropertyDto } from "@/api/types"
 import { useT } from "@/i18n/useT"
 
 import { specOf } from "../model/registry"
@@ -15,7 +16,7 @@ import type { ColumnActions } from "./use-column-actions"
 /** The typed name, or null when there is nothing to save. The header reads it when the menu closes. */
 export type NameDraft = RefObject<string | null>
 
-function NameField({
+export function NameField({
   property,
   draft,
   onType,
@@ -66,6 +67,40 @@ function NameField({
         className="min-w-0 flex-1 bg-transparent text-[13.5px] text-ink outline-none placeholder:text-ink-3"
       />
     </label>
+  )
+}
+
+export function TypeItems({
+  property,
+  onChangeType,
+  onSettings,
+}: {
+  property: Property
+  onChangeType: (type: string) => void
+  onSettings: (change: EditDatabasePropertyDto) => void
+}) {
+  const t = useT()
+  return (
+    <>
+      <MenuSubMenu label={t("NotesEditor", "DatabaseColumnChangeType")} icon="refresh-cw">
+        {TYPE_CHOICES.map((type) => {
+          const choice = specOf(type)
+          return choice ? (
+            <MenuCheckItem
+              key={type}
+              icon={choice.icon}
+              checked={type === property.type}
+              onSelect={() => {
+                if (type !== property.type) onChangeType(type)
+              }}
+            >
+              {t("NotesEditor", choice.labelKey)}
+            </MenuCheckItem>
+          ) : null
+        })}
+      </MenuSubMenu>
+      <PropertySettingsMenu property={property} onEdit={onSettings} />
+    </>
   )
 }
 
@@ -121,24 +156,13 @@ export function ColumnMenuContent({
       <NameField property={property} draft={draft} onType={onType} onBlur={commitName} onEnter={onNameEnter} />
       {!isTitle && spec ? (
         <>
-          <MenuSubMenu label={label("DatabaseColumnChangeType")} icon="refresh-cw">
-            {TYPE_CHOICES.map((type) => {
-              const choice = specOf(type)
-              return choice ? (
-                <MenuCheckItem
-                  key={type}
-                  icon={choice.icon}
-                  checked={type === property.type}
-                  onSelect={() => {
-                    if (type !== property.type) opensField.current = onChangeType(type)
-                  }}
-                >
-                  {label(choice.labelKey)}
-                </MenuCheckItem>
-              ) : null
-            })}
-          </MenuSubMenu>
-          <PropertySettingsMenu property={property} onEdit={(change) => actions.settings(property.id, change)} />
+          <TypeItems
+            property={property}
+            onChangeType={(type) => {
+              opensField.current = onChangeType(type)
+            }}
+            onSettings={(change) => actions.settings(property.id, change)}
+          />
           <MenuSeparator />
         </>
       ) : null}

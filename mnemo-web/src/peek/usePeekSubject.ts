@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query"
 import { useEffect, useRef } from "react"
 
 import { navigate } from "@/app/router"
+import { databaseRowQueryOptions } from "@/databases/api"
 import { deckQueryOptions } from "@/flashcards/deck/api"
 import { useT } from "@/i18n/useT"
 import { useMindmap } from "@/mindmap/api"
@@ -17,6 +18,8 @@ export interface PeekSubject {
   readonly loading: boolean
   readonly emoji?: string
   readonly head?: PeekPageHead
+  /** The database the note is a row of. */
+  readonly databaseId?: string
   readonly openFull?: () => void
 }
 
@@ -39,6 +42,9 @@ export function usePeekSubject(item: PeekItem | null): PeekSubject {
 
   const noteId = item?.kind === "note" ? item.id : null
   const entry = noteId === null ? undefined : notes.data?.find((note) => note.id === noteId)
+  // A row has its database before the list does, and its title as soon as it is typed.
+  const databaseId = (item?.kind === "note" ? item.row?.databaseId : undefined) ?? entry?.databaseId ?? undefined
+  const row = useQuery({ ...databaseRowQueryOptions(databaseId, noteId ?? undefined), enabled: false }).data
   const missed = noteId !== null && notes.isSuccess && entry === undefined
 
   // A miss is asked about once because the note may be new. The flag stops a replayed effect asking twice.
@@ -65,14 +71,17 @@ export function usePeekSubject(item: PeekItem | null): PeekSubject {
   if (!item) return { title: "", loading: false }
 
   switch (item.kind) {
-    case "note":
+    case "note": {
+      const known = row ?? entry
       return {
-        title: entry === undefined ? "" : entry.title.trim() || t("Notes", "Untitled"),
-        loading: entry === undefined && !notes.isSuccess,
-        emoji: entry?.emoji ?? undefined,
+        title: known === undefined ? "" : known.title.trim() || t("Notes", "Untitled"),
+        loading: known === undefined && !notes.isSuccess,
+        emoji: known?.emoji ?? undefined,
+        databaseId,
         head: entry ? { title: entry.title.trim(), emoji: entry.emoji ?? null } : undefined,
         openFull: promote("notes", item.id),
       }
+    }
     case "map":
       return {
         title: map.data === undefined ? "" : map.data.title?.trim() || t("Mindmap", "UntitledMap"),

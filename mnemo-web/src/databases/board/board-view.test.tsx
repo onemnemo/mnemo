@@ -9,7 +9,7 @@ import { button, click, key, menuItem, pointer, rowDto, settle, ViewHarness } fr
 
 const hoisted = vi.hoisted(() => ({ undo: vi.fn(), peek: vi.fn(), page: vi.fn() }))
 vi.mock("@/trash/undo", () => ({ useUndoDelete: () => hoisted.undo }))
-vi.mock("@/peek/store", async (original) => ({ ...(await original<typeof import("@/peek/store")>()), openNoteInPeek: hoisted.peek }))
+vi.mock("@/peek/store", async (original) => ({ ...(await original<typeof import("@/peek/store")>()), openRowInPeek: hoisted.peek }))
 vi.mock("@/app/router", async (original) => ({ ...(await original<typeof import("@/app/router")>()), navigateTo: hoisted.page }))
 vi.mock("@/keybinds/chord", async (original) => ({ ...(await original<typeof import("@/keybinds/chord")>()), isMac: false }))
 
@@ -80,7 +80,7 @@ describe("columns and cards", () => {
   it("opens a card on a click and ticks it on Ctrl+click", () => {
     harness.mount([boardView], { rows, props: properties })
     click(card("r3"))
-    expect(hoisted.peek).toHaveBeenCalledWith("r3")
+    expect(hoisted.peek).toHaveBeenCalledWith("r3", "db", expect.any(String))
     click(card("r1"), { ctrlKey: true })
     click(card("r3"), { ctrlKey: true })
     expect(ticked()).toEqual(["r1", "r3"])
@@ -202,7 +202,7 @@ describe("read only", () => {
     expect(startsWith("button", "New page")).toBeUndefined()
     expect(button("Rename")).toBeUndefined()
     click(card("r1"))
-    expect(hoisted.peek).toHaveBeenCalledWith("r1")
+    expect(hoisted.peek).toHaveBeenCalledWith("r1", "db", expect.any(String))
   })
 })
 

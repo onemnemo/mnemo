@@ -53,7 +53,7 @@ export function RecentWidget({ instance, manifest, renderColumns }: WidgetProps)
         empty={<StartRow variant="tiles" columns={4} />}
       >
         {recent.rows.map((row) => (
-          <ItemCard key={`${row.kind}-${row.id}`} glyph={glyphFor(row, 20)} title={row.title} meta={when(row)} href={row.href} />
+          <ItemCard key={`${row.kind}-${row.id}`} glyph={glyphFor(row, 20)} title={row.title} context={row.context} meta={when(row)} href={row.href} />
         ))}
       </CardStrip>
     )
@@ -72,7 +72,7 @@ export function RecentWidget({ instance, manifest, renderColumns }: WidgetProps)
       ) : (
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
           {recent.rows.map((row) => (
-            <ItemRow key={`${row.kind}-${row.id}`} glyph={glyphFor(row, 16)} title={row.title} meta={when(row)} href={row.href} />
+            <ItemRow key={`${row.kind}-${row.id}`} glyph={glyphFor(row, 16)} title={row.title} context={row.context} meta={when(row)} href={row.href} />
           ))}
         </div>
       )}

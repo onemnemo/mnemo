@@ -14,6 +14,7 @@ import type {
   NoteSummaryDto,
   UpdateNoteMetadataDto,
 } from "@/api/types"
+import { databaseListKey } from "@/databases/list"
 import { invalidateLibrary } from "@/library/keys"
 import { movesNote, syncNoteEmptiness, syncNoteMetadata } from "@/notes/metadata-cache"
 import { blocksJsonText } from "@/notes/model/wire"
@@ -56,6 +57,8 @@ export async function refreshNotesAfterImport(client: QueryClient): Promise<void
 
 /** Refetches the tree and the summaries. Open notes keep the bodies their own editors hold. */
 export function invalidateNoteLibrary(client: QueryClient): Promise<void> {
+  // A database is hidden and shown with its host note. A page database takes that note's title.
+  void client.invalidateQueries({ queryKey: databaseListKey })
   return client.invalidateQueries({ queryKey: notesKey, predicate: (query) => query.queryKey[1] !== "note" })
 }
 
@@ -191,6 +194,11 @@ export function readCachedNoteTitle(id: string): string | undefined {
 
 export function readCachedNoteEmoji(id: string): string | undefined {
   return queryClient.getQueryData<NoteSummaryDto[]>(noteListKey)?.find((note) => note.id === id)?.emoji ?? undefined
+}
+
+/** The database a note is a row of. Only as current as the loaded note list. */
+export function readCachedNoteDatabase(id: string): string | undefined {
+  return queryClient.getQueryData<NoteSummaryDto[]>(noteListKey)?.find((note) => note.id === id)?.databaseId ?? undefined
 }
 
 // Fires on every list write so a card built before the fetch can redraw.

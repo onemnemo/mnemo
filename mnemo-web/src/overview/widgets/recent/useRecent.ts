@@ -1,6 +1,7 @@
 import { useCallback, useMemo } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 
+import { useDatabasePlaces } from "@/databases/places"
 import { useDecksQuery } from "@/flashcards/api"
 import { useT } from "@/i18n/useT"
 import { useNotesQuery } from "@/notes/api"
@@ -38,13 +39,14 @@ export function useRecent(limit: number): RecentData {
   const noteList = notes.data
   const deckList = decks.data
   const recordList = records.data
+  const places = useDatabasePlaces(noteList)
 
   const rows = useMemo(
     () =>
       noteList === undefined || deckList === undefined || recordList === undefined
         ? []
-        : buildRecentRows(noteList, recordList, deckList, { limit, untitled: t("WidgetRecent", "Untitled") }),
-    [noteList, deckList, recordList, limit, t],
+        : buildRecentRows(noteList, recordList, deckList, { limit, places, untitled: t("WidgetRecent", "Untitled") }),
+    [noteList, deckList, recordList, places, limit, t],
   )
 
   const state = notes.isError || decks.isError || records.isError

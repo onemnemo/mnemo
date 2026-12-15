@@ -21,7 +21,7 @@ export interface OverviewRow {
 
 const MAX_DEPTH = 64;
 
-// A subpage shows the folder of its root page.
+// A subpage shows the folder of its root page. Database rows are left out because their database lists them.
 export function buildOverviewRows(
   notes: readonly NoteSummaryDto[],
   folders: readonly LibraryFolder[],
@@ -32,7 +32,7 @@ export function buildOverviewRows(
   const folderNames = new Map<string, string>();
   for (const folder of folders) folderNames.set(folder.id, folder.name);
 
-  return notes.map((note) => {
+  return notes.filter((note) => !note.databaseId).map((note) => {
     let root = note;
     for (let depth = 0; root.parentNoteId && depth < MAX_DEPTH; depth += 1) {
       const parent = byId.get(root.parentNoteId);

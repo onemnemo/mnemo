@@ -140,13 +140,34 @@ export function NoteTitle({
     return true;
   };
 
+  // The text the field had when it took focus or last committed. A save of it may not have come back as the title yet.
+  const baseline = useRef<{ text: string; title: string } | null>(null);
+  const startEdit = () => {
+    baseline.current = { text: (ref.current?.textContent ?? '').trim(), title };
+  };
+
   const commit = () => {
     const el = ref.current;
     if (!el) return;
     const next = (el.textContent ?? '').trim();
     if (next === '') el.replaceChildren();
-    if (next !== title.trim()) onCommit(next);
+    const start = baseline.current;
+    // The title was renamed elsewhere while this field was focused and nothing was typed here.
+    if (start && next === start.text && title !== start.title) {
+      if (el.textContent !== title) {
+        el.textContent = title;
+        startEdit();
+        paint();
+      }
+      return;
+    }
+    // Text typed here is saved even when it matches a title that is about to be replaced.
+    if (next !== title.trim() || (start && next !== start.text)) onCommit(next);
+    baseline.current = { text: next, title };
   };
+
+  // Set while Enter blurs the field because Enter has already saved the text.
+  const committed = useRef(false);
 
   // Insert through the browser so the swap is one undo step and saves like any edit.
   const replaceWord = (issue: ProofingIssue, replacement: string) => {
@@ -183,10 +204,13 @@ export function NoteTitle({
       event.preventDefault();
       return;
     }
-    if (event.key === 'Enter') {
+    // With Ctrl or Cmd, Return is a shortcut of the page or panel around the title.
+    if (event.key === 'Enter' && !event.ctrlKey && !event.metaKey) {
       event.preventDefault();
       commit();
+      committed.current = true;
       ref.current?.blur();
+      committed.current = false;
       onEnter?.();
       return;
     }
@@ -207,7 +231,10 @@ export function NoteTitle({
       suppressContentEditableWarning
       spellCheck={false}
       data-placeholder={placeholder}
-      onBlur={commit}
+      onFocus={startEdit}
+      onBlur={() => {
+        if (!committed.current) commit();
+      }}
       onInput={() => {
         const el = ref.current;
         // Deleting everything can leave a <br> behind. It hides the placeholder.

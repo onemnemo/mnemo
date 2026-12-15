@@ -9,7 +9,7 @@ import { button, click, key, menuItem, pointer, rowDto, settle, ViewHarness } fr
 
 const hoisted = vi.hoisted(() => ({ undo: vi.fn(), peek: vi.fn(), page: vi.fn() }))
 vi.mock("@/trash/undo", () => ({ useUndoDelete: () => hoisted.undo }))
-vi.mock("@/peek/store", async (original) => ({ ...(await original<typeof import("@/peek/store")>()), openNoteInPeek: hoisted.peek }))
+vi.mock("@/peek/store", async (original) => ({ ...(await original<typeof import("@/peek/store")>()), openRowInPeek: hoisted.peek }))
 vi.mock("@/app/router", async (original) => ({ ...(await original<typeof import("@/app/router")>()), navigateTo: hoisted.page }))
 vi.mock("@/keybinds/chord", async (original) => ({ ...(await original<typeof import("@/keybinds/chord")>()), isMac: false }))
 

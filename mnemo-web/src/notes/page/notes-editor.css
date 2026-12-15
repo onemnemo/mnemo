@@ -93,6 +93,15 @@
   color: var(--text-faded);
 }
 
+/* The page of an empty database row says so until the editor is entered. The text comes from row-hint.ts. */
+.notes-doc[data-row-hint] .ProseMirror[contenteditable="true"]:not(.ProseMirror-focused) > :only-child [data-line]:has(> br:only-child)::before {
+  content: var(--row-hint);
+  float: left;
+  height: 0;
+  pointer-events: none;
+  color: var(--text-faded);
+}
+
 /* A copy sync kept because two devices changed the same words. A light amber
  * wash, with no change to layout, ties the copy to the bar above it. */
 .notes-doc .notes-sync-conflict {

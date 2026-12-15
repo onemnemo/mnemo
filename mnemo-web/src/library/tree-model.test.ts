@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { buildLibraryTree, folderChain, foldersForFilter, hiddenKindCounts, noteHierarchyOf, treeKeyOf, type TreeRow } from "./tree-model"
+import { buildLibraryTree, folderChain, foldersForFilter, hiddenKindCounts, noteHierarchyOf, treeKeyOf, withoutRows, type TreeRow } from "./tree-model"
 import type { LibraryFilter, LibraryFolder, LibraryItem } from "./types"
 
 const folder = (id: string, parentId: string | null = null, order = 0, name = id): LibraryFolder => ({ id, name, parentId, order })
@@ -196,5 +196,26 @@ describe("folderChain", () => {
   it("stops at a missing parent and at a cycle", () => {
     expect(folderChain("y", [folder("y", "gone")]).map((f) => f.id)).toEqual(["y"])
     expect(folderChain("p", [folder("p", "q"), folder("q", "p")]).map((f) => f.id)).toEqual(["q", "p"])
+  })
+})
+
+describe("withoutRows", () => {
+  it("leaves out rows and the notes under them, and names the note drawn above each", () => {
+    const items = [
+      item("host", "note"),
+      item("row", "note", null, { parentNoteId: "host", databaseId: "db" }),
+      item("sub", "note", null, { parentNoteId: "row" }),
+      item("inner", "note", null, { parentNoteId: "sub", databaseId: "db2" }),
+      item("page", "note", null, { parentNoteId: "host" }),
+      item("deck", "deck"),
+    ]
+    const shown = withoutRows(items)
+    expect(shown.items.map((entry) => entry.id)).toEqual(["host", "page", "deck"])
+    expect([...shown.standIn]).toEqual([["row", "host"], ["sub", "host"], ["inner", "host"]])
+  })
+
+  it("gives back the same list when there are no rows", () => {
+    const items = [item("a", "note")]
+    expect(withoutRows(items).items).toBe(items)
   })
 })

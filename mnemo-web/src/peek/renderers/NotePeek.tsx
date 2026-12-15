@@ -1,10 +1,14 @@
 import { useQueryClient } from "@tanstack/react-query"
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react"
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 
 import { Button } from "@/components/ui/button"
 import { EmptyState } from "@/components/ui/empty-state"
+import { FOCUS } from "@/components/ui/interaction"
 import { Skeleton } from "@/components/ui/skeleton"
+import { RowPeekHead } from "@/databases/row/RowPeekHead"
 import { useT } from "@/i18n/useT"
+import { cn } from "@/lib/utils"
+import type { Block } from "@/notes/model/types"
 import { parseBlocks } from "@/notes/model/wire"
 import { ReadOnlyEditor } from "@/notes/page/ReadOnlyEditor"
 import { buildNoteReadState } from "@/notes/read/build-state"
@@ -24,8 +28,39 @@ export interface PeekPageHead {
   readonly emoji: string | null
 }
 
-// Read only. It never starts an authority or autosave.
-export function NotePeek({ noteId, refresh, head }: { noteId: string; refresh: number; head?: PeekPageHead }) {
+/** How long a row's page waits to load after a step. Stepping quickly through rows loads only the last one. */
+const STEP_SETTLE_MS = 120
+
+export function NotePeek({
+  noteId,
+  refresh,
+  head,
+  databaseId,
+  stepped = false,
+}: {
+  noteId: string
+  refresh: number
+  head?: PeekPageHead
+  databaseId?: string
+  stepped?: boolean
+}) {
+  const [settled, setSettled] = useState(!stepped)
+  useEffect(() => {
+    if (settled) return
+    const timer = setTimeout(() => setSettled(true), STEP_SETTLE_MS)
+    return () => clearTimeout(timer)
+  }, [settled])
+
+  return (
+    <>
+      {databaseId ? <RowPeekHead databaseId={databaseId} noteId={noteId} title={head?.title ?? ""} emoji={head?.emoji ?? null} /> : null}
+      {settled ? <NoteBody noteId={noteId} refresh={refresh} head={head} isRow={databaseId !== undefined} /> : null}
+    </>
+  )
+}
+
+// Read only. It never starts an authority or autosave. A row has its title and values above it.
+function NoteBody({ noteId, refresh, head, isRow }: { noteId: string; refresh: number; head?: PeekPageHead; isRow: boolean }) {
   const t = useT()
   const nt = (key: string) => t("Notes", key)
   const query = usePeekNoteQuery(noteId, refresh)
@@ -92,6 +127,7 @@ export function NotePeek({ noteId, refresh, head }: { noteId: string; refresh: n
     const legacyOnly = blocks.length === 0 && current.content.trim().length > 0
     return {
       count: blocks.length,
+      empty: !legacyOnly && blocks.every(isEmptyText),
       legacyOnly,
       read: legacyOnly || blocks.length > PEEK_MAX_BLOCKS ? null : buildNoteReadState(blocks),
     }
@@ -99,7 +135,8 @@ export function NotePeek({ noteId, refresh, head }: { noteId: string; refresh: n
   }, [note?.id, note?.ver])
 
   if (query.isPending) {
-    return (
+    // The title and the values are already shown. A short wait for the rest shows nothing.
+    return isRow ? null : (
       <div className="peek-doc">
         <Skeleton className="h-7 w-1/2" />
         <Skeleton className="mt-4 h-4 w-full" />
@@ -125,6 +162,8 @@ export function NotePeek({ noteId, refresh, head }: { noteId: string; refresh: n
     )
   }
 
+  const pageHead = isRow ? null : <PageHead emoji={head ? head.emoji : note.emoji} title={head ? head.title : note.title} fallback={nt("Untitled")} />
+
   if (loaded.count > PEEK_MAX_BLOCKS) {
     return (
       <EmptyState
@@ -145,7 +184,7 @@ export function NotePeek({ noteId, refresh, head }: { noteId: string; refresh: n
   if (loaded.legacyOnly) {
     return (
       <div className="peek-doc" ref={attachGuard}>
-        <PageHead emoji={head ? head.emoji : note.emoji} title={head ? head.title : note.title} fallback={nt("Untitled")} />
+        {pageHead}
         <p className="text-body-medium whitespace-pre-wrap text-ink">{note.content}</p>
       </div>
     )
@@ -163,9 +202,23 @@ export function NotePeek({ noteId, refresh, head }: { noteId: string; refresh: n
     )
   }
 
+  if (isRow && loaded.empty) {
+    return (
+      <div className="peek-rowempty">
+        <button
+          type="button"
+          onClick={() => openFullFromPeek("notes", noteId)}
+          className={cn("-mx-2 rounded-md px-2 py-1.5 text-left text-[14px] text-ink-3 transition-colors duration-[var(--duration-fast)] hover:bg-frame-hover hover:text-ink", FOCUS)}
+        >
+          {t("NotesEditor", "DatabaseRowEmptyPeek")}
+        </button>
+      </div>
+    )
+  }
+
   return (
     <div className="peek-doc" ref={attachGuard}>
-      <PageHead emoji={head ? head.emoji : note.emoji} title={head ? head.title : note.title} fallback={nt("Untitled")} />
+      {pageHead}
       <ReadOnlyEditor
         followState
         noteId={noteId}
@@ -176,6 +229,9 @@ export function NotePeek({ noteId, refresh, head }: { noteId: string; refresh: n
     </div>
   )
 }
+
+const isEmptyText = (block: Block): boolean =>
+  block.type === "Text" && (block.children?.length ?? 0) === 0 && block.spans.every((span) => span.kind === "text" && span.text === "")
 
 function scrollerOf(node: HTMLElement | null): HTMLElement | null {
   return node?.closest<HTMLElement>("[data-peek-scroll]") ?? null

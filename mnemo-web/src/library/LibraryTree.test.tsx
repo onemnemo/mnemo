@@ -656,4 +656,14 @@ describe("LibraryTree with a long list", () => {
     const children = list.children.length
     expect(height + (children - spacers.length) * 30 + (children - 1)).toBe(300 * 31 - 1)
   })
+
+  it("leaves out database rows and marks their host note while one is open", () => {
+    const row1 = { ...item("r1", "note", "Dune", "bio"), parentNoteId: "n1", databaseId: "db" }
+    setData([folder("bio", "Biology")], [item("n1", "note", "Cells", "bio"), row1])
+    mocks.hash = "#/notes/r1"
+    show("all")
+    expect(labels()).not.toContain("Dune")
+    expect(row("note:n1")?.getAttribute("aria-expanded")).toBeNull()
+    expect(row("note:n1")?.getAttribute("aria-selected") ?? row("note:n1")?.getAttribute("aria-current")).toMatch(/true|page/)
+  })
 })

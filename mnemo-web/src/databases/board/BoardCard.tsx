@@ -26,6 +26,7 @@ export interface BoardCardProps {
   locale: string
   showIcon: boolean
   active: boolean
+  peeked?: boolean
   selected: boolean
   dragging: boolean
   renaming: boolean
@@ -52,6 +53,7 @@ function BoardCardImpl({
   locale,
   showIcon,
   active,
+  peeked = false,
   selected,
   dragging,
   renaming,
@@ -80,6 +82,7 @@ function BoardCardImpl({
       data-card-column={ghost ? undefined : columnKey}
       aria-selected={selected || undefined}
       data-active={active ? "" : undefined}
+      data-peeked={peeked ? "" : undefined}
       onPointerDown={(event) => {
         if (renaming || event.button !== 0 || !pressOnCard(event, "button, input")) return
         onDragStart?.(row.noteId, columnKey, event)
@@ -90,7 +93,7 @@ function BoardCardImpl({
       }}
       className={cn(
         "group/card relative flex cursor-pointer flex-col gap-1.5 rounded-md border px-2.5 py-2 text-[14px] select-none",
-        ghost ? "border-accent bg-canvas" : selected ? "border-accent bg-accent-wash" : "border-line bg-canvas hover:bg-frame-hover",
+        ghost ? "border-accent bg-canvas" : selected ? "border-accent bg-accent-wash" : peeked ? "border-line bg-frame-active" : "border-line bg-canvas hover:bg-frame-hover",
         active && "outline-2 -outline-offset-1 outline-accent",
         dragging && "opacity-50",
       )}

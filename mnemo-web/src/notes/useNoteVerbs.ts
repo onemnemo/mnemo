@@ -1,10 +1,11 @@
 import { navigate } from '@/app/router';
 import type { NoteSummaryDto } from '@/api/types';
 import type { IconName } from '@/components/icon/icon-registry';
+import { useRowVerbs } from '@/databases/use-row-verbs';
 import { useT } from '@/i18n/useT';
 import { useUndoDelete } from '@/trash/undo';
 
-import { readNoteSummary, useDeleteNote, useDuplicateNote, useUpdateNoteMetadata } from './api';
+import { readCachedNoteDatabase, readNoteSummary, useDeleteNote, useDuplicateNote, useUpdateNoteMetadata } from './api';
 import { metadataUpdateOf } from './note-metadata';
 import { useNoteTransfer } from './transfer/store';
 
@@ -37,6 +38,7 @@ export function useNoteVerbs({ id, title, favourite, note, beforeDelete, deleteF
   const updateNote = useUpdateNoteMetadata();
   const deleteNote = useDeleteNote();
   const duplicateNote = useDuplicateNote();
+  const rowVerbs = useRowVerbs();
   const openTransfer = useNoteTransfer((state) => state.open);
 
   const toggleFavourite = async () => {
@@ -44,13 +46,27 @@ export function useNoteVerbs({ id, title, favourite, note, beforeDelete, deleteF
     if (summary) await updateNote.mutateAsync(metadataUpdateOf(summary, { isFavorite: !favourite }));
   };
 
+  // A database row is copied and deleted through its database. The database's undo restores it.
+  const rowDatabase = () => (note ? note.databaseId : readCachedNoteDatabase(id));
+
   const duplicate = async () => {
+    const databaseId = rowDatabase();
+    if (databaseId) {
+      const row = await rowVerbs.duplicate(databaseId, id);
+      if (row) navigate('notes', row.noteId);
+      return;
+    }
     const copy = await duplicateNote.mutateAsync({ id, title: nt('DuplicateNoteTitleFormat', { 0: title }) });
     navigate('notes', copy.id);
   };
 
   const remove = async () => {
+    const databaseId = rowDatabase();
     beforeDelete?.();
+    if (databaseId) {
+      if (!(await rowVerbs.trash(databaseId, [id]))) deleteFailed?.();
+      return;
+    }
     let action: Awaited<ReturnType<typeof deleteNote.mutateAsync>>;
     try {
       action = await deleteNote.mutateAsync(id);

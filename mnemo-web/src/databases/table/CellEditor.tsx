@@ -3,6 +3,7 @@
 import { useContext, useLayoutEffect, useRef, useState } from "react"
 
 import { useT } from "@/i18n/useT"
+import { cn } from "@/lib/utils"
 
 import { type CellEditorProps, CellEditingContext, type EditorClose } from "./cell-editing"
 import { editKindOf } from "./cell-keys"
@@ -12,8 +13,7 @@ import { fieldCell, initialText } from "./field-cell"
 import { OptionMenu } from "./OptionMenu"
 import { ROW_HEIGHT } from "./use-window"
 
-/** Text, number, URL, email and phone: a field over the cell that grows down for long text. */
-function FieldEditor({ gridId, cellDomId, row, property, locale, beside = false, seed, commit, onClose }: CellEditorProps) {
+function FieldEditor({ gridId, cellDomId, row, property, locale, beside = false, wide = false, seed, commit, onClose }: CellEditorProps) {
   const t = useT()
   const editing = useContext(CellEditingContext)
   // An empty seed means an input method is starting. The value is kept and selected. Typing replaces it.
@@ -47,7 +47,10 @@ function FieldEditor({ gridId, cellDomId, row, property, locale, beside = false,
       className={
         beside
           ? "w-[280px] max-w-[calc(100vw-16px)] rounded-[6px] p-0 data-[state=open]:animate-none"
-          : "w-[max(var(--radix-popper-anchor-width),240px)] max-w-[min(480px,calc(100vw-16px))] rounded-[6px] p-0 data-[state=open]:animate-none"
+          : cn(
+              "w-[max(var(--radix-popper-anchor-width),240px)] rounded-[6px] p-0 data-[state=open]:animate-none",
+              wide ? "max-w-[calc(100vw-16px)]" : "max-w-[min(480px,calc(100vw-16px))]",
+            )
       }
     >
       <FieldInput

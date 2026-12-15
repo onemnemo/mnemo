@@ -41,6 +41,7 @@ export function BoardView({
   editable,
   onSetTitle,
   onOpenRow,
+  peeked,
   ops,
   selection,
   onSelectionChange,
@@ -63,6 +64,8 @@ export function BoardView({
   editable: boolean
   onSetTitle: (noteId: string, title: string) => void
   onOpenRow: (noteId: string) => void
+  /** The row open in the side peek if it was opened from this view. */
+  peeked: string | null
   ops: RowOps | null
   selection: ReadonlySet<string>
   onSelectionChange: (next: ReadonlySet<string>) => void
@@ -132,6 +135,7 @@ export function BoardView({
     selection,
     onSelectionChange,
     onOpenRow,
+    peeked,
     onSetTitle,
     titleOf: (rowId) => rowOf.get(rowId)?.title,
     reveal,
@@ -266,6 +270,7 @@ export function BoardView({
                       locale={locale}
                       showIcon={showIcon}
                       active={items.active === id}
+                      peeked={peeked === id}
                       selected={selection.has(id)}
                       dragging={drag?.id === id}
                       renaming={items.renaming === id}

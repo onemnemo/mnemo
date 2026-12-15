@@ -108,6 +108,11 @@ export class ViewHarness {
       const row = this.rows.find((each) => each.noteId === single[1])
       return row ? json(row) : new Response(JSON.stringify({ error: "not_found" }), { status: 404, headers: { "Content-Type": "application/json" } })
     }
+    const note = (row: DatabaseRowDto) => ({ id: row.noteId, title: row.title, emoji: row.emoji, ver: 1, databaseId: "db", tags: [] })
+    const noteId = method === "GET" ? /\/notes\/([^/?]+)$/.exec(url)?.[1] : undefined
+    const noteRow = this.rows.find((each) => each.noteId === noteId)
+    if (noteRow) return json({ ...note(noteRow), content: "", blocks: [] })
+    if (method === "GET" && /\/notes$/.test(url)) return json(this.rows.map(note))
     if (method === "GET") return json(/\/databases\/db$/.test(url) ? dto : /\/rows$/.test(url) ? this.rows : {})
     const special = this.override?.(url, method, body)
     if (special !== undefined) return json(special)

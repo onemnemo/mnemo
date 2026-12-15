@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
   mutate: vi.fn(async () => ({ id: "n9" })),
 }))
 
+vi.mock("@/databases/use-row-verbs", () => ({ useRowVerbs: () => ({ duplicate: vi.fn(), trash: vi.fn() }) }))
 vi.mock("@/flashcards/api", () => ({ useDecksQuery: () => ({ data: [] }) }))
 vi.mock("@/flashcards/library/components/useDeckMenuEntries", () => ({ useDeckMenuEntries: () => [] }))
 vi.mock("@/mindmap/library/useLibraryActions", () => ({ useLibraryActions: () => ({}) }))

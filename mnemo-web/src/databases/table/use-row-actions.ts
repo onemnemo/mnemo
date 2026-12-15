@@ -6,8 +6,6 @@ import { useMemo } from "react"
 import { useT } from "@/i18n/useT"
 import { dialog } from "@/stores/dialog"
 import { toast } from "@/stores/toast"
-import type { TrashActionDto } from "@/trash/types"
-import { useUndoDelete } from "@/trash/undo"
 
 import {
   type DatabaseRow,
@@ -17,18 +15,15 @@ import {
   useEditDatabaseView,
   useMoveDatabaseRow,
   useSetDatabaseCells,
-  useTrashDatabaseRows,
 } from "../api"
 import { normalizeCell } from "../batch"
-import { attachToast, beginEntry, type CellChange, type Part, undo as undoEntry } from "../history"
+import { beginEntry, type CellChange } from "../history"
 import { intoEntry } from "../history-schema"
 import type { DatabaseSchema, View } from "../model/schema"
+import { createdPart, TRASH_CHUNK, useRowVerbs } from "../use-row-verbs"
 import { groupPropertyOf } from "../view/engine"
 import { newRowCells, newRowClear } from "../view/newRow"
 import { groupCellChange, type RowMove } from "./row-drag"
-
-/** The most rows the host trashes in one call. */
-const TRASH_CHUNK = 1000
 
 export interface RowActions {
   /**
@@ -44,12 +39,6 @@ export interface RowActions {
   move: (move: RowMove) => Promise<number | null>
 }
 
-const createdPart = (rows: readonly DatabaseRow[]): Part => ({
-  kind: "rows-created",
-  rows: rows.map((row) => ({ noteId: row.noteId, updatedAt: row.updatedAt, title: row.title })),
-  batchIds: [],
-})
-
 export function useRowActions(
   databaseId: string,
   schema: DatabaseSchema | undefined,
@@ -59,10 +48,9 @@ export function useRowActions(
 ): RowActions | null {
   const t = useT()
   const client = useQueryClient()
-  const offerUndo = useUndoDelete()
   const createRow = useCreateDatabaseRow().mutateAsync
   const duplicateRow = useDuplicateDatabaseRow().mutateAsync
-  const trashRows = useTrashDatabaseRows().mutateAsync
+  const verbs = useRowVerbs()
   const setCells = useSetDatabaseCells().mutateAsync
   const moveRow = useMoveDatabaseRow().mutateAsync
   const editView = useEditDatabaseView(databaseId).mutateAsync
@@ -91,14 +79,7 @@ export function useRowActions(
         }
       },
       duplicate: (noteId) => {
-        const recorder = beginEntry(databaseId, "Rows")
-        duplicateRow({ databaseId, noteId }).then(
-          (row) => {
-            recorder.add(createdPart([row]))
-            recorder.finish()
-          },
-          () => recorder.cancel(),
-        )
+        void verbs.duplicate(databaseId, noteId)
       },
       duplicateMany: async (noteIds) => {
         // Undo trashes the copies in one call. Do not make more than that call accepts.
@@ -117,40 +98,7 @@ export function useRowActions(
         recorder.finish()
       },
       trash: async (noteIds) => {
-        // One toast for the whole delete: the chunks' batch ids are joined, and an undo restores each.
-        const entries: TrashActionDto["entries"] = []
-        const batches: string[] = []
-        let skippedCount = 0
-        let failed = false
-        const recorder = beginEntry(databaseId, "Rows")
-        for (let at = 0; at < noteIds.length; at += TRASH_CHUNK) {
-          try {
-            const { action } = await trashRows({ databaseId, noteIds: noteIds.slice(at, at + TRASH_CHUNK) })
-            entries.push(...action.entries)
-            batches.push(action.batchId)
-            skippedCount += action.skippedCount
-            // A trash that failed partway took the rows before the failing one: offer those back and stop.
-            if ((action.failedCount ?? 0) > 0) {
-              failed = true
-              break
-            }
-          } catch {
-            failed = true
-            break
-          }
-        }
-        if (batches.length > 0) {
-          recorder.add({ kind: "rows-trashed", noteIds: entries.map((entry) => entry.itemId), batchIds: batches })
-          recorder.finish()
-          const toastId = offerUndo({ batchId: batches.join(","), entries, skippedCount }, () => void undoEntry(databaseId, recorder.entryId))
-          if (toastId !== undefined) attachToast(databaseId, recorder.entryId, toastId)
-        } else {
-          recorder.cancel()
-        }
-        if (failed) {
-          toast.warning(t("App", "MutationErrorTitle"))
-          void client.invalidateQueries({ queryKey: databaseRowsKey(databaseId) })
-        }
+        await verbs.trash(databaseId, noteIds)
       },
       move: async ({ rowId, sourceGroupKey, place }) => {
         // A drop into another group also sets that group's value, if the group type supports it.
@@ -206,5 +154,5 @@ export function useRowActions(
         return recorder.entryId
       },
     }
-  }, [t, client, offerUndo, schema, view, sorted, databaseId, createRow, duplicateRow, trashRows, setCells, moveRow, editView])
+  }, [t, client, verbs, schema, view, sorted, databaseId, createRow, duplicateRow, setCells, moveRow, editView])
 }

@@ -24,6 +24,15 @@
   max-width: 100%;
 }
 
+.peek-rowhead {
+  flex-shrink: 0;
+  padding: 4px 28px 0;
+}
+.peek-rowhead + .peek-doc,
+.peek-rowempty {
+  padding: 20px 28px 32px;
+}
+
 .peek-pagehead {
   padding: 8px 0 22px;
 }

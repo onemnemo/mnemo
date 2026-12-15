@@ -34,6 +34,8 @@ vi.mock('@/settings/store', () => ({
 }));
 vi.mock('@/trash/undo', () => ({ useUndoDelete: () => () => {} }));
 const deleteNote = vi.hoisted(() => vi.fn());
+const rowVerbs = vi.hoisted(() => ({ trash: vi.fn(), duplicate: vi.fn() }));
+vi.mock('@/databases/use-row-verbs', () => ({ useRowVerbs: () => rowVerbs }));
 vi.mock('../api', () => ({
   useDeleteNote: () => ({ mutateAsync: deleteNote }),
   useDuplicateNote: () => ({ mutateAsync: vi.fn() }),
@@ -134,6 +136,20 @@ it('returns to the note when the delete fails', async () => {
   const row = rows.find((_, index) => labelAt(rows, index) === 'DeleteNote') as HTMLElement;
   await act(async () => row.click());
   expect(navigate).toHaveBeenLastCalledWith('notes', NOTE.id);
+});
+
+it('deletes and duplicates a database row through its database', async () => {
+  rowVerbs.trash.mockResolvedValue(true);
+  rowVerbs.duplicate.mockResolvedValue({ noteId: 'copy-1' });
+  const run = async (label: string) => {
+    const rows = openMenu({ ...NOTE, databaseId: 'db' });
+    await act(async () => (rows.find((_, index) => labelAt(rows, index) === label) as HTMLElement).click());
+  };
+  await run('DeleteNote');
+  expect(rowVerbs.trash).toHaveBeenCalledWith('db', [NOTE.id]);
+  expect(deleteNote).not.toHaveBeenCalled();
+  await run('Duplicate');
+  expect(navigate).toHaveBeenLastCalledWith('notes', 'copy-1');
 });
 
 it('shows the edit time and word count in the menu footer', () => {

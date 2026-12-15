@@ -13,18 +13,18 @@ function Filler() {
   return <div className="min-h-0 flex-1" />
 }
 
-export function PeekBody({ item, refresh, head }: { item: PeekItem; refresh: number; head?: PeekPageHead }) {
+export function PeekBody({ item, refresh, head, databaseId }: { item: PeekItem; refresh: number; head?: PeekPageHead; databaseId?: string }) {
   return (
     <div data-peek-scroll className="scroll-thin flex min-h-0 flex-1 flex-col overflow-y-auto">
-      {renderItem(item, refresh, head)}
+      {renderItem(item, refresh, head, databaseId)}
     </div>
   )
 }
 
-function renderItem(item: PeekItem, refresh: number, head?: PeekPageHead) {
+function renderItem(item: PeekItem, refresh: number, head?: PeekPageHead, databaseId?: string) {
   switch (item.kind) {
     case "note":
-      return <NotePeek noteId={item.id} refresh={refresh} head={head} />
+      return <NotePeek noteId={item.id} refresh={refresh} head={head} databaseId={databaseId} stepped={item.stepped} />
     case "map":
       return <MapPeek mapId={item.id} />
     case "deck":

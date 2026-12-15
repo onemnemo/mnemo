@@ -1,11 +1,29 @@
 import { AppIcon } from "@/components/icon/AppIcon"
 import { FrameButton } from "@/components/shell/topbar/FrameButton"
+import type { RowSteps } from "@/databases/row/row-order"
 import { useT } from "@/i18n/useT"
+import { cn } from "@/lib/utils"
 
 import { PageGlyph, type PeekKind } from "./PageGlyph"
 import { usePeekStore } from "./store"
 
 const BUTTON_CLASS = "size-7 rounded-[7px] text-ink-3"
+
+/** It stays focusable at the first and last row so a held key does not lose focus. */
+function StepButton({ icon, label, chord, to }: { icon: string; label: string; chord: string; to: string | null }) {
+  return (
+    <FrameButton
+      icon={icon}
+      label={label}
+      chord={chord}
+      aria-disabled={to === null || undefined}
+      onClick={() => {
+        if (to !== null) usePeekStore.getState().stepPeek(to)
+      }}
+      className={cn(BUTTON_CLASS, to === null && "cursor-default opacity-45 hover:bg-transparent hover:text-ink-3")}
+    />
+  )
+}
 
 export function PeekHeader({
   title,
@@ -13,6 +31,7 @@ export function PeekHeader({
   emoji,
   kind,
   onOpenFull,
+  steps = null,
   docked,
   forcedFloat = false,
 }: {
@@ -21,6 +40,7 @@ export function PeekHeader({
   emoji?: string
   kind: PeekKind
   onOpenFull?: () => void
+  steps?: RowSteps | null
   docked: boolean
   forcedFloat?: boolean
 }) {
@@ -47,6 +67,12 @@ export function PeekHeader({
       />
       {onOpenFull ? (
         <FrameButton icon="maximize-2" label={t("App", "PeekOpenFull")} onClick={onOpenFull} className={BUTTON_CLASS} />
+      ) : null}
+      {steps ? (
+        <>
+          <StepButton icon="chevron-up" label={t("App", "PeekPrevious")} chord="Alt+K" to={steps.previous} />
+          <StepButton icon="chevron-down" label={t("App", "PeekNext")} chord="Alt+J" to={steps.next} />
+        </>
       ) : null}
       <div className="ml-1 flex min-w-0 flex-1 items-center gap-0.5">
         {last ? (

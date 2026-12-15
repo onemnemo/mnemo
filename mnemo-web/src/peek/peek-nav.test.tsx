@@ -20,6 +20,8 @@ vi.mock("@/notes/api", () => ({
 }))
 
 vi.mock("./PeekBody", () => ({ PeekBody: () => <div data-testid="peek-body" /> }))
+vi.mock("@/databases/api", () => ({ databaseRowQueryOptions: () => ({ queryKey: ["row"] }) }))
+
 vi.mock("@/mindmap/api", () => ({ useMindmap: () => ({ data: undefined }) }))
 vi.mock("@/flashcards/deck/api", () => ({
   deckQueryOptions: () => ({ queryKey: ["deck"], queryFn: () => null }),

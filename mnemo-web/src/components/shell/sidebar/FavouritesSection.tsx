@@ -12,6 +12,7 @@ import { FOCUS_INSET } from "@/components/ui/interaction"
 import { cn } from "@/lib/utils"
 import { routeOfItem, selectionFromHash } from "@/library/selection"
 import { KIND_ICON, type LibraryKind } from "@/library/types"
+import { useDatabasePlaces, type DatabasePlaces } from "@/databases/places"
 import { useMindmapListQuery, useSetMapFavourite } from "@/mindmap/api"
 import type { MindmapDocumentSummary } from "@/mindmap/model/document"
 import { useNotesQuery, useUpdateNoteMetadata } from "@/notes/api"
@@ -26,6 +27,8 @@ interface Favourite {
   title: string
   modifiedAt: string
   mark: ReactNode
+  /** The database a row is in. */
+  context?: string
   unfavourite: () => void
 }
 
@@ -33,18 +36,20 @@ function favouriteEntries(
   notes: readonly NoteSummaryDto[],
   maps: readonly MindmapDocumentSummary[],
   kinds: readonly LibraryKind[],
+  places: DatabasePlaces,
   on: { note: (note: NoteSummaryDto) => void; map: (id: string) => void },
 ): Favourite[] {
   const entries: Favourite[] = []
   if (kinds.includes("note")) {
     for (const note of notes) {
-      if (!note.isFavorite) continue
+      if (!note.isFavorite || places.hides(note)) continue
       entries.push({
         kind: "note",
         id: note.id,
         title: note.title,
         modifiedAt: note.modifiedAt,
         mark: <NoteMark icon={note.emoji} empty={note.isEmpty} />,
+        context: places.nameFor(note),
         unfavourite: () => on.note(note),
       })
     }
@@ -75,7 +80,8 @@ export function FavouritesSection({ kinds }: { kinds: readonly LibraryKind[] }) 
   const [all, setAll] = useState(false)
   const selection = selectionFromHash(useHashRoute())
 
-  const favourites = favouriteEntries(notes.data ?? [], maps.data ?? [], kinds, {
+  const places = useDatabasePlaces(notes.data, notes.data?.some((note) => note.isFavorite && note.databaseId))
+  const favourites = favouriteEntries(notes.data ?? [], maps.data ?? [], kinds, places, {
     note: (note) => void updateNote.mutateAsync(metadataUpdateOf(note, { isFavorite: false })),
     map: (id) => setMapFavourite.mutate({ id, isFavorite: false }),
   })
@@ -145,7 +151,10 @@ function FavouriteOpen({ entry, current, label }: { entry: Favourite; current: b
         className={cn("flex h-full min-w-0 flex-1 items-center gap-[9px] rounded-md text-left", FOCUS_INSET)}
       >
         <span className="grid size-4 shrink-0 place-items-center text-ink-3">{entry.mark}</span>
-        <span className="min-w-0 flex-1 truncate">{label}</span>
+        <span className="min-w-0 flex-1 truncate">
+          {label}
+          {entry.context ? <span className="ml-1.5 text-[12.5px] font-normal text-ink-3">{entry.context}</span> : null}
+        </span>
       </button>
     </NewTabMenu>
   )

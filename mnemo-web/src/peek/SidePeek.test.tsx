@@ -24,6 +24,8 @@ vi.mock("@/notes/api", () => ({
   }),
 }))
 
+vi.mock("@/databases/api", () => ({ databaseRowQueryOptions: () => ({ queryKey: ["row"] }) }))
+
 vi.mock("@/mindmap/api", () => ({ useMindmap: () => ({ data: undefined }) }))
 
 vi.mock("@/flashcards/deck/api", () => ({

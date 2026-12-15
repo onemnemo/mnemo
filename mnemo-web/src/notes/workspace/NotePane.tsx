@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Skeleton } from '@/components/ui/skeleton';
+import { RowProperties } from '@/databases/row/RowProperties';
 import { useT } from '@/i18n/useT';
 
 import { noteKey, useNoteQuery, useNoteSaving } from '../api';
@@ -93,6 +94,12 @@ export function NotePane({ noteId }: { noteId: string }) {
   }
 
   const title = note.title.trim() || nt('Untitled');
+  // A row's values do not depend on its body and can still be read and edited here.
+  const properties = note.databaseId ? (
+    <div className="mt-3">
+      <RowProperties databaseId={note.databaseId} noteId={noteId} editable />
+    </div>
+  ) : null;
 
   // Read-only so autosave cannot write over legacy content.
   if (!loaded || loaded.legacyOnly) {
@@ -100,6 +107,7 @@ export function NotePane({ noteId }: { noteId: string }) {
       <div className="flex h-full min-h-0 flex-col">
         <div className="mx-auto w-full px-14 pt-9" style={{ maxWidth }}>
           <h1 className="text-heading-2 font-semibold text-text-primary">{title}</h1>
+          {properties}
           <p className="mt-6 whitespace-pre-wrap text-body-medium text-text-primary">{note.content}</p>
         </div>
       </div>
@@ -112,6 +120,7 @@ export function NotePane({ noteId }: { noteId: string }) {
       <div className="flex h-full min-h-0 flex-col">
         <div className="mx-auto w-full px-14 pt-9" style={{ maxWidth }}>
           <h1 className="text-heading-2 font-semibold text-text-primary">{title}</h1>
+          {properties}
           <EmptyState
             className="mt-10"
             icon="common/square-rounded-x"
