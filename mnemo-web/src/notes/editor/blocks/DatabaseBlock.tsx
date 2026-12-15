@@ -155,12 +155,23 @@ function RowsTable({
   );
 }
 
-/**
- * A database inside a note: its title, a tab for each view, and a read-only table of the Name
- * column. This block is a window onto the database and writes nothing, so it renders the same in an
- * editable note, a read-only one and the peek.
- */
-export function DatabaseBlock({ services, databaseId }: { services: DatabaseReadServices; databaseId: string }) {
+/** A database inside a note, drawn by the view its services carry. */
+export function DatabaseBlock({
+  services,
+  databaseId,
+  editable = false,
+}: {
+  services: DatabaseReadServices;
+  databaseId: string;
+  /** Whether the note is editable, read once when the block was made. */
+  editable?: boolean;
+}) {
+  const View = services.View;
+  if (View) return <View databaseId={databaseId} editable={editable} />;
+  return <DatabaseFallbackBlock services={services} databaseId={databaseId} />;
+}
+
+function DatabaseFallbackBlock({ services, databaseId }: { services: DatabaseReadServices; databaseId: string }) {
   const t = useT();
   const { load, retry } = useDatabaseLoad(services, databaseId);
   // Which view is shown is this block's own state and writes nothing.

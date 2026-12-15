@@ -1051,6 +1051,106 @@
       },
       "valid": true,
       "id": "v1"
+    },
+    {
+      "name": "calcs are text",
+      "json": {
+        "id": "v1",
+        "calcs": {
+          "title": "count_all",
+          "p1": "sum"
+        }
+      },
+      "valid": true,
+      "id": "v1",
+      "calcs": {
+        "title": "count_all",
+        "p1": "sum"
+      }
+    },
+    {
+      "name": "calcs is empty",
+      "json": {
+        "id": "v1",
+        "calcs": {}
+      },
+      "valid": true,
+      "id": "v1",
+      "calcs": {}
+    },
+    {
+      "name": "calcs hold a number",
+      "json": {
+        "id": "v1",
+        "calcs": {
+          "p1": 3
+        }
+      },
+      "valid": false
+    },
+    {
+      "name": "calcs hold null",
+      "json": {
+        "id": "v1",
+        "calcs": {
+          "p1": null
+        }
+      },
+      "valid": false
+    },
+    {
+      "name": "calcs is an array",
+      "json": {
+        "id": "v1",
+        "calcs": [
+          "sum"
+        ]
+      },
+      "valid": false
+    },
+    {
+      "name": "calcs is null",
+      "json": {
+        "id": "v1",
+        "calcs": null
+      },
+      "valid": false
+    },
+    {
+      "name": "showIcon true",
+      "json": {
+        "id": "v1",
+        "showIcon": true
+      },
+      "valid": true,
+      "id": "v1",
+      "showIcon": true
+    },
+    {
+      "name": "showIcon false",
+      "json": {
+        "id": "v1",
+        "showIcon": false
+      },
+      "valid": true,
+      "id": "v1",
+      "showIcon": false
+    },
+    {
+      "name": "showIcon is text",
+      "json": {
+        "id": "v1",
+        "showIcon": "true"
+      },
+      "valid": false
+    },
+    {
+      "name": "showIcon is null",
+      "json": {
+        "id": "v1",
+        "showIcon": null
+      },
+      "valid": false
     }
   ]
 }

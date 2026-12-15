@@ -188,6 +188,14 @@ export async function createDatabaseRow(
   return rowFromDto(await apiFetch<DatabaseRowDto>(`${path(id)}/rows`, post(body)))
 }
 
+/**
+ * Copies the row's title, emoji, body and cells into a new row right after it. The host returns 409
+ * `database_row_held` for a trashed row.
+ */
+export async function duplicateDatabaseRow(id: string, noteId: string): Promise<DatabaseRow> {
+  return rowFromDto(await apiFetch<DatabaseRowDto>(`${rowPath(id, noteId)}/duplicate`, { method: "POST" }))
+}
+
 /** Other cells are not changed. Also returns the old values of the changed cells. */
 export async function setDatabaseCells(
   id: string,
@@ -238,6 +246,7 @@ export function addDatabaseProperty(id: string, request: AddDatabasePropertyDto)
     type: request.type,
     viewId: request.viewId ?? null,
     afterPropertyId: request.afterPropertyId ?? null,
+    ...(request.atStart ? { atStart: true } : {}),
     options: request.options,
   }
   return apiFetch<DatabaseDto>(`${path(id)}/properties`, post(body))
@@ -246,6 +255,15 @@ export function addDatabaseProperty(id: string, request: AddDatabasePropertyDto)
 /** Only the named keys change. A type change keeps the config keys. */
 export function editDatabaseProperty(id: string, propertyId: string, change: EditDatabasePropertyDto): Promise<DatabaseDto> {
   return apiFetch<DatabaseDto>(propertyPath(id, propertyId), put({ set: change.set, clear: change.clear }))
+}
+
+/**
+ * Permanently removes a property already marked deleted. It is removed from views and rows too, including
+ * trashed rows. The host returns 409 `database_property_live` for a live property and 404 for a missing
+ * one.
+ */
+export function deleteDatabaseProperty(id: string, propertyId: string): Promise<DatabaseDto> {
+  return apiFetch<DatabaseDto>(propertyPath(id, propertyId), { method: "DELETE" })
 }
 
 /** A status option needs a `group`. */
@@ -481,6 +499,18 @@ export function useCreateDatabaseRow() {
   })
 }
 
+export function useDuplicateDatabaseRow() {
+  const client = useQueryClient()
+  return useMutation<DatabaseRow, ApiError, { databaseId: string; noteId: string }>({
+    mutationFn: ({ databaseId, noteId }) => duplicateDatabaseRow(databaseId, noteId),
+    onSuccess: (row, args) => {
+      invalidateLibrary(client)
+      void invalidateNoteLibrary(client)
+      writeRow(client, args.databaseId, row, "create")
+    },
+  })
+}
+
 /**
  * Values show at once through the pending overlay. On success the stored row goes into the cache and the
  * overlay entries are removed. On failure only this write's entries are removed and the rows are refetched.
@@ -591,6 +621,18 @@ export function useAddDatabaseProperty() {
   return useSchemaMutation(({ databaseId, ...request }: { databaseId: string } & AddDatabasePropertyDto) =>
     addDatabaseProperty(databaseId, request),
   )
+}
+
+export function useDeleteDatabaseProperty() {
+  const client = useQueryClient()
+  return useMutation<DatabaseDto, ApiError, { databaseId: string; propertyId: string }>({
+    mutationFn: ({ databaseId, propertyId }) => deleteDatabaseProperty(databaseId, propertyId),
+    onSuccess: (database) => {
+      writeDatabaseIfNewer(client, database)
+      void client.invalidateQueries({ queryKey: databaseRowsKey(database.id) })
+      void client.invalidateQueries({ queryKey: [...databaseKey(database.id), "row"] })
+    },
+  })
 }
 
 export function useEditDatabaseProperty() {

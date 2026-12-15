@@ -951,6 +951,8 @@ export interface AddDatabasePropertyDto {
   type: string
   viewId?: string | null
   afterPropertyId?: string | null
+  /** Before the first column of `viewId`. Needs `viewId` and is refused with `afterPropertyId`. */
+  atStart?: boolean
   options?: NewDatabaseOptionDto[]
 }
 
@@ -988,9 +990,11 @@ export interface EditDatabaseViewDto {
     openIn?: "peek" | "page"
     visible?: string[]
     widths?: Record<string, number>
+    calcs?: Record<string, string>
+    showIcon?: boolean
     group?: { propertyId: string; hideEmpty?: boolean }
   }
-  clear?: ("visible" | "widths" | "group")[]
+  clear?: ("visible" | "widths" | "calcs" | "showIcon" | "group" | "sorts" | "filters")[]
 }
 
 /** `value` is any JSON value except null. */

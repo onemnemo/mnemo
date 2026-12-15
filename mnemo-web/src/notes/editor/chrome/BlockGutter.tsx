@@ -62,6 +62,17 @@ const CORRIDOR_MARGIN = 4;
 const CHROME_BUTTON =
   'grid h-6 w-[22px] place-items-center rounded-[5px] text-ink-4 transition-colors hover:bg-frame-hover hover:text-ink-2 aria-expanded:bg-frame-active aria-expanded:text-ink-2 active:bg-frame-active';
 
+/**
+ * Whether an element is the body of a database table below its title and tab band. The table draws its own row
+ * controls in the margin of the block handle. The handle therefore serves the band only. A database that is still
+ * loading has no band and keeps the handle along its whole height.
+ */
+function overDatabaseBody(el: Element): boolean {
+  const block = el.closest('.notes-database-block');
+  if (!block || block.querySelector('[data-database-band]') === null) return false;
+  return el.closest('[data-database-band]') === null;
+}
+
 interface ActiveBlock {
   pos: number;
   node: PMNode;
@@ -377,6 +388,12 @@ export function BlockGutter({
           : document.elementFromPoint(bounds.left + PROBE_INSET, event.clientY);
       // Gaps and the splitter resolve to no position so the row keeps its block.
       if (!el || el === root || !root.contains(el) || el.closest(COLUMN_SPLITTER)) return;
+      if (overDatabaseBody(el)) {
+        hoveredElRef.current = null;
+        hoveredRef.current = null;
+        scheduleClear();
+        return;
+      }
       if (el === hoveredElRef.current) return;
       hoveredElRef.current = el;
       // A block with nested blocks must re-resolve since the pointer may be on a child.

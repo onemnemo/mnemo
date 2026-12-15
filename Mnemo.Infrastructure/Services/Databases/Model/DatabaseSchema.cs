@@ -143,6 +143,12 @@ public sealed record DatabaseView(string Id)
     /// <summary>Property id to width in pixels.</summary>
     public IReadOnlyDictionary<string, double>? Widths { get; init; }
 
+    /// <summary>Property id to the id of the footer calculation shown under that column.</summary>
+    public IReadOnlyDictionary<string, string>? Calcs { get; init; }
+
+    /// <summary>Whether a row shows its page icon next to the title.</summary>
+    public bool? ShowIcon { get; init; }
+
     /// <summary><c>peek</c> or <c>page</c>.</summary>
     public string? OpenIn { get; init; }
 

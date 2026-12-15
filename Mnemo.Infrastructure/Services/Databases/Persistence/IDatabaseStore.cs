@@ -54,6 +54,17 @@ public interface IDatabaseStore
     Task<DatabaseRecord?> UpdateAsync(string id, Func<DatabaseRecord, DatabaseRecord?> change, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Like <see cref="UpdateAsync"/> and also rewrites the cells of every row with
+    /// <see cref="DatabaseRowsChange.ChangeValues"/> in the same transaction. The edit times of the rows do not
+    /// change.
+    /// </summary>
+    Task<DatabaseRecord?> UpdateWithRowsAsync(
+        string id,
+        Func<DatabaseRecord, DatabaseRecord?> change,
+        Func<IReadOnlyDictionary<string, CellValue>, IReadOnlyDictionary<string, CellValue>?>? changeValues,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Creates a database, optionally its host note and its first rows. <paramref name="newHostNote"/> becomes the
     /// host when it is given. Otherwise the host in the record must exist outside the trash. The store sets the times
     /// and the parent and folder of each row note. An empty cell is not stored. A <c>ref</c> or unreadable cell

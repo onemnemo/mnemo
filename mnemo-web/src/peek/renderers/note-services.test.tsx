@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { QueryClientProvider } from "@tanstack/react-query"
 import { act, StrictMode } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -26,7 +27,7 @@ const databaseDto = {
   placement: "inline",
   hostNoteId: "n",
   isLive: true,
-  properties: [],
+  properties: [{ id: "title", name: "Name", type: "title" }],
   views: [{ id: "v", layout: "table" }],
   createdAt: "",
   updatedAt: "",
@@ -38,7 +39,9 @@ let root: Root | null = null
 
 beforeEach(() => {
   queryClient.clear()
-  vi.mocked(apiFetch).mockReset().mockResolvedValue(databaseDto)
+  vi.mocked(apiFetch)
+    .mockReset()
+    .mockImplementation((path: string) => Promise.resolve(path.endsWith("/rows") ? [rowDto] : databaseDto) as never)
   vi.mocked(apiFetchResponse)
     .mockReset()
     .mockImplementation(() => Promise.resolve(new Response(JSON.stringify([rowDto]), { headers: { "X-Total-Count": "1" } })))
@@ -69,18 +72,20 @@ describe("the peek's note services", () => {
     await act(async () =>
       root!.render(
         <StrictMode>
-          <ReadOnlyEditor noteId="n" state={built.state} registry={built.registry} services={peekNoteServices} />
+          <QueryClientProvider client={queryClient}>
+            <ReadOnlyEditor noteId="n" state={built.state} registry={built.registry} services={peekNoteServices} />
+          </QueryClientProvider>
         </StrictMode>,
       ),
     )
-    for (let i = 0; i < 4; i += 1) {
+    for (let i = 0; i < 20 && !host.querySelector("[data-row-id]"); i += 1) {
       await act(async () => {
-        await Promise.resolve()
+        await new Promise((resolve) => setTimeout(resolve, 10))
       })
     }
 
     const island = host.querySelector(".notes-database-block")
-    expect(island?.querySelector("thead th")?.textContent).toBe("Name")
-    expect(island?.querySelector("tbody td")?.textContent).toBe("Dune")
+    expect(island?.querySelector("[role='columnheader']")?.textContent).toBe("Name")
+    expect(island?.querySelector("[data-row-id='r1']")?.textContent).toContain("Dune")
   })
 })

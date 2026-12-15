@@ -22,8 +22,8 @@ export function Checkbox({
     <RadixCheckbox.Root
       checked={checked}
       onCheckedChange={onToggle}
-      aria-label={label}
       disabled={disabled}
+      aria-label={label}
       onClick={(event) => event.stopPropagation()}
       onDoubleClick={(event) => event.stopPropagation()}
       className={cn(

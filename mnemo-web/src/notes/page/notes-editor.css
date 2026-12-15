@@ -432,6 +432,10 @@
 .notes-doc .ProseMirror > .notes-table {
   content-visibility: visible;
 }
+/* A database table hangs its row controls in the page margin, which paint containment would clip. */
+.notes-doc .ProseMirror > .notes-database-block {
+  content-visibility: visible;
+}
 .notes-doc .notes-table-scroll {
   overflow-x: auto;
   overflow-y: hidden;

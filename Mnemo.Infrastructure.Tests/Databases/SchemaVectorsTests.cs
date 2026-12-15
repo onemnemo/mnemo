@@ -56,6 +56,10 @@ public sealed class SchemaVectorsTests
             Assert.Equal(visible.EnumerateArray().Select(v => v.GetString()), view.Visible);
         if (vector.Expect.TryGetProperty("widths", out var widths))
             Assert.Equal(widths.EnumerateObject().ToDictionary(w => w.Name, w => w.Value.GetDouble()), view.Widths);
+        if (vector.Expect.TryGetProperty("calcs", out var calcs))
+            Assert.Equal(calcs.EnumerateObject().ToDictionary(c => c.Name, c => c.Value.GetString()), view.Calcs);
+        if (vector.Expect.TryGetProperty("showIcon", out var showIcon))
+            Assert.Equal(showIcon.GetBoolean(), view.ShowIcon);
 
         if (vector.Expect.TryGetProperty("group", out var group))
         {
@@ -84,6 +88,16 @@ public sealed class SchemaVectorsTests
 
         if (vector.Expect.TryGetProperty("sorts", out var sorts))
             Assert.Equal(Kinds(sorts), view.Sorts!.Select(s => s.IsRaw ? "raw" : "item"));
+    }
+
+    [Fact]
+    public void Calcs_and_showIcon_are_written_back_as_read()
+    {
+        const string json = """[{"id":"v1","group":null,"calcs":{"a":"sum","b":"count_all"},"showIcon":false,"ownerBlockId":null}]""";
+
+        var views = DatabaseSchemaCodec.DecodeViews(json);
+
+        Assert.Equal(json, DatabaseSchemaCodec.EncodeViews(views));
     }
 
     [Fact]

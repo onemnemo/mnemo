@@ -21,7 +21,8 @@ public sealed record AddDatabasePropertyDto(
     string? Type,
     string? ViewId,
     string? AfterPropertyId,
-    IReadOnlyList<NewDatabaseOptionDto>? Options);
+    IReadOnlyList<NewDatabaseOptionDto>? Options,
+    bool? AtStart = null);
 
 /// <summary>
 /// Changes to one property. The <c>Set</c> keys are <c>name</c>, <c>type</c>, <c>deleted</c>, <c>options</c>,

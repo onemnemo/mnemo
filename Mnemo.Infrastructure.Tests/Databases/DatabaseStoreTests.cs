@@ -349,6 +349,78 @@ public sealed class DatabaseStoreTests
 
 
     [Fact]
+    public async Task Updating_with_rows_rewrites_the_cells_of_every_row_in_one_write_and_keeps_their_times()
+    {
+        await using var kit = new NoteStoreKit();
+        await kit.Notes.PutAsync(NewNote("host"));
+        var rows = NewRows(3);
+        for (var i = 0; i < rows.Count; i++)
+        {
+            rows[i] = rows[i] with
+            {
+                Values = new Dictionary<string, CellValue>
+                {
+                    ["drop"] = new TextCell("text", "x"),
+                    ["keep"] = new NumberCell(i),
+                },
+            };
+        }
+
+        Assert.True((await kit.Databases.CreateAsync(NewDatabase("host", "db-1"), null, rows)).IsSuccess);
+        var created = kit.Time.GetUtcNow();
+        var notices = 0;
+        kit.Databases.Committed += (_, _) => notices++;
+        kit.Time.Advance(TimeSpan.FromHours(1));
+
+        var updated = await kit.Databases.UpdateWithRowsAsync(
+            "db-1",
+            d => d with { Title = "Renamed" },
+            values => values.ContainsKey("drop") ? values.Where(p => p.Key != "drop").ToDictionary(p => p.Key, p => p.Value) : null);
+
+        Assert.Equal("Renamed", updated!.Title);
+        Assert.Equal(1, notices);
+        foreach (var row in await kit.Databases.ListRowsAsync("db-1"))
+        {
+            Assert.Equal(["keep"], row.Values.Keys);
+            Assert.Equal(created, row.UpdatedAt);
+        }
+    }
+
+    [Fact]
+    public async Task Updating_with_rows_leaves_rows_alone_when_the_record_change_is_declined_and_returns_null_for_a_missing_database()
+    {
+        await using var kit = new NoteStoreKit();
+        await kit.Notes.PutAsync(NewNote("host"));
+        var rows = NewRows(1);
+        rows[0] = rows[0] with { Values = new Dictionary<string, CellValue> { ["drop"] = new TextCell("text", "x") } };
+        Assert.True((await kit.Databases.CreateAsync(NewDatabase("host", "db-1"), null, rows)).IsSuccess);
+        var calls = 0;
+
+        var declined = await kit.Databases.UpdateWithRowsAsync("db-1", _ => null, _ => { calls++; return new Dictionary<string, CellValue>(); });
+        var missing = await kit.Databases.UpdateWithRowsAsync("nope", d => d with { Title = "x" }, _ => { calls++; return null; });
+
+        Assert.NotNull(declined);
+        Assert.Null(missing);
+        Assert.Equal(0, calls);
+        Assert.Contains("drop", (await kit.Databases.GetRowAsync("row-0"))!.Values.Keys);
+    }
+
+    [Fact]
+    public async Task A_failing_row_callback_rolls_the_record_change_back()
+    {
+        await using var kit = new NoteStoreKit();
+        await kit.Notes.PutAsync(NewNote("host"));
+        Assert.True((await kit.Databases.CreateAsync(NewDatabase("host", "db-1"), null, NewRows(1))).IsSuccess);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => kit.Databases.UpdateWithRowsAsync(
+            "db-1",
+            d => d with { Title = "Renamed" },
+            _ => throw new InvalidOperationException("boom")));
+
+        Assert.Equal("Tasks", (await kit.Databases.GetAsync("db-1"))!.Title);
+    }
+
+    [Fact]
     public async Task A_row_changes_its_time_only_when_its_values_change()
     {
         await using var kit = new NoteStoreKit();

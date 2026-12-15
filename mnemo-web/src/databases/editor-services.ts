@@ -19,6 +19,7 @@ import { toast } from "@/stores/toast"
 
 import { createDatabase, databaseListKey, databaseQueryOptions, databaseRowsPageQueryOptions } from "./api"
 import { decodeSchema, orderedViews } from "./model/schema"
+import { DatabaseView } from "./table/DatabaseView"
 
 const isMissing = (error: unknown) => error instanceof ApiError && error.status === 404
 
@@ -32,6 +33,8 @@ function readViews(views: readonly unknown[]): DatabaseViewSummary[] {
 }
 
 export const databaseReadServices: DatabaseReadServices = {
+  View: DatabaseView,
+
   async get(databaseId) {
     try {
       // Always read again, and let a read already under way answer the other blocks that ask for the

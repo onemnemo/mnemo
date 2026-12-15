@@ -40,6 +40,9 @@ export function databaseBlockView(
   dom.setAttribute('role', 'group');
   dom.setAttribute('aria-label', editorText('DatabaseBlock'));
 
+  // Read once at creation. A note that turns read only later (deleted elsewhere) does not rebuild the node view.
+  // The island therefore also reads the surface's editable context.
+  const editable = args.view.editable;
   const reads = services.databases;
   const portals = services.portals;
   let island: PortalNodeView | null = null;
@@ -49,7 +52,7 @@ export function databaseBlockView(
     dom.setAttribute('data-database-island', '');
     island = mountPortalNodeView(
       portals,
-      createElement(DatabaseBlock, { services: reads, databaseId: databaseIdOf(args.node) }),
+      createElement(DatabaseBlock, { services: reads, databaseId: databaseIdOf(args.node), editable }),
     );
     dom.appendChild(island.dom);
   } else {
@@ -61,15 +64,12 @@ export function databaseBlockView(
     update: (node: PMNode) => {
       if (node.type !== args.node.type) return false;
       if (reads && island) {
-        island.update(createElement(DatabaseBlock, { services: reads, databaseId: databaseIdOf(node) }));
+        island.update(createElement(DatabaseBlock, { services: reads, databaseId: databaseIdOf(node), editable }));
       }
       return true;
     },
     ignoreMutation: (mutation) => mutation.type !== 'selection',
-    stopEvent: (event) =>
-      event.target instanceof Element &&
-      dom.contains(event.target) &&
-      event.target.closest('button') !== null,
+    stopEvent: (event) => event.target instanceof Node && island !== null && island.dom.contains(event.target),
     destroy: () => {
       island?.destroy();
     },
