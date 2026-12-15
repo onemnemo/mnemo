@@ -908,3 +908,39 @@ export interface MoveDatabaseRowDto {
   afterRowId?: string | null
   beforeRowId?: string | null
 }
+
+/** `group` is for status options only. */
+export interface NewDatabaseOptionDto {
+  name: string
+  color?: string | null
+  group?: "todo" | "doing" | "done" | null
+}
+
+export interface AddDatabasePropertyDto {
+  name: string
+  type: string
+  viewId?: string | null
+  afterPropertyId?: string | null
+  options?: NewDatabaseOptionDto[]
+}
+
+export interface EditDatabasePropertyDto {
+  set?: { name?: string; type?: string; deleted?: boolean; options?: NewDatabaseOptionDto[] }
+  clear?: never[]
+}
+
+export interface AddDatabaseOptionDto {
+  name: string
+  color?: string | null
+  group?: "todo" | "doing" | "done" | null
+  afterOptionId?: string | null
+}
+
+export interface EditDatabaseOptionDto {
+  set?: { name?: string; color?: string; group?: "todo" | "doing" | "done"; deleted?: boolean }
+  clear?: "color"[]
+}
+
+export interface MoveDatabaseOptionDto {
+  afterOptionId?: string | null
+}

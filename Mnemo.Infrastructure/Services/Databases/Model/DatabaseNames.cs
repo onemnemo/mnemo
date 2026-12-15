@@ -40,6 +40,9 @@ public static class DatabaseNames
             Text or Number or Select or Multi or Status or Date or Check or Url or Email or Phone => type,
             _ => null,
         };
+
+        public static bool IsKnown(string? type) => type is Title or Text or Number or Select or Multi or Status
+            or Date or Check or Url or Email or Phone or Created or Edited;
     }
 
     public static class ValueTags
@@ -76,5 +79,7 @@ public static class DatabaseNames
         public const string Todo = "todo";
         public const string Doing = "doing";
         public const string Done = "done";
+
+        public static bool IsKnown(string? group) => group is Todo or Doing or Done;
     }
 }

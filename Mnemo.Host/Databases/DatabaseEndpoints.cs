@@ -199,6 +199,8 @@ public static class DatabaseEndpoints
                 ? Results.Ok(await ToDtoAsync(result.Value!, trash, cancellationToken).ConfigureAwait(false))
                 : Refuse(result.Failure!, id);
         }).RequireNotesMigrated().RequireLibraryReady();
+
+        endpoints.MapDatabaseSchema();
     }
 
     /// <summary>
@@ -295,7 +297,7 @@ public static class DatabaseEndpoints
         return new DatabaseRecord(id, hostNoteId, placement, title, [Element<DatabaseProperty>.Of(name)], [Element<DatabaseView>.Of(view)], default, default);
     }
 
-    private static IResult UnknownDatabase(string id) =>
+    internal static IResult UnknownDatabase(string id) =>
         Results.NotFound(new ErrorDto("unknown_database", $"No database '{id}'."));
 
     private static IResult UnknownRow(string noteId) =>
@@ -316,7 +318,7 @@ public static class DatabaseEndpoints
         _ => Results.Json(new ErrorDto("database_failed", "The database could not be changed."), statusCode: StatusCodes.Status500InternalServerError),
     };
 
-    private static async Task<DatabaseDto> ToDtoAsync(
+    internal static async Task<DatabaseDto> ToDtoAsync(
         DatabaseRecord record,
         IDatabaseStore databases,
         INoteService notes,
@@ -384,26 +386,14 @@ public static class DatabaseEndpoints
     private static IResult? CheckProperty(DatabaseRecord record, string propertyId, out string? tag)
     {
         tag = null;
-        foreach (var element in record.Properties)
+        var found = DatabaseSchemaEndpoints.Find(record.Properties, propertyId, p => p.Id);
+        if (found.Kind == DatabaseSchemaEndpoints.FoundKind.Raw)
+            return ReadOnlyCell(propertyId);
+
+        if (found.Kind == DatabaseSchemaEndpoints.FoundKind.Item && record.Properties[found.Index].Item is { Deleted: not true } property)
         {
-            if (element.Item is { } property)
-            {
-                if (property.Id != propertyId)
-                    continue;
-                if (property.Deleted == true)
-                    break;
-
-                tag = PropertyTypes.ValueTagOf(property.Type);
-                return tag is null ? ReadOnlyCell(propertyId) : null;
-            }
-
-            if (element.Raw is { ValueKind: JsonValueKind.Object } raw
-                && raw.TryGetProperty("id", out var rawId)
-                && rawId.ValueKind == JsonValueKind.String
-                && rawId.GetString() == propertyId)
-            {
-                return ReadOnlyCell(propertyId);
-            }
+            tag = PropertyTypes.ValueTagOf(property.Type);
+            return tag is null ? ReadOnlyCell(propertyId) : null;
         }
 
         return Results.BadRequest(new ErrorDto("unknown_property", $"No property '{propertyId}' in that database."));
