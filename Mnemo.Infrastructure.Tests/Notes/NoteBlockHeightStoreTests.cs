@@ -15,7 +15,7 @@ public sealed class NoteBlockHeightStoreTests
     [Fact]
     public async Task Rows_come_back_as_written_for_their_profile_and_width()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         var note = await NoteAsync(h, "aaaaa", "bbbbb");
 
         Assert.True(await h.Store.WriteBlockHeightsAsync(
@@ -33,7 +33,7 @@ public sealed class NoteBlockHeightStoreTests
     [Fact]
     public async Task Writing_a_block_again_replaces_its_row()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         var note = await NoteAsync(h, "aaaaa");
 
         await h.Store.WriteBlockHeightsAsync(note.NoteId, 1, 640, [new("aaaaa", 1, 20)], Now);
@@ -45,7 +45,7 @@ public sealed class NoteBlockHeightStoreTests
     [Fact]
     public async Task Only_the_three_newest_widths_are_kept_for_a_block()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         var note = await NoteAsync(h, "aaaaa");
 
         foreach (var (width, at) in new[] { (560, 1L), (640, 2L), (720, 3L), (960, 4L) })
@@ -59,7 +59,7 @@ public sealed class NoteBlockHeightStoreTests
     [Fact]
     public async Task A_write_for_an_unknown_or_held_note_is_refused_and_stores_nothing()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         var note = await NoteAsync(h, "aaaaa");
 
         Assert.False(await h.Store.WriteBlockHeightsAsync("nope", 1, 640, [new("aaaaa", 1, 20)], Now));
@@ -74,7 +74,7 @@ public sealed class NoteBlockHeightStoreTests
     [Fact]
     public async Task Rows_for_blocks_the_note_no_longer_has_are_dropped_on_read()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         var sids = Enumerable.Range(0, 1500).Select(i => $"b{Sid.Alphabet[i / 30 / 30 % 30]}{Sid.Alphabet[i / 30 % 30]}{Sid.Alphabet[i % 30]}b").ToList();
         var note = await NoteAsync(h, [.. sids]);
         await h.Store.WriteBlockHeightsAsync(note.NoteId, 1, 640, [.. sids.Select(s => new BlockHeightRow(s, 1, 20)), new("gone1", 1, 20), new("gone2", 1, 20)], Now);
@@ -90,7 +90,7 @@ public sealed class NoteBlockHeightStoreTests
     [Fact]
     public async Task A_large_write_on_top_of_three_stored_widths_is_quick_and_keeps_three()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         var sids = Enumerable.Range(0, 4000)
             .Select(i => $"b{Sid.Alphabet[i / 900 % 30]}{Sid.Alphabet[i / 30 % 30]}{Sid.Alphabet[i % 30]}b")
             .ToList();
@@ -111,7 +111,7 @@ public sealed class NoteBlockHeightStoreTests
     [Fact]
     public async Task Purging_a_note_deletes_its_rows_and_leaves_other_notes_alone()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         var note = await NoteAsync(h, "aaaaa");
         var other = await NoteAsync(h, "aaaaa");
         await h.Store.WriteBlockHeightsAsync(note.NoteId, 1, 640, [new("aaaaa", 1, 20)], Now);
@@ -128,7 +128,7 @@ public sealed class NoteBlockHeightStoreTests
     [Fact]
     public async Task Deleting_a_note_outright_deletes_its_rows()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         var note = await NoteAsync(h, "aaaaa");
         await h.Store.WriteBlockHeightsAsync(note.NoteId, 1, 640, [new("aaaaa", 1, 20)], Now);
 
@@ -173,7 +173,7 @@ public sealed class NoteBlockHeightStoreTests
     [Fact]
     public async Task A_database_written_before_the_table_existed_opens_and_loads_a_note()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = NoteSidMigrationHarness.CreateWithoutDatabases();
         var note = await h.SeedAsync(new Note { Title = "Old", Blocks = [new Block { Type = BlockType.Text, Sid = "aaaaa" }] });
         Assert.False(await HasTableAsync(h));
 
@@ -188,7 +188,7 @@ public sealed class NoteBlockHeightStoreTests
     [Fact]
     public async Task A_purge_on_a_database_without_the_table_does_not_fail()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         var note = await NoteAsync(h, "aaaaa");
         await h.Store.CaptureNoteAsync(note.NoteId, "e1");
         await ExecuteAsync(h, "DROP TABLE NoteBlockHeights");

@@ -10,6 +10,7 @@ using Mnemo.Core.Services;
 using Mnemo.Host.Events;
 using Mnemo.Host.Notes;
 using Mnemo.Host.Tests.Notes;
+using Mnemo.Infrastructure.Services.Databases.Persistence;
 using Mnemo.Infrastructure.Services.Notes.Persistence;
 using Xunit;
 
@@ -32,6 +33,7 @@ public sealed class ChangeOriginMiddlewareTests : IAsyncLifetime
         var logger = new NoteContentHttpHarness.RecordingLogger();
         var origin = new ChangeOriginAccessor();
         _store = new NoteCommitStore(logger, Path.Combine(_directory, "mnemo.db"), origin: origin);
+        await new DatabaseStore(_store, logger).InitializeAsync();
         _bridge = new NoteChangeBridge(_store, _hub, logger, TimeSpan.FromMilliseconds(20));
         _probe = new ChangeEventProbe(_hub);
 

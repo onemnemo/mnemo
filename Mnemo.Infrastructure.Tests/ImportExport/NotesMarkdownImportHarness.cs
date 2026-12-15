@@ -8,6 +8,7 @@ using Mnemo.Core.Models;
 using Mnemo.Core.Models.Trash;
 using Mnemo.Core.Services;
 using Mnemo.Infrastructure.Services;
+using Mnemo.Infrastructure.Services.Databases.Persistence;
 using Mnemo.Infrastructure.Services.ImportExport.Adapters;
 using Mnemo.Infrastructure.Services.Library;
 using Mnemo.Infrastructure.Services.Notes.Persistence;
@@ -20,14 +21,16 @@ namespace Mnemo.Infrastructure.Tests.ImportExport;
 internal sealed class NotesMarkdownImportHarness : IAsyncDisposable
 {
     private readonly string _directory;
+    private readonly RecordingLogger _logger;
 
-    public NotesMarkdownImportHarness()
+    private NotesMarkdownImportHarness()
     {
         _directory = Path.Combine(Path.GetTempPath(), "mnemo-markdown-import-tests", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(_directory);
         var databasePath = Path.Combine(_directory, "mnemo.db");
 
         var logger = new RecordingLogger();
+        _logger = logger;
         Storage = new SqliteStorageProvider(logger, databasePath);
         Store = new NoteCommitStore(logger, databasePath);
         Notes = new NoteService(Storage, Store, Store, Store);
@@ -39,6 +42,14 @@ internal sealed class NotesMarkdownImportHarness : IAsyncDisposable
             new TrashStore(TrashDatabase),
             new TrashSourceRegistry([new NoteTrashSource(Store)]),
             logger);
+    }
+
+    /// <summary>Builds the harness with a database participant like the host does.</summary>
+    public static async Task<NotesMarkdownImportHarness> CreateAsync()
+    {
+        var harness = new NotesMarkdownImportHarness();
+        await new DatabaseStore(harness.Store, harness._logger).InitializeAsync();
+        return harness;
     }
 
     public SqliteStorageProvider Storage { get; }

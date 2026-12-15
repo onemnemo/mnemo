@@ -16,7 +16,7 @@ public sealed class NoteTextIndexTests
     [Fact]
     public async Task TheFirstCallReadsEveryLiveNoteOnce()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         var source = new NotesSearchProviderTests.CountingSource(h.Store);
         using var index = new NoteTextIndex(source, h.Store);
         await SaveAsync(h, "One", "alpha");
@@ -32,7 +32,7 @@ public sealed class NoteTextIndexTests
     [Fact]
     public async Task AFailedBuildOwesOnlyWhatWasNotLoaded()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         var source = new NotesSearchProviderTests.CountingSource(h.Store) { FailOnCall = 2 };
         using var index = new NoteTextIndex(source, h.Store);
         for (var i = 0; i < 300; i++)
@@ -48,7 +48,7 @@ public sealed class NoteTextIndexTests
     [Fact]
     public async Task ANoteWriteRefreshesThatNoteOnly()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         var source = new NotesSearchProviderTests.CountingSource(h.Store);
         using var index = new NoteTextIndex(source, h.Store);
         var note = await SaveAsync(h, "One", "alpha");
@@ -66,7 +66,7 @@ public sealed class NoteTextIndexTests
     [Fact]
     public async Task ARenameAndAFolderMoveAreSeen()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         using var index = new NoteTextIndex(h.Store, h.Store);
         var note = await SaveAsync(h, "One", "alpha");
         await index.GetAsync(CancellationToken.None);
@@ -81,7 +81,7 @@ public sealed class NoteTextIndexTests
     [Fact]
     public async Task ANewNoteAppearsAndADeletedOneGoes()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         using var index = new NoteTextIndex(h.Store, h.Store);
         var one = await SaveAsync(h, "One", "alpha");
         await index.GetAsync(CancellationToken.None);
@@ -96,7 +96,7 @@ public sealed class NoteTextIndexTests
     [Fact]
     public async Task ATrashedNoteLeavesAndComesBack()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         using var index = new NoteTextIndex(h.Store, h.Store);
         var note = await SaveAsync(h, "One", "alpha");
         Assert.Single(await index.GetAsync(CancellationToken.None));
@@ -111,7 +111,7 @@ public sealed class NoteTextIndexTests
     [Fact]
     public async Task ARootedRestoreIsSeenWithoutASearchWhileTheNoteWasHeld()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         using var index = new NoteTextIndex(h.Store, h.Store);
         var folder = new NoteFolder { Name = "Geology" };
         Assert.True((await h.Folders.SaveFolderAsync(folder)).IsSuccess);
@@ -129,7 +129,7 @@ public sealed class NoteTextIndexTests
     [Fact]
     public async Task AFolderTrashedAndRestoredThroughTheLibraryPathComesBack()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         using var index = new NoteTextIndex(h.Store, h.Store);
         var folder = new NoteFolder { Name = "Geology" };
         Assert.True((await h.Folders.SaveFolderAsync(folder)).IsSuccess);
@@ -147,7 +147,7 @@ public sealed class NoteTextIndexTests
     [Fact]
     public async Task ATagEditIsSeen()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         using var index = new NoteTextIndex(h.Store, h.Store);
         var note = await SaveAsync(h, "One", "alpha");
         var before = Assert.Single(await index.GetAsync(CancellationToken.None)).ModifiedAt;
@@ -161,7 +161,7 @@ public sealed class NoteTextIndexTests
     [Fact]
     public async Task AWriteLandingDuringARefreshIsNotLost()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         var source = new NotesSearchProviderTests.CountingSource(h.Store);
         using var index = new NoteTextIndex(source, h.Store);
         var note = await SaveAsync(h, "One", "alpha");
@@ -175,7 +175,7 @@ public sealed class NoteTextIndexTests
     [Fact]
     public async Task APurgedNoteLeaves()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         using var index = new NoteTextIndex(h.Store, h.Store);
         var note = await SaveAsync(h, "One", "alpha");
         await h.Store.CaptureNoteAsync(note.NoteId, "e1");
@@ -189,7 +189,7 @@ public sealed class NoteTextIndexTests
     [Fact]
     public async Task NestedBlockTextIsIndexed()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         using var index = new NoteTextIndex(h.Store, h.Store);
         var note = new Note
         {

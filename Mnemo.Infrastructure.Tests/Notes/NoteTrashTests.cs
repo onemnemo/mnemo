@@ -10,7 +10,7 @@ public sealed class NoteTrashTests
     [Fact]
     public async Task A_held_note_leaves_the_library_without_leaving_the_index()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         var note = await NoteAsync(h, "Rock cycle");
 
         var snapshot = await h.Store.CaptureNoteAsync(note.NoteId, "e1");
@@ -27,7 +27,7 @@ public sealed class NoteTrashTests
     [Fact]
     public async Task A_held_note_cannot_be_written_over()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         var note = await NoteAsync(h, "Before", body: "first");
         await h.Store.CaptureNoteAsync(note.NoteId, "e1");
 
@@ -49,7 +49,7 @@ public sealed class NoteTrashTests
     [Fact]
     public async Task A_held_note_cannot_be_deleted()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         var note = await NoteAsync(h, "Rock cycle");
         await h.Store.CaptureNoteAsync(note.NoteId, "e1");
 
@@ -62,7 +62,7 @@ public sealed class NoteTrashTests
     [Fact]
     public async Task Deleting_a_held_note_outright_is_refused()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         var note = await NoteAsync(h, "Rock cycle");
         await h.Store.CaptureNoteAsync(note.NoteId, "e1");
 
@@ -74,7 +74,7 @@ public sealed class NoteTrashTests
     [Fact]
     public async Task Preparing_a_note_reports_the_folder_it_would_come_back_to()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         var folder = await FolderAsync(h, "Geology");
         var note = await NoteAsync(h, "Rock cycle", folder.FolderId);
 
@@ -89,7 +89,7 @@ public sealed class NoteTrashTests
     [Fact]
     public async Task Preparing_a_note_the_trash_already_holds_reports_nothing()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         var note = await NoteAsync(h, "Rock cycle");
         await h.Store.CaptureNoteAsync(note.NoteId, "e1");
 
@@ -99,7 +99,7 @@ public sealed class NoteTrashTests
     [Fact]
     public async Task Capturing_the_same_note_twice_under_one_entry_lands_once()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         var note = await NoteAsync(h, "Rock cycle");
 
         Assert.NotNull(await h.Store.CaptureNoteAsync(note.NoteId, "e1"));
@@ -112,7 +112,7 @@ public sealed class NoteTrashTests
     [Fact]
     public async Task Restoring_a_note_puts_it_back_in_the_folder_it_came_from()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         var folder = await FolderAsync(h, "Geology");
         var note = await NoteAsync(h, "Rock cycle", folder.FolderId);
         await h.Store.CaptureNoteAsync(note.NoteId, "e1");
@@ -130,7 +130,7 @@ public sealed class NoteTrashTests
     [Fact]
     public async Task A_restored_note_is_the_same_note_rather_than_a_copy()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         var note = await NoteAsync(h, "Rock cycle", body: "granite");
         await h.Store.CaptureNoteAsync(note.NoteId, "e1");
         await h.Store.RestoreNoteAsync("e1");
@@ -144,7 +144,7 @@ public sealed class NoteTrashTests
     [Fact]
     public async Task A_note_whose_folder_went_away_comes_back_to_the_root()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         var folder = await FolderAsync(h, "Geology");
         var note = await NoteAsync(h, "Rock cycle", folder.FolderId);
         await h.Store.CaptureNoteAsync(note.NoteId, "e1");
@@ -161,7 +161,7 @@ public sealed class NoteTrashTests
     [Fact]
     public async Task A_note_whose_folder_is_in_the_trash_too_waits_for_it()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         var folder = await FolderAsync(h, "Geology");
         var note = await NoteAsync(h, "Rock cycle", folder.FolderId);
 
@@ -179,7 +179,7 @@ public sealed class NoteTrashTests
     [Fact]
     public async Task Restoring_an_entry_nothing_is_held_under_reports_it_missing()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
 
         Assert.Equal(TrashRestoreOutcome.Missing, (await h.Store.RestoreNoteAsync("e1")).Outcome);
         Assert.Equal(TrashRestoreOutcome.Missing, (await h.FolderTrash.RestoreAsync("e1")).Outcome);
@@ -188,7 +188,7 @@ public sealed class NoteTrashTests
     [Fact]
     public async Task Purging_a_note_destroys_it_and_drops_it_from_the_index()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         var note = await NoteAsync(h, "Rock cycle");
         await h.Store.CaptureNoteAsync(note.NoteId, "e1");
 
@@ -202,7 +202,7 @@ public sealed class NoteTrashTests
     [Fact]
     public async Task Purging_an_entry_twice_is_not_an_error()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         var note = await NoteAsync(h, "Rock cycle");
         await h.Store.CaptureNoteAsync(note.NoteId, "e1");
 
@@ -215,7 +215,7 @@ public sealed class NoteTrashTests
     [Fact]
     public async Task Releasing_an_entry_returns_its_rows_without_reading_as_a_restore()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         var folder = await FolderAsync(h, "Geology");
         var note = await NoteAsync(h, "Rock cycle", folder.FolderId);
         await h.Store.CaptureNoteAsync(note.NoteId, "e1");
@@ -229,7 +229,7 @@ public sealed class NoteTrashTests
     [Fact]
     public async Task A_folder_takes_its_subtree_with_it()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         var top = await FolderAsync(h, "Geology");
         var inner = await FolderAsync(h, "Igneous", top.FolderId);
         var outside = await FolderAsync(h, "Chemistry");
@@ -258,7 +258,7 @@ public sealed class NoteTrashTests
     [Fact]
     public async Task A_folder_reports_the_folder_it_would_come_back_to()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         var top = await FolderAsync(h, "Science");
         var inner = await FolderAsync(h, "Geology", top.FolderId);
         await NoteAsync(h, "Rock cycle", inner.FolderId);
@@ -274,7 +274,7 @@ public sealed class NoteTrashTests
     [Fact]
     public async Task A_folder_leaves_alone_what_another_entry_already_holds()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         var top = await FolderAsync(h, "Geology");
         var inner = await FolderAsync(h, "Igneous", top.FolderId);
         var note = await NoteAsync(h, "Granite", inner.FolderId);
@@ -291,7 +291,7 @@ public sealed class NoteTrashTests
     [Fact]
     public async Task A_folder_does_not_reach_into_a_subtree_another_entry_holds()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         var top = await FolderAsync(h, "Geology");
         var inner = await FolderAsync(h, "Igneous", top.FolderId);
         var deep = await FolderAsync(h, "Basalt", inner.FolderId);
@@ -310,7 +310,7 @@ public sealed class NoteTrashTests
     [Fact]
     public async Task Restoring_a_folder_brings_the_whole_subtree_back()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         var science = await FolderAsync(h, "Science");
         var top = await FolderAsync(h, "Geology", science.FolderId);
         var inner = await FolderAsync(h, "Igneous", top.FolderId);
@@ -333,7 +333,7 @@ public sealed class NoteTrashTests
     [Fact]
     public async Task A_folder_whose_parent_went_away_comes_back_to_the_root()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         var science = await FolderAsync(h, "Science");
         var top = await FolderAsync(h, "Geology", science.FolderId);
         await h.FolderTrash.CaptureAsync(top.FolderId, "e1");
@@ -358,7 +358,7 @@ public sealed class NoteTrashTests
     [Fact]
     public async Task Purging_a_folder_destroys_the_subtree_and_the_notes_in_it()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         var top = await FolderAsync(h, "Geology");
         var inner = await FolderAsync(h, "Igneous", top.FolderId);
         var note = await NoteAsync(h, "Granite", inner.FolderId);
@@ -379,7 +379,7 @@ public sealed class NoteTrashTests
     [Fact]
     public async Task A_held_folder_cannot_be_written_over_or_deleted()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         var folder = await FolderAsync(h, "Geology");
         await h.FolderTrash.CaptureAsync(folder.FolderId, "e1");
 
@@ -394,7 +394,7 @@ public sealed class NoteTrashTests
     [Fact]
     public async Task A_folder_entry_is_never_mistaken_for_a_note_entry()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         var folder = await FolderAsync(h, "Geology");
         await NoteAsync(h, "Granite", folder.FolderId);
         var loose = await NoteAsync(h, "Reading list");
@@ -414,7 +414,7 @@ public sealed class NoteTrashTests
     [Fact]
     public async Task Releasing_a_folder_entry_lets_go_of_the_notes_it_marked()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         var folder = await FolderAsync(h, "Geology");
         var note = await NoteAsync(h, "Granite", folder.FolderId);
         await h.FolderTrash.CaptureAsync(folder.FolderId, "e1");
@@ -430,7 +430,7 @@ public sealed class NoteTrashTests
     [Fact]
     public async Task A_library_written_before_the_trash_existed_reads_as_holding_nothing()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         var folder = await FolderAsync(h, "Geology");
         var note = await NoteAsync(h, "Granite", folder.FolderId);
 

@@ -12,7 +12,7 @@ public class NoteCommitStoreTests
 
     private static async Task<(NoteSidMigrationHarness H, Note Note)> MigratedNoteAsync()
     {
-        var h = new NoteSidMigrationHarness();
+        var h = await NoteSidMigrationHarness.CreateAsync();
         var seeded = await h.SeedAsync(NoteSidMigrationHarness.NoteWith(NoteSidMigrationHarness.TextBlock()));
         await h.NewMigrator().MigrateAsync();
         return (h, (await h.Notes.GetNoteAsync(seeded.NoteId))!);
@@ -126,7 +126,7 @@ public class NoteCommitStoreTests
     [Fact]
     public async Task Committing_to_a_note_that_does_not_exist_reports_not_found()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         await h.NewMigrator().MigrateAsync();
 
         var result = await h.Store.CommitAsync("ghost", Body("x"), 0, "req-1");
@@ -170,7 +170,7 @@ public class NoteCommitStoreTests
     [Fact]
     public async Task Put_writes_the_note_and_its_index_entry_together()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         await h.NewMigrator().MigrateAsync();
         var note = new Note { Title = "Created", Sid = "abcdef", Blocks = [NoteSidMigrationHarness.TextBlock("aaaaa")] };
 
@@ -342,7 +342,7 @@ public class NoteCommitStoreTests
     [Fact]
     public async Task A_metadata_write_to_a_note_that_does_not_exist_reports_not_found()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         await h.NewMigrator().MigrateAsync();
 
         var result = await h.Store.UpdateMetadataAsync("ghost", NoteMetadata.FromNote(new Note { Title = "x" }));
@@ -353,7 +353,7 @@ public class NoteCommitStoreTests
     [Fact]
     public async Task A_note_created_after_the_migration_is_still_given_a_sid()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         await h.NewMigrator().MigrateAsync();
 
         var note = new Note { Title = "Created after the migration" };
@@ -366,7 +366,7 @@ public class NoteCommitStoreTests
     [Fact]
     public async Task Notes_created_one_after_another_do_not_share_a_sid()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         await h.NewMigrator().MigrateAsync();
 
         var sids = new List<string>();
@@ -410,7 +410,7 @@ public class NoteCommitStoreTests
     [Fact]
     public async Task A_whole_note_write_gives_blocks_that_arrive_without_a_sid_one()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         await h.NewMigrator().MigrateAsync();
 
         var note = new Note
@@ -435,7 +435,7 @@ public class NoteCommitStoreTests
     [Fact]
     public async Task A_whole_note_write_cannot_store_two_blocks_under_the_same_sid()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         await h.NewMigrator().MigrateAsync();
 
         var note = new Note

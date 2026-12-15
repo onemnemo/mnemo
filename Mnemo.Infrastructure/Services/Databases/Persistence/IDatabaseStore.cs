@@ -61,6 +61,18 @@ public interface IDatabaseStore
     /// <summary>The rows of a database by sort key and then note id. Leaves out a row whose note is in the trash or not on this device.</summary>
     Task<IReadOnlyList<DatabaseRow>> ListRowsAsync(string databaseId, CancellationToken cancellationToken = default);
 
+    /// <summary>The id of the database a note is a row of, or null when it is not a row.</summary>
+    Task<string?> GetRowDatabaseIdAsync(string noteId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Whether the database shows in a page: its host note is stored outside the trash and has its block. False when there is
+    /// no such database.
+    /// </summary>
+    Task<bool> IsLiveAsync(string id, CancellationToken cancellationToken = default);
+
+    /// <summary>The ids among <paramref name="ids"/> that are live by <see cref="IsLiveAsync"/>.</summary>
+    Task<IReadOnlySet<string>> ListLiveAsync(IReadOnlyCollection<string> ids, CancellationToken cancellationToken = default);
+
     /// <summary>One row, or null when there is none.</summary>
     Task<DatabaseRow?> GetRowAsync(string noteId, CancellationToken cancellationToken = default);
 

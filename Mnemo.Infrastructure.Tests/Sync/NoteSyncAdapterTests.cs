@@ -88,7 +88,7 @@ public sealed class NoteSyncAdapterTests
     [Fact]
     public async Task A_scan_leaves_out_the_sid_version_and_modified_time()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         await h.Notes.SaveNoteAsync(NoteOf("Cells", Para("b1", "mitosis")));
 
         var body = Assert.Single(await Adapters(h).Notes.ScanAsync(default)).Body;
@@ -102,7 +102,7 @@ public sealed class NoteSyncAdapterTests
     [Fact]
     public async Task Applying_a_new_note_mints_its_sid_here_and_reads_back_the_same_body()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         var body = Body(NoteOf("Cells", Para("b1", "mitosis")));
 
         var result = await Adapters(h).Notes.ApplyAsync("n1", body, null, default);
@@ -117,7 +117,7 @@ public sealed class NoteSyncAdapterTests
     [Fact]
     public async Task Applying_over_an_existing_note_keeps_its_sid_and_advances_the_version()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         await h.Notes.SaveNoteAsync(NoteOf("Cells", Para("b1", "mitosis")));
         var before = (await h.Notes.GetNoteAsync("n1"))!;
         var adapter = Adapters(h).Notes;
@@ -134,7 +134,7 @@ public sealed class NoteSyncAdapterTests
     [Fact]
     public async Task A_note_edited_since_the_scan_is_not_overwritten()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         await h.Notes.SaveNoteAsync(NoteOf("Mine", Para("b1", "x")));
 
         var result = await Adapters(h).Notes.ApplyAsync("n1", Body(NoteOf("Theirs", Para("b1", "x"))), "stale body", default);
@@ -146,7 +146,7 @@ public sealed class NoteSyncAdapterTests
     [Fact]
     public async Task A_remote_delete_goes_through_the_trash()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         await h.Notes.SaveNoteAsync(NoteOf("Cells", Para("b1", "x")));
         var (adapter, _, trash) = Adapters(h);
         var current = (await adapter.ScanAsync(default)).Single().Body;
@@ -161,7 +161,7 @@ public sealed class NoteSyncAdapterTests
     [Fact]
     public async Task An_edit_that_wins_over_a_delete_brings_the_note_back_out_of_the_trash()
     {
-        await using var h = new Mnemo.Infrastructure.Tests.ImportExport.NotesMarkdownImportHarness();
+        await using var h = await Mnemo.Infrastructure.Tests.ImportExport.NotesMarkdownImportHarness.CreateAsync();
         var note = await h.SeedAsync(NoteOf("Cells", Para("b1", "x")));
         await h.Trash.DeleteAsync([new TrashDeleteRequest("note", note.NoteId)]);
         Assert.Null(await h.Notes.GetNoteAsync(note.NoteId));
@@ -180,7 +180,7 @@ public sealed class NoteSyncAdapterTests
     [Fact]
     public async Task A_note_filed_in_a_folder_that_has_not_arrived_waits()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         var note = NoteOf("Cells", Para("b1", "x"));
         note.FolderId = "f1";
 
@@ -193,7 +193,7 @@ public sealed class NoteSyncAdapterTests
     [Fact]
     public async Task A_folder_round_trips_and_a_child_waits_for_its_parent()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         var folders = Adapters(h).Folders;
         var parent = new NoteFolder { FolderId = "p", Name = "Biology" };
         var child = new NoteFolder { FolderId = "c", Name = "Cells", ParentId = "p" };
@@ -209,7 +209,7 @@ public sealed class NoteSyncAdapterTests
     [Fact]
     public async Task A_move_that_would_put_a_folder_inside_itself_keeps_it_in_place_and_says_so()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         var folders = Adapters(h).Folders;
         await h.Folders.SaveFolderAsync(new NoteFolder { FolderId = "x", Name = "X" });
         await h.Folders.SaveFolderAsync(new NoteFolder { FolderId = "y", Name = "Y", ParentId = "x" });
@@ -229,7 +229,7 @@ public sealed class NoteSyncAdapterTests
     private static async Task<string> Project(NoteFolderSyncAdapter adapter, NoteFolder folder)
     {
         // Applying into a scratch store is the only public way to get the projection.
-        await using var scratch = new NoteSidMigrationHarness();
+        await using var scratch = await NoteSidMigrationHarness.CreateAsync();
         var probe = new NoteFolderSyncAdapter(scratch.Folders, new DeletingTrash(scratch.Notes, scratch.Folders));
         await scratch.Folders.SaveFolderAsync(folder);
         return (await probe.ScanAsync(default)).Single().Body;

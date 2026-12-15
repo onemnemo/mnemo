@@ -40,14 +40,14 @@ internal sealed class NoteStoreKit : IAsyncDisposable
 {
     private readonly string _directory;
 
-    public NoteStoreKit(Mnemo.Core.Identity.SidGenerator? sids = null)
+    public NoteStoreKit(Mnemo.Core.Identity.SidGenerator? sids = null, bool blockRows = false)
     {
         _directory = Path.Combine(Path.GetTempPath(), "mnemo-db-tests", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(_directory);
         DatabasePath = Path.Combine(_directory, "mnemo.db");
         Logger = new RecordingLogger();
         Hints = new RecordingHints();
-        Notes = new NoteCommitStore(Logger, DatabasePath, sids, hints: Hints);
+        Notes = new NoteCommitStore(Logger, DatabasePath, sids, Hints, blockRows: blockRows);
         Time = new TestTimeProvider(new DateTimeOffset(2026, 12, 2, 8, 0, 0, TimeSpan.Zero));
         Databases = new DatabaseStore(Notes, Logger, Time);
         Notes.Changed += (_, change) => Changes.Add(change);
@@ -85,7 +85,8 @@ internal sealed class NoteStoreKit : IAsyncDisposable
         await using var reader = await cmd.ExecuteReaderAsync();
         while (await reader.ReadAsync())
         {
-            var note = System.Text.Json.JsonSerializer.Deserialize<Note>(reader.GetString(0));
+            // Parsed like the store does so a note saved as block rows reads too. Its Blocks stay null.
+            var note = NoteRecord.Parse(System.Text.Encoding.UTF8.GetBytes(reader.GetString(0)))?.Note;
             if (note is not null)
                 notes[note.NoteId] = note;
         }

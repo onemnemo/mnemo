@@ -7,6 +7,7 @@ using Mnemo.Core.Models.Trash;
 using Mnemo.Core.Services;
 using Mnemo.Sync.Tests;
 using Mnemo.Sync;
+using Mnemo.Infrastructure.Services.Databases.Persistence;
 using Mnemo.Infrastructure.Services.Flashcards;
 using Mnemo.Infrastructure.Services.Flashcards.Persistence;
 using Mnemo.Infrastructure.Services.Flashcards.Trash;
@@ -53,6 +54,14 @@ public sealed class SyncChangeHintsTests : IDisposable
     private sealed class ThrowingHints : ISyncChangeHints
     {
         public void Changed(string kind, string? entityId = null) => throw new InvalidOperationException("hint receiver broke");
+    }
+
+    private async Task<NoteCommitStore> NewNoteStoreAsync(ISyncChangeHints hints)
+    {
+        var logger = new RecordingLogger();
+        var store = new NoteCommitStore(logger, Db(), hints: hints);
+        await new DatabaseStore(store, logger).InitializeAsync();
+        return store;
     }
 
     private string Db() => Path.Combine(_directory, Guid.NewGuid().ToString("N") + ".db");
@@ -116,7 +125,7 @@ public sealed class SyncChangeHintsTests : IDisposable
     public async Task A_note_commit_hints_its_id_and_a_stale_one_hints_nothing()
     {
         var hints = new RecordingHints();
-        await using var store = new NoteCommitStore(new RecordingLogger(), Db(), hints: hints);
+        await using var store = await NewNoteStoreAsync(hints);
         var put = await store.PutAsync(new Note { NoteId = "n1", Title = "T" });
         hints.Seen.Clear();
 
@@ -130,7 +139,7 @@ public sealed class SyncChangeHintsTests : IDisposable
     public async Task Metadata_and_delete_hint_the_note()
     {
         var hints = new RecordingHints();
-        await using var store = new NoteCommitStore(new RecordingLogger(), Db(), hints: hints);
+        await using var store = await NewNoteStoreAsync(hints);
         await store.PutAsync(new Note { NoteId = "n1", Title = "T" });
         hints.Seen.Clear();
 
@@ -189,7 +198,7 @@ public sealed class SyncChangeHintsTests : IDisposable
     public async Task Purging_and_releasing_notes_hint_what_they_held()
     {
         var hints = new RecordingHints();
-        await using var store = new NoteCommitStore(new RecordingLogger(), Db(), hints: hints);
+        await using var store = await NewNoteStoreAsync(hints);
         await store.PutAsync(new Note { NoteId = "n1" });
         await store.PutAsync(new Note { NoteId = "n2" });
         await store.CaptureNoteAsync("n1", "e1");
@@ -224,7 +233,7 @@ public sealed class SyncChangeHintsTests : IDisposable
     [Fact]
     public async Task A_failing_hint_receiver_never_fails_the_write()
     {
-        await using var store = new NoteCommitStore(new RecordingLogger(), Db(), hints: new ThrowingHints());
+        await using var store = await NewNoteStoreAsync(new ThrowingHints());
 
         var put = await store.PutAsync(new Note { NoteId = "n1", Title = "T" });
 

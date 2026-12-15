@@ -19,7 +19,7 @@ public sealed class NotesSearchProviderTests
     [Fact]
     public async Task FindsANoteByAWordInItsBodyAndSnipsAroundIt()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         using var index = new NoteTextIndex(h.Store, h.Store);
         var filler = string.Concat(Enumerable.Repeat("lorem ipsum dolor sit amet ", 12));
         await SaveAsync(h, "Geology", $"{filler}granite is igneous {filler}");
@@ -36,7 +36,7 @@ public sealed class NotesSearchProviderTests
     [Fact]
     public async Task FindsANoteByItsTitleAlone()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         using var index = new NoteTextIndex(h.Store, h.Store);
         await SaveAsync(h, "Volcanoes", "magma");
 
@@ -46,7 +46,7 @@ public sealed class NotesSearchProviderTests
     [Fact]
     public async Task MatchAllWantsEveryWordSomewhereInTheNote()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         using var index = new NoteTextIndex(h.Store, h.Store);
         await SaveAsync(h, "Rocks", "granite basalt");
         await SaveAsync(h, "Weather", "granite rain");
@@ -61,7 +61,7 @@ public sealed class NotesSearchProviderTests
     [Fact]
     public async Task FuzzyOffWantsTheLettersAsTyped()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         using var index = new NoteTextIndex(h.Store, h.Store);
         await SaveAsync(h, "Rocks", "granite");
 
@@ -73,7 +73,7 @@ public sealed class NotesSearchProviderTests
     [Fact]
     public async Task AHitCarriesItsFolderAndEditTime()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         using var index = new NoteTextIndex(h.Store, h.Store);
         var note = await SaveAsync(h, "Rocks", "granite");
 
@@ -86,7 +86,7 @@ public sealed class NotesSearchProviderTests
     [Fact]
     public async Task ACancelledSearchThrows()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         using var index = new NoteTextIndex(h.Store, h.Store);
         await SaveAsync(h, "Rocks", "granite");
         using var cts = new CancellationTokenSource();
@@ -98,7 +98,7 @@ public sealed class NotesSearchProviderTests
     [Fact]
     public async Task ACancelledSearchDoesNotThrowAwayTheBuild()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         var gate = new TaskCompletionSource();
         var source = new CountingSource(h.Store) { Block = gate.Task };
         using var index = new NoteTextIndex(source, h.Store);
@@ -117,7 +117,7 @@ public sealed class NotesSearchProviderTests
     [Fact]
     public async Task ACancelledLoadIsRetriedByTheNextSearch()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         var source = new CountingSource(h.Store) { FailNextRead = true };
         using var index = new NoteTextIndex(source, h.Store);
         await SaveAsync(h, "Rocks", "granite");

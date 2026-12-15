@@ -3,6 +3,7 @@ using Mnemo.Core.Enums;
 using Mnemo.Core.Models;
 using Mnemo.Core.Services;
 using Mnemo.Infrastructure.Services;
+using Mnemo.Infrastructure.Services.Databases.Persistence;
 using Mnemo.Infrastructure.Services.Library;
 using Mnemo.Infrastructure.Services.Notes.Persistence;
 
@@ -12,7 +13,7 @@ internal sealed class NoteSidMigrationHarness : IAsyncDisposable
 {
     private readonly string _directory;
 
-    public NoteSidMigrationHarness(bool blockRows = false)
+    private NoteSidMigrationHarness(bool blockRows)
     {
         _directory = Path.Combine(Path.GetTempPath(), "mnemo-sid-tests", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(_directory);
@@ -26,6 +27,19 @@ internal sealed class NoteSidMigrationHarness : IAsyncDisposable
         Folders = new NoteFolderService(LibraryStore);
         FolderTrash = new LibraryFolderTrashSource(LibraryStore, Logger);
     }
+
+    /// <summary>Builds the harness with a database participant like the host does.</summary>
+    public static async Task<NoteSidMigrationHarness> CreateAsync(bool blockRows = false)
+    {
+        var harness = new NoteSidMigrationHarness(blockRows);
+        await new DatabaseStore(harness.Store, harness.Logger).InitializeAsync();
+        return harness;
+    }
+
+    /// <summary>
+    /// Builds the harness without the database participant. No table exists until the note store creates it.
+    /// </summary>
+    public static NoteSidMigrationHarness CreateWithoutDatabases() => new(blockRows: false);
 
     public string DatabasePath { get; }
     public RecordingLogger Logger { get; }

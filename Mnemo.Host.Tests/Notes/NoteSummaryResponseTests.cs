@@ -4,6 +4,7 @@ using Mnemo.Core.Models;
 using Mnemo.Core.Services;
 using Mnemo.Host.Contracts;
 using Mnemo.Infrastructure.Services;
+using Mnemo.Infrastructure.Services.Databases.Persistence;
 using Mnemo.Infrastructure.Services.Notes.Persistence;
 using LogLevel = Mnemo.Core.Enums.LogLevel;
 
@@ -16,7 +17,7 @@ public sealed class NoteSummaryResponseTests
     [Fact]
     public async Task The_list_serializes_to_the_same_bytes_as_loading_every_note_whole()
     {
-        await using var h = new NotesReadHarness();
+        await using var h = await NotesReadHarness.CreateAsync();
         await SeedCorpusAsync(h);
 
         var fromWholeNotes = Serialize(
@@ -33,7 +34,7 @@ public sealed class NoteSummaryResponseTests
     [Fact]
     public async Task A_timestamp_stored_without_a_kind_is_labelled_utc_rather_than_converted_to_it()
     {
-        await using var h = new NotesReadHarness();
+        await using var h = await NotesReadHarness.CreateAsync();
         await h.SeedAsync(new Note
         {
             NoteId = "no-kind",
@@ -108,13 +109,20 @@ public sealed class NoteSummaryResponseTests
         private readonly NoteCommitStore _store;
         private readonly SqliteStorageProvider _storage;
 
-        public NotesReadHarness()
+        private NotesReadHarness()
         {
             _dbPath = Path.Combine(Path.GetTempPath(), $"mnemo_host_notes_{Guid.NewGuid():N}.db");
             var logger = new SilentLogger();
             _storage = new SqliteStorageProvider(logger, _dbPath);
             _store = new NoteCommitStore(logger, _dbPath);
             Notes = new NoteService(_storage, _store, _store, _store);
+        }
+
+        public static async Task<NotesReadHarness> CreateAsync()
+        {
+            var harness = new NotesReadHarness();
+            await new DatabaseStore(harness._store, new SilentLogger()).InitializeAsync();
+            return harness;
         }
 
         public INoteService Notes { get; }

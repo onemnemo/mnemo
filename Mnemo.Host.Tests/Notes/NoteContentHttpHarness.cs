@@ -12,6 +12,7 @@ using Mnemo.Core.Services;
 using Mnemo.Host.Notes;
 using Mnemo.Infrastructure.Services;
 using Mnemo.Infrastructure.Services.Library;
+using Mnemo.Infrastructure.Services.Databases.Persistence;
 using Mnemo.Infrastructure.Services.Notes.Persistence;
 using LogLevel = Mnemo.Core.Enums.LogLevel;
 
@@ -80,6 +81,7 @@ internal sealed class NoteContentHttpHarness : IAsyncDisposable
     {
         if (!_started)
         {
+            await new DatabaseStore(Store, Logger).InitializeAsync().ConfigureAwait(false);
             await _app.StartAsync().ConfigureAwait(false);
             _started = true;
             _client = _app.GetTestClient();

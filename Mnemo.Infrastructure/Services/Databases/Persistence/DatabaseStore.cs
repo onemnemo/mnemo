@@ -52,6 +52,8 @@ public sealed class DatabaseStore : IDatabaseStore
                 return true;
             }, cancellationToken).ConfigureAwait(false);
 
+            // Note writes may only start reporting to the tables now that the tables exist.
+            _notes.AttachParticipant(new DatabaseNoteParticipant());
             _initialized = true;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -156,6 +158,65 @@ public sealed class DatabaseStore : IDatabaseStore
         return stored?.Row;
     }
 
+    /// <inheritdoc />
+    public async Task<string?> GetRowDatabaseIdAsync(string noteId, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(noteId);
+        await InitializeAsync(cancellationToken).ConfigureAwait(false);
+
+        return await _notes.ReadSharedAsync(async (conn, ct) =>
+        {
+            await using var cmd = conn.CreateCommand();
+            cmd.CommandText = "SELECT DatabaseId FROM DatabaseRows WHERE NoteId = $note";
+            cmd.Parameters.AddWithValue("$note", noteId);
+            return await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false) as string;
+        }, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> IsLiveAsync(string id, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(id);
+        return (await ListLiveAsync([id], cancellationToken).ConfigureAwait(false)).Contains(id);
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlySet<string>> ListLiveAsync(IReadOnlyCollection<string> ids, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(ids);
+        var live = new HashSet<string>(StringComparer.Ordinal);
+        if (ids.Count == 0)
+            return live;
+
+        await InitializeAsync(cancellationToken).ConfigureAwait(false);
+        return await _notes.ReadSharedAsync(async (conn, ct) =>
+        {
+            // One transaction so the trash and the rows come from the same moment. It is deferred because the default
+            // begins immediate and would take the write lock for a read.
+            ct.ThrowIfCancellationRequested();
+            await using var tx = conn.BeginTransaction(deferred: true);
+            var held = await NoteCommitStore.ReadHeldNoteIdsAsync(conn, tx, ct).ConfigureAwait(false);
+            await using var cmd = conn.CreateCommand();
+            cmd.Transaction = tx;
+            cmd.CommandText =
+                """
+                SELECT d.Id, d.HostNoteId FROM Databases d
+                WHERE d.InHostBody = 1
+                  AND d.Id IN (SELECT value FROM json_each($ids))
+                  AND EXISTS (SELECT 1 FROM Storage s WHERE s.Key = 'note_' || d.HostNoteId)
+                """;
+            cmd.Parameters.AddWithValue("$ids", JsonSerializer.Serialize(ids));
+            await using var reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            while (await reader.ReadAsync(ct).ConfigureAwait(false))
+            {
+                if (!held.ContainsKey(reader.GetString(1)))
+                    live.Add(reader.GetString(0));
+            }
+
+            return (IReadOnlySet<string>)live;
+        }, cancellationToken).ConfigureAwait(false);
+    }
+
     private static async Task<StoredDatabase?> ReadDatabaseAsync(SqliteConnection conn, SqliteTransaction? tx, string id, CancellationToken ct)
     {
         await using var cmd = conn.CreateCommand();
@@ -214,8 +275,18 @@ public sealed class DatabaseStore : IDatabaseStore
             cmd.CommandText = DatabaseSqlMap.UpdateDatabaseSql;
             DatabaseSqlMap.BindDatabase(cmd, updated, properties, views, extra, now);
             await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            if (updated.HostNoteId != before.HostNoteId)
+                await RecomputeInHostBodyAsync(write, updated.Id, updated.HostNoteId).ConfigureAwait(false);
             return updated;
         }, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Sets <c>InHostBody</c> from the host's stored body, which is read inside the transaction.</summary>
+    private static async Task RecomputeInHostBodyAsync(NoteCommitStore.SharedWrite write, string databaseId, string hostNoteId)
+    {
+        var host = await write.GetNoteAsync(hostNoteId).ConfigureAwait(false);
+        var inBody = host is not null && DatabaseNoteParticipant.DatabaseIdsIn(host.Blocks).Contains(databaseId);
+        await DatabaseNoteParticipant.SetInHostBodyAsync(write.Connection, write.Transaction, databaseId, inBody, write.CancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -356,6 +427,7 @@ public sealed class DatabaseStore : IDatabaseStore
                 await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
 
+            await RecomputeInHostBodyAsync(write, record.Id, record.HostNoteId).ConfigureAwait(false);
             var made = await InsertRowsAsync(write, record.Id, rows, before: null, after: null, now).ConfigureAwait(false);
             return Result<DatabaseCreated>.Success(new DatabaseCreated(record, made));
         }, cancellationToken).ConfigureAwait(false);

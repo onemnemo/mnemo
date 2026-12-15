@@ -52,7 +52,7 @@ public sealed class NoteBlockRowsTests
     [Fact]
     public async Task A_long_note_reads_back_as_it_was_written()
     {
-        await using var h = new NoteSidMigrationHarness(blockRows: true);
+        await using var h = await NoteSidMigrationHarness.CreateAsync(blockRows: true);
         var blocks = Five();
         blocks[2].Type = BlockType.Image;
         blocks[2].Payload = new ImagePayload("a.png", "alt", 320, "left");
@@ -69,7 +69,7 @@ public sealed class NoteBlockRowsTests
     [Fact]
     public async Task Typing_writes_the_block_and_leaves_the_order_list_alone()
     {
-        await using var h = new NoteSidMigrationHarness(blockRows: true);
+        await using var h = await NoteSidMigrationHarness.CreateAsync(blockRows: true);
         var note = await PutAsync(h, Five());
         // A trigger sees every write including one that stores the same value.
         await ExecuteAsync(h, """
@@ -101,8 +101,8 @@ public sealed class NoteBlockRowsTests
     [InlineData(4)]
     public async Task Random_edits_end_in_the_same_note_as_without_rows(int seed)
     {
-        await using var rows = new NoteSidMigrationHarness(blockRows: true);
-        await using var plain = new NoteSidMigrationHarness();
+        await using var rows = await NoteSidMigrationHarness.CreateAsync(blockRows: true);
+        await using var plain = await NoteSidMigrationHarness.CreateAsync();
         var random = new Random(seed);
         var used = new SidGenerator();
         var taken = new HashSet<string>(StringComparer.Ordinal);
@@ -179,7 +179,7 @@ public sealed class NoteBlockRowsTests
     [Fact]
     public async Task A_change_that_does_not_fit_writes_nothing()
     {
-        await using var h = new NoteSidMigrationHarness(blockRows: true);
+        await using var h = await NoteSidMigrationHarness.CreateAsync(blockRows: true);
         var note = await PutAsync(h, Five());
         var five = Five();
         NoteContentChange[] changes =
@@ -205,7 +205,7 @@ public sealed class NoteBlockRowsTests
     [Fact]
     public async Task A_change_that_meets_a_row_the_list_does_not_name_writes_nothing()
     {
-        await using var h = new NoteSidMigrationHarness(blockRows: true);
+        await using var h = await NoteSidMigrationHarness.CreateAsync(blockRows: true);
         var note = await PutAsync(h, Five(), "n1");
         await ExecuteAsync(h, "INSERT INTO NoteBlocks (NoteId, Sid, Value) VALUES ('n1', 'zzzzz', '{}');");
         var five = Five();
@@ -220,7 +220,7 @@ public sealed class NoteBlockRowsTests
     [Fact]
     public async Task A_note_stored_as_one_value_moves_to_rows_on_its_next_save_and_not_before()
     {
-        await using var h = new NoteSidMigrationHarness(blockRows: true);
+        await using var h = await NoteSidMigrationHarness.CreateAsync(blockRows: true);
         // Written the way 0.9 writes it.
         var old = await h.SeedAsync(new Note { Title = "Old", Sid = "abcdefgh", Ver = 3, Blocks = Five() });
         Assert.Equal(Json(old.Blocks), Json((await h.Notes.GetNoteAsync(old.NoteId))!.Blocks));
@@ -241,7 +241,7 @@ public sealed class NoteBlockRowsTests
     [Fact]
     public async Task A_note_without_blocks_has_no_rows_and_keeps_its_old_text()
     {
-        await using var h = new NoteSidMigrationHarness(blockRows: true);
+        await using var h = await NoteSidMigrationHarness.CreateAsync(blockRows: true);
         var note = new Note { Title = "Old", Content = "markdown", Blocks = null };
         await h.Store.PutAsync(note);
         Assert.Null((await h.Notes.GetNoteAsync(note.NoteId))!.Blocks);
@@ -257,7 +257,7 @@ public sealed class NoteBlockRowsTests
     [Fact]
     public async Task A_whole_save_writes_only_the_rows_that_differ()
     {
-        await using var h = new NoteSidMigrationHarness(blockRows: true);
+        await using var h = await NoteSidMigrationHarness.CreateAsync(blockRows: true);
         var note = await PutAsync(h, Five());
         await ExecuteAsync(h, """
             CREATE TABLE Writes (What TEXT);
@@ -279,7 +279,7 @@ public sealed class NoteBlockRowsTests
     [Fact]
     public async Task Notes_get_rows_once_the_database_is_copied_and_the_copy_goes_after_a_month()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         var note = await PutAsync(h, Five(), "n1");
         Assert.Equal(0, await RowsAsync(h, "n1"));
         var start = new DateTimeOffset(2026, 12, 11, 8, 0, 0, TimeSpan.Zero);
@@ -308,7 +308,7 @@ public sealed class NoteBlockRowsTests
     [Fact]
     public async Task Only_old_copies_of_this_kind_are_deleted()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         await PutAsync(h, Five(), "n1");
         Directory.CreateDirectory(h.BackupDirectory);
         string[] stay = ["mnemo-pre-sid-20260101-000000.db", "mnemo-pre-library-20260101-000000.db",
@@ -328,7 +328,7 @@ public sealed class NoteBlockRowsTests
     [Fact]
     public async Task Two_instances_that_start_together_each_leave_a_whole_copy()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         var note = await PutAsync(h, Five(), "n1");
         await using var other = new NoteCommitStore(h.Logger, h.DatabasePath);
         var time = new FixedTime(new DateTimeOffset(2026, 12, 11, 8, 0, 0, TimeSpan.Zero));
@@ -350,7 +350,7 @@ public sealed class NoteBlockRowsTests
     [Fact]
     public async Task Notes_keep_one_value_when_the_copy_fails()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
         await PutAsync(h, Five(), "n1");
         // A file where the folder belongs.
         await File.WriteAllTextAsync(h.BackupDirectory, "");
@@ -368,7 +368,7 @@ public sealed class NoteBlockRowsTests
     [Fact]
     public async Task A_profile_without_notes_is_not_copied()
     {
-        await using var h = new NoteSidMigrationHarness();
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
 
         await h.Store.EnableBlockRowsAsync();
         await PutAsync(h, Five(), "n1");
@@ -385,7 +385,7 @@ public sealed class NoteBlockRowsTests
     [Fact]
     public async Task Metadata_tags_summaries_heights_and_search_work_on_a_note_with_rows()
     {
-        await using var h = new NoteSidMigrationHarness(blockRows: true);
+        await using var h = await NoteSidMigrationHarness.CreateAsync(blockRows: true);
         var note = await PutAsync(h, Five());
 
         await h.Store.UpdateMetadataAsync(note.NoteId, NoteMetadata.FromNote(note) with { Title = "Renamed" });
@@ -406,7 +406,7 @@ public sealed class NoteBlockRowsTests
     [Fact]
     public async Task Trash_restores_a_note_with_rows_and_purge_and_delete_remove_only_its_own()
     {
-        await using var h = new NoteSidMigrationHarness(blockRows: true);
+        await using var h = await NoteSidMigrationHarness.CreateAsync(blockRows: true);
         // The same sids in every note.
         var note = await PutAsync(h, Five(), "n1");
         await PutAsync(h, Five(), "n2");
@@ -436,7 +436,7 @@ public sealed class NoteBlockRowsTests
     [InlineData("""UPDATE Storage SET Value = json_set(Value, '$.Blocks.Rows', -1) WHERE Key = 'note_n1';""")]
     public async Task A_note_with_a_damaged_row_fails_to_read_and_is_not_written_over(string damage)
     {
-        await using var h = new NoteSidMigrationHarness(blockRows: true);
+        await using var h = await NoteSidMigrationHarness.CreateAsync(blockRows: true);
         await PutAsync(h, Five(), "n1");
         await PutAsync(h, Five(), "n2");
         await ExecuteAsync(h, damage + "SELECT 1;");
@@ -458,7 +458,7 @@ public sealed class NoteBlockRowsTests
     [Fact]
     public async Task A_save_that_fails_halfway_leaves_the_stored_note()
     {
-        await using var h = new NoteSidMigrationHarness(blockRows: true);
+        await using var h = await NoteSidMigrationHarness.CreateAsync(blockRows: true);
         var note = await PutAsync(h, Five(), "n1");
         // The block before this one is already written when the save gets to it.
         await ExecuteAsync(h, "CREATE TRIGGER Stop BEFORE DELETE ON NoteBlocks WHEN old.Sid = 'ddddd' BEGIN SELECT RAISE(ABORT, 'stop'); END;");
@@ -476,7 +476,7 @@ public sealed class NoteBlockRowsTests
     [Fact]
     public async Task A_reader_that_does_not_know_rows_fails_and_never_sees_an_empty_note()
     {
-        await using var h = new NoteSidMigrationHarness(blockRows: true);
+        await using var h = await NoteSidMigrationHarness.CreateAsync(blockRows: true);
         var note = await PutAsync(h, Five());
 
         var old = await h.Storage.LoadAsync<Note>($"note_{note.NoteId}");
@@ -488,7 +488,7 @@ public sealed class NoteBlockRowsTests
     [Fact]
     public async Task Rows_left_by_a_version_that_purged_only_the_note_are_dropped_on_start_and_never_come_back()
     {
-        await using var h = new NoteSidMigrationHarness(blockRows: true);
+        await using var h = await NoteSidMigrationHarness.CreateAsync(blockRows: true);
         await PutAsync(h, Five(), "n1");
         var kept = await PutAsync(h, Five(), "n2");
         await h.Storage.DeleteAsync("note_n1");
@@ -513,7 +513,7 @@ public sealed class NoteBlockRowsTests
     [InlineData("UPDATE Storage SET Value = '{' WHERE Key = 'notes_index'; DELETE FROM Storage WHERE Key = 'note_n1';")]
     public async Task Rows_of_a_damaged_note_are_kept_on_start(string damage)
     {
-        await using var h = new NoteSidMigrationHarness(blockRows: true);
+        await using var h = await NoteSidMigrationHarness.CreateAsync(blockRows: true);
         await PutAsync(h, Five(), "n1");
         await ExecuteAsync(h, damage);
 
@@ -526,7 +526,7 @@ public sealed class NoteBlockRowsTests
     [Fact]
     public async Task A_read_during_saves_never_mixes_two_versions()
     {
-        await using var h = new NoteSidMigrationHarness(blockRows: true);
+        await using var h = await NoteSidMigrationHarness.CreateAsync(blockRows: true);
         string[] sids = [.. Enumerable.Range(0, 300).Select(i => $"b{Sid.Alphabet[i / 30]}{Sid.Alphabet[i % 30]}bb")];
         // Every block holds the version it was saved in.
         List<Block> At(long ver) => [.. sids.Select(sid => Para($"v{ver}", sid))];
@@ -562,7 +562,7 @@ public sealed class NoteBlockRowsTests
     [Fact]
     public async Task A_note_opens_while_another_connection_is_writing()
     {
-        await using var h = new NoteSidMigrationHarness(blockRows: true);
+        await using var h = await NoteSidMigrationHarness.CreateAsync(blockRows: true);
         var note = await PutAsync(h, Five());
         await h.Store.WriteBlockHeightsAsync(note.NoteId, 1, 700, [new BlockHeightRow("ddddd", 1, 40)], 1);
         await using var connection = new SqliteConnection($"Data Source={h.DatabasePath};Pooling=False");

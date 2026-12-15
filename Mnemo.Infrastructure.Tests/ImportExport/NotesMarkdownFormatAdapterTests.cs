@@ -11,7 +11,7 @@ public sealed class NotesMarkdownFormatAdapterTests
     [Fact]
     public async Task Replace_keeps_the_note_and_leaves_its_old_content_in_the_trash()
     {
-        await using var h = new NotesMarkdownImportHarness();
+        await using var h = await NotesMarkdownImportHarness.CreateAsync();
         var seeded = await h.SeedAsync(new Note
         {
             Title = "Biology",
@@ -59,7 +59,7 @@ public sealed class NotesMarkdownFormatAdapterTests
     [Fact]
     public async Task Replace_leaves_a_note_with_the_same_title_in_another_folder_alone()
     {
-        await using var h = new NotesMarkdownImportHarness();
+        await using var h = await NotesMarkdownImportHarness.CreateAsync();
         var a = await h.SeedFolderAsync("Folder A");
         var b = await h.SeedFolderAsync("Folder B");
         var elsewhere = await h.SeedNoteAsync("Biology", a.FolderId, "the original body");
@@ -82,7 +82,7 @@ public sealed class NotesMarkdownFormatAdapterTests
     [Fact]
     public async Task Replace_that_cannot_reach_the_trash_leaves_the_note_as_it_is()
     {
-        await using var h = new NotesMarkdownImportHarness();
+        await using var h = await NotesMarkdownImportHarness.CreateAsync();
         var seeded = await h.SeedNoteAsync("Biology", body: "the original body");
         var file = await h.FileAsync("Biology.md", "the imported body");
         var adapter = h.Adapter(trash: new UnreachableTrashService(h.Trash));
@@ -101,7 +101,7 @@ public sealed class NotesMarkdownFormatAdapterTests
     [Fact]
     public async Task Replace_whose_capture_throws_leaves_no_copy_behind()
     {
-        await using var h = new NotesMarkdownImportHarness();
+        await using var h = await NotesMarkdownImportHarness.CreateAsync();
         var seeded = await h.SeedNoteAsync("Biology", body: "the original body");
         var file = await h.FileAsync("Biology.md", "the imported body");
         var adapter = h.Adapter(trash: new UnreachableTrashService(h.Trash, new InvalidOperationException("the ledger is unreachable")));
@@ -118,7 +118,7 @@ public sealed class NotesMarkdownFormatAdapterTests
     [Fact]
     public async Task A_write_that_fails_after_the_capture_leaves_the_note_as_it_was()
     {
-        await using var h = new NotesMarkdownImportHarness();
+        await using var h = await NotesMarkdownImportHarness.CreateAsync();
         var seeded = await h.SeedNoteAsync("Biology", body: "the original body");
         var file = await h.FileAsync("Biology.md", "the imported body");
         var adapter = h.Adapter(notes: new FailingSaveNoteService(h.Notes, failingSave: 2));
@@ -140,7 +140,7 @@ public sealed class NotesMarkdownFormatAdapterTests
     [Fact]
     public async Task Import_export_import_of_a_commonmark_file_lands_the_same_blocks()
     {
-        await using var h = new NotesMarkdownImportHarness();
+        await using var h = await NotesMarkdownImportHarness.CreateAsync();
         var adapter = h.Adapter();
         var source = await h.FileAsync("Cells.md",
             "# Cells\n\nThe cell is the unit\nof life.\n\n&nbsp;\n\n- nucleus\n  - nucleolus\n- membrane\n\n> wrapped\n> quote\n\n```\na\n\nb\n```\n");
@@ -166,7 +166,7 @@ public sealed class NotesMarkdownFormatAdapterTests
     [Fact]
     public async Task Keep_both_no_longer_renames_around_a_note_in_another_folder()
     {
-        await using var h = new NotesMarkdownImportHarness();
+        await using var h = await NotesMarkdownImportHarness.CreateAsync();
         var a = await h.SeedFolderAsync("Folder A");
         var elsewhere = await h.SeedNoteAsync("Biology", a.FolderId);
         var file = await h.FileAsync("Biology.md", "the imported body");
@@ -182,7 +182,7 @@ public sealed class NotesMarkdownFormatAdapterTests
     [Fact]
     public async Task Skip_no_longer_skips_a_file_over_a_note_in_another_folder()
     {
-        await using var h = new NotesMarkdownImportHarness();
+        await using var h = await NotesMarkdownImportHarness.CreateAsync();
         var a = await h.SeedFolderAsync("Folder A");
         var elsewhere = await h.SeedNoteAsync("Biology", a.FolderId, "the original body");
         var file = await h.FileAsync("Biology.md", "the imported body");
@@ -201,7 +201,7 @@ public sealed class NotesMarkdownFormatAdapterTests
     [Fact]
     public async Task Replace_leaves_a_child_page_with_the_same_title_alone()
     {
-        await using var h = new NotesMarkdownImportHarness();
+        await using var h = await NotesMarkdownImportHarness.CreateAsync();
         var parent = await h.SeedNoteAsync("Cells");
         var child = await h.SeedAsync(new Note
         {

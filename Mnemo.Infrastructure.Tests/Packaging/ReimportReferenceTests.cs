@@ -28,7 +28,7 @@ public sealed class ReimportReferenceTests
     [InlineData(ImportConflictPolicy.Replace)]
     public async Task A_map_note_node_follows_its_note_out_of_the_trash(ImportConflictPolicy policy)
     {
-        await using var profile = new Profile();
+        await using var profile = await Profile.CreateAsync();
         var note = await profile.AddNoteAsync("Rocks");
         var map = await profile.AddMapAsync(new NoteContent { NoteId = note.NoteId });
         using var package = await profile.ExportAsync();
@@ -46,7 +46,7 @@ public sealed class ReimportReferenceTests
     [Fact]
     public async Task A_sub_page_and_its_parent_follow_each_other_out_of_the_trash()
     {
-        await using var profile = new Profile();
+        await using var profile = await Profile.CreateAsync();
         var child = new Note { NoteId = Guid.NewGuid().ToString(), Title = "Child" };
         var parent = new Note
         {
@@ -76,7 +76,7 @@ public sealed class ReimportReferenceTests
     [Fact]
     public async Task A_map_flashcard_node_follows_its_deck_and_card_out_of_the_trash()
     {
-        await using var profile = new Profile();
+        await using var profile = await Profile.CreateAsync();
         await profile.Cards.SeedDeckAsync();
         await profile.Cards.AddCardAsync(
             FlashcardStoreHarness.Card("c1", "deck-1", "gg", "ggg"),
@@ -101,7 +101,7 @@ public sealed class ReimportReferenceTests
     [Fact]
     public async Task Nothing_is_rewritten_when_nothing_was_renamed()
     {
-        await using var source = new Profile();
+        await using var source = await Profile.CreateAsync();
         var note = await source.AddNoteAsync("Rocks");
         var child = new Note
         {
@@ -121,7 +121,7 @@ public sealed class ReimportReferenceTests
             new NoteContent { NoteId = "a-note-the-package-does-not-carry" });
         using var package = await source.ExportAsync();
 
-        await using var target = new Profile();
+        await using var target = await Profile.CreateAsync();
         await target.ImportAsync(package, ImportConflictPolicy.KeepBoth);
 
         var notes = await target.Notes.Notes.GetAllNotesAsync();
@@ -140,8 +140,9 @@ public sealed class ReimportReferenceTests
 
     private sealed class Profile : IAsyncDisposable
     {
-        public Profile()
+        private Profile(NoteSidMigrationHarness notes)
         {
+            Notes = notes;
             Service = new MnemoPackageService(
                 new IMnemoPayloadHandler[]
                 {
@@ -153,7 +154,9 @@ public sealed class ReimportReferenceTests
                 new TestLogger());
         }
 
-        public NoteSidMigrationHarness Notes { get; } = new();
+        public static async Task<Profile> CreateAsync() => new(await NoteSidMigrationHarness.CreateAsync());
+
+        public NoteSidMigrationHarness Notes { get; }
 
         public FlashcardStoreHarness Cards { get; } = new();
 
