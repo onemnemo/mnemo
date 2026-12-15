@@ -1,0 +1,116 @@
+/** The Filter, Sort and Search tools in the tab bar. */
+
+import { useEffect, useState } from "react"
+
+import { IconButton } from "@/components/ui/icon-button"
+import { SearchField } from "@/components/ui/search-field"
+import { useT } from "@/i18n/useT"
+
+import type { DatabaseSchema } from "../model/schema"
+import type { OpenPill } from "./FilterBar"
+import { pickableProperties } from "./filter-model"
+import { PropertyMenu } from "./PropertyMenu"
+import type { ViewActions } from "./use-view-actions"
+
+/** Debounce in ms. */
+const SEARCH_DELAY = 150
+
+/** The search text is not saved. */
+function ToolbarSearch({ initial, onSearch, onClose }: { initial: string; onSearch: (text: string) => void; onClose: () => void }) {
+  const t = useT()
+  // The field remounts while rows are selected. It starts from the current search.
+  const [text, setText] = useState(initial)
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => onSearch(text), SEARCH_DELAY)
+    return () => window.clearTimeout(timer)
+  }, [text, onSearch])
+
+  return (
+    <div
+      onKeyDownCapture={(event) => {
+        if (event.key !== "Escape" || event.nativeEvent.isComposing) return
+        // Keeps the side peek and the note from also handling Escape.
+        event.preventDefault()
+        event.stopPropagation()
+        onClose()
+      }}
+      onBlur={(event) => {
+        if (text === "" && !event.currentTarget.contains(event.relatedTarget)) onClose()
+      }}
+    >
+      <SearchField autoFocus value={text} onChange={setText} placeholder={t("NotesEditor", "DatabaseSearchPlaceholder")} className="h-7 w-44" />
+    </div>
+  )
+}
+
+export function ViewToolbar({
+  schema,
+  actions,
+  filterCount,
+  sortCount,
+  searchOpen,
+  search,
+  onToggleBar,
+  onOpenPill,
+  onSearchOpen,
+  onSearch,
+}: {
+  schema: DatabaseSchema
+  /** Null if the table cannot be edited. Filter and Sort then show only if the view has any. */
+  actions: ViewActions | null
+  filterCount: number
+  sortCount: number
+  searchOpen: boolean
+  search: string
+  onToggleBar: () => void
+  onOpenPill: (pill: OpenPill) => void
+  /** Closing the field also clears the search. */
+  onSearchOpen: (open: boolean) => void
+  onSearch: (text: string) => void
+}) {
+  const t = useT()
+  return (
+    <>
+      {actions ? (
+        <>
+          {filterCount === 0 ? (
+            <PropertyMenu
+              properties={pickableProperties(schema)}
+              align="end"
+              onPick={(property) =>
+                void actions.addFilter(property).then((id) => {
+                  if (id !== null) onOpenPill({ kind: "filter", id })
+                })
+              }
+            >
+              <IconButton icon="list-filter" iconSize={15} label={t("NotesEditor", "DatabaseFilterButton")} />
+            </PropertyMenu>
+          ) : (
+            <IconButton icon="list-filter" iconSize={15} label={t("NotesEditor", "DatabaseFilterButton")} onClick={onToggleBar} />
+          )}
+          {sortCount === 0 ? (
+            <PropertyMenu
+              properties={pickableProperties(schema)}
+              align="end"
+              onPick={(property) =>
+                void actions.addSort(property.id).then((ok) => {
+                  if (ok) onOpenPill({ kind: "sort" })
+                })
+              }
+            >
+              <IconButton icon="arrow-up-down" iconSize={15} label={t("NotesEditor", "DatabaseSortButton")} />
+            </PropertyMenu>
+          ) : (
+            <IconButton icon="arrow-up-down" iconSize={15} label={t("NotesEditor", "DatabaseSortButton")} onClick={() => onOpenPill({ kind: "sort" })} />
+          )}
+        </>
+      ) : null}
+      {searchOpen ? (
+        <ToolbarSearch initial={search} onSearch={onSearch} onClose={() => onSearchOpen(false)} />
+      ) : (
+        <IconButton icon="search" iconSize={15} label={t("NotesEditor", "DatabaseSearchButton")} onClick={() => onSearchOpen(true)} />
+      )}
+    </>
+  )
+}

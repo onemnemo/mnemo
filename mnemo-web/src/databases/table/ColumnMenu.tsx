@@ -64,6 +64,7 @@ export function ColumnMenuContent({
   onNameEnter,
   onChangeType,
   onInsert,
+  onFilter,
   opensField,
 }: {
   property: Property
@@ -76,6 +77,8 @@ export function ColumnMenuContent({
   /** Returns true if it opened a confirm dialog first. */
   onChangeType: (type: string) => boolean
   onInsert: (side: "left" | "right") => void
+  /** Missing if this view cannot add a filter. */
+  onFilter?: () => void
   /** Set when the chosen item opens a dialog. */
   opensField: RefObject<boolean>
 }) {
@@ -120,6 +123,11 @@ export function ColumnMenuContent({
           </MenuSubMenu>
           <MenuSeparator />
         </>
+      ) : null}
+      {spec && onFilter ? (
+        <MenuItem icon="list-filter" onSelect={opens(onFilter)}>
+          {label("DatabaseColumnFilter")}
+        </MenuItem>
       ) : null}
       <MenuItem icon="arrow-up" onSelect={() => actions.sort(property.id, "asc")}>
         {label("DatabaseColumnSortAscending")}

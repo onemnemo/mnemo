@@ -64,7 +64,7 @@ export function SidePeek({ barInset = 0 }: { barInset?: number }) {
     const node = panel.current
     const active = document.activeElement
     returnFocus.current = active instanceof HTMLElement ? active : null
-    node?.focus()
+    node?.focus({ preventScroll: true })
     holdsFocus.current = true
     const onFocusIn = () => {
       holdsFocus.current = Boolean(node?.contains(document.activeElement))
@@ -77,7 +77,7 @@ export function SidePeek({ barInset = 0 }: { barInset?: number }) {
       const held = holdsFocus.current
       returnFocus.current = null
       holdsFocus.current = false
-      if (held && target?.isConnected) target.focus()
+      if (held && target?.isConnected) target.focus({ preventScroll: true })
     }
   }, [open])
 

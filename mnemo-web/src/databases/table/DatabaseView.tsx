@@ -1,10 +1,12 @@
+/** A database drawn in a note: its title, a tab for each view and the view's grid. */
 
 import { useQueryClient } from "@tanstack/react-query"
-import { useCallback, useContext, useEffect, useId, useMemo, useState } from "react"
+import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react"
 
 import { ApiError } from "@/api/client"
 import { navigateTo } from "@/app/router"
 import { Button } from "@/components/ui/button"
+import { EmptyState } from "@/components/ui/empty-state"
 import { Skeleton } from "@/components/ui/skeleton"
 import { SplitButton } from "@/components/ui/split-button"
 import { Tabs } from "@/components/ui/tabs"
@@ -17,7 +19,9 @@ import { openNoteInPeek } from "@/peek/store"
 
 import { invalidateDatabase, useDatabaseQuery, useSetRowTitle } from "../api"
 import { useDatabaseRows, useDatabaseSchema, useDatabaseView } from "../hooks"
-import { orderedViews, visiblePropertiesOf, type View } from "../model/schema"
+import { orderedViews, visiblePropertiesOf, type Property, type View } from "../model/schema"
+import { FilterBar, type OpenPill } from "./FilterBar"
+import { itemsOf } from "./filter-model"
 import { pruneSelection } from "./row-select"
 import type { RowOps } from "./row-menu"
 import { SelectionBar } from "./SelectionBar"
@@ -25,7 +29,9 @@ import { TableGrid } from "./TableGrid"
 import { useColumnActions } from "./use-column-actions"
 import { useRowActions } from "./use-row-actions"
 import { useRowNotices } from "./use-row-notices"
+import { useViewActions } from "./use-view-actions"
 import { ViewSettings } from "./ViewSettings"
+import { ViewToolbar } from "./ViewToolbar"
 
 const TABLE_LAYOUT = "table"
 const BOARD_LAYOUT = "board"
@@ -33,6 +39,10 @@ const BOARD_LAYOUT = "board"
 const OPEN_AS_PAGE = "page"
 
 const NO_ROWS: ReadonlySet<string> = new Set()
+
+/** The tool buttons show on hover, and stay while the search field or a panel of theirs is open. */
+const toolsClass = (searchOpen: boolean) =>
+  `flex items-center gap-0.5 transition-opacity duration-[var(--duration-fast)] focus-within:opacity-100 group-hover/database:opacity-100 has-[[data-state=open]]:opacity-100 ${searchOpen ? "opacity-100" : "opacity-0"}`
 
 const isMissing = (error: unknown) => error instanceof ApiError && error.status === 404
 
@@ -48,6 +58,12 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set())
   const [rowSelection, setRowSelection] = useState<ReadonlySet<string>>(NO_ROWS)
   const [pendingEdit, setPendingEdit] = useState<string | null>(null)
+  const [awaitingRow, setAwaitingRow] = useState(false)
+  // Search is not saved with the view.
+  const [search, setSearch] = useState("")
+  const [searchOpen, setSearchOpen] = useState(false)
+  const [openPill, setOpenPill] = useState<OpenPill | null>(null)
+  const [barHidden, setBarHidden] = useState(false)
 
   const database = useDatabaseQuery(databaseId)
   const schemaQuery = useDatabaseSchema(databaseId)
@@ -58,10 +74,51 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
   const views = useMemo(() => (schema ? orderedViews(schema) : []), [schema])
   const selected = views.find((view) => view.id === chosenViewId) ?? views[0]
   const calcs = useMemo(() => (selected?.calcs), [selected])
-  const state = useDatabaseView(databaseId, selected?.id, { search: "", calcs, hideEmptyDefault: false })
+  const state = useDatabaseView(databaseId, selected?.id, { search, calcs, hideEmptyDefault: false })
 
   const actions = useColumnActions(databaseId, schema, selected)
+  const viewActions = useViewActions(databaseId, schema, selected, editable)
+  const filterCount = itemsOf(selected?.filters).length
+  const sortCount = itemsOf(selected?.sorts).length
+  const hasBarContent = filterCount > 0 || sortCount > 0
+  const inactiveFilterIds = useMemo(() => new Set(state.result?.inactiveFilterIds), [state.result])
+  const inactiveSortIds = useMemo(() => new Set(state.result?.inactiveSortIds), [state.result])
+  // The bar comes back with the next filter or sort once it was hidden, and when nothing is left to show.
+  const barCount = filterCount + sortCount
+  const lastBarCount = useRef(barCount)
+  useEffect(() => {
+    if (barCount === 0 || barCount > lastBarCount.current) setBarHidden(false)
+    lastBarCount.current = barCount
+  }, [barCount])
+  const showPill = useCallback((pill: OpenPill | null) => {
+    if (pill) setBarHidden(false)
+    setOpenPill(pill)
+  }, [])
+  const filterColumn = useCallback(
+    (property: Property) => {
+      const existing = itemsOf(selected?.filters).find((filter) => filter.propertyId === property.id)
+      if (existing) {
+        showPill({ kind: "filter", id: existing.id })
+        return
+      }
+      void viewActions?.addFilter(property).then((id) => {
+        if (id !== null) showPill({ kind: "filter", id })
+      })
+    },
+    [selected, viewActions, showPill],
+  )
+  const toggleSearch = useCallback((open: boolean) => {
+    setSearchOpen(open)
+    if (!open) setSearch("")
+  }, [])
   const result = state.result
+  const switchView = useCallback((viewId: string) => {
+    setChosenViewId(viewId)
+    setRowSelection(NO_ROWS)
+    setOpenPill(null)
+    setBarHidden(false)
+  }, [])
+  const clearFilters = useCallback(() => viewActions?.clearFilters(), [viewActions])
   // A sort on a removed property is skipped. Rows count as sorted only if some sort is not skipped.
   const sorted = selected !== undefined && result !== undefined && (selected.sorts?.length ?? 0) > result.inactiveSortIds.length
   const rowActions = useRowActions(databaseId, schema, selected, sorted)
@@ -119,7 +176,10 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
   const createAndEdit = useCallback(
     (groupKey: string, afterRowId?: string) => {
       if (collapsedHere.has(groupKey)) toggleGroup(groupKey)
-      void rowActions?.create(groupKey, afterRowId).then((id) => {
+      if (!rowActions) return
+      setAwaitingRow(true)
+      void rowActions.create(groupKey, afterRowId).then((id) => {
+        setAwaitingRow(false)
         if (id !== null) setPendingEdit(id)
       })
     },
@@ -209,25 +269,44 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
           <DatabaseHeader
             title={title}
             tools={
-              editable && selected && actions ? (
-                rowSelection.size > 0 && ops ? (
-                  <SelectionBar
-                    count={rowSelection.size}
-                    onDelete={() => ops.trash([...rowSelection])}
-                    onClear={() => setRowSelection(NO_ROWS)}
-                  />
+              selected ? (
+                editable && actions && viewActions && rowSelection.size > 0 && ops ? (
+                  <SelectionBar count={rowSelection.size} onDelete={() => ops.trash([...rowSelection])} onClear={() => setRowSelection(NO_ROWS)} />
                 ) : (
                   <>
-                    <SplitButton
-                      size="sm"
-                      icon="plus"
-                      iconSize={13}
-                      label={t("NotesEditor", "DatabaseNewRow")}
-                      onClick={() => createAndEdit(result?.groups[0]?.key ?? "all")}
-                    />
-                    <span className="opacity-0 transition-opacity duration-[var(--duration-fast)] focus-within:opacity-100 group-hover/database:opacity-100 has-[[data-state=open]]:opacity-100">
-                      <ViewSettings schema={schema} view={selected} actions={actions} />
+                    <span className={toolsClass(searchOpen)}>
+                      <ViewToolbar
+                        schema={schema}
+                        actions={editable ? viewActions : null}
+                        filterCount={filterCount}
+                        sortCount={sortCount}
+                        searchOpen={searchOpen}
+                        search={search}
+                        onToggleBar={() => setBarHidden((hidden) => !hidden)}
+                        onOpenPill={showPill}
+                        onSearchOpen={toggleSearch}
+                        onSearch={setSearch}
+                      />
+                      {editable && actions && viewActions ? (
+                        <ViewSettings
+                          schema={schema}
+                          view={selected}
+                          actions={actions}
+                          viewActions={viewActions}
+                          viewCount={views.length}
+                          onSwitchView={switchView}
+                        />
+                      ) : null}
                     </span>
+                    {editable && actions && viewActions ? (
+                      <SplitButton
+                        size="sm"
+                        icon="plus"
+                        iconSize={13}
+                        label={t("NotesEditor", "DatabaseNewRow")}
+                        onClick={() => createAndEdit(result?.groups[0]?.key ?? "all")}
+                      />
+                    ) : null}
                   </>
                 )
               ) : undefined
@@ -235,13 +314,10 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
             viewTabs={
               selected && (
                 <Tabs
-                  className={editable ? "pr-28" : undefined}
+                  className="min-w-0 flex-1"
                   label={t("NotesEditor", "DatabaseViews")}
                   value={selected.id}
-                  onChange={(id) => {
-                    setChosenViewId(id)
-                    setRowSelection(NO_ROWS)
-                  }}
+                  onChange={switchView}
                   panelId={panelId}
                   items={views.map((view) => ({
                     value: view.id,
@@ -253,6 +329,18 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
             }
           />
         </div>
+      ) : null}
+      {selected && hasBarContent && !barHidden ? (
+        <FilterBar
+          schema={schema}
+          view={selected}
+          inactiveFilterIds={inactiveFilterIds}
+          inactiveSortIds={inactiveSortIds}
+          editable={editable}
+          actions={viewActions}
+          openPill={openPill}
+          onOpenPill={setOpenPill}
+        />
       ) : null}
       <div {...(selected ? { role: "tabpanel", id: panelId, "aria-label": selectedLabel } : {})}>
         {selected && result ? (
@@ -269,14 +357,38 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
             editable={editable}
             onSetTitle={setRowTitle}
             onOpenRow={openRow}
-            headerEditing={editable && actions ? { view: selected, rows: rows ?? [], actions } : null}
+            headerEditing={editable && actions ? { view: selected, rows: rows ?? [], actions, onFilter: filterColumn } : null}
             ops={ops}
             selection={rowSelection}
             onSelectionChange={setRowSelection}
             onMoveRow={(move) => void rowActions?.move(move)}
             onCreateRow={createAndEdit}
             pendingEdit={pendingEdit}
+            awaitingRow={awaitingRow}
             onEditStarted={editStarted}
+          />
+        ) : null}
+        {selected && result && result.total > 0 && result.shown === 0 ? (
+          <EmptyState
+            title={t("NotesEditor", "DatabaseNoResults")}
+            description={t("NotesEditor", "DatabaseNoResultsBody")}
+            action={
+              (viewActions && filterCount > 0) || search !== "" ? (
+                <div className="flex flex-wrap justify-center gap-2">
+                  {viewActions && filterCount > 0 ? (
+                    <Button variant="outline" size="sm" onClick={clearFilters}>
+                      {t("NotesEditor", "DatabaseClearFilters")}
+                    </Button>
+                  ) : null}
+                  {search !== "" ? (
+                    <Button variant="outline" size="sm" onClick={() => toggleSearch(false)}>
+                      {t("NotesEditor", "DatabaseClearSearch")}
+                    </Button>
+                  ) : null}
+                </div>
+              ) : undefined
+            }
+            className="gap-1.5 py-4 [&_h2]:text-[15px] [&_h2]:font-semibold"
           />
         ) : null}
         {layout !== TABLE_LAYOUT && selected ? (

@@ -36,6 +36,8 @@ export type GridEffect =
   | { readonly kind: "edit"; readonly seed: string | null }
   | { readonly kind: "commit" }
   | { readonly kind: "cancel" }
+  /** Shift+Space selects or unselects the active cell's row. */
+  | { readonly kind: "select"; readonly rowId: string }
 
 export interface GridResult {
   readonly state: GridState
@@ -99,8 +101,8 @@ export function reduceGridKey(state: GridState, input: GridKeyInput, layout: Gri
   }
 
   if (key === "Escape") {
-    // With nothing to clear, leave the key for whatever is behind the grid.
-    return state.active ? resultOf(IDLE) : resultOf(state, false)
+    // With nothing to clear the key is not the grid's, so it reaches whatever sits behind it.
+    return state.active ? resultOf(IDLE, true, position ? [{ kind: "select", rowId: layout.rowIds[position.row] }] : []) : resultOf(state, false)
   }
   if (input.other) return resultOf(state, false)
 

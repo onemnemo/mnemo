@@ -212,16 +212,58 @@ describe("the grid", () => {
     expect(activeAt()).toEqual([])
   })
 
-  it("clears the ring on Escape, keeps focus, then lets go on the next Escape", () => {
+  it("clears the ring on Escape and ticks the row, then clears the tick, then lets go", () => {
     mount()
     clickCell("r1", "qty")
     const first = press("Escape")
     expect(first.defaultPrevented).toBe(true)
     expect(activeAt()).toEqual([])
+    expect(host.querySelector('[data-row-id="r1"]')?.getAttribute("aria-selected")).toBe("true")
     expect(document.activeElement).toBe(grid())
-    const second = press("Escape")
-    expect(second.defaultPrevented).toBe(false)
+    expect(press("Escape").defaultPrevented).toBe(true)
+    expect(host.querySelector('[data-row-id="r1"]')?.getAttribute("aria-selected")).toBeNull()
+    const third = press("Escape")
+    expect(third.defaultPrevented).toBe(false)
     expect(document.activeElement).not.toBe(grid())
+  })
+
+  it("does not tick a row on Escape in a read only table", () => {
+    mount({ editable: false })
+    clickCell("r1", "qty")
+    press("Escape")
+    expect(host.querySelector('[aria-selected="true"][data-row-id]')).toBeNull()
+  })
+
+  it("makes the cell the row was opened from active again when focus comes back", () => {
+    mount()
+    const panel = document.createElement("div")
+    panel.tabIndex = -1
+    document.body.appendChild(panel)
+    clickCell("r2", "qty")
+    press("Enter", { ctrlKey: true })
+    expect(opened.peek).toHaveBeenCalledWith("r2")
+    act(() => panel.focus())
+    expect(activeAt()).toEqual([])
+    vi.spyOn(grid(), "matches").mockImplementation((selector) => selector === ":focus-visible")
+    act(() => grid().focus())
+    expect(activeAt()).toEqual(["r2/qty"])
+    panel.remove()
+  })
+
+  it("returns to the row opened with its Open button when focus comes back", () => {
+    mount()
+    const panel = document.createElement("div")
+    panel.tabIndex = -1
+    document.body.appendChild(panel)
+    const open = cell("r2", "title").querySelector<HTMLButtonElement>('button[aria-label="Open"]')!
+    act(() => open.focus())
+    act(() => open.click())
+    expect(opened.peek).toHaveBeenCalledWith("r2")
+    act(() => panel.focus())
+    vi.spyOn(grid(), "matches").mockImplementation((selector) => selector === ":focus-visible")
+    act(() => grid().focus())
+    expect(activeAt()).toEqual(["r2/title"])
+    panel.remove()
   })
 
   it("clears the ring when focus leaves the grid", () => {
@@ -258,6 +300,38 @@ describe("the grid", () => {
 
 describe("editing a title", () => {
   const input = () => host.querySelector<HTMLInputElement>('[data-row-id="r1"] input')
+
+  /** Sends text with no key press like dictation or an emoji panel does. */
+  function insertText(data: string, target: Element) {
+    const event = new InputEvent("beforeinput", { inputType: "insertText", data, bubbles: true, cancelable: true })
+    act(() => {
+      target.dispatchEvent(event)
+    })
+    return event
+  }
+
+  it("takes text that arrives without a key press on an active title cell", () => {
+    const editor = document.createElement("div")
+    document.body.appendChild(editor)
+    mount()
+    clickCell("r1", "title")
+    const event = insertText("Dune", editor)
+    expect(event.defaultPrevented).toBe(true)
+    expect(input()?.value).toBe("Dune")
+    editor.remove()
+  })
+
+  it("drops text that arrives without a key press on another cell, and when the grid has no focus", () => {
+    const editor = document.createElement("div")
+    document.body.appendChild(editor)
+    mount()
+    clickCell("r1", "qty")
+    expect(insertText("x", editor).defaultPrevented).toBe(true)
+    expect(input()).toBeNull()
+    act(() => (document.activeElement as HTMLElement).blur())
+    expect(insertText("x", editor).defaultPrevented).toBe(false)
+    editor.remove()
+  })
 
   it("opens on Return with the title selected and commits on Return", async () => {
     mount()

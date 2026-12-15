@@ -23,6 +23,8 @@ export interface HeaderEditing {
   view: View
   rows: readonly DatabaseRow[]
   actions: ColumnActions
+  /** Adds a filter on the property and opens it. */
+  onFilter?: (property: Property) => void
 }
 
 interface DragState {
@@ -123,7 +125,7 @@ function HeaderCell({
       </div>
     )
   }
-  const { actions, view, rows } = editing
+  const { actions, view, rows, onFilter } = editing
 
   const commitName = () => {
     const next = draft.current
@@ -261,6 +263,7 @@ function HeaderCell({
                 onNameEnter={() => onOpenChange(false)}
                 onChangeType={changeType}
                 onInsert={setInsert}
+                onFilter={onFilter ? () => onFilter(property) : undefined}
                 opensField={opensField}
               />
             </Menu>
@@ -273,11 +276,11 @@ function HeaderCell({
               onPointerUp={onResizeUp}
               onPointerCancel={cancelResize}
               onLostPointerCapture={cancelResize}
-              className="absolute inset-y-0 right-0 z-10 w-1.5 cursor-col-resize touch-none hover:bg-accent"
+              className="absolute inset-y-0 right-0 z-10 w-2.5 cursor-col-resize touch-none hover:bg-accent"
             />
           </div>
         </PopoverAnchor>
-        <PopoverContent label={t("NotesEditor", "DatabaseAddProperty")}>
+        <PopoverContent label={t("NotesEditor", "DatabaseAddProperty")} className="scroll-thin overflow-y-auto">
           {place ? (
             <AddPropertyPanel
               onCreate={(newName, type) => {
@@ -301,7 +304,7 @@ function AddColumn({ lastId, actions }: { lastId: string | null; actions: Column
         <PopoverTrigger asChild>
           <IconButton icon="plus" iconSize={14} label={t("NotesEditor", "DatabaseAddProperty")} className="p-1" />
         </PopoverTrigger>
-        <PopoverContent align="end" label={t("NotesEditor", "DatabaseAddProperty")}>
+        <PopoverContent align="end" label={t("NotesEditor", "DatabaseAddProperty")} className="scroll-thin overflow-y-auto">
           <AddPropertyPanel
             onCreate={(name, type) => {
               actions.insert(lastId === null ? { atStart: true } : { afterPropertyId: lastId }, name, type)

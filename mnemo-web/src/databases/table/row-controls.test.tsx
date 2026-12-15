@@ -611,6 +611,31 @@ describe("groups and new rows", () => {
     expect(titleInput()).not.toBeNull()
   })
 
+  it("keeps what is typed while the new row is on its way and starts its title with it", async () => {
+    mount(tableView)
+    act(() => button("New").click())
+    const grid = host.querySelector<HTMLElement>('[role="grid"]')!
+    expect(document.activeElement).toBe(grid)
+    for (const letter of ["S", "n", "o", "w"]) key(grid, letter)
+    expect(titleInput()).toBeNull()
+    await settle()
+    expect(titleInput()?.value).toBe("Snow")
+  })
+
+  it("throws away what was typed for a row that was not made", async () => {
+    mount(tableView)
+    fetchMock.mockImplementation(() => Promise.resolve(new Response("{}", { status: 500 })))
+    act(() => button("New").click())
+    const grid = host.querySelector<HTMLElement>('[role="grid"]')!
+    key(grid, "S")
+    await settle()
+    expect(titleInput()).toBeNull()
+    // The grid handles keys again. Typing on an active title cell starts an edit.
+    act(() => host.querySelector<HTMLElement>('[data-row-id="r1"] [data-column-id="title"]')!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })))
+    key(grid, "Q")
+    expect(titleInput()?.value).toBe("Q")
+  })
+
   it("adds a row from the New button in the tools", async () => {
     mount(tableView)
     act(() => button("New").click())
