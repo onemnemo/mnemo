@@ -30,6 +30,7 @@ import {
   CircleAlert,
   CircleCheck,
   CircleHelp,
+  Camera,
   Captions,
   ClipboardPaste,
   Clock,
@@ -236,6 +237,7 @@ export const LUCIDE_SET: Readonly<Record<string, LucideIcon>> = {
   "file-text": FileText,
   printer: Printer,
   "image-plus": ImagePlus,
+  camera: Camera,
   folder: Folder,
   "folder-open": FolderOpen,
   // Marks a cloze deletion written as {{c1::text}}.

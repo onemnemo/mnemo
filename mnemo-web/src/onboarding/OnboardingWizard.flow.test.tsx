@@ -5,8 +5,6 @@ import { act, StrictMode } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest"
 
-import { useKeybindStore } from "@/keybinds/store"
-import type { Keybind } from "@/keybinds/types"
 import { useSettingsStore } from "@/settings/store"
 import { useThemeStore } from "@/stores/theme"
 import type { SettingValue } from "@/settings/types"
@@ -73,7 +71,7 @@ async function click(el: HTMLElement) {
 }
 
 async function toStep(target: "you" | "look" | "done") {
-  await click(button("WelcomeSetUp"))
+  await click(button("GetStarted"))
   for (const next of ["look", "done"] as const) {
     if (target === "you") return
     await click(button("Continue"))
@@ -88,10 +86,8 @@ function completions(): unknown[][] {
 describe("each step renders", () => {
   it("welcome", () => {
     expect(heading()).toBe("WelcomeTitle")
-    expect(button("WelcomeSetUp")).toBeTruthy()
+    expect(button("GetStarted")).toBeTruthy()
     expect(button("Skip")).toBeTruthy()
-    expect(container.textContent).toContain("WelcomeLead")
-    expect(container.textContent).not.toContain("WelcomeNote")
     expect(container.querySelector("footer")).toBeNull()
   })
 
@@ -137,6 +133,12 @@ describe("keyboard flow", () => {
     expect(heading()).toBe("WelcomeTitle")
   })
 
+  it("goes back to the look from the last step", async () => {
+    await toStep("done")
+    await click(button("Back"))
+    expect(heading()).toBe("LookTitle")
+  })
+
   it("records completion once from Skip setup", async () => {
     await click(button("Skip"))
     expect(completions()).toEqual([["Onboarding.Completed", true]])
@@ -171,11 +173,11 @@ describe("leaving", () => {
     expect(completions()).toHaveLength(1)
   })
 
-  it("disables Set up Mnemo and Skip setup while leaving", async () => {
+  it("disables Get started and Skip setup while leaving", async () => {
     setValue.mockImplementation(() => new Promise(() => {}))
     await click(button("Skip"))
     expect(button("Skip").disabled).toBe(true)
-    expect(button("WelcomeSetUp").disabled).toBe(true)
+    expect(button("GetStarted").disabled).toBe(true)
     expect(container.querySelector<HTMLButtonElement>('button[aria-label^="LangLabel"]')!.disabled).toBe(true)
   })
 })
@@ -210,21 +212,16 @@ describe("the title bar", () => {
 })
 
 describe("progress bar", () => {
-  it("is absent on the bookends", async () => {
-    expect(container.querySelector('[role="progressbar"]')).toBeNull()
-    await toStep("done")
-    expect(container.querySelector('[role="progressbar"]')).toBeNull()
-  })
-
-  it("has one segment per question and follows the current one", async () => {
-    await toStep("you")
+  it("has one segment per step and follows the current one", async () => {
     const bar = () => container.querySelector('[role="progressbar"]')!
-    expect(bar().children).toHaveLength(2)
+    expect(bar().children).toHaveLength(4)
     expect(bar().getAttribute("aria-valuenow")).toBe("1")
-    expect(bar().getAttribute("aria-valuemax")).toBe("2")
+    expect(bar().getAttribute("aria-valuemax")).toBe("4")
+    expect(bar().getAttribute("aria-label")).toBe("Progress")
+    await toStep("look")
+    expect(bar().getAttribute("aria-valuenow")).toBe("3")
     await click(button("Continue"))
-    expect(bar().getAttribute("aria-valuenow")).toBe("2")
-    expect(bar().getAttribute("aria-label")).toBe("WelcomeSetUp")
+    expect(bar().getAttribute("aria-valuenow")).toBe("4")
   })
 
   it("is not clickable", async () => {
@@ -244,16 +241,15 @@ describe("question pages", () => {
 })
 
 describe("the look", () => {
-  it("offers Light, Dark and Match system with no subtitles", async () => {
+  it("offers Dark, Light and Match system with no subtitles", async () => {
     await toStep("look")
     const tiles = [...container.querySelectorAll<HTMLButtonElement>("button[aria-pressed]")].filter(
       (b) => !b.hasAttribute("data-accent"),
     )
-    expect(tiles.map((b) => b.textContent)).toEqual(["ChoiceLight", "ChoiceDark", "ThemeSystem"])
+    expect(tiles.map((b) => b.textContent)).toEqual(["ChoiceDark", "ChoiceLight", "ThemeSystem"])
     expect(container.textContent).not.toContain("Paper")
     expect(container.textContent).not.toContain("ThemeSystemNote")
-    const labels = [...container.querySelectorAll("main div")].filter((node) => node.children.length === 0)
-    expect(labels.some((node) => node.textContent === "Theme")).toBe(true)
+    expect(container.querySelector('[role="group"][aria-label="Theme"]')).not.toBeNull()
   })
 
   it("applies a theme as it is picked and saves it", async () => {
@@ -279,65 +275,13 @@ async function type(value: string) {
   })
 }
 
-function bind(actionId: string, chord: string): Keybind {
-  return {
-    actionId,
-    namespace: "global",
-    scope: "Global",
-    enabled: true,
-    allowedDuringTextCapture: true,
-    toggleOnRepeat: false,
-    bindings: [{ kind: "Chord", chord }],
-    isOverridden: false,
-  }
-}
-
 describe("the done screen", () => {
-  beforeEach(() => {
-    useKeybindStore
-      .getState()
-      .setKeybinds([bind("global.search", "Primary+K"), bind("tabs.new", "Primary+T"), bind("global.commands", "Primary+Shift+P")])
-  })
-
-  afterEach(() => useKeybindStore.getState().setKeybinds([]))
-
-  it("greets a typed name", async () => {
+  it("has the plain title whether or not a name was given", async () => {
     await toStep("you")
     await type("Ada")
     await click(button("Continue"))
     await click(button("Continue"))
-    expect(heading()).toBe("DoneTitleNamed:Ada")
-  })
-
-  it("has the plain title when no name was given", async () => {
-    await toStep("done")
     expect(heading()).toBe("DoneTitle")
-  })
-
-  it("has no badge or icon", async () => {
-    await toStep("done")
-    expect(container.querySelector("main svg")).toBeNull()
-  })
-
-  it("lists the shortcuts the registry binds, as keycaps", async () => {
-    await toStep("done")
-    expect(container.textContent).toContain("KeysTitle")
-    const rows = [...container.querySelectorAll("main .bg-frame")]
-    expect(rows.map((row) => row.textContent)).toEqual(["CtrlKglobal.search", "CtrlTtabs.new", "CtrlShiftPglobal.commands"])
-    expect(container.querySelectorAll("main kbd")).toHaveLength(7)
-  })
-
-  it("leaves out a row whose action has no chord", async () => {
-    useKeybindStore.getState().setKeybinds([bind("global.search", "Primary+K")])
-    await toStep("done")
-    expect(container.textContent).toContain("global.search")
-    expect(container.textContent).not.toContain("tabs.new")
-  })
-
-  it("shows no list at all when nothing is bound", async () => {
-    useKeybindStore.getState().setKeybinds([])
-    await toStep("done")
-    expect(container.textContent).not.toContain("KeysTitle")
   })
 })
 
@@ -350,13 +294,17 @@ describe("the name", () => {
     expect(container.querySelector("main p")).toBeNull()
   })
 
-  it("keeps the colour and picture controls under the field", async () => {
+  it("offers a picture from the button on the avatar", async () => {
     await toStep("you")
-    const colours = container.querySelectorAll<HTMLButtonElement>('[role="group"] button[aria-pressed]')
-    expect(colours.length).toBeGreaterThan(1)
-    await click(colours[1]!)
-    expect(setValue.mock.calls.some(([key]) => key === "User.ProfileColour")).toBe(true)
-    expect(button("ProfilePictureAdd")).toBeTruthy()
+    expect(container.querySelector('button[aria-label="ProfilePictureAdd"]')).not.toBeNull()
+    expect(container.querySelector('input[type="file"]')).not.toBeNull()
+  })
+
+  it("shows the typed name in the sidebar preview", async () => {
+    await toStep("you")
+    expect(container.textContent).toContain("YouPlaceholder")
+    await type("Ada")
+    expect(container.querySelector('main [aria-hidden="true"]')?.textContent).toContain("Ada")
   })
 
   it("is written once when Continue leaves the step", async () => {

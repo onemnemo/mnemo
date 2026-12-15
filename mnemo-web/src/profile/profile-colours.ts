@@ -2,8 +2,8 @@ export const PROFILE_COLOURS = [
   {
     id: "default",
     label: "ProfileColourDefault",
-    background: "var(--frame-active)",
-    foreground: "var(--ink-2)",
+    background: "var(--accent)",
+    foreground: "var(--on-media)",
   },
   {
     id: "clay",

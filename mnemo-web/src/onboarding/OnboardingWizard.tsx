@@ -1,10 +1,8 @@
 import { useEffect, useRef, useState } from "react"
 
 import { BrandLogo } from "@/components/brand/BrandLogo"
-import { AppIcon } from "@/components/icon/AppIcon"
 import { TrafficLights } from "@/components/shell/chrome/TrafficLights"
 import { WindowControls } from "@/components/shell/chrome/WindowControls"
-import { Button } from "@/components/ui/button"
 import { useT } from "@/i18n/useT"
 import { cn } from "@/lib/utils"
 import { onTitlebarPointerDown } from "@/lib/window"
@@ -13,10 +11,14 @@ import { useSettingValue, useSettingsStore } from "@/settings/store"
 import { useDialogStore } from "@/stores/dialog"
 
 import { completeOnboarding, useNeedsFirstRun } from "./first-run"
-import { nextStep, previousStep, questionIndex, QUESTIONS, type OnboardingStep } from "./steps"
+import { AppPreview } from "./preview/AppPreview"
+import { SidebarPreview } from "./preview/SidebarPreview"
+import { Stage } from "./preview/Stage"
+import { nextStep, previousStep, type OnboardingStep } from "./steps"
 import { AppearanceStep } from "./steps/AppearanceStep"
 import { DoneStep } from "./steps/DoneStep"
 import { IdentityStep } from "./steps/IdentityStep"
+import { Dots, StepNav } from "./steps/kit"
 import { WelcomeStep } from "./steps/WelcomeStep"
 
 export function OnboardingWizard() {
@@ -34,6 +36,7 @@ export function OnboardingWizard() {
   const stepBox = useRef<HTMLDivElement>(null)
   const shownStep = useRef(step)
   const [announced, setAnnounced] = useState("")
+  const [menuLayer, setMenuLayer] = useState<HTMLElement | null>(null)
   const wasLeaving = useRef(false)
 
   useEffect(() => {
@@ -90,7 +93,7 @@ export function OnboardingWizard() {
     setLeaving(false)
   }
 
-  const at = questionIndex(step)
+  const split = step === "you" || step === "look"
 
   return (
     <div
@@ -110,7 +113,7 @@ export function OnboardingWizard() {
       >
         <div className="flex items-center">
           <TrafficLights className="-ml-2 mr-1" />
-          <BrandLogo variant="icon" width={20} height={17} className="pointer-events-none" />
+          <BrandLogo variant="icon" width={20} height={16} className="pointer-events-none" />
         </div>
 
         <div className="flex h-full items-center">
@@ -122,63 +125,71 @@ export function OnboardingWizard() {
         {announced}
       </div>
 
-      <main className="scroll-thin relative flex min-h-0 flex-1 flex-col items-center overflow-y-auto">
-        {at !== -1 && (
-          <div
-            role="progressbar"
-            aria-label={t("Onboarding", "WelcomeSetUp")}
-            aria-valuemin={1}
-            aria-valuemax={QUESTIONS.length}
-            aria-valuenow={at + 1}
-            className="mt-[34px] flex h-1 flex-none gap-1.5"
-          >
-            {QUESTIONS.map((question, index) => (
-              <i
-                key={question}
-                className={cn(
-                  "h-1 w-[34px] rounded-[2px] transition-colors duration-[var(--duration-panel)]",
-                  index <= at ? "bg-ink" : "bg-frame-active",
-                )}
-              />
-            ))}
-          </div>
-        )}
-
+      <main className="relative flex min-h-0 flex-1">
+        {/* Outside the keyed box so the dots slide between steps. */}
+        <div
+          className={cn(
+            "pointer-events-none absolute top-[18px] z-[1] translate-x-1/2 transition-[right] duration-[var(--duration-panel)] ease-[var(--ease-out)]",
+            split ? "right-[25.75%] max-[820px]:right-1/2" : "right-1/2",
+          )}
+        >
+          <Dots step={step} />
+        </div>
         {/* Keyed on the step so each screen animates in. */}
         <div
           key={step}
           ref={stepBox}
-          className={cn(
-            "flex w-[680px] max-w-[calc(100%-64px)] flex-1 animate-[fade-in_var(--duration-fast)_var(--ease-out)] flex-col justify-center pt-10",
-            at === -1 ? "pb-[110px]" : "pb-[90px]",
-          )}
+          className="flex min-h-0 flex-1 animate-[fade-in_var(--duration-fast)_var(--ease-out)]"
         >
-          {step === "welcome" && (
-            <WelcomeStep leaving={leaving} onSetUp={() => void go("you")} onSkip={() => void exit()} />
-          )}
-          {step === "you" && <IdentityStep name={name} onNameChange={setTyped} onSubmit={() => void go("look")} />}
-          {step === "look" && <AppearanceStep />}
-          {step === "done" && <DoneStep name={name.trim()} leaving={leaving} onStart={() => void exit()} />}
-
-          {at !== -1 && (
-            <div className="mt-9 flex items-center gap-2">
-              <Button
-                variant="ghost"
-                size="sm"
-                icon={<AppIcon name="arrow-left" size={15} />}
-                className="text-[14px] font-normal text-ink-3"
-                onClick={() => void go(previousStep(step))}
+          {split ? (
+            <>
+              <div className="relative mb-3.5 ml-3.5 mt-1 min-w-0 flex-1 overflow-hidden rounded-[14px] bg-canvas-sunken max-[820px]:hidden">
+                {/* The preview is a picture, so it grows a little with the panel. Text elsewhere keeps its size. */}
+                <Stage width={452} height={566} min={0.8} max={1.25}>
+                  {step === "you" ? <SidebarPreview name={name} /> : <AppPreview />}
+                </Stage>
+              </div>
+              <div className="scroll-thin flex w-[51.5%] min-w-0 flex-col items-center overflow-y-auto px-8 pt-6 max-[820px]:flex-1">
+                <div className="flex flex-1 flex-col items-center justify-center py-10">
+                  {step === "you" ? (
+                    <IdentityStep name={name} onNameChange={setTyped} onSubmit={() => void go("look")} />
+                  ) : (
+                    <AppearanceStep />
+                  )}
+                  <StepNav
+                    className="mt-[34px]"
+                    nextLabel={t("Common", "Continue")}
+                    onBack={() => void go(previousStep(step))}
+                    onNext={() => void go(nextStep(step))}
+                  />
+                </div>
+              </div>
+            </>
+          ) : (
+            <div className="scroll-thin relative flex flex-1 flex-col items-center overflow-y-auto">
+              <div
+                className={cn(
+                  "flex w-full flex-1 flex-col items-center justify-center px-8 pt-6",
+                  step === "welcome" ? "pb-10" : "pb-[30px]",
+                )}
               >
-                {t("Common", "Back")}
-              </Button>
-              <span className="flex-1" />
-              <Button size="lg" className="rounded-[10px] px-5 text-[15px]" onClick={() => void go(nextStep(step))}>
-                {t("Common", "Continue")}
-              </Button>
+                {step === "welcome" ? (
+                  <WelcomeStep
+                    leaving={leaving}
+                    menuContainer={menuLayer}
+                    onSetUp={() => void go("you")}
+                    onSkip={() => void exit()}
+                  />
+                ) : (
+                  <DoneStep leaving={leaving} onBack={() => void go(previousStep(step))} onStart={() => void exit()} />
+                )}
+              </div>
             </div>
           )}
         </div>
       </main>
+
+      <div ref={setMenuLayer} />
     </div>
   )
 }

@@ -1,11 +1,13 @@
 import { useEffect, useRef } from "react"
 
+import { AppIcon } from "@/components/icon/AppIcon"
+import { FOCUS } from "@/components/ui/interaction"
 import { useT } from "@/i18n/useT"
-import { ProfileColourPicker } from "@/profile/ProfileColourPicker"
+import { cn } from "@/lib/utils"
+import { isCustomProfilePicture } from "@/profile/assets"
 import { ProfileMark } from "@/profile/ProfileMark"
-import { ProfilePictureControl } from "@/profile/ProfilePictureControl"
 import { useProfileIdentity } from "@/profile/useProfileIdentity"
-import { useSettingsStore } from "@/settings/store"
+import { PROFILE_PICTURE_TYPES, useProfilePictureUpload } from "@/profile/useProfilePictureUpload"
 
 import { Head } from "./kit"
 
@@ -21,41 +23,62 @@ export function IdentityStep({
 }) {
   const t = useT()
   const field = useRef<HTMLInputElement>(null)
-  const { colour, pictureUrl } = useProfileIdentity()
-  const setValue = useSettingsStore((state) => state.setValue)
+  const { colour, pictureUrl, storedPicture } = useProfileIdentity()
+  const upload = useProfilePictureUpload()
+  const pictureLabel = t("Settings", isCustomProfilePicture(storedPicture) ? "ProfilePictureChange" : "ProfilePictureAdd")
 
   useEffect(() => field.current?.focus(), [])
 
   return (
-    <>
+    <div className="flex w-full flex-col items-center">
       <Head title={t("Onboarding", "NameTitle")} />
 
-      <div className="flex items-center gap-4">
-        <ProfileMark name={name} colour={colour} pictureUrl={pictureUrl} size={56} />
-        <label htmlFor="onboarding-name" className="sr-only">
-          {t("Onboarding", "NameLabel")}
-        </label>
+      <div className="relative mb-6 mt-[30px] size-[76px]">
+        <ProfileMark name={name} colour={colour} pictureUrl={pictureUrl} size={76} />
+        <button
+          type="button"
+          aria-label={pictureLabel}
+          title={pictureLabel}
+          disabled={upload.uploading}
+          onClick={upload.choose}
+          className={cn(
+            "absolute -bottom-0.5 -right-1 grid size-[30px] place-items-center rounded-full bg-canvas text-ink-2 shadow-[inset_0_0_0_1px_var(--line)] transition-colors duration-[var(--duration-fast)] hover:text-ink",
+            FOCUS,
+          )}
+        >
+          <AppIcon
+            name={upload.uploading ? "loader-circle" : "camera"}
+            size={15}
+            strokeWidth={1.75}
+            className={upload.uploading ? "animate-spin" : undefined}
+          />
+        </button>
         <input
-          id="onboarding-name"
-          ref={field}
-          value={name}
-          onChange={(e) => onNameChange(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && onSubmit()}
-          placeholder={t("Onboarding", "YouPlaceholder")}
-          className="h-11 min-w-0 max-w-[380px] flex-1 rounded-xl bg-transparent px-4 text-[15px] font-medium text-ink shadow-[0_0_0_1px_var(--line)] outline-none placeholder:font-normal placeholder:text-ink-3 focus:shadow-[0_0_0_1.5px_var(--solid)]"
+          ref={upload.input}
+          type="file"
+          accept={PROFILE_PICTURE_TYPES}
+          hidden
+          onChange={(event) => {
+            void upload.accept(event.target.files?.[0])
+            event.target.value = ""
+          }}
         />
       </div>
 
-      <div className="ml-[72px] mt-5 flex flex-wrap items-center gap-x-5 gap-y-3">
-        <div role="group" aria-label={t("Settings", "ProfileColour")}>
-          <ProfileColourPicker
-            value={colour}
-            size="sm"
-            onChange={(value) => void setValue("User.ProfileColour", value)}
-          />
-        </div>
-        <ProfilePictureControl name={name} showMark={false} />
-      </div>
-    </>
+      <label htmlFor="onboarding-name" className="sr-only">
+        {t("Onboarding", "NameLabel")}
+      </label>
+      <input
+        id="onboarding-name"
+        ref={field}
+        value={name}
+        onChange={(e) => onNameChange(e.target.value)}
+        onKeyDown={(e) => e.key === "Enter" && onSubmit()}
+        placeholder={t("Onboarding", "YouPlaceholder")}
+        className="h-11 w-[340px] max-w-full rounded-[10px] bg-transparent px-3.5 text-[15px] font-medium text-ink shadow-[inset_0_0_0_1px_var(--line)] outline-none transition-shadow duration-[var(--duration-fast)] placeholder:font-normal placeholder:text-ink-3 focus:shadow-[inset_0_0_0_1.5px_var(--ink)]"
+      />
+
+      {upload.problem ? <p className="mb-0 mt-2.5 text-[12.5px] text-danger">{t("Settings", upload.problem)}</p> : null}
+    </div>
   )
 }

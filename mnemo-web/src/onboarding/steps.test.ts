@@ -1,13 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import {
-  nextStep,
-  ORDER,
-  previousStep,
-  QUESTIONS,
-  questionIndex,
-  type OnboardingStep,
-} from "./steps"
+import { nextStep, ORDER, previousStep, type OnboardingStep } from "./steps"
 
 describe("onboarding step order", () => {
   it("runs from the welcome screen to the closing one", () => {
@@ -35,17 +28,5 @@ describe("onboarding step order", () => {
   it("ends the flow rather than wrapping around", () => {
     expect(nextStep("done")).toBeNull()
     expect(previousStep("welcome")).toBeNull()
-  })
-
-  it("asks two questions, the name and the look", () => {
-    expect(QUESTIONS).toEqual(["you", "look"])
-    expect(ORDER.filter((step) => QUESTIONS.includes(step))).toEqual([...QUESTIONS])
-  })
-
-  it("gives the bookends no progress segment", () => {
-    expect(questionIndex("welcome")).toBe(-1)
-    expect(questionIndex("done")).toBe(-1)
-    expect(questionIndex("you")).toBe(0)
-    expect(questionIndex("look")).toBe(1)
   })
 })

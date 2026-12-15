@@ -1,78 +1,38 @@
-import { useRef, useState } from "react"
-
 import { AppIcon } from "@/components/icon/AppIcon"
 import { Button } from "@/components/ui/button"
 import { useT } from "@/i18n/useT"
 import { useSettingsStore } from "@/settings/store"
 
-import {
-  isCustomProfilePicture,
-  profilePictureUploadProblem,
-  uploadProfilePicture,
-} from "./assets"
+import { isCustomProfilePicture } from "./assets"
 import { ProfileMark } from "./ProfileMark"
+import { PROFILE_PICTURE_TYPES, useProfilePictureUpload } from "./useProfilePictureUpload"
 import { useProfileIdentity } from "./useProfileIdentity"
 
-export function ProfilePictureControl({
-  name,
-  showMark = true,
-}: {
-  name?: string
-  showMark?: boolean
-}) {
+export function ProfilePictureControl() {
   const t = useT()
   const profile = useProfileIdentity()
   const setValue = useSettingsStore((state) => state.setValue)
-  const input = useRef<HTMLInputElement>(null)
-  const [problem, setProblem] = useState<string | null>(null)
-  const [uploading, setUploading] = useState(false)
+  const upload = useProfilePictureUpload()
   const hasPicture = isCustomProfilePicture(profile.storedPicture)
-
-  async function accept(file: File | undefined) {
-    if (!file) return
-
-    const rejection = profilePictureUploadProblem(file)
-    if (rejection) {
-      setProblem(rejection)
-      return
-    }
-
-    setProblem(null)
-    setUploading(true)
-    try {
-      await setValue("User.ProfilePicture", await uploadProfilePicture(file))
-    } catch {
-      setProblem("ProfilePictureUploadFailed")
-    } finally {
-      setUploading(false)
-    }
-  }
 
   return (
     <div>
       <div className="flex items-center gap-2">
-        {showMark ? (
-          <ProfileMark
-            name={name ?? profile.name}
-            colour={profile.colour}
-            pictureUrl={profile.pictureUrl}
-            size={44}
-          />
-        ) : null}
+        <ProfileMark name={profile.name} colour={profile.colour} pictureUrl={profile.pictureUrl} size={44} />
 
         <Button
           variant="outline"
           size="sm"
-          disabled={uploading}
+          disabled={upload.uploading}
           icon={
             <AppIcon
-              name={uploading ? "loader-circle" : "image-plus"}
+              name={upload.uploading ? "loader-circle" : "image-plus"}
               size={14}
               strokeWidth={1.7}
-              className={uploading ? "animate-spin" : undefined}
+              className={upload.uploading ? "animate-spin" : undefined}
             />
           }
-          onClick={() => input.current?.click()}
+          onClick={upload.choose}
         >
           {t("Settings", hasPicture ? "ProfilePictureChange" : "ProfilePictureAdd")}
         </Button>
@@ -84,18 +44,18 @@ export function ProfilePictureControl({
         ) : null}
 
         <input
-          ref={input}
+          ref={upload.input}
           type="file"
-          accept="image/png,image/jpeg,image/gif,image/webp,image/bmp"
+          accept={PROFILE_PICTURE_TYPES}
           hidden
           onChange={(event) => {
-            void accept(event.target.files?.[0])
+            void upload.accept(event.target.files?.[0])
             event.target.value = ""
           }}
         />
       </div>
 
-      {problem ? <p className="mt-2 text-[12.5px] text-danger">{t("Settings", problem)}</p> : null}
+      {upload.problem ? <p className="mt-2 text-[12.5px] text-danger">{t("Settings", upload.problem)}</p> : null}
     </div>
   )
 }
