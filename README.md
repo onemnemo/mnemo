@@ -34,8 +34,8 @@ the same place.
 - **Mind maps.** Infinite canvas with shapes, images, frames, several layouts, custom edges and
   a minimap. Export to PNG, SVG, a Markdown outline and `.mnemo`.
 - **Overview.** A study dashboard made of widgets you arrange yourself.
-- **Languages and themes.** English, German, Spanish, Japanese and Norwegian Bokmål, light and
-  dark themes, remappable shortcuts and global search.
+- **Languages and themes.** English, French, German, Spanish, Japanese and Norwegian Bokmål,
+  light and dark themes, remappable shortcuts and global search.
 
 <table>
 <tr>

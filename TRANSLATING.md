@@ -1,13 +1,13 @@
 # Translating Mnemo
 
-Mnemo is available in English, German, Spanish, Japanese and Norwegian Bokmål. Fixing a
+Mnemo is available in English, French, German, Spanish, Japanese and Norwegian Bokmål. Fixing a
 translation is a pull request that edits JSON files. You do not need to build the app. To add a
 new language, open an issue first.
 
 ## Where the strings live
 
 Every string a user can read is a key in a JSON file, one file per language. Language codes are
-`en`, `de`, `es`, `ja` and `nb`.
+`en`, `de`, `es`, `fr`, `ja` and `nb`.
 
 - Shared strings, settings and most of the app: `Mnemo.Infrastructure/Languages/<code>.json`
 - Strings that belong to one module live beside that module, in a `Translations` folder:
@@ -39,10 +39,10 @@ the text translated.
    and you can move them to wherever your language needs them.
 4. A text that depends on a number is a set of keys with the same base name and a suffix for
    each plural form: `_one`, `_few`, `_many` and `_other`. The app picks the form your language
-   uses for the number. Every language has `_other`. English, German, Spanish and Norwegian also
-   have `_one`, and Japanese has only `_other`. Use the placeholder in every form rather than
-   writing the number out. Some older keys are still a pair ending in `One` and `Many`. Translate
-   both, and in Japanese repeat the same text in both.
+   uses for the number. Every language has `_other`. English, French, German, Spanish and Norwegian
+   also have `_one`, and Japanese has only `_other`. French uses `_one` for 0 as well as 1. Use
+   the placeholder in every form rather than writing the number out. Some older keys are still a
+   pair ending in `One` and `Many`. Translate both, and in Japanese repeat the same text in both.
 5. Edit only the lines you mean to change. Several people edit these files, so a pull request that
    reformats a whole file is hard to review and easy to conflict with.
 

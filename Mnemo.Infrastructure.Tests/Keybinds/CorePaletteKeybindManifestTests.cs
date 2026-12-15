@@ -70,6 +70,7 @@ public sealed class CorePaletteKeybindManifestTests
     [InlineData("en")]
     [InlineData("de")]
     [InlineData("es")]
+    [InlineData("fr")]
     [InlineData("ja")]
     [InlineData("nb")]
     public void TheCommandPaletteHasALabelAndADescription(string language)

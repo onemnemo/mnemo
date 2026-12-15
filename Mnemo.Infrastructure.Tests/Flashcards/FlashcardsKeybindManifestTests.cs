@@ -53,6 +53,7 @@ public class FlashcardsKeybindManifestTests
     [InlineData("en")]
     [InlineData("de")]
     [InlineData("es")]
+    [InlineData("fr")]
     [InlineData("ja")]
     [InlineData("nb")]
     public void EveryActionAndNamespaceHasALabel(string language)

@@ -30,6 +30,7 @@ public sealed class MacMenuLabelsTests
     [InlineData("en")]
     [InlineData("de")]
     [InlineData("es")]
+    [InlineData("fr")]
     [InlineData("ja")]
     [InlineData("nb")]
     public async Task EveryShippedLanguage_HasAWordForEveryLabel(string culture)

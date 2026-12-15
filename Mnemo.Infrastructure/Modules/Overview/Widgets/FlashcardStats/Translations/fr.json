@@ -1,0 +1,12 @@
+{
+  "FlashcardStats": {
+    "Title": "Activité",
+    "Description": "Cartes travaillées, minutes d'étude et série, tous modes d'étude confondus",
+    "GalleryDescription": "Cartes, minutes et série",
+    "Subtitle": "Tous les modes d'étude",
+    "MinutesToday": "Minutes aujourd'hui",
+    "SessionsToday": "Sessions aujourd'hui",
+    "TagStats": "#stats",
+    "TagStreak": "#série"
+  }
+}

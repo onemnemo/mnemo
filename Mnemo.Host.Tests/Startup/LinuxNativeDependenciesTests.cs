@@ -84,6 +84,7 @@ public sealed class LinuxNativeDependenciesTests
     [Theory]
     [InlineData("de", "Mnemo ben\u00f6tigt ein Systempaket", "libnotify (libnotify.so.4) nicht installiert")]
     [InlineData("es", "Mnemo necesita un paquete del sistema", "libnotify (libnotify.so.4) no est\u00e1 instalado")]
+    [InlineData("fr", "Mnemo a besoin d'un paquet syst\u00e8me", "libnotify (libnotify.so.4) n'est pas install\u00e9")]
     [InlineData("ja", "Mnemo\u306b\u306f\u30b7\u30b9\u30c6\u30e0\u30d1\u30c3\u30b1\u30fc\u30b8\u304c\u5fc5\u8981\u3067\u3059", "libnotify\uff08libnotify.so.4\uff09\u304c\u30a4\u30f3\u30b9\u30c8\u30fc\u30eb\u3055\u308c\u3066\u3044\u306a\u3044")]
     [InlineData("nb", "Mnemo trenger en systempakke", "libnotify (libnotify.so.4) ikke er installert")]
     public async Task SpeaksTheSavedLanguageOnceItHasLoaded(string language, string title, string missing)

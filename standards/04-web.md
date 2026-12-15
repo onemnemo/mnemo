@@ -64,8 +64,8 @@ Do not show the empty state while a request is still running or after it failed.
 
 ## Internationalization
 
-Every user-facing string is a translation key present in all five shipped languages:
-`en`, `de`, `es`, `ja`, `nb`.
+Every user-facing string is a translation key present in all six shipped languages:
+`en`, `de`, `es`, `fr`, `ja`, `nb`.
 
 - Shared strings are in `Mnemo.Infrastructure/Languages/<lang>.json`.
 - Module strings are in `Mnemo.Infrastructure/Modules/<Module>/Translations/<lang>.json`.

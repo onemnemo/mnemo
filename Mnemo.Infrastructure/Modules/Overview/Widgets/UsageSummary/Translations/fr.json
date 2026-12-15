@@ -1,0 +1,26 @@
+{
+  "UsageSummary": {
+    "Title": "Utilisation",
+    "Description": "Lancements, notes créées et temps d'écran",
+    "Launches": "Lancements (total)",
+    "NotesCreated": "Notes créées (total)",
+    "CardsReviewedMetric": "Cartes révisées",
+    "TimeSpentMetric": "Temps passé",
+    "Practice": "Temps d'étude",
+    "NotesEditor": "Temps en notes",
+    "FlashcardsArea": "Temps en cartes",
+    "LabelWithPeriod": "{0} ({1} j)",
+    "DurationSeconds": "{0} s",
+    "DurationMinutes": "{0} min",
+    "DurationHoursMinutes": "{0} h {1} min",
+    "DurationHours": "{0} h",
+    "SettingPeriod": "Période",
+    "SettingPeriod7": "7 derniers jours",
+    "SettingPeriod14": "14 derniers jours",
+    "SettingPeriod30": "30 derniers jours",
+    "SettingPeriod90": "90 derniers jours",
+    "SettingMetric": "Mesure en vedette",
+    "SettingMetricReviews": "Cartes révisées",
+    "SettingMetricTime": "Temps passé"
+  }
+}

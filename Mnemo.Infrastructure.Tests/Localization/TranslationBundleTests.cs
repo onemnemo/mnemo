@@ -20,6 +20,7 @@ public class TranslationBundleTests
         ["en"] = ["one", "other"],
         ["de"] = ["one", "other"],
         ["es"] = ["one", "many", "other"],
+        ["fr"] = ["one", "many", "other"],
         ["ja"] = ["other"],
         ["nb"] = ["one", "other"],
     };

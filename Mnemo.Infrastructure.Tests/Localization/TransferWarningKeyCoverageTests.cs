@@ -6,7 +6,7 @@ namespace Mnemo.Infrastructure.Tests.Localization;
 
 public class TransferWarningKeyCoverageTests
 {
-    private static readonly string[] Languages = ["en", "de", "es", "ja", "nb"];
+    private static readonly string[] Languages = ["en", "de", "es", "fr", "ja", "nb"];
 
     private static readonly Regex KeyLiteral = new(
         "(?:TransferWarning\\.Of|new TransferWarningDto)\\(\\s*\"(?<key>[A-Za-z0-9]+)\"",

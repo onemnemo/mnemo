@@ -9,7 +9,7 @@ namespace Mnemo.Host.Tests.I18n;
 
 internal sealed class ServedTranslationBundle
 {
-    internal static readonly string[] Cultures = ["en", "de", "es", "ja", "nb"];
+    internal static readonly string[] Cultures = ["en", "de", "es", "fr", "ja", "nb"];
 
     private static readonly Lazy<IReadOnlyList<ITranslationSource>> ComposedSources = new(Compose);
 

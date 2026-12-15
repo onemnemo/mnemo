@@ -46,7 +46,7 @@ Rules:
 Do not write em dashes or en dashes. Use a comma, parentheses or a new sentence. Do not
 replace one with a hyphen or a double hyphen.
 
-- Checked: every user-facing string, every translation file in all five languages, and commit
+- Checked: every user-facing string, every translation file in all six languages, and commit
   subjects and pull request titles.
 - Preferred, not checked: code comments, commit bodies and pull request descriptions.
 
@@ -55,6 +55,6 @@ or a missing date, is rendered content and is allowed.
 
 ## User-facing copy
 
-- Every string is a translation key present in `en`, `de`, `es`, `ja`, `nb`. See `04-web.md`
+- Every string is a translation key present in `en`, `de`, `es`, `fr`, `ja`, `nb`. See `04-web.md`
   for where the files are and how to add a key.
 - Write plain, direct copy with no filler.

@@ -51,6 +51,7 @@ public sealed class TranslationNamespaceGuardTests
     [InlineData("en")]
     [InlineData("de")]
     [InlineData("es")]
+    [InlineData("fr")]
     [InlineData("ja")]
     [InlineData("nb")]
     public async Task EveryPinnedNamespaceReachesTheCulture(string culture)
