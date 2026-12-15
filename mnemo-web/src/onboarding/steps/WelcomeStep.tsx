@@ -21,7 +21,7 @@ export function WelcomeStep({
 
   return (
     <div className="flex flex-col items-center text-center">
-      <BrandLogo variant="icon" width={92} height={71} className="mb-[34px]" />
+      <BrandLogo width={92} height={71} className="mb-[34px]" />
       <h1
         tabIndex={-1}
         className="m-0 mb-9 text-balance text-[48px] font-[750] leading-[1.1] tracking-[-0.03em] text-ink outline-none"

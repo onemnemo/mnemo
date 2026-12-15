@@ -3,9 +3,9 @@
 # The hash covers every namespace, key and value, so a changed string moves it too.
 
 culture en
-sha256 2fcc9495042b0b7db15f9611f0063d55773adeef071659d9542c4854270ff10d
+sha256 4adfbb9b96a42d476afab08535d084b3e798642878d32582ac8f056587f8e103
 namespaces 37
-keys 2977
+keys 2966
   App 78
   Common 107
   EmojiPicker 16
@@ -25,7 +25,7 @@ keys 2977
   Permissions 6
   RecentDecks 8
   RecentNotes 8
-  Settings 315
+  Settings 304
   Sidebar 32
   StudyGoals 14
   Topbar 22
@@ -45,9 +45,9 @@ keys 2977
   WidgetToday 13
 
 culture de
-sha256 0b11416d4fae5904162279d58a7540a3c1dc3e5b3509e77f439f9dc78b3cecce
+sha256 17b4e22be0881f8f0f6bacb1182a291c8557af7da3e181bf711ba170a94c9209
 namespaces 37
-keys 2977
+keys 2966
   App 78
   Common 107
   EmojiPicker 16
@@ -67,7 +67,7 @@ keys 2977
   Permissions 6
   RecentDecks 8
   RecentNotes 8
-  Settings 315
+  Settings 304
   Sidebar 32
   StudyGoals 14
   Topbar 22
@@ -87,9 +87,9 @@ keys 2977
   WidgetToday 13
 
 culture es
-sha256 102d1e1ca4e6c7fcdc2ae60825ea4c0a01d53b02fd018feb19673aa083f2aad3
+sha256 cc18c8d76f62b0a5dbeefd3a3ff6c92e9443938f2fc0eea4756b6363d6b6d692
 namespaces 37
-keys 2977
+keys 2966
   App 78
   Common 107
   EmojiPicker 16
@@ -109,7 +109,7 @@ keys 2977
   Permissions 6
   RecentDecks 8
   RecentNotes 8
-  Settings 315
+  Settings 304
   Sidebar 32
   StudyGoals 14
   Topbar 22
@@ -129,9 +129,9 @@ keys 2977
   WidgetToday 13
 
 culture ja
-sha256 51d6ac710faf15a718770a1986a10df43f2539c40e1f4ce2cf693b7a065a187e
+sha256 6860549efd90bc80688eec4157e2c208338bb2b0e5d21f651fc54cf3a7e63049
 namespaces 37
-keys 2977
+keys 2966
   App 78
   Common 107
   EmojiPicker 16
@@ -151,7 +151,7 @@ keys 2977
   Permissions 6
   RecentDecks 8
   RecentNotes 8
-  Settings 315
+  Settings 304
   Sidebar 32
   StudyGoals 14
   Topbar 22
@@ -171,9 +171,9 @@ keys 2977
   WidgetToday 13
 
 culture nb
-sha256 126ed23e5efce453280c6d6ab68c96f2a9cbd75b203dc39640bd92a420625cd8
+sha256 37264c559f6a616d02676187647422b0dd295f865dd557947bc2dcb71b3c800d
 namespaces 37
-keys 2977
+keys 2966
   App 78
   Common 107
   EmojiPicker 16
@@ -193,7 +193,7 @@ keys 2977
   Permissions 6
   RecentDecks 8
   RecentNotes 8
-  Settings 315
+  Settings 304
   Sidebar 32
   StudyGoals 14
   Topbar 22

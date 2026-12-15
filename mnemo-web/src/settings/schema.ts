@@ -285,13 +285,6 @@ export const SETTINGS_SCHEMA: SettingsCategory[] = [
           },
         ],
       },
-      {
-        id: "Logo",
-        title: "Logo",
-        rows: [
-          { kind: "custom", id: "logo-gallery", title: "LogoChoice", description: "LogoChoiceDescription" },
-        ],
-      },
     ],
   },
 

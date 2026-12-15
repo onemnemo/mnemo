@@ -113,7 +113,7 @@ export function OnboardingWizard() {
       >
         <div className="flex items-center">
           <TrafficLights className="-ml-2 mr-1" />
-          <BrandLogo variant="icon" width={20} height={16} className="pointer-events-none" />
+          <BrandLogo width={20} height={16} className="pointer-events-none" />
         </div>
 
         <div className="flex h-full items-center">

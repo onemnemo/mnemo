@@ -41,7 +41,7 @@ export function AppPreview() {
     >
       <div className="absolute inset-y-0 left-0 flex w-[118px] flex-col gap-0.5 bg-frame px-[7px] py-[9px] shadow-[inset_-1px_0_0_var(--line)]">
         <div className="flex h-4 items-center px-1">
-          <BrandLogo variant="icon" width={14} height={11} />
+          <BrandLogo width={14} height={11} />
         </div>
         <div className="mb-1.5 mt-1 flex h-[19px] items-center gap-[5px] rounded-[4px] px-1.5 text-[9.5px] text-ink-3 shadow-[inset_0_0_0_1px_var(--line)]">
           <AppIcon name="search" size={10} strokeWidth={1.75} />

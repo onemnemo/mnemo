@@ -1,3 +1,4 @@
+import { BrandLogo } from "@/components/brand/BrandLogo"
 import { TrafficLights } from "@/components/shell/chrome/TrafficLights"
 import { AppIcon } from "@/components/icon/AppIcon"
 import { useT } from "@/i18n/useT"
@@ -26,7 +27,7 @@ export function SidebarBrand({
       {/* The title bar draws the lights instead while the sidebar is folded away. */}
       {docked ? <TrafficLights /> : null}
 
-      <AppIcon name="branding/mnemo-mark" width={20} height={16} className="pointer-events-none ml-1 mr-1.5 text-ink dark:text-white" />
+      <BrandLogo width={20} height={16} className="pointer-events-none ml-1 mr-1.5" />
 
       <button
         type="button"

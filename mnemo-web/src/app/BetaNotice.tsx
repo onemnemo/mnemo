@@ -32,7 +32,7 @@ export function BetaNotice({ version, suspended, onContinue }: BetaNoticeProps) 
       title={t("App", "BetaNoticeTitle")}
       eyebrow={
         <div className="flex items-center gap-2.5">
-          <BrandLogo variant="icon" width={20} height={17} />
+          <BrandLogo width={20} height={16} />
           <span className="rounded-md bg-canvas-sunken px-2 py-[3px] text-[11px] font-medium tracking-[0.02em] text-ink-2">
             {t("App", "BetaNoticeBadge", { version: formatVersion(version) })}
           </span>

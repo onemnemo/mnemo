@@ -8,7 +8,7 @@ export function DoneStep({ leaving, onBack, onStart }: { leaving: boolean; onBac
 
   return (
     <div className="flex flex-col items-center text-center">
-      <BrandLogo variant="icon" width={52} height={40} className="mb-[26px]" />
+      <BrandLogo width={52} height={40} className="mb-[26px]" />
       <h1
         tabIndex={-1}
         className="m-0 text-balance text-[40px] font-[750] leading-[1.1] tracking-[-0.03em] text-ink outline-none"
