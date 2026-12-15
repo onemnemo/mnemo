@@ -87,17 +87,60 @@ function useDatabaseLoad(services: DatabaseReadServices, databaseId: string) {
   return { load, retry: () => setAttempt((count) => count + 1) };
 }
 
+const MAX_TITLE = 200;
+
+function DatabaseTitleField({ title, onRename }: { title: string; onRename: (title: string) => void }) {
+  const t = useT();
+  const [draft, setDraft] = useState<string | null>(null);
+  const cancelled = useRef(false);
+  // The typed name stays shown until the saved title arrives. The old title would flash back otherwise.
+  useEffect(() => setDraft(null), [title]);
+  const commit = () => {
+    if (cancelled.current) {
+      cancelled.current = false;
+      setDraft(null);
+      return;
+    }
+    if (draft === null) return;
+    if (draft.trim() === title.trim()) setDraft(null);
+    else onRename(draft.trim());
+  };
+  return (
+    <input
+      value={draft ?? title}
+      maxLength={MAX_TITLE}
+      aria-label={t('NotesEditor', 'DatabaseTitleField')}
+      placeholder={t('NotesEditor', 'DatabaseUntitled')}
+      onChange={(event) => setDraft(event.target.value)}
+      onBlur={commit}
+      onKeyDown={(event) => {
+        if (event.nativeEvent.isComposing) return;
+        if (event.key === 'Enter') {
+          event.currentTarget.blur();
+        } else if (event.key === 'Escape') {
+          cancelled.current = true;
+          event.currentTarget.blur();
+        }
+      }}
+      className="block h-7 w-full min-w-0 rounded-sm bg-transparent text-[17px] leading-7 font-semibold text-ink outline-none placeholder:text-ink-3"
+    />
+  );
+}
+
 /**
  * The title line and the slot for the view tabs. A page database has no header because the note title is its
  * title.
  */
 export function DatabaseHeader({
   title,
+  onRename,
   viewTabs,
   tools,
 }: {
   /** Null for a page database. An empty string is an inline database nobody has named. */
   title: string | null;
+  /** Makes the title a field. Called with the new name when it changes. */
+  onRename?: (title: string) => void;
   /** The view tab bar, drawn under the title. Absent until there are tabs to show. */
   viewTabs?: ReactNode;
   /** Controls at the right end of the tab bar. */
@@ -109,9 +152,13 @@ export function DatabaseHeader({
   return (
     <div className={viewTabs != null ? 'mb-2.5' : 'mb-1.5'}>
       {title !== null && (
-        <div className={cn('min-h-7 text-[17px] leading-7 font-semibold', untitled ? 'text-ink-3' : 'text-ink')}>
-          {untitled ? t('NotesEditor', 'DatabaseUntitled') : title}
-        </div>
+        onRename ? (
+          <DatabaseTitleField title={title} onRename={onRename} />
+        ) : (
+          <div className={cn('min-h-7 text-[17px] leading-7 font-semibold', untitled ? 'text-ink-3' : 'text-ink')}>
+            {untitled ? t('NotesEditor', 'DatabaseUntitled') : title}
+          </div>
+        )
       )}
       {viewTabs != null && (
         <div data-slot="database-view-tabs" className="relative flex items-center gap-2">

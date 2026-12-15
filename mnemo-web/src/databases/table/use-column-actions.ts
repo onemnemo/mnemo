@@ -2,6 +2,7 @@
 import { useQueryClient } from "@tanstack/react-query"
 import { useMemo } from "react"
 
+import type { EditDatabasePropertyDto } from "@/api/types"
 import { useT } from "@/i18n/useT"
 
 import {
@@ -37,6 +38,8 @@ export interface ColumnActions {
   resize: (propertyId: string, width: number, onSettled?: () => void) => void
   reorder: (propertyId: string, to: number) => void
   setShowIcon: (on: boolean) => void
+  /** Changes the property's settings: number and date formats, decimals, the default status. */
+  settings: (propertyId: string, change: Pick<EditDatabasePropertyDto, "set" | "clear">) => void
 }
 
 /** Null until the schema and view are loaded. */
@@ -115,6 +118,7 @@ export function useColumnActions(databaseId: string, schema: DatabaseSchema | un
           })
           .catch(() => undefined)
       },
+      settings: (propertyId, change) => editProperty({ databaseId, propertyId, ...change }),
       remove: (propertyId) => editProperty({ databaseId, propertyId, set: { deleted: true } }),
       restore: (propertyId) => editProperty({ databaseId, propertyId, set: { deleted: false } }),
       removeForGood: (propertyId) => deleteProperty({ databaseId, propertyId }),

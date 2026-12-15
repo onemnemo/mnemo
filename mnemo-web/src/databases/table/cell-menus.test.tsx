@@ -24,6 +24,11 @@ const EN = {
   DatabaseOptionEdit: "Edit option",
   DatabaseOptionDeleted: "Option deleted",
   DatabaseOptionName: "Option name",
+  DatabaseDateStart: "Start",
+  DatabaseDateEndField: "End",
+  DatabaseDateEndSwitch: "End date",
+  DatabaseDateIncludeTime: "Include time",
+  DatabaseDateClear: "Clear",
 }
 
 const STAMP = "2026-12-05T08:00:00.0000000+00:00"
@@ -59,6 +64,7 @@ const properties = [
       ],
     },
   },
+  { id: "due", name: "Due", type: "date" },
 ]
 
 const databaseDto = (): DatabaseDto => ({
@@ -82,7 +88,7 @@ const rowDtos = (): DatabaseRowDto[] => [
     modifiedAt: null,
     updatedAt: STAMP,
     sortKey: "000001",
-    values: { kind: { t: "select", v: "o1" }, tags: { t: "multi", v: ["t1"] } },
+    values: { kind: { t: "select", v: "o1" }, tags: { t: "multi", v: ["t1"] }, due: { t: "date", v: { start: "2026-12-05", note: 1 } } },
     held: false,
   },
   { noteId: "r2", title: "Emma", emoji: null, createdAt: STAMP, modifiedAt: null, updatedAt: STAMP, sortKey: "000002", values: {}, held: false },
@@ -354,5 +360,79 @@ describe("after a title edit", () => {
     expect(titles.map(([url]) => String(url))).toEqual([expect.stringContaining("/notes/r1/title")])
     expect(panel()).toBeNull()
     expect(document.activeElement).toBe(grid())
+  })
+})
+
+describe("date picker", () => {
+  it("writes a picked day and keeps keys this build does not know", async () => {
+    mount()
+    click(cell("r1", "due"))
+    const day = panel()!.querySelector<HTMLElement>('[data-day="2026-12-09"]')!
+    click(day)
+    await settle()
+    expect(cellWrites()).toEqual([{ row: "r1", body: { set: { due: { t: "date", v: { start: "2026-12-09", note: 1 } } } } }])
+  })
+
+  it("reads a typed date on Return and closes", async () => {
+    mount()
+    click(cell("r2", "due"))
+    const field = panel()!.querySelector<HTMLInputElement>('input[aria-label="Start"]')!
+    expect(document.activeElement).toBe(field)
+    type(field, "2026-12-24 18:30")
+    press("Enter", {}, field)
+    await settle()
+    expect(panel()).toBeNull()
+    expect(cellWrites()).toEqual([{ row: "r2", body: { set: { due: { t: "date", v: { start: "2026-12-24T18:30" } } } } }])
+  })
+
+  it("clears the date when its field is emptied and Return is pressed, and keeps it on Escape", async () => {
+    mount()
+    for (const key of ["Escape", "Enter"]) {
+      click(cell("r1", "due"))
+      const field = panel()!.querySelector<HTMLInputElement>('input[aria-label="Start"]')!
+      type(field, "")
+      press(key, {}, field)
+      await settle()
+      expect(panel()).toBeNull()
+      expect(cellWrites()).toEqual(key === "Escape" ? [] : [{ row: "r1", body: { clear: ["due"] } }])
+    }
+  })
+
+  it("ends the range when the end field is emptied and Return is pressed", async () => {
+    mount()
+    click(cell("r1", "due"))
+    click(panel()!.querySelector<HTMLElement>('[role="switch"][aria-label="End date"]')!)
+    await settle()
+    const field = panel()!.querySelector<HTMLInputElement>('input[aria-label="End"]')!
+    act(() => field.focus())
+    type(field, "")
+    press("Enter", {}, field)
+    await settle()
+    expect(cellWrites().at(-1)).toEqual({ row: "r1", body: { set: { due: { t: "date", v: { start: "2026-12-05", note: 1 } } } } })
+  })
+
+  it("writes a typed date when the picker closes on Escape", async () => {
+    mount()
+    click(cell("r2", "due"))
+    const field = panel()!.querySelector<HTMLInputElement>('input[aria-label="Start"]')!
+    type(field, "12/24/2026")
+    press("Escape", {}, field)
+    await settle()
+    expect(panel()).toBeNull()
+    expect(cellWrites()).toEqual([{ row: "r2", body: { set: { due: { t: "date", v: { start: "2026-12-24" } } } } }])
+  })
+
+  it("turns on a range that ends where it starts and clears the value", async () => {
+    mount()
+    click(cell("r1", "due"))
+    click(panel()!.querySelector<HTMLElement>('[role="switch"][aria-label="End date"]')!)
+    await settle()
+    const clear = [...panel()!.querySelectorAll("button")].find((button) => button.textContent === "Clear")!
+    click(clear)
+    await settle()
+    expect(cellWrites()).toEqual([
+      { row: "r1", body: { set: { due: { t: "date", v: { start: "2026-12-05", end: "2026-12-05", note: 1 } } } } },
+      { row: "r1", body: { clear: ["due"] } },
+    ])
   })
 })

@@ -23,6 +23,8 @@ export interface RowGutterProps {
   selected: boolean
   /** Some row is selected. Every row then shows its checkbox. */
   anySelected: boolean
+  /** The note is too narrow for the full gutter. The add button is hidden. */
+  narrow: boolean
   menuOpen: boolean
   ops: RowOps
   onHover: (rowId: string) => void
@@ -39,6 +41,7 @@ export const RowGutter = memo(function RowGutter({
   active,
   selected,
   anySelected,
+  narrow,
   menuOpen,
   ops,
   onHover,
@@ -61,14 +64,16 @@ export const RowGutter = memo(function RowGutter({
       className="absolute inset-x-0 flex items-center justify-end gap-0.5 pr-1.5"
     >
       <span className={cn("flex items-center", reveal, active ? "opacity-100" : "opacity-0 focus-within:opacity-100")}>
-        <IconButton
-          icon="plus"
-          iconSize={15}
-          label={t("NotesEditor", "DatabaseRowAddBelow")}
-          className="p-1"
-          tabIndex={-1}
-          onClick={() => ops.insertBelow(rowId, groupKey)}
-        />
+        {narrow ? null : (
+          <IconButton
+            icon="plus"
+            iconSize={15}
+            label={t("NotesEditor", "DatabaseRowAddBelow")}
+            className="p-1"
+            tabIndex={-1}
+            onClick={() => ops.insertBelow(rowId, groupKey)}
+          />
+        )}
         <span className="relative">
           {/* The anchor is inert. The menu opens on click after the pointer is released. Opening on pointer down would conflict with dragging. */}
           {menuOpen ? (

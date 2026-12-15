@@ -101,6 +101,15 @@ describe('number calculations', () => {
     expect(calculate('min', p, rowsOf(num(-3), num(0)))).toBe(-3);
   });
 
+  it('answers 0 for a total that is only what rounding left over', () => {
+    const p = prop('number');
+    const rows = rowsOf(num(0.1), num(0.2), num(-0.3));
+    expect(calculate('sum', p, rows)).toBe(0);
+    expect(calculate('average', p, rows)).toBe(0);
+    expect(calculate('sum', p, rowsOf(num(1e13), num(-1e13), num(1)))).toBe(1);
+    expect(calculate('sum', p, rowsOf(num(3e-11)))).toBe(3e-11);
+  });
+
   it('reads a text cell that holds a number', () => {
     expect(calculate('sum', p, rowsOf(text('1.5'), text('2'), text('x')))).toBe(3.5);
   });

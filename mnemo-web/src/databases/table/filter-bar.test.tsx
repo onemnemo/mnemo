@@ -198,6 +198,18 @@ describe("the bar", () => {
     expect(bar.lastElementChild?.textContent).toBe("Filter")
   })
 
+  it("tints the sort pill with the accent and shows the direction of a single sort", () => {
+    mount([{ ...plainView, sorts: [{ id: "s1", propertyId: "qty", direction: "desc" }] }])
+    expect(pill("sort")!.className).toContain("text-accent-ink")
+    expect(pill("sort")!.querySelector("svg")!.getAttribute("class")).toContain("lucide-arrow-down")
+    expect(pill("f1")).toBeNull()
+  })
+
+  it("shows both arrows once two sorts apply", () => {
+    mount([barView])
+    expect(pill("sort")!.querySelector("svg")!.getAttribute("class")).toContain("lucide-arrow-up-down")
+  })
+
   it("is not there while the view has no filter or sort", () => {
     mount([plainView])
     expect(host.querySelector("[data-database-bar]")).toBeNull()
@@ -321,6 +333,13 @@ describe("a filter popover", () => {
 
     await settle()
     expect(writes()[0]).toMatchObject({ body: { set: { value: ["o1", "o2"] } } })
+  })
+
+  it("shows each option as its coloured pill", () => {
+    mount([{ ...plainView, filters: [{ id: "f2", propertyId: "st", condition: "is", value: ["o1"] }] }])
+    click(pill("f2"))
+    const row = document.querySelector<HTMLElement>('[data-option-id="o1"]')!
+    expect(row.querySelector('span[class*="rounded-["]')?.textContent).toBe("Reading")
   })
 
   it("takes a day typed as YYYY-MM-DD and ignores a half typed one", async () => {
@@ -496,6 +515,18 @@ describe("the toolbar", () => {
     expect(byLabel("Condition").textContent).toBe("Is")
   })
 
+  it("searches the property picker", async () => {
+    mount([plainView])
+    openMenu(byLabel("Filter"))
+    const search = document.querySelector<HTMLInputElement>('input[aria-label="Search for a property"]')!
+    expect(search).not.toBeNull()
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(search, "sta")
+      search.dispatchEvent(new Event("input", { bubbles: true }))
+    })
+    expect([...document.querySelectorAll("[role^='menuitem']")].map((el) => el.textContent?.trim())).toEqual(["Status", "Started"])
+  })
+
   it("adds the first sort through a property picker and opens the popover", async () => {
     const withSort = { ...plainView, sorts: [{ id: "snew", propertyId: "title", direction: "asc" }] }
     mount([plainView], { answer: (call) => (call.method === "POST" ? { ...databaseDto([withSort]), updatedAt: LATER } : null) })
@@ -656,7 +687,7 @@ describe("the settings list", () => {
     openSettings()
     click(row("Group"))
 
-    expect([...document.querySelectorAll("button[aria-pressed]")].map((el) => el.textContent?.trim())).toEqual(["Status", "Owned"])
+    expect([...document.querySelectorAll("button[aria-pressed]")].map((el) => el.textContent?.trim())).toEqual(["Pages", "Status", "Started", "Owned", "Site"])
     click(radio("Status"))
     await settle()
     expect(writes()[0]).toMatchObject({ method: "PUT", body: { set: { group: { propertyId: "st" } } } })
@@ -669,10 +700,12 @@ describe("the settings list", () => {
     click(row("Group"))
     expect(radio("Status").getAttribute("aria-pressed")).toBe("true")
 
+    // Hide empty groups is on by default. The first click turns it off.
+    expect(byLabel("Hide empty groups").getAttribute("aria-checked")).toBe("true")
     click(byLabel("Hide empty groups"))
     click(button("Remove grouping"))
     await settle()
-    expect(writes()[0]).toMatchObject({ body: { set: { group: { propertyId: "st", hideEmpty: true } } } })
+    expect(writes()[0]).toMatchObject({ body: { set: { group: { propertyId: "st", hideEmpty: false } } } })
     expect(writes()[1]).toMatchObject({ body: { clear: ["group"] } })
   })
 

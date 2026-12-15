@@ -38,6 +38,13 @@ const EN = {
   DatabaseStatusDoneOption: "Done",
   DatabaseColumnName: "Property name",
   DatabaseColumnChangeType: "Change type",
+  DatabaseColumnEditProperty: "Edit property",
+  DatabaseNumberFormat: "Number format",
+  DatabaseNumberPercent: "Percent",
+  DatabaseDecimals: "Decimal places",
+  DatabaseDecimalsDefault: "Default",
+  DatabaseTimeFormat: "Time format",
+  DatabaseTime24: "24 hour",
   DatabaseColumnFilter: "Filter",
   DatabaseColumnSortAscending: "Sort ascending",
   DatabaseColumnSortDescending: "Sort descending",
@@ -228,9 +235,11 @@ describe("column menu", () => {
     const labels = [...document.querySelectorAll("[role^='menuitem']")].map((el) => el.textContent?.trim())
     expect(labels).toEqual([
       "Change type",
+      "Edit property",
       "Filter",
       "Sort ascending",
       "Sort descending",
+      "Group",
       "Calculate",
       "Hide",
       "Insert left",
@@ -248,14 +257,24 @@ describe("column menu", () => {
     expect(labels).toEqual(["Filter", "Sort ascending", "Sort descending", "Calculate", "Insert right"])
   })
 
-  it("renames on Return and writes once", async () => {
+  it("shows the name in the header as it is typed", () => {
+    mount([tableView])
+    openMenu("qty")
+    type(nameField(), "Pages re")
+    expect(header("qty").textContent).toBe("Pages re")
+    expect(writes()).toHaveLength(0)
+    key(nameField(), "Escape")
+    expect(header("qty").textContent).toBe("Pages")
+  })
+
+  it("renames on Return, keeps the menu open and writes once", async () => {
     mount([tableView])
     openMenu("qty")
     type(nameField(), "Pages read")
     key(nameField(), "Enter")
     await settle()
 
-    expect(document.querySelector("[role='menu']")).toBeNull()
+    expect(document.querySelector("[role='menu']")).not.toBeNull()
     expect(writes()).toHaveLength(1)
     expect(writes()[0]).toMatchObject({ method: "PUT", body: { set: { name: "Pages read" } } })
     expect(writes()[0].url).toMatch(/\/databases\/db\/properties\/qty$/)
@@ -338,6 +357,28 @@ describe("column menu", () => {
     choose("Group")
     await settle()
     expect(writes()[1]).toMatchObject({ method: "PUT", body: { set: { group: { propertyId: "st" } } } })
+  })
+
+  it("writes number and time settings from Edit property", async () => {
+    mount([tableView])
+    const startsWith = (label: string) =>
+      act(() => [...document.querySelectorAll<HTMLElement>("[role^='menuitem']")].find((el) => el.textContent?.trim().startsWith(label))!.click())
+    openMenu("qty")
+    choose("Edit property")
+    startsWith("Number format")
+    choose("Percent")
+    await settle()
+    openMenu("qty")
+    choose("Edit property")
+    startsWith("Decimal places")
+    choose("Default")
+    await settle()
+    openMenu("when")
+    choose("Edit property")
+    startsWith("Time format")
+    choose("24 hour")
+    await settle()
+    expect(writes().map((write) => write.body)).toEqual([{ set: { format: "percent" } }, { clear: ["decimals"] }, { set: { hour12: false } }])
   })
 
   it("marks a column deleted without a dialog", async () => {
@@ -498,6 +539,23 @@ describe("add property", () => {
       method: "POST",
       body: { type: "status", options: [{ name: "Not started" }, { name: "In progress" }, { name: "Done" }] },
     })
+  })
+
+  it("moves through the types with the arrows and adds the highlighted one on Return", async () => {
+    mount([tableView])
+    act(() => byLabel("Add property").click())
+    const field = document.querySelector<HTMLInputElement>('input[aria-label="Property name"]')!
+    type(field, "Pages")
+    key(field, "ArrowDown")
+    key(field, "ArrowDown")
+    expect(document.querySelector("[data-highlighted]")?.textContent?.trim()).toBe("Number")
+    key(field, "ArrowUp")
+    expect(document.querySelector("[data-highlighted]")?.textContent?.trim()).toBe("Text")
+    key(field, "ArrowDown")
+    key(field, "Enter")
+    await settle()
+
+    expect(writes()[0]).toMatchObject({ method: "POST", body: { name: "Pages", type: "number" } })
   })
 
   it("lists a view without its own list in the place asked for", async () => {

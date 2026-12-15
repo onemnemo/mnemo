@@ -6,19 +6,39 @@ import type { PropertyConfig } from "../model/schema"
 
 const WALL = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?$/
 
+/** Stored by the host. Only add to the end. Unknown values read as plain. */
+export const NUMBER_FORMATS = ["plain", "separators", "percent"] as const
+export type NumberFormat = (typeof NUMBER_FORMATS)[number]
+export const DATE_FORMATS = ["medium", "iso"] as const
+export type DateFormat = (typeof DATE_FORMATS)[number]
+
+export function numberFormatOf(config: PropertyConfig | undefined): NumberFormat {
+  const format = config?.format
+  return (NUMBER_FORMATS as readonly string[]).includes(format ?? "") ? (format as NumberFormat) : "plain"
+}
+
+export function dateFormatOf(config: PropertyConfig | undefined): DateFormat {
+  return config?.format === "iso" ? "iso" : "medium"
+}
+
+/** Undefined unless the property sets 0 to 5 decimals. The number then shows as stored. */
+export function decimalsOf(config: PropertyConfig | undefined): number | undefined {
+  const decimals = config?.decimals
+  return typeof decimals === "number" && Number.isInteger(decimals) && decimals >= 0 && decimals <= 5 ? decimals : undefined
+}
+
 /** Percent does not multiply. 50 shows as 50%. A currency without set decimals uses its usual ones. */
 export function formatNumberCell(value: number, config: PropertyConfig | undefined, locale: string): string {
-  const decimals = config?.decimals
-  const grouped = config?.format === "commas"
-  if (typeof decimals === "number" && Number.isInteger(decimals) && decimals >= 0 && decimals <= 5) {
-    return new Intl.NumberFormat(locale, {
-      minimumFractionDigits: decimals,
-      maximumFractionDigits: decimals,
-      useGrouping: grouped,
-    }).format(value)
-  }
-  if (grouped) return new Intl.NumberFormat(locale).format(value)
-  return formatNumber(value)
+  const decimals = decimalsOf(config)
+  const format = numberFormatOf(config)
+  const percent = format === "percent" ? "%" : ""
+  if (decimals === undefined && format === "plain") return formatNumber(value)
+  const text = new Intl.NumberFormat(locale, {
+    // 15 significant digits is what a double always holds, so 0.1 + 0.2 shows as 0.3.
+    ...(decimals === undefined ? { maximumSignificantDigits: 15 } : { minimumFractionDigits: decimals, maximumFractionDigits: decimals }),
+    useGrouping: format === "separators",
+  }).format(value)
+  return text + percent
 }
 
 function wallDate(text: string): { date: Date; hasTime: boolean } | null {
@@ -30,9 +50,14 @@ function wallDate(text: string): { date: Date; hasTime: boolean } | null {
   return { date, hasTime: match[4] !== undefined }
 }
 
-function formatWall(text: string, locale: string, hour12: boolean | undefined): string {
+function formatWall(text: string, locale: string, hour12: boolean | undefined, format: DateFormat): string {
   const wall = wallDate(text)
   if (!wall) return text
+  if (format === "iso") {
+    if (!wall.hasTime) return text.slice(0, 10)
+    const time = new Intl.DateTimeFormat(locale, { timeStyle: "short", hour12, timeZone: "UTC" }).format(wall.date)
+    return `${text.slice(0, 10)} ${time}`
+  }
   return new Intl.DateTimeFormat(locale, {
     dateStyle: "medium",
     ...(wall.hasTime ? { timeStyle: "short", hour12 } : {}),
@@ -45,9 +70,9 @@ function formatWall(text: string, locale: string, hour12: boolean | undefined): 
  * A date with its time and end date if it has them. With `thisYear` the medium format is short.
  * Medium and long also leave out that year.
  */
-export function formatDateCell(value: DateValue, locale: string, hour12?: boolean): string {
-  const start = formatWall(value.start, locale, hour12)
-  return value.end === undefined ? start : `${start} \u2192 ${formatWall(value.end, locale, hour12)}`
+export function formatDateCell(value: DateValue, locale: string, hour12?: boolean, format: DateFormat = "medium"): string {
+  const start = formatWall(value.start, locale, hour12, format)
+  return value.end === undefined ? start : `${start} \u2192 ${formatWall(value.end, locale, hour12, format)}`
 }
 
 /** A moment in the viewer's time zone. With `thisYear` it is short and leaves out that year. */

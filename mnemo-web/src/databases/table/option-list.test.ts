@@ -54,7 +54,7 @@ describe("nameToCreate", () => {
     expect(nameToCreate(select, "  ")).toBeNull()
   })
 
-  it("never offers one for status, as Notion does not", () => {
+  it("never offers one for status", () => {
     expect(nameToCreate(status, "Blocked")).toBeNull()
   })
 })

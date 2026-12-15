@@ -13,6 +13,7 @@ import { useT } from "@/i18n/useT"
 import { specOf } from "../model/registry"
 import type { Property, ViewFilter } from "../model/schema"
 import { propertyLabel } from "./column-edits"
+import { OptionPill } from "./CellView"
 import {
   carryValue,
   conditionLabelKey,
@@ -210,7 +211,7 @@ function OptionsValue({ property, filter, onChange }: { property: Property; filt
           <li key={option.id} data-option-id={option.id}>
             <label className="flex min-h-[30px] cursor-pointer items-center gap-2.5 rounded-md px-2 text-[13.5px] text-ink-2 hover:bg-frame-hover">
               <Checkbox checked={picked.includes(option.id)} label={name} onToggle={() => toggle(option.id)} />
-              <span className="truncate">{name}</span>
+              <OptionPill name={name} color={option.color} />
             </label>
           </li>
         )

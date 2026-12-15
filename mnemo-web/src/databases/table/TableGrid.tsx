@@ -24,7 +24,7 @@ import { CellView, OptionPill } from "./CellView"
 import { freezeGroups } from "./frozen-groups"
 import { linkTarget } from "./link-target"
 import { optionOf } from "./option-tint"
-import { ADD_COLUMN_WIDTH } from "./column-edits"
+import { ADD_COLUMN_WIDTH, propertyLabel } from "./column-edits"
 import { columnWidth } from "./column-width"
 import { cellId, IDLE, indexOfActive, reduceGridKey, scrollToReveal, type GridEffect, type GridLayout, type GridPosition, type GridState } from "./grid-keys"
 import { FooterRow } from "./FooterRow"
@@ -202,6 +202,8 @@ function GroupLabel({ group, property }: { group: ViewGroupResult; property: Pro
   }
   const option = group.key.startsWith("opt:") && property ? optionOf(property, group.key.slice(4)) : undefined
   if (option?.name) return <OptionPill name={option.name} color={option.color} />
+  if (group.label !== undefined) return <span className="min-w-0 truncate text-[13.5px] font-medium text-ink">{group.label}</span>
+  if (group.key === "none" && property) return <OptionPill name={t("NotesEditor", "DatabaseGroupNoneNamed", { name: propertyLabel(property, t) })} color={undefined} />
   return <OptionPill name={t("NotesEditor", "DatabaseGroupNone")} color={undefined} />
 }
 
@@ -311,6 +313,7 @@ export function TableGrid({
   pendingEdit,
   awaitingRow,
   onEditStarted,
+  onUndoTrash,
 }: {
   schema: DatabaseSchema
   view: View
@@ -338,6 +341,8 @@ export function TableGrid({
   /** A new row was requested but has not arrived. The grid takes focus and buffers typing. */
   awaitingRow: boolean
   onEditStarted: () => void
+  /** Ctrl+Z: puts back the rows the last delete took. False when there is nothing to put back. */
+  onUndoTrash?: () => boolean
 }) {
   const t = useT()
   const gridId = useId()
@@ -446,6 +451,8 @@ export function TableGrid({
 
   const [hover, setHover] = useState<string | null>(null)
   const [menuRow, setMenuRow] = useState<string | null>(null)
+  // The row controls sit left of the table. If there is not enough room the add button is hidden.
+  const [narrow, setNarrow] = useState(false)
   const selectionRef = useRef(selection)
   selectionRef.current = selection
   const anchor = useRef<string | null>(null)
@@ -458,6 +465,23 @@ export function TableGrid({
       onSelectionChange(next)
     },
     [onSelectionChange],
+  )
+
+  // Like Notion, a click on the handle ticks the row as well as opening its menu, unless it is part of a selection already.
+  const openRowMenu = useCallback(
+    (rowId: string) => {
+      if (!selectionRef.current.has(rowId)) {
+        anchor.current = rowId
+        onSelectionChange(new Set([rowId]))
+      }
+      setMenuRow(rowId)
+    },
+    [onSelectionChange],
+  )
+
+  const onGutterMenu = useCallback(
+    (rowId: string | null) => (rowId === null ? setMenuRow(null) : openRowMenu(rowId)),
+    [openRowMenu],
   )
 
   const dragItems = useMemo<DragItem[]>(
@@ -480,13 +504,29 @@ export function TableGrid({
     options: dropOptions,
     scroller: scrollerOf,
     onDrop: onMoveRow,
-    onClick: setMenuRow,
+    onClick: openRowMenu,
   })
 
   const editorCommit = useRef<EditorCommit>({ current: null }).current
   const columnsRef = useRef(columns)
   columnsRef.current = columns
   const propertyOf = useCallback((columnId: string) => columnsRef.current.find((property) => property.id === columnId), [])
+  useLayoutEffect(() => {
+    const measure = () => {
+      const grid = gridRef.current?.getBoundingClientRect()
+      if (!grid || grid.width === 0) return
+      const edge = scrollerOf()?.getBoundingClientRect().left ?? 0
+      setNarrow(grid.left - edge < GUTTER_WIDTH)
+    }
+    measure()
+    window.addEventListener("resize", measure)
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure)
+    if (gridRef.current) observer?.observe(gridRef.current)
+    return () => {
+      window.removeEventListener("resize", measure)
+      observer?.disconnect()
+    }
+  }, [scrollerOf])
 
   // Saves the draft like leaving the field does.
   const finishEdit = useCallback(
@@ -601,9 +641,24 @@ export function TableGrid({
         return
       }
     }
-    // Buttons inside the grid, such as the group toggle, handle their own keys.
+    // Ctrl+Z puts back the rows the last delete took, the way the toast's Undo does.
+    if (
+      onUndoTrash &&
+      event.target === event.currentTarget &&
+      !stateRef.current.editing &&
+      !event.shiftKey &&
+      !event.altKey &&
+      event.key.toLowerCase() === "z" &&
+      (isMac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey) &&
+      onUndoTrash()
+    ) {
+      event.preventDefault()
+      event.stopPropagation()
+      return
+    }
+    // A button inside the grid, the group toggle say, keeps its own keys.
     if (event.target !== event.currentTarget && !(event.target instanceof HTMLInputElement)) return
-    // Events from portaled header menus still bubble here.
+    // A menu or panel opened from the header portals out of the grid but still bubbles through it.
     if (event.target instanceof Node && !event.currentTarget.contains(event.target)) return
     if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return
     const previous = stateRef.current
@@ -765,7 +820,7 @@ export function TableGrid({
       }
       const kind = editKindOf(property)
       // Select, status and date open on one click. A text cell needs a key or a double click.
-      if (kind === "menu") onEditStart(rowId, columnId, "")
+      if (kind === "menu" || kind === "date") onEditStart(rowId, columnId, "")
     },
     [propertyOf, follow, onEditStart],
   )
@@ -965,12 +1020,13 @@ export function TableGrid({
             active={gutterOn === entry.row.noteId}
             selected={selection.has(entry.row.noteId)}
             anySelected={selection.size > 0}
+            narrow={narrow}
             menuOpen={menuRow === entry.row.noteId}
             ops={ops}
             onHover={setHover}
             onLeave={leaveHover}
             onSelect={selectRow}
-            onMenu={setMenuRow}
+            onMenu={onGutterMenu}
             onDragStart={begin}
           />,
         )

@@ -25,6 +25,7 @@ function open(blocks: Blocks): EditorView {
 }
 
 const text = (body: string) => block('Text', [span(body)]);
+const database = () => block('Database', [span('')], { kind: 'database', databaseId: 'd1' });
 const divider = () => block('Divider', [span('')]);
 const equation = (latex = 'E = mc^2') =>
   block('Equation', [span('')], { kind: 'equation', latex });
@@ -509,5 +510,57 @@ describe('Backspace on an empty line below a block the caret cannot enter', () =
     expect(topTypes(editor)).toEqual(['equationBlock', 'paragraph']);
     expect(editor.state.doc.child(1).textContent).toBe('   ');
     expect(getBlockSelection(editor.state).selected.size).toBe(1);
+  });
+});
+
+describe('arrow keys beside a database', () => {
+  it('ArrowDown from the line above marks the database, and the next press moves below it', () => {
+    const editor = open([text('above'), database(), text('below')]);
+    caretAtEnd(editor, 0);
+    press(editor, 'ArrowDown');
+    expect(getBlockSelection(editor.state).selected.size).toBe(1);
+    expect(editor.state.selection.$head.parent.textContent).toBe('above');
+
+    press(editor, 'ArrowDown');
+    expect(getBlockSelection(editor.state).selected.size).toBe(0);
+    expect(editor.state.selection.$head.parent.textContent).toBe('below');
+    expect(editor.state.selection.$head.parentOffset).toBe(0);
+  });
+
+  it('ArrowUp from the line below marks the database, and the next press moves above it', () => {
+    const editor = open([text('above'), database(), text('below')]);
+    caret(editor, 2);
+    press(editor, 'ArrowUp');
+    expect(getBlockSelection(editor.state).selected.size).toBe(1);
+
+    press(editor, 'ArrowUp');
+    expect(getBlockSelection(editor.state).selected.size).toBe(0);
+    expect(editor.state.selection.$head.parent.textContent).toBe('above');
+    expect(editor.state.selection.$head.parentOffset).toBe(5);
+  });
+
+  it('steps past two databases in a row without putting the caret in either', () => {
+    const editor = open([text('above'), database(), database(), text('below')]);
+    caretAtEnd(editor, 0);
+    press(editor, 'ArrowDown');
+    press(editor, 'ArrowDown');
+    expect(editor.state.selection.$head.parent.textContent).toBe('below');
+  });
+
+  it('makes a paragraph when the database is the last block', () => {
+    const editor = open([text('above'), database()]);
+    caretAtEnd(editor, 0);
+    press(editor, 'ArrowDown');
+    press(editor, 'ArrowDown');
+    expect(topTypes(editor)).toEqual(['paragraph', 'database', 'paragraph']);
+    expect(editor.state.selection.$head.parent.textContent).toBe('');
+  });
+
+  it('goes into the first child of a block with children, not over it', () => {
+    const parent = block('BulletList', [span('parent')], undefined, { children: [text('child')] });
+    const editor = open([parent, database()]);
+    caretAtEnd(editor, 0);
+    press(editor, 'ArrowDown');
+    expect(getBlockSelection(editor.state).selected.size).toBe(0);
   });
 });

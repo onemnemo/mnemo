@@ -99,7 +99,7 @@ function GroupPanel({ schema, view, viewActions }: { schema: DatabaseSchema; vie
       <label className={`${itemClass()} mt-1`}>
         <span className="flex-1 truncate">{t("NotesEditor", "DatabaseHideEmptyGroups")}</span>
         <Switch
-          checked={view.group?.hideEmpty === true}
+          checked={view.group?.hideEmpty ?? true}
           disabled={view.group === undefined}
           onChange={viewActions.setHideEmpty}
           label={t("NotesEditor", "DatabaseHideEmptyGroups")}

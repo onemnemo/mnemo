@@ -26,6 +26,8 @@ export interface CellWrites {
   toggle: (rowId: string, propertyId: string) => void
   /** Puts back the last write made here, if the cell still holds what it left. False when there was none. */
   undo: () => boolean
+  /** Drops the undo history, so Ctrl+Z reaches a newer action such as a row delete. */
+  forget: () => void
 }
 
 const same = (stored: CellValue | undefined, next: WritableCell | null) =>
@@ -121,5 +123,9 @@ export function useCellWrites(databaseId: string, rows: readonly DatabaseRow[] |
     [stored, write],
   )
 
-  return useMemo(() => ({ write, clear, toggle, undo }), [write, clear, toggle, undo])
+  const forget = useCallback(() => {
+    history.current = []
+  }, [])
+
+  return useMemo(() => ({ write, clear, toggle, undo, forget }), [write, clear, toggle, undo, forget])
 }

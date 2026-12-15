@@ -1,0 +1,214 @@
+/** Date logic for the date picker. The locale and today are passed in. */
+
+import type { DateValue } from "../model/date"
+
+/** The time set when Include time is turned on. */
+export const DEFAULT_TIME = "09:00"
+
+const pad = (value: number, width = 2) => String(value).padStart(width, "0")
+
+/** Formats as YYYY-MM-DD. */
+export function isoDay(year: number, month: number, day: number): string {
+  return `${pad(year, 4)}-${pad(month)}-${pad(day)}`
+}
+
+export function todayOf(now: Date): string {
+  return isoDay(now.getFullYear(), now.getMonth() + 1, now.getDate())
+}
+
+export const dayOf = (wall: string) => wall.slice(0, 10)
+export const timeOf = (wall: string): string | null => (wall.length > 10 ? wall.slice(11, 16) : null)
+
+/** Regions whose weeks start on Sunday, for engines without `Intl.Locale` week info. */
+const SUNDAY_REGIONS = new Set(["US", "CA", "JP", "BR", "MX", "IL", "KR", "TW", "HK", "PH", "IN", "ZA", "AU", "SA"])
+
+/** The first day of the week, 0 for Sunday to 6 for Saturday. */
+export function weekStartOf(locale: string): number {
+  try {
+    const info = new Intl.Locale(locale) as Intl.Locale & { getWeekInfo?: () => { firstDay: number }; weekInfo?: { firstDay: number } }
+    const first = info.getWeekInfo?.().firstDay ?? info.weekInfo?.firstDay
+    if (first !== undefined) return first % 7
+    const region = info.maximize().region
+    return region && SUNDAY_REGIONS.has(region) ? 0 : 1
+  } catch {
+    return 1
+  }
+}
+
+function weekdayOf(year: number, month: number, day: number): number {
+  const date = new Date(0)
+  date.setUTCFullYear(year, month - 1, day)
+  return date.getUTCDay()
+}
+
+function daysIn(year: number, month: number): number {
+  const date = new Date(0)
+  date.setUTCFullYear(year, month, 0)
+  return date.getUTCDate()
+}
+
+export function shiftMonth(year: number, month: number, delta: number): { year: number; month: number } {
+  const index = year * 12 + (month - 1) + delta
+  return { year: Math.floor(index / 12), month: (index % 12) + 1 }
+}
+
+/** Always returns six weeks. */
+export function monthGrid(year: number, month: number, weekStart: number): { iso: string; day: number; inMonth: boolean }[] {
+  const lead = (weekdayOf(year, month, 1) - weekStart + 7) % 7
+  const previous = shiftMonth(year, month, -1)
+  const next = shiftMonth(year, month, 1)
+  const previousDays = daysIn(previous.year, previous.month)
+  const days = daysIn(year, month)
+  return Array.from({ length: 42 }, (_, index) => {
+    const day = index - lead + 1
+    if (day < 1) {
+      const shown = previousDays + day
+      return { iso: isoDay(previous.year, previous.month, shown), day: shown, inMonth: false }
+    }
+    if (day > days) return { iso: isoDay(next.year, next.month, day - days), day: day - days, inMonth: false }
+    return { iso: isoDay(year, month, day), day, inMonth: true }
+  })
+}
+
+/** Uses the last day of the month if the day does not exist there. */
+export function addMonths(iso: string, delta: number): string {
+  const moved = shiftMonth(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)), delta)
+  return isoDay(moved.year, moved.month, Math.min(Number(iso.slice(8, 10)), daysIn(moved.year, moved.month)))
+}
+
+export function addDays(iso: string, delta: number): string {
+  const date = new Date(0)
+  date.setUTCFullYear(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)) + delta)
+  return isoDay(date.getUTCFullYear(), date.getUTCMonth() + 1, date.getUTCDate())
+}
+
+function validDay(year: number, month: number, day: number): string | null {
+  if (year < 1 || year > 9999 || month < 1 || month > 12 || day < 1 || day > daysIn(year, month)) return null
+  return isoDay(year, month, day)
+}
+
+/** The order the locale writes a numeric date in, such as ["day", "month", "year"]. */
+function numericOrder(locale: string): ("day" | "month" | "year")[] {
+  const parts = new Intl.DateTimeFormat(locale, { year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date(2001, 10, 22))
+  return parts.flatMap((part) => (part.type === "day" || part.type === "month" || part.type === "year" ? [part.type] : []))
+}
+
+const TIME = /^(\d{1,2})(?::(\d{2}))?\s*([ap]\.?\s*m\.?)?$/i
+
+const plain = (text: string) => text.toLowerCase().replace(/[\s.]/g, "")
+
+/** The locale's mark for a time before noon and after it, as Intl writes them: "AM", "p. m.", "午後". */
+function dayPeriods(locale: string): { am: string; pm: string } {
+  const mark = (hour: number) => {
+    try {
+      const parts = new Intl.DateTimeFormat(locale, { hour: "numeric", hour12: true, timeZone: "UTC" }).formatToParts(new Date(Date.UTC(2026, 0, 1, hour)))
+      return plain(parts.find((part) => part.type === "dayPeriod")?.value ?? "")
+    } catch {
+      return ""
+    }
+  }
+  return { am: mark(9), pm: mark(21) }
+}
+
+/** Returns HH:mm or null. Accepts 24 hour times and 12 hour times. */
+export function parseTypedTime(text: string, locale = "en"): string | null {
+  let rest = plain(text)
+  let period: "a" | "p" | undefined
+  const { am, pm } = dayPeriods(locale)
+  for (const [mark, which] of [[am, "a"], [pm, "p"]] as const) {
+    if (mark === "" || period) continue
+    if (rest.startsWith(mark)) rest = rest.slice(mark.length)
+    else if (rest.endsWith(mark)) rest = rest.slice(0, -mark.length)
+    else continue
+    period = which
+  }
+  const match = TIME.exec(rest)
+  if (!match) return null
+  let hour = Number(match[1])
+  const minute = Number(match[2] ?? 0)
+  const meridiem = period ?? match[3]?.toLowerCase()
+  if (meridiem) {
+    if (hour < 1 || hour > 12) return null
+    hour = (hour % 12) + (meridiem.startsWith("p") ? 12 : 0)
+  } else if (match[2] === undefined) return null
+  if (hour > 23 || minute > 59) return null
+  return `${pad(hour)}:${pad(minute)}`
+}
+
+/**
+ * Accepts ISO dates, the locale's numeric dates and dates with a month name, with an optional time.
+ * Numeric dates with dots such as 05.12.2026 are always day first.
+ */
+export function parseTypedDate(text: string, locale: string): { day: string; time: string | null } | null {
+  const trimmed = text.trim()
+  const iso = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:[T\s,]+(.+))?$/.exec(trimmed)
+  const numeric = /^(\d{1,4})[./\-\s]+(\d{1,2})[./\-\s]+(\d{1,4})\.?(?:[\s,]+(.+))?$/.exec(trimmed)
+  let day: string | null = null
+  let rest: string | undefined
+  if (iso) {
+    day = validDay(Number(iso[1]), Number(iso[2]), Number(iso[3]))
+    rest = iso[4]
+  } else if (numeric) {
+    const order = numericOrder(locale)
+    const value = (part: "day" | "month" | "year") => Number(numeric[order.indexOf(part) + 1])
+    let year = value("year")
+    if (numeric[order.indexOf("year") + 1].length <= 2) year += 2000
+    day = validDay(year, value("month"), value("day"))
+    rest = numeric[4]
+  }
+  if (day === null) return null
+  if (rest === undefined) return { day, time: null }
+  const time = parseTypedTime(rest, locale)
+  return time === null ? null : { day, time }
+}
+
+export const wallOf = (day: string, time: string | null) => (time === null ? day : `${day}T${time}`)
+
+/**
+ * Keeps the time of the changed end and any unknown keys. Swaps the ends if the end comes first.
+ */
+export function withDay(value: DateValue | null, which: "start" | "end", day: string): DateValue {
+  if (value === null) return { start: day }
+  const time = timeOf(which === "end" && value.end !== undefined ? value.end : value.start)
+  const next = { ...value, [which]: wallOf(day, time) }
+  return ordered(next)
+}
+
+export function ordered(value: DateValue): DateValue {
+  return value.end !== undefined && value.end < value.start ? { ...value, start: value.end, end: value.start } : value
+}
+
+export function withEnd(value: DateValue, on: boolean): DateValue {
+  if (on) return value.end !== undefined ? value : { ...value, end: value.start }
+  const { end: _end, ...rest } = value
+  return rest
+}
+
+/** Turning the time off also drops the zone because a whole day cannot have one. */
+export function withTime(value: DateValue, on: boolean): DateValue {
+  if (on) {
+    if (timeOf(value.start) !== null) return value
+    return { ...value, start: wallOf(value.start, DEFAULT_TIME), ...(value.end !== undefined ? { end: wallOf(value.end, DEFAULT_TIME) } : {}) }
+  }
+  const { tz: _tz, ...rest } = value
+  return { ...rest, start: dayOf(value.start), ...(value.end !== undefined ? { end: dayOf(value.end) } : {}) }
+}
+
+/**
+ * The start decides whether the value has a time. A time typed for the start applies to both ends.
+ * A time typed for the end of a whole-day range is ignored.
+ */
+export function withTyped(value: DateValue | null, which: "start" | "end", day: string, time: string | null): DateValue {
+  if (value === null) return { start: wallOf(day, time) }
+  if (which === "end") {
+    if (value.end === undefined) return value
+    const startTime = timeOf(value.start)
+    const end = wallOf(day, startTime === null ? null : (time ?? timeOf(value.end) ?? startTime))
+    return ordered({ ...value, end })
+  }
+  const startTime = time ?? timeOf(value.start)
+  const start = wallOf(day, startTime)
+  if (value.end === undefined) return { ...value, start }
+  const end = wallOf(dayOf(value.end), startTime === null ? null : (timeOf(value.end) ?? startTime))
+  return ordered({ ...value, start, end })
+}

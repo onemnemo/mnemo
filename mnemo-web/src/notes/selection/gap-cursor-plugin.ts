@@ -19,7 +19,7 @@ import {
   precedingLineBlock,
 } from '../editor/commands/structure';
 import type { BlockRegistry } from '../editor/registry/build';
-import { getBlockSelection, setBlockSelection } from './block-selection-plugin';
+import { clearBlockSelection, getBlockSelection, setBlockSelection } from './block-selection-plugin';
 import { applyGrip } from './grip-selection';
 import { GapCursor, findGapFrom, gapCursorValid, gapSearchStart } from './gap-cursor';
 
@@ -65,6 +65,52 @@ function selectNeighbour(registry: BlockRegistry, dir: 1 | -1): Command {
     if (dispatch && view) setBlockSelection(view, next);
     return true;
   };
+}
+
+/**
+ * ArrowUp and ArrowDown beside a database. A database line holds no caret and the browser would move the caret
+ * past the whole table. The first press selects the database block and the next one moves past it.
+ */
+function arrowAcrossDatabase(registry: BlockRegistry, dir: 1 | -1): Command {
+  const towards = dir > 0 ? 'down' : 'up';
+  return (state, dispatch, view) => {
+    const sel = state.selection;
+    if (!view || !(sel instanceof TextSelection) || !sel.empty) return false;
+    const ctx = blockContext(state);
+    if (!ctx) return false;
+    const target = dir > 0 ? followingLineBlock(state.doc, ctx) : precedingLineBlock(state.doc, ctx.blockPos);
+    if (target?.node.type.name !== 'database') return false;
+    if (!view.endOfTextblock(towards)) return false;
+
+    const current = getBlockSelection(state);
+    if (current.selected.size === 0) return selectNeighbour(registry, dir)(state, dispatch, view);
+
+    if (dispatch) {
+      const edge = dir > 0 ? target.pos + target.node.nodeSize : target.pos;
+      const landing = dir > 0 ? lineStartBelow(state.doc, edge) : lineEndAbove(state.doc, edge, 0);
+      clearBlockSelection(view);
+      if (landing) {
+        view.dispatch(view.state.tr.setSelection(landing).scrollIntoView());
+      } else if (dir > 0) {
+        const { paragraph, line } = state.schema.nodes;
+        const tr = view.state.tr.insert(edge, paragraph.create(null, line.create()));
+        view.dispatch(asOwnUndoStep(tr.setSelection(TextSelection.create(tr.doc, edge + 2)).scrollIntoView()));
+      }
+    }
+    return true;
+  };
+}
+
+/** The start of the nearest line at or below `pos` that holds a caret. */
+function lineStartBelow(doc: PMNode, pos: number): Selection | null {
+  let $pos = doc.resolve(pos);
+  for (;;) {
+    const found = Selection.findFrom($pos, 1, true);
+    if (!found) return null;
+    const ownerDepth = found.$head.depth - 1;
+    if (lineIsCaretTarget(found.$head.node(ownerDepth).type)) return found;
+    $pos = doc.resolve(found.$head.after(ownerDepth));
+  }
 }
 
 export const LEAVE_TOP_EVENT = 'notes-leave-top';
@@ -160,8 +206,8 @@ export function gapCursorPlugin(registry: BlockRegistry): Plugin {
   const gapKeys = keydownHandler({
     ArrowLeft: gapArrow('horiz', -1),
     ArrowRight: gapArrow('horiz', 1),
-    ArrowUp: gapArrow('vert', -1),
-    ArrowDown: gapArrow('vert', 1),
+    ArrowUp: chainCommands(arrowAcrossDatabase(registry, -1), gapArrow('vert', -1)),
+    ArrowDown: chainCommands(arrowAcrossDatabase(registry, 1), gapArrow('vert', 1)),
     Enter: enterAtGap,
     Backspace: chainCommands(removeEmptyLineBelow, selectNeighbour(registry, -1)),
     Delete: selectNeighbour(registry, 1),

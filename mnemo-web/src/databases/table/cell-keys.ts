@@ -2,8 +2,7 @@
 import { specOf } from "../model/registry"
 import type { Property } from "../model/schema"
 
-/** How a cell of this type opens for editing. */
-export type CellEditKind = "field" | "menu" | "toggle" | "none"
+export type CellEditKind = "field" | "menu" | "date" | "toggle" | "none"
 
 const FIELD_TYPES = new Set(["text", "number", "url", "email", "phone"])
 const MENU_TYPES = new Set(["select", "multi", "status"])
@@ -14,6 +13,7 @@ export function editKindOf(property: Property | undefined): CellEditKind {
   if (property === undefined || specOf(type) === null) return "none"
   if (type !== undefined && FIELD_TYPES.has(type)) return "field"
   if (type !== undefined && MENU_TYPES.has(type)) return "menu"
+  if (type === "date") return "date"
   if (type === "check") return "toggle"
   return "none"
 }
@@ -45,7 +45,7 @@ export function cellKeyAction(property: Property | undefined, input: CellKeyInpu
   const kind = editKindOf(property)
   const { key } = input
   // As in a spreadsheet, F2 opens a cell like Return does. It also works on the title.
-  if (key === "F2" && !input.shift) return property?.type === "title" || kind === "field" || kind === "menu" ? { kind: "edit", seed: null } : null
+  if (key === "F2" && !input.shift) return property?.type === "title" || kind === "field" || kind === "menu" || kind === "date" ? { kind: "edit", seed: null } : null
   if (property?.type === "title") return null
   if (key === "Enter") {
     if (input.shift) return null
@@ -54,6 +54,6 @@ export function cellKeyAction(property: Property | undefined, input: CellKeyInpu
   }
   if (key === " " && kind === "toggle") return { kind: "toggle" }
   if (key === "Delete" || key === "Backspace") return kind === "none" ? null : { kind: "clear" }
-  if (key.length === 1 && key !== " " && (kind === "field" || kind === "menu")) return { kind: "edit", seed: key }
+  if (key.length === 1 && key !== " " && (kind === "field" || kind === "menu" || kind === "date")) return { kind: "edit", seed: key }
   return null
 }

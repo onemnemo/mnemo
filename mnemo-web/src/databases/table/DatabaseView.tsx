@@ -17,10 +17,11 @@ import { NoteEditableContext } from "@/lib/scroller-context"
 import { DatabaseHeader } from "@/notes/editor/blocks/DatabaseBlock"
 import { openNoteInPeek } from "@/peek/store"
 
-import { invalidateDatabase, useDatabaseQuery, useSetRowTitle } from "../api"
+import { invalidateDatabase, useDatabaseQuery, useRenameDatabase, useSetRowTitle } from "../api"
 import { useDatabaseRows, useDatabaseSchema, useDatabaseView } from "../hooks"
 import { orderedViews, visiblePropertiesOf, type Property, type View } from "../model/schema"
 import { CellEditingContext, type CellEditing } from "./cell-editing"
+import { readCollapsed, writeCollapsed } from "./collapsed-groups"
 import { FilterBar, type OpenPill } from "./FilterBar"
 import { itemsOf } from "./filter-model"
 import { pruneSelection } from "./row-select"
@@ -57,7 +58,7 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
   const language = useI18nStore((state) => state.language)
   const panelId = useId()
   const [chosenViewId, setChosenViewId] = useState<string | null>(null)
-  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set())
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => readCollapsed(databaseId))
   const [rowSelection, setRowSelection] = useState<ReadonlySet<string>>(NO_ROWS)
   const [pendingEdit, setPendingEdit] = useState<string | null>(null)
   const [awaitingRow, setAwaitingRow] = useState(false)
@@ -81,7 +82,7 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
   const views = useMemo(() => (schema ? orderedViews(schema) : []), [schema])
   const selected = views.find((view) => view.id === chosenViewId) ?? views[0]
   const calcs = useMemo(() => (selected?.calcs), [selected])
-  const state = useDatabaseView(databaseId, selected?.id, { search, calcs, hideEmptyDefault: false })
+  const state = useDatabaseView(databaseId, selected?.id, { search, calcs, hideEmptyDefault: true })
 
   const actions = useColumnActions(databaseId, schema, selected)
   const viewActions = useViewActions(databaseId, schema, selected, editable)
@@ -130,6 +131,7 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
   const sorted = selected !== undefined && result !== undefined && (selected.sorts?.length ?? 0) > result.inactiveSortIds.length
   const rowActions = useRowActions(databaseId, schema, selected, sorted)
   const setTitle = useSetRowTitle().mutate
+  const renameDatabase = useRenameDatabase().mutate
   const setRowTitle = useCallback((noteId: string, title: string) => setTitle({ databaseId, noteId, title }), [setTitle, databaseId])
   const openInPage = selected?.openIn === OPEN_AS_PAGE
   const openRow = useCallback(
@@ -148,6 +150,9 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
     },
     [selected?.id],
   )
+  useEffect(() => {
+    writeCollapsed(databaseId, collapsed)
+  }, [databaseId, collapsed])
   const collapsedHere = useMemo(() => {
     const prefix = `${selected?.id ?? ""}:`
     const keys = new Set<string>()
@@ -204,9 +209,11 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
         for (const id of ids) next.delete(id)
         return next
       })
+      // The delete is now the newest thing Ctrl+Z should undo.
+      writes.forget()
       void rowActions?.trash(ids)
     },
-    [rowActions],
+    [rowActions, writes],
   )
   const ops = useMemo<RowOps | null>(
     () =>
@@ -275,6 +282,7 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
         <div data-database-band>
           <DatabaseHeader
             title={title}
+            onRename={editable && title !== null ? (next) => renameDatabase({ databaseId, title: next }) : undefined}
             tools={
               selected ? (
                 editable && actions && viewActions && rowSelection.size > 0 && ops ? (
@@ -374,6 +382,7 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
               pendingEdit={pendingEdit}
               awaitingRow={awaitingRow}
               onEditStarted={editStarted}
+              onUndoTrash={rowActions?.undoTrash}
             />
           </CellEditingContext>
         ) : null}

@@ -105,18 +105,18 @@ function spec(
 
 export const PROPERTY_TYPES: Readonly<Record<PropertyTypeName, PropertyTypeSpec>> = {
   title: spec('title', null, 'type', TEXT_CONDITIONS, COUNT_CALCULATIONS),
-  text: spec('text', 'text', 'align-left', TEXT_CONDITIONS, COUNT_CALCULATIONS),
-  number: spec('number', 'number', 'hash', NUMBER_CONDITIONS, NUMBER_CALCULATIONS),
+  text: spec('text', 'text', 'align-left', TEXT_CONDITIONS, COUNT_CALCULATIONS, true),
+  number: spec('number', 'number', 'hash', NUMBER_CONDITIONS, NUMBER_CALCULATIONS, true),
   select: spec('select', 'select', 'circle-chevron-down', OPTION_CONDITIONS, COUNT_CALCULATIONS, true),
   multi: spec('multi', 'multi', 'list', MULTI_CONDITIONS, COUNT_CALCULATIONS, true),
   status: spec('status', 'status', 'loader-circle', OPTION_CONDITIONS, COUNT_CALCULATIONS, true),
-  date: spec('date', 'date', 'calendar-days', DATE_CONDITIONS, COUNT_CALCULATIONS),
+  date: spec('date', 'date', 'calendar-days', DATE_CONDITIONS, COUNT_CALCULATIONS, true),
   check: spec('check', 'check', 'square-check', CHECK_CONDITIONS, CHECK_CALCULATIONS, true),
-  url: spec('url', 'url', 'link', TEXT_CONDITIONS, COUNT_CALCULATIONS),
-  email: spec('email', 'email', 'mail', TEXT_CONDITIONS, COUNT_CALCULATIONS),
-  phone: spec('phone', 'phone', 'phone', TEXT_CONDITIONS, COUNT_CALCULATIONS),
-  created: spec('created', null, 'clock', DATE_CONDITIONS, COUNT_CALCULATIONS),
-  edited: spec('edited', null, 'calendar-clock', DATE_CONDITIONS, COUNT_CALCULATIONS),
+  url: spec('url', 'url', 'link', TEXT_CONDITIONS, COUNT_CALCULATIONS, true),
+  email: spec('email', 'email', 'mail', TEXT_CONDITIONS, COUNT_CALCULATIONS, true),
+  phone: spec('phone', 'phone', 'phone', TEXT_CONDITIONS, COUNT_CALCULATIONS, true),
+  created: spec('created', null, 'clock', DATE_CONDITIONS, COUNT_CALCULATIONS, true),
+  edited: spec('edited', null, 'calendar-clock', DATE_CONDITIONS, COUNT_CALCULATIONS, true),
 };
 
 function isTypeName(type: string): type is PropertyTypeName {
