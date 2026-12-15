@@ -5,7 +5,7 @@ using Mnemo.Core.Services;
 
 namespace Mnemo.Infrastructure.Services;
 
-public class SettingsService : ISettingsService
+public class SettingsService : ISettingsService, ISettingsCacheInvalidator
 {
     private readonly IStorageProvider _storage;
     private readonly ConcurrentDictionary<string, object?> _cache = new();
@@ -15,6 +15,12 @@ public class SettingsService : ISettingsService
     public SettingsService(IStorageProvider storage)
     {
         _storage = storage;
+    }
+
+    public void Invalidate(string key)
+    {
+        _cache.TryRemove(key, out _);
+        SettingChanged?.Invoke(this, key);
     }
 
     public async Task<T> GetAsync<T>(string key, T defaultValue = default!)

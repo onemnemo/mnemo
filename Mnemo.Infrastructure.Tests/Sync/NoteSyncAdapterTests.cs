@@ -1,0 +1,239 @@
+using System.Text.Json.Nodes;
+using Mnemo.Core.Models;
+using Mnemo.Core.Models.Trash;
+using Mnemo.Core.Services;
+using Mnemo.Core.Services.Sync;
+using Mnemo.Infrastructure.Services.Sync.Adapters;
+using Mnemo.Infrastructure.Tests.Notes;
+using Xunit;
+
+namespace Mnemo.Infrastructure.Tests.Sync;
+
+public sealed class NoteSyncAdapterTests
+{
+    private static readonly string Old = Hlc.Format(1000, 0, "a");
+    private static readonly string New = Hlc.Format(2000, 0, "b");
+
+    /// <summary>Supports only deletes and removes the note for good.</summary>
+    private sealed class DeletingTrash : ITrashService
+    {
+        private readonly INoteService _notes;
+        private readonly INoteFolderService _folders;
+
+        public DeletingTrash(INoteService notes, INoteFolderService folders)
+        {
+            _notes = notes;
+            _folders = folders;
+        }
+
+        public List<TrashDeleteRequest> Requests { get; } = new();
+
+        public IReadOnlyCollection<string> RegisteredKinds => throw new NotSupportedException();
+
+        public async Task<TrashAction> DeleteAsync(IReadOnlyCollection<TrashDeleteRequest> items, CancellationToken cancellationToken = default)
+        {
+            foreach (var item in items)
+            {
+                Requests.Add(item);
+                if (item.Kind == "note")
+                    await _notes.DeleteNoteAsync(item.ItemId);
+                else
+                    await _folders.DeleteFolderAsync(item.ItemId);
+            }
+            return new TrashAction("batch", Array.Empty<TrashEntry>(), 0);
+        }
+
+        public Task<TrashPage> ListAsync(TrashListQuery query, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task<int> CountAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task<IReadOnlyDictionary<string, int>> CountByKindAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task<IReadOnlyList<TrashRestoreResult>> RestoreAsync(IReadOnlyCollection<string> entryIds, TrashRestoreTarget? target = null, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task<IReadOnlyList<TrashRestoreResult>> RestoreBatchAsync(string batchId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task<TrashPurgeResult> PurgeAsync(string entryId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task<TrashEmptyResult> EmptyAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task<int> SweepExpiredAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task ReconcileAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
+    }
+
+    private static Block Para(string id, string text) => new() { Id = id, Type = BlockType.Text, Spans = { Mnemo.Core.Models.InlineSpan.Plain(text) } };
+
+    private static Note NoteOf(string title, params Block[] blocks) => new()
+    {
+        NoteId = "n1",
+        Title = title,
+        CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+        Blocks = [.. blocks],
+    };
+
+    private static string Body(Note note) => NoteSyncAdapter.Project(note);
+
+    private static (NoteSyncAdapter Notes, NoteFolderSyncAdapter Folders, DeletingTrash Trash) Adapters(NoteSidMigrationHarness h)
+    {
+        var trash = new DeletingTrash(h.Notes, h.Folders);
+        return (new NoteSyncAdapter(h.Notes, h.Folders, trash), new NoteFolderSyncAdapter(h.Folders, trash), trash);
+    }
+
+    private static string Merge(string? baseBody, string local, string localHlc, string remote, string remoteHlc) =>
+        new NoteSyncAdapter(null!, null!, null!).Merge(new SyncMergeInput("n1", baseBody, local, localHlc, remote, remoteHlc));
+
+    [Fact]
+    public async Task A_scan_leaves_out_the_sid_version_and_modified_time()
+    {
+        await using var h = new NoteSidMigrationHarness();
+        await h.Notes.SaveNoteAsync(NoteOf("Cells", Para("b1", "mitosis")));
+
+        var body = Assert.Single(await Adapters(h).Notes.ScanAsync(default)).Body;
+
+        var node = (JsonObject)JsonNode.Parse(body)!;
+        foreach (var key in new[] { "sid", "ver", "modifiedAt" })
+            Assert.False(node.ContainsKey(key), key);
+        Assert.Equal("Cells", (string?)node["title"]);
+    }
+
+    [Fact]
+    public async Task Applying_a_new_note_mints_its_sid_here_and_reads_back_the_same_body()
+    {
+        await using var h = new NoteSidMigrationHarness();
+        var body = Body(NoteOf("Cells", Para("b1", "mitosis")));
+
+        var result = await Adapters(h).Notes.ApplyAsync("n1", body, null, default);
+
+        Assert.Equal(SyncApplyStatus.Applied, result.Status);
+        Assert.Equal(body, result.StoredBody);
+        var stored = (await h.Notes.GetNoteAsync("n1"))!;
+        Assert.True(Mnemo.Core.Identity.Sid.IsWellFormedNoteSid(stored.Sid));
+        Assert.Equal(1, stored.Ver);
+    }
+
+    [Fact]
+    public async Task Applying_over_an_existing_note_keeps_its_sid_and_advances_the_version()
+    {
+        await using var h = new NoteSidMigrationHarness();
+        await h.Notes.SaveNoteAsync(NoteOf("Cells", Para("b1", "mitosis")));
+        var before = (await h.Notes.GetNoteAsync("n1"))!;
+        var adapter = Adapters(h).Notes;
+        var current = (await adapter.ScanAsync(default)).Single().Body;
+
+        await adapter.ApplyAsync("n1", Body(NoteOf("Cells II", Para("b1", "meiosis"))), current, default);
+
+        var after = (await h.Notes.GetNoteAsync("n1"))!;
+        Assert.Equal(before.Sid, after.Sid);
+        Assert.Equal(before.Ver + 1, after.Ver);
+        Assert.Equal("Cells II", after.Title);
+    }
+
+    [Fact]
+    public async Task A_note_edited_since_the_scan_is_not_overwritten()
+    {
+        await using var h = new NoteSidMigrationHarness();
+        await h.Notes.SaveNoteAsync(NoteOf("Mine", Para("b1", "x")));
+
+        var result = await Adapters(h).Notes.ApplyAsync("n1", Body(NoteOf("Theirs", Para("b1", "x"))), "stale body", default);
+
+        Assert.Equal(SyncApplyStatus.Stale, result.Status);
+        Assert.Equal("Mine", (await h.Notes.GetNoteAsync("n1"))!.Title);
+    }
+
+    [Fact]
+    public async Task A_remote_delete_goes_through_the_trash()
+    {
+        await using var h = new NoteSidMigrationHarness();
+        await h.Notes.SaveNoteAsync(NoteOf("Cells", Para("b1", "x")));
+        var (adapter, _, trash) = Adapters(h);
+        var current = (await adapter.ScanAsync(default)).Single().Body;
+
+        var result = await adapter.ApplyAsync("n1", null, current, default);
+
+        Assert.Equal(SyncApplyStatus.Applied, result.Status);
+        Assert.Equal(new TrashDeleteRequest("note", "n1"), Assert.Single(trash.Requests));
+        Assert.Null(await h.Notes.GetNoteAsync("n1"));
+    }
+
+    [Fact]
+    public async Task A_note_filed_in_a_folder_that_has_not_arrived_waits()
+    {
+        await using var h = new NoteSidMigrationHarness();
+        var note = NoteOf("Cells", Para("b1", "x"));
+        note.FolderId = "f1";
+
+        var result = await Adapters(h).Notes.ApplyAsync("n1", Body(note), null, default);
+
+        Assert.Equal(SyncApplyStatus.MissingDependency, result.Status);
+        Assert.Null(await h.Notes.GetNoteAsync("n1"));
+    }
+
+    [Fact]
+    public async Task A_folder_round_trips_and_a_child_waits_for_its_parent()
+    {
+        await using var h = new NoteSidMigrationHarness();
+        var folders = Adapters(h).Folders;
+        var parent = new NoteFolder { FolderId = "p", Name = "Biology" };
+        var child = new NoteFolder { FolderId = "c", Name = "Cells", ParentId = "p" };
+        var parentBody = (await Project(folders, parent));
+        var childBody = (await Project(folders, child));
+
+        Assert.Equal(SyncApplyStatus.MissingDependency, (await folders.ApplyAsync("c", childBody, null, default)).Status);
+        var applied = await folders.ApplyAsync("p", parentBody, null, default);
+        Assert.Equal(parentBody, applied.StoredBody);
+        Assert.Equal(SyncApplyStatus.Applied, (await folders.ApplyAsync("c", childBody, null, default)).Status);
+    }
+
+    private static async Task<string> Project(NoteFolderSyncAdapter adapter, NoteFolder folder)
+    {
+        // Applying into a scratch store is the only public way to get the projection.
+        await using var scratch = new NoteSidMigrationHarness();
+        var probe = new NoteFolderSyncAdapter(scratch.Folders, new DeletingTrash(scratch.Notes, scratch.Folders));
+        await scratch.Folders.SaveFolderAsync(folder);
+        return (await probe.ScanAsync(default)).Single().Body;
+    }
+
+    [Fact]
+    public void Edits_to_different_blocks_on_each_side_both_survive_in_either_order()
+    {
+        var baseBody = Body(NoteOf("T", Para("b1", "one"), Para("b2", "two")));
+        var local = Body(NoteOf("T", Para("b1", "ONE"), Para("b2", "two")));
+        var remote = Body(NoteOf("T", Para("b1", "one"), Para("b2", "TWO")));
+
+        var one = Merge(baseBody, local, Old, remote, New);
+        var two = Merge(baseBody, remote, New, local, Old);
+
+        Assert.Equal(one, two);
+        var merged = NoteSyncAdapter.Read(one);
+        Assert.Equal("ONE", merged.Blocks!.Single(b => b.Id == "b1").Content);
+        Assert.Equal("TWO", merged.Blocks!.Single(b => b.Id == "b2").Content);
+    }
+
+    [Fact]
+    public void A_title_changed_on_one_side_is_kept()
+    {
+        var baseBody = Body(NoteOf("Old", Para("b1", "x")));
+        var local = Body(NoteOf("Renamed", Para("b1", "x")));
+        var remote = Body(NoteOf("Old", Para("b1", "x"), Para("b2", "added")));
+
+        var merged = NoteSyncAdapter.Read(Merge(baseBody, local, Old, remote, New));
+
+        Assert.Equal("Renamed", merged.Title);
+        Assert.Equal(2, merged.Blocks!.Count);
+    }
+
+    [Fact]
+    public void An_insert_on_one_side_does_not_clash_with_an_edit_below_it()
+    {
+        var baseBody = Body(NoteOf("T", Para("b1", "one"), Para("b2", "two")));
+        var local = Body(NoteOf("T", Para("b0", "new"), Para("b1", "one"), Para("b2", "two")));
+        var remote = Body(NoteOf("T", Para("b1", "one"), Para("b2", "TWO")));
+
+        var merged = NoteSyncAdapter.Read(Merge(baseBody, local, Old, remote, New));
+
+        Assert.Equal(3, merged.Blocks!.Count);
+        Assert.Equal(new[] { 0, 1, 2 }, merged.Blocks.Select(b => b.Order));
+        Assert.Equal("TWO", merged.Blocks.Single(b => b.Id == "b2").Content);
+    }
+}
