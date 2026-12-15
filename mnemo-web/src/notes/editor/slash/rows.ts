@@ -1,5 +1,5 @@
 import type { SlashEntry } from '../registry/build';
-import type { SlashGroup } from '../registry/types';
+import type { EditorServices, SlashGroup } from '../registry/types';
 import type { MenuRow } from './menu-view';
 import { searchCandidates } from './search';
 
@@ -13,6 +13,14 @@ const NOT_TYPED = new Set(['$$']);
 export interface SlashRow extends MenuRow {
   readonly entry: SlashEntry;
   readonly candidates: readonly string[];
+}
+
+/** The rows a menu offers. An entry can be unavailable in some editors, such as databases where none can be made. */
+export function availableRows(
+  rows: readonly SlashRow[],
+  services: EditorServices | undefined,
+): readonly SlashRow[] {
+  return rows.filter((row) => row.entry.available?.(services) ?? true);
 }
 
 export function buildRows(entries: readonly SlashEntry[], translate: (key: string) => string): readonly SlashRow[] {

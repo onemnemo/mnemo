@@ -6,7 +6,7 @@ import { placeMenu, type Rect } from '../floating/position';
 import type { BlockRegistry } from '../registry/build';
 import type { EditorServices } from '../registry/types';
 import { createMenuView } from './menu-view';
-import type { SlashRow } from './rows';
+import { availableRows, type SlashRow } from './rows';
 import { OPEN_SYMBOL_PICKER, runRow, type SymbolPickerRequest } from './run-row';
 import { matchesQuery } from './search';
 
@@ -51,7 +51,9 @@ export function openInsertMenu(
   if (!input) return false;
   const scope = openTransientFocus(view);
 
-  let rows: readonly SlashRow[] = host.rows;
+  // Computed once when the menu opens so the list does not change during a search.
+  const offered = availableRows(host.rows, host.services);
+  let rows: readonly SlashRow[] = offered;
   let index = 0;
   let closed = false;
 
@@ -137,7 +139,7 @@ export function openInsertMenu(
   }
 
   input.addEventListener('input', () => {
-    rows = host.rows.filter((row) => matchesQuery(row.candidates, input.value));
+    rows = offered.filter((row) => matchesQuery(row.candidates, input.value));
     index = 0;
     render();
   });

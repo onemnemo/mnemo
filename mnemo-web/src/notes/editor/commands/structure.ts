@@ -101,9 +101,14 @@ export function convertBlockType(
   const oldLine = lineOf(node);
   const preserve = (opts.content ?? 'preserve') === 'preserve';
   const leavingHeading = node.type.name === 'heading' && targetType.name !== 'heading';
+  const children = blockChildrenOf(node);
+  // A database cannot hold child blocks. The children of the old block are placed after it.
+  const holdsChildren =
+    children.length === 0 ||
+    (targetType.contentMatch.matchType(targetLine)?.matchFragment(Fragment.fromArray(children))?.validEnd ?? false);
   const sameLineKind = oldLine != null && oldLine.type === targetLine;
 
-  if (sameLineKind && preserve) {
+  if (sameLineKind && preserve && holdsChildren) {
     tr.setNodeMarkup(pos, targetType, attrs);
     if (leavingHeading) {
       const strong = schema.marks.strong;
@@ -119,8 +124,8 @@ export function convertBlockType(
       targetLine === schema.nodes.codeLine ? asCodeLineContent(oldLine.content) : oldLine.content;
   }
   const newLine = targetLine.create(null, lineContent);
-  const rebuilt = targetType.create(attrs, [newLine, ...blockChildrenOf(node)]);
-  tr.replaceWith(pos, pos + node.nodeSize, rebuilt);
+  const rebuilt = targetType.create(attrs, holdsChildren ? [newLine, ...children] : [newLine]);
+  tr.replaceWith(pos, pos + node.nodeSize, holdsChildren ? rebuilt : [rebuilt, ...children]);
   return tr;
 }
 

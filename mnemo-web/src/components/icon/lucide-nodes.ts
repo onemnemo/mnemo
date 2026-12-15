@@ -16,6 +16,7 @@ import { __iconNode as n_copy } from "lucide-react/dist/esm/icons/copy.mjs"
 import { __iconNode as n_download } from "lucide-react/dist/esm/icons/download.mjs"
 import { __iconNode as n_ellipsis } from "lucide-react/dist/esm/icons/ellipsis.mjs"
 import { __iconNode as n_eye_off } from "lucide-react/dist/esm/icons/eye-off.mjs"
+import { __iconNode as n_file_spreadsheet } from "lucide-react/dist/esm/icons/file-spreadsheet.mjs"
 import { __iconNode as n_file_text } from "lucide-react/dist/esm/icons/file-text.mjs"
 import { __iconNode as n_flag } from "lucide-react/dist/esm/icons/flag.mjs"
 import { __iconNode as n_folder } from "lucide-react/dist/esm/icons/folder.mjs"
@@ -50,9 +51,11 @@ import { __iconNode as n_sigma } from "lucide-react/dist/esm/icons/sigma.mjs"
 import { __iconNode as n_smile } from "lucide-react/dist/esm/icons/face-slightly-smiling.mjs"
 import { __iconNode as n_spell_check } from "lucide-react/dist/esm/icons/spell-check.mjs"
 import { __iconNode as n_square_check } from "lucide-react/dist/esm/icons/square-check.mjs"
+import { __iconNode as n_square_kanban } from "lucide-react/dist/esm/icons/square-kanban.mjs"
 import { __iconNode as n_star } from "lucide-react/dist/esm/icons/star.mjs"
 import { __iconNode as n_strikethrough } from "lucide-react/dist/esm/icons/strikethrough.mjs"
 import { __iconNode as n_table } from "lucide-react/dist/esm/icons/table.mjs"
+import { __iconNode as n_table_2 } from "lucide-react/dist/esm/icons/table-2.mjs"
 import { __iconNode as n_trash_2 } from "lucide-react/dist/esm/icons/trash-2.mjs"
 import { __iconNode as n_triangle_alert } from "lucide-react/dist/esm/icons/triangle-alert.mjs"
 import { __iconNode as n_underline } from "lucide-react/dist/esm/icons/underline.mjs"
@@ -80,6 +83,7 @@ export const LUCIDE_NODES: Readonly<Record<string, IconNode>> = {
   "download": n_download,
   "ellipsis": n_ellipsis,
   "eye-off": n_eye_off,
+  "file-spreadsheet": n_file_spreadsheet,
   "file-text": n_file_text,
   "flag": n_flag,
   "folder": n_folder,
@@ -114,9 +118,11 @@ export const LUCIDE_NODES: Readonly<Record<string, IconNode>> = {
   "smile": n_smile,
   "spell-check": n_spell_check,
   "square-check": n_square_check,
+  "square-kanban": n_square_kanban,
   "star": n_star,
   "strikethrough": n_strikethrough,
   "table": n_table,
+  "table-2": n_table_2,
   "trash-2": n_trash_2,
   "triangle-alert": n_triangle_alert,
   "underline": n_underline,

@@ -109,6 +109,7 @@ export function buildBlockRegistry(
         ...entry,
         nodeName: module.nodeName,
         insert: entry.insert.bind(entry),
+        available: entry.available?.bind(entry),
       });
     }
     for (const command of module.commands ?? []) {

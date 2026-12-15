@@ -5,7 +5,7 @@ import type { EditorServices } from '../registry/types';
 import { caretMenuPlugin, type CaretTrigger } from './caret-menu';
 import { readToken, type TokenReader, type TriggerToken } from './caret-token';
 import { registerInsertHost } from './insert-menu';
-import { buildRows, type SlashRow } from './rows';
+import { availableRows, buildRows, type SlashRow } from './rows';
 import { editorText } from '../editor-text';
 import { runRow } from './run-row';
 import { matchesQuery } from './search';
@@ -41,7 +41,8 @@ export function slashMenuPlugin(registry: BlockRegistry, options: SlashMenuOptio
     reader: SLASH_READER,
     translate,
     listLabel: 'SlashMenuLabel',
-    rows: (query) => allRows.filter((row) => matchesQuery(row.candidates, query)),
+    rows: (query) =>
+      availableRows(allRows, options.services).filter((row) => matchesQuery(row.candidates, query)),
     pick: (view, row, token) => {
       pickRow(view, row, token, options.services);
     },
