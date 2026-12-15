@@ -51,6 +51,7 @@ export interface ViewActions {
   clearFilters: () => void
   setGroup: (propertyId: string | null) => void
   setHideEmpty: (on: boolean) => void
+  setColumnHidden: (groupKey: string, hidden: boolean) => void
   setOpenIn: (openIn: "peek" | "page") => void
   /** A blank name is not stored. */
   rename: (name: string) => void
@@ -180,13 +181,29 @@ export function useViewActions(
           editView({ databaseId, viewId, clear: ["group"] }, { onError })
           return
         }
-        const group = { propertyId, ...(view.group?.hideEmpty === undefined ? {} : { hideEmpty: view.group.hideEmpty }) }
+        // Hidden columns are keys of the property's own values, so they stay only when the property does.
+        const hidden = view.group?.propertyId === propertyId ? view.group.hidden : undefined
+        const group = { propertyId, ...(view.group?.hideEmpty === undefined ? {} : { hideEmpty: view.group.hideEmpty }), ...(hidden ? { hidden: [...hidden] } : {}) }
         patch((json) => ({ ...json, group }))
         editView({ databaseId, viewId, set: { group } }, { onError })
       },
       setHideEmpty: (on) => {
         if (!view.group) return
-        const group = { propertyId: view.group.propertyId, hideEmpty: on }
+        const group = { propertyId: view.group.propertyId, hideEmpty: on, ...(view.group.hidden ? { hidden: [...view.group.hidden] } : {}) }
+        patch((json) => ({ ...json, group }))
+        editView({ databaseId, viewId, set: { group } }, { onError })
+      },
+      setColumnHidden: (groupKey, hidden) => {
+        if (!view.group) return
+        const before = view.group.hidden ?? []
+        if (before.includes(groupKey) === hidden) return
+        const keys = hidden ? [...before, groupKey] : before.filter((key) => key !== groupKey)
+        // The group is written whole, so the fields it already has go with the new list.
+        const group = {
+          propertyId: view.group.propertyId,
+          ...(view.group.hideEmpty === undefined ? {} : { hideEmpty: view.group.hideEmpty }),
+          ...(keys.length > 0 ? { hidden: keys } : {}),
+        }
         patch((json) => ({ ...json, group }))
         editView({ databaseId, viewId, set: { group } }, { onError })
       },

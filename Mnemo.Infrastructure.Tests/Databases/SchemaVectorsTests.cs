@@ -65,6 +65,7 @@ public sealed class SchemaVectorsTests
         {
             Assert.Equal(group.GetProperty("propertyId").GetString(), view.Group!.PropertyId);
             Assert.Equal(group.TryGetProperty("hideEmpty", out var hide) ? hide.GetBoolean() : null, view.Group.HideEmpty);
+            Assert.Equal(group.TryGetProperty("hidden", out var hidden) ? hidden.EnumerateArray().Select(k => k.GetString()!).ToList() : null, view.Group.Hidden);
         }
         else
         {

@@ -889,6 +889,41 @@
       }
     },
     {
+      "name": "group with hidden columns",
+      "json": {
+        "id": "v1",
+        "group": {
+          "propertyId": "p1",
+          "hidden": [
+            "none",
+            "opt:o1"
+          ]
+        }
+      },
+      "valid": true,
+      "id": "v1",
+      "group": {
+        "propertyId": "p1",
+        "hidden": [
+          "none",
+          "opt:o1"
+        ]
+      }
+    },
+    {
+      "name": "group with a hidden that is not a list of text",
+      "json": {
+        "id": "v1",
+        "group": {
+          "propertyId": "p1",
+          "hidden": [
+            1
+          ]
+        }
+      },
+      "valid": false
+    },
+    {
       "name": "group without hideEmpty",
       "json": {
         "id": "v1",

@@ -57,7 +57,8 @@ storage as a public contract.
   renumbers the rest. Check how the converter serializes before changing one.
 - Normalize legacy shapes when loading, not in the view. A change that restyles persisted
   content first lists every persisted field that reaches the view.
-- Never restore view state (expansion, selection, scroll position) from disk.
+- Never restore view state (expansion, selection, scroll position) from disk. The one exception is
+  the view a database had open last, which is kept on the device.
 - A backfilled identifier is frozen. Short ids use a fixed alphabet and length, and a test
   guards both. Longer ids are minted for new objects only.
 

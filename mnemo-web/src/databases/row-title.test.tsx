@@ -91,7 +91,8 @@ describe("useSetRowTitle", () => {
     await tick()
 
     const urls = fetchMock.mock.calls.map(([url]) => String(url))
-    expect(urls).toHaveLength(1)
+    expect(urls).toHaveLength(2)
+    expect(urls[1]).toMatch(/\/notes\/a$/)
     expect(urls[0]).toMatch(/\/notes\/a\/title$/)
     expect(urls.some((url) => url.includes("/databases/"))).toBe(false)
     // invalidateQueries calls refetchQueries internally. Only check the row list because the

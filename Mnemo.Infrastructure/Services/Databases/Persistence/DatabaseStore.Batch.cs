@@ -52,7 +52,7 @@ public sealed partial class DatabaseStore
         }
 
         if (wrote)
-            RaiseCommitted();
+            RaiseCommitted(databaseId);
         return result;
     }
 

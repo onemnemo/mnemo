@@ -142,8 +142,8 @@ const frame = () => act(() => new Promise<void>((resolve) => setTimeout(resolve,
 
 describe("windowRange", () => {
   it("covers the viewport with the overscan on both sides and stays inside the list", () => {
-    expect(windowRange(1000, 0, 340)).toEqual({ start: 0, end: 20 })
-    expect(windowRange(1000, 34 * 100, 340)).toEqual({ start: 90, end: 120 })
+    expect(windowRange(1000, 0, 340)).toEqual({ start: 0, end: 24 })
+    expect(windowRange(1000, 34 * 100, 340)).toEqual({ start: 90, end: 124 })
     expect(windowRange(50, 34 * 100, 340)).toEqual({ start: 50, end: 50 })
   })
 })
@@ -289,7 +289,7 @@ describe("DatabaseView", () => {
       const ids = rowIds()
       expect(ids.length).toBeLessThan(100)
       expect(ids[0]).toBe("r490")
-      expect(ids.at(-1)).toBe("r519")
+      expect(ids.at(-1)).toBe("r523")
       expect(ids).toContain("r500")
       expect(ids).not.toContain("r0")
       scroller.remove()
@@ -334,6 +334,36 @@ describe("DatabaseView", () => {
       mount()
       expect(host.querySelector('[data-group-key="opt:o1"] button')?.getAttribute("aria-expanded")).toBe("false")
       expect(host.querySelector('[data-group-key="opt:o2"] button')?.getAttribute("aria-expanded")).toBe("true")
+    })
+  })
+
+  describe("the open view", () => {
+    const board = { id: "v2", name: "By status", layout: "board", order: "b", group: { propertyId: "st" } }
+    const remount = () => {
+      act(() => root?.unmount())
+      root = null
+      host.replaceChildren()
+      mount()
+    }
+    const selectedTab = () => host.querySelector('[role="tab"][aria-selected="true"]')?.textContent
+    const openBoard = () => act(() => [...host.querySelectorAll<HTMLElement>('[role="tab"]')].find((tab) => tab.textContent === "By status")!.click())
+
+    it("is the one that was open last when the database is mounted again", () => {
+      seed(databaseDto([tableView, board]), [rowDto(1)])
+      mount()
+      expect(selectedTab()).toBe("All")
+      openBoard()
+      remount()
+      expect(selectedTab()).toBe("By status")
+    })
+
+    it("is the first view once the last one is gone", () => {
+      seed(databaseDto([tableView, board]), [rowDto(1)])
+      mount()
+      openBoard()
+      client.setQueryData(databaseKey("db"), databaseDto([tableView]))
+      remount()
+      expect(selectedTab()).toBe("All")
     })
   })
 

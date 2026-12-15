@@ -8,7 +8,7 @@ import {
   type LibraryChangedEventData,
   type NoteChangedEventData,
 } from "@/events/types"
-import { databasesKey } from "@/databases/api"
+import { databaseListKey, databasesKey, invalidateDatabase } from "@/databases/api"
 import { invalidateFlashcardLibrary } from "@/flashcards/api"
 import { refreshAfterFolderWrite } from "@/library/api"
 import { invalidateLibrary } from "@/library/keys"
@@ -22,7 +22,12 @@ export function installLibrarySync(client: QueryClient): () => void {
 
     // Databases are not in the shared tree or the note library. Only the queries of the changed ones are refetched.
     if (notice.scope === "databases") {
-      void client.invalidateQueries({ queryKey: databasesKey })
+      if (!notice.databaseIds) {
+        void client.invalidateQueries({ queryKey: databasesKey })
+        return
+      }
+      void client.invalidateQueries({ queryKey: databaseListKey })
+      for (const id of notice.databaseIds) void invalidateDatabase(client, id)
       return
     }
 

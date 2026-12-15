@@ -1,4 +1,13 @@
+using System.Text.Json.Serialization;
+
 namespace Mnemo.Host.Events;
+
+/// <summary>Payload of library-changed. <see cref="DatabaseIds"/> is left out when the writes may have touched any database.</summary>
+public sealed record LibraryChangeNotice(
+    string Scope,
+    IReadOnlyList<string> Origins,
+    bool Unknown,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? DatabaseIds);
 
 /// <summary>
 /// Publishes library-changed for one scope. Writes close together become one notice that lists every writer.
@@ -18,6 +27,8 @@ public sealed class LibraryChangeNotifier : IDisposable
     private bool _pending;
     private readonly HashSet<string> _origins = new(StringComparer.Ordinal);
     private bool _unknown;
+    private readonly HashSet<string> _databases = new(StringComparer.Ordinal);
+    private bool _anyDatabase;
     private bool _disposed;
 
     public LibraryChangeNotifier(IAppEventPublisher events, string scope, TimeSpan? window = null)
@@ -27,13 +38,25 @@ public sealed class LibraryChangeNotifier : IDisposable
         _window = window ?? DefaultWindow;
     }
 
-    /// <summary>Records a write. Cheap and non-blocking; safe to call from the writing thread.</summary>
-    public void Signal(string? origin)
+    /// <summary>Records a write. Does not block the writing thread.</summary>
+    public void Signal(string? origin) => Record(origin, databaseId: null);
+
+    /// <summary>
+    /// Records a write to one database. A null id means any of them. The notice names the databases that changed.
+    /// </summary>
+    public void SignalDatabase(string? databaseId, string? origin) => Record(origin, databaseId);
+
+    private void Record(string? origin, string? databaseId)
     {
         lock (_gate)
         {
             if (_disposed)
                 return;
+
+            if (databaseId is null)
+                _anyDatabase = true;
+            else
+                _databases.Add(databaseId);
 
             if (origin is null)
                 _unknown = true;
@@ -52,6 +75,7 @@ public sealed class LibraryChangeNotifier : IDisposable
     {
         string[] origins;
         bool unknown;
+        string[]? databases;
         lock (_gate)
         {
             if (!_pending || _disposed)
@@ -59,14 +83,17 @@ public sealed class LibraryChangeNotifier : IDisposable
 
             origins = [.. _origins];
             unknown = _unknown;
+            databases = _anyDatabase ? null : [.. _databases];
             _origins.Clear();
             _unknown = false;
+            _databases.Clear();
+            _anyDatabase = false;
             _pending = false;
             _timer?.Dispose();
             _timer = null;
         }
 
-        _events.Publish(new AppEvent(EventName, new { scope = _scope, origins, unknown }));
+        _events.Publish(new AppEvent(EventName, new LibraryChangeNotice(_scope, origins, unknown, databases)));
     }
 
     public void Dispose()

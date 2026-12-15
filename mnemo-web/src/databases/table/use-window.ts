@@ -10,6 +10,9 @@ import { NoteScrollerContext } from "@/lib/scroller-context"
 export const ROW_HEIGHT = 34
 export const OVERSCAN = 10
 
+/** The window moves this many rows at a time to avoid re-rendering on every row. */
+export const WINDOW_STEP = 4
+
 /** Rows mounted before the first measurement, about one screen. */
 const FIRST_PAINT_ROWS = 40
 
@@ -22,10 +25,10 @@ export interface WindowRange {
 
 /** `hiddenAbove` is how far the list's top is above the scroller's top. `viewport` is the scroller's height. */
 export function windowRange(count: number, hiddenAbove: number, viewport: number, rowHeight = ROW_HEIGHT, overscan = OVERSCAN): WindowRange {
-  const first = Math.floor(hiddenAbove / rowHeight)
+  const first = Math.floor(hiddenAbove / rowHeight / WINDOW_STEP) * WINDOW_STEP
   const shown = Math.ceil(viewport / rowHeight)
   const start = Math.min(Math.max(0, first - overscan), count)
-  const end = Math.max(start, Math.min(count, first + shown + overscan))
+  const end = Math.max(start, Math.min(count, first + WINDOW_STEP + shown + overscan))
   return { start, end }
 }
 

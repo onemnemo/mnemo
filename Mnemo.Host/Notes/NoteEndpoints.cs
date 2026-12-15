@@ -37,12 +37,19 @@ public static class NoteEndpoints
             return all.Select(note => NoteSummaryDto.FromSummary(note) with { DatabaseId = rowDatabases.GetValueOrDefault(note.NoteId) }).ToList();
         }).RequireNotesMigrated();
 
-        endpoints.MapGet("/api/notes/{id}", async (string id, INoteService notes) =>
+        endpoints.MapGet("/api/notes/{id}", async (
+            string id,
+            INoteService notes,
+            [FromServices] IDatabaseStore? databases,
+            [FromServices] ILoggerService? logger,
+            CancellationToken cancellationToken) =>
         {
             var note = await notes.GetNoteAsync(id).ConfigureAwait(false);
-            return note is null
-                ? Results.NotFound(new ErrorDto("unknown_note", $"No note '{id}'."))
-                : Results.Ok(NoteDto.FromModel(note));
+            if (note is null)
+                return Results.NotFound(new ErrorDto("unknown_note", $"No note '{id}'."));
+
+            var databaseId = await DatabaseRowIds.ReadOneAsync(databases, logger, id, cancellationToken).ConfigureAwait(false);
+            return Results.Ok(NoteDto.FromModel(note) with { DatabaseId = databaseId });
         }).RequireNotesMigrated();
 
         endpoints.MapPost("/api/notes", async (

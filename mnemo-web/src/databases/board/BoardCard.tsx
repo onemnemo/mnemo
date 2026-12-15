@@ -40,6 +40,8 @@ export interface BoardCardProps {
   onRename: (rowId: string) => void
   onRenamed: (title: string, refocus: boolean) => void
   onDragStart?: (rowId: string, columnKey: string, event: React.PointerEvent) => void
+  /** The drag preview that follows the pointer. It has no ids or handlers. */
+  ghost?: boolean
 }
 
 function BoardCardImpl({
@@ -62,6 +64,7 @@ function BoardCardImpl({
   onRename,
   onRenamed,
   onDragStart,
+  ghost = false,
 }: BoardCardProps) {
   const t = useT()
   const shown = properties.filter((property) => hasValue(row, property))
@@ -70,10 +73,11 @@ function BoardCardImpl({
   const more = <IconButton icon="ellipsis" iconSize={13} label={t("NotesEditor", "DatabaseRowMenu")} tabIndex={-1} className="p-1" onClick={() => onMenuOpenChange(row.noteId, true)} />
   const card = (
     <div
-      id={domId}
-      role="gridcell"
-      data-row-id={row.noteId}
-      data-card-column={columnKey}
+      id={ghost ? undefined : domId}
+      role={ghost ? undefined : "gridcell"}
+      aria-hidden={ghost || undefined}
+      data-row-id={ghost ? undefined : row.noteId}
+      data-card-column={ghost ? undefined : columnKey}
       aria-selected={selected || undefined}
       data-active={active ? "" : undefined}
       onPointerDown={(event) => {
@@ -86,7 +90,7 @@ function BoardCardImpl({
       }}
       className={cn(
         "group/card relative flex cursor-pointer flex-col gap-1.5 rounded-md border px-2.5 py-2 text-[14px] select-none",
-        selected ? "border-accent bg-accent-wash" : "border-line bg-canvas hover:bg-frame-hover",
+        ghost ? "border-accent bg-canvas" : selected ? "border-accent bg-accent-wash" : "border-line bg-canvas hover:bg-frame-hover",
         active && "outline-2 -outline-offset-1 outline-accent",
         dragging && "opacity-50",
       )}
@@ -116,7 +120,7 @@ function BoardCardImpl({
           <PropertyValue row={row} property={property} locale={locale} wrap />
         </div>
       ))}
-      {ops !== null && !renaming ? (
+      {ops !== null && !renaming && !ghost ? (
         <span
           className={cn(
             "absolute top-1.5 right-1.5 flex items-center rounded-md border border-line bg-canvas opacity-0 group-hover/card:opacity-100 focus-within:opacity-100",
@@ -137,7 +141,7 @@ function BoardCardImpl({
       ) : null}
     </div>
   )
-  if (ops === null) return card
+  if (ops === null || ghost) return card
   return (
     <ContextMenu>
       <ContextMenuTrigger asChild>{card}</ContextMenuTrigger>

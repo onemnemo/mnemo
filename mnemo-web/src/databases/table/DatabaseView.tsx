@@ -25,6 +25,8 @@ import { openNoteInPeek } from "@/peek/store"
 import { invalidateDatabase, useDatabaseQuery, useRenameDatabase, useSetRowTitle } from "../api"
 import { useDatabaseRows, useDatabaseSchema, useDatabaseView } from "../hooks"
 import { boardColumns, boardGroupProperty } from "../board/board-layout"
+import type { RowMove } from "./row-drag"
+import { groupPropertyOf } from "../view/engine"
 import { BoardView } from "../board/BoardView"
 import { isDrawn, LAYOUTS, layoutInfo } from "../layout/layouts"
 import { ListView } from "../list/ListView"
@@ -35,12 +37,14 @@ import { FilterBar, type OpenPill } from "./FilterBar"
 import { itemsOf } from "./filter-model"
 import { pruneSelection } from "./row-select"
 import type { RowOps } from "./row-menu"
+import { readOpenView, writeOpenView } from "./open-view"
 import { planBulk, type BulkEdit } from "./bulk-edit"
 import { BulkEditMenu } from "./BulkEditMenu"
 import { BulkEditor } from "./BulkEditor"
 import { SelectionBar } from "./SelectionBar"
 import { TableGrid } from "./TableGrid"
-import { beginEntry } from "../history"
+import { attachToast, beginEntry, undo } from "../history"
+import { groupLabelText } from "../layout/group-name"
 import { useDatabaseHistory } from "../use-history"
 import { useHistoryClaim } from "./history-claim"
 import { historyKey, isTextTarget, type HistoryKeyEvent } from "./history-keys"
@@ -77,7 +81,7 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
   const client = useQueryClient()
   const language = useI18nStore((state) => state.language)
   const panelId = useId()
-  const [chosenViewId, setChosenViewId] = useState<string | null>(null)
+  const [chosenViewId, setChosenViewId] = useState<string | null>(() => readOpenView(databaseId))
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => readCollapsed(databaseId))
   const [rowSelection, setRowSelection] = useState<ReadonlySet<string>>(NO_ROWS)
   const [pendingEdit, setPendingEdit] = useState<string | null>(null)
@@ -162,11 +166,12 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
   const result = state.result
   const switchView = useCallback((viewId: string) => {
     setChosenViewId(viewId)
+    writeOpenView(databaseId, viewId)
     setRowSelection(NO_ROWS)
     setBulk(null)
     setOpenPill(null)
     setBarHidden(false)
-  }, [])
+  }, [databaseId])
   const clearFilters = useCallback(() => viewActions?.clearFilters(), [viewActions])
   // A sort on a removed property is skipped. Rows count as sorted only if some sort is not skipped.
   const sorted = selected !== undefined && result !== undefined && (selected.sorts?.length ?? 0) > result.inactiveSortIds.length
@@ -237,11 +242,35 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
     [selected?.id, result],
   )
 
-  // Rows that left the view (filtered out, trashed, gone) are no longer ticked.
-  const shownIds = useMemo(() => new Set(result?.groups.flatMap((group) => group.rows.map((row) => row.noteId))), [result])
+  const hiddenColumns = useMemo(() => new Set(isBoard ? (selected?.group?.hidden ?? []) : []), [isBoard, selected?.group?.hidden])
+  const shownIds = useMemo(
+    () => new Set(result?.groups.flatMap((group) => (hiddenColumns.has(group.key) ? [] : group.rows.map((row) => row.noteId)))),
+    [result, hiddenColumns],
+  )
   useEffect(() => {
     setRowSelection((current) => pruneSelection(current, shownIds))
   }, [shownIds])
+  // Show a toast if a filter hides a card after it is dropped.
+  const [movedAway, setMovedAway] = useState<{ rowId: string; entryId: number; groupKey: string } | null>(null)
+  const moveRow = useCallback(
+    (move: RowMove) => {
+      void rowActions?.move(move).then((entryId) => {
+        if (isBoard && entryId !== null && move.place.groupKey !== move.sourceGroupKey) setMovedAway({ rowId: move.rowId, entryId, groupKey: move.place.groupKey })
+      })
+    },
+    [rowActions, isBoard],
+  )
+  useEffect(() => {
+    if (movedAway === null) return
+    setMovedAway(null)
+    if (shownIds.has(movedAway.rowId) || !rows?.some((row) => row.noteId === movedAway.rowId) || !schema || !selected) return
+    const property = groupPropertyOf(selected, schema)
+    const group = { key: movedAway.groupKey, value: null, rows: [], calcs: {} }
+    const text = t("NotesEditor", "DatabaseCardMovedHidden", { column: groupLabelText(group, property, t) })
+    const toastId = toast.action(text, { primary: { label: t("Common", "Undo"), onClick: () => void undo(databaseId, movedAway.entryId) } })
+    attachToast(databaseId, movedAway.entryId, toastId)
+  }, [movedAway, shownIds, rows, schema, selected, t, databaseId])
+
   useEffect(() => {
     if (pendingEdit !== null && rows?.some((row) => row.noteId === pendingEdit) && !shownIds.has(pendingEdit)) setPendingEdit(null)
   }, [pendingEdit, rows, shownIds])
@@ -390,7 +419,7 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
   const newRowGroup = (): string | null => {
     if (!result) return null
     if (!isBoard) return result.groups[0]?.key ?? "all"
-    return boardProperty ? (boardColumns(result.groups, boardProperty).find((column) => column.takesCards)?.key ?? null) : null
+    return boardProperty ? (boardColumns(result.groups, boardProperty, new Set(selected?.group?.hidden)).find((column) => column.takesCards)?.key ?? null) : null
   }
 
   const bulkProperty = bulk ? editableColumns.find((property) => property.id === bulk.propertyId) : undefined
@@ -574,7 +603,7 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
               ops={ops}
               selection={rowSelection}
               onSelectionChange={setRowSelection}
-              onMoveRow={(move) => void rowActions?.move(move)}
+              onMoveRow={moveRow}
               onCreateRow={createAndEdit}
               pendingEdit={pendingEdit}
               onEditStarted={editStarted}
@@ -598,7 +627,9 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
               selection={rowSelection}
               onSelectionChange={setRowSelection}
               onCreateRow={createAndEdit}
+              onMoveRow={moveRow}
               onAddStatus={viewActions ? viewActions.addStatusGroup : null}
+              onSetColumnHidden={viewActions ? viewActions.setColumnHidden : null}
               pendingEdit={pendingEdit}
               onEditStarted={editStarted}
             />
@@ -624,7 +655,7 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
               ops={ops}
               selection={rowSelection}
               onSelectionChange={setRowSelection}
-              onMoveRow={(move) => void rowActions?.move(move)}
+              onMoveRow={moveRow}
               onCreateRow={createAndEdit}
               pendingEdit={pendingEdit}
               awaitingRow={awaitingRow}

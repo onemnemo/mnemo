@@ -1,9 +1,12 @@
 
 import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react"
+import { createPortal } from "react-dom"
 
 import { Button } from "@/components/ui/button"
 import { IconButton } from "@/components/ui/icon-button"
+import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu"
 import { useT } from "@/i18n/useT"
+import { NoteScrollerContext } from "@/lib/scroller-context"
 import { cn } from "@/lib/utils"
 
 import type { DatabaseRow } from "../api"
@@ -15,10 +18,13 @@ import type { DatabaseSchema, Property, View } from "../model/schema"
 import { CellEditingContext } from "../table/cell-editing"
 import { editKindOf } from "../table/cell-keys"
 import { NewRowLine } from "../table/NewRowLine"
+import type { RowMove } from "../table/row-drag"
 import type { RowOps } from "../table/row-menu"
+import { findVerticalScroller } from "../table/use-window"
 import type { ViewGroupResult } from "../view/engine"
 import { BoardCard } from "./BoardCard"
 import { boardColumns, boardGroupProperty, COLUMN_PAGE, type BoardColumn } from "./board-layout"
+import { useCardDrag, type CardDrop } from "./use-card-drag"
 
 const cardId = (boardId: string, rowId: string) => `${boardId}-card-${rowId}`
 
@@ -39,7 +45,9 @@ export function BoardView({
   selection,
   onSelectionChange,
   onCreateRow,
+  onMoveRow,
   onAddStatus,
+  onSetColumnHidden,
   pendingEdit,
   onEditStarted,
 }: {
@@ -59,8 +67,11 @@ export function BoardView({
   selection: ReadonlySet<string>
   onSelectionChange: (next: ReadonlySet<string>) => void
   onCreateRow: (groupKey: string, afterRowId?: string, beforeRowId?: string) => void
+  onMoveRow: (move: RowMove) => void
   /** Null if the board cannot be edited. */
   onAddStatus: (() => Promise<void>) | null
+  /** Null if the board cannot be edited. */
+  onSetColumnHidden: ((groupKey: string, hidden: boolean) => void) | null
   pendingEdit: string | null
   onEditStarted: () => void
 }) {
@@ -68,11 +79,17 @@ export function BoardView({
   const boardId = useId()
   const cellEditing = useContext(CellEditingContext)
   const boardRef = useRef<HTMLDivElement>(null)
+  const sideRef = useRef<HTMLDivElement>(null)
+  const ghostRef = useRef<HTMLDivElement>(null)
+  const provided = useContext(NoteScrollerContext)
   const groupProperty = useMemo(() => boardGroupProperty(view, schema), [view, schema])
   const showIcon = view.showIcon !== false
   const canEdit = ops !== null
 
-  const columns = useMemo(() => (groupProperty ? boardColumns(groups, groupProperty) : []), [groups, groupProperty])
+  const hiddenKeys = useMemo(() => new Set(view.group?.hidden ?? []), [view.group?.hidden])
+  const columns = useMemo(() => (groupProperty ? boardColumns(groups, groupProperty, hiddenKeys) : []), [groups, groupProperty, hiddenKeys])
+  // Hidden columns are listed at the end of the board, in the engine's order, so they can be shown again.
+  const hiddenColumns = useMemo(() => groups.filter((group) => hiddenKeys.has(group.key)), [groups, hiddenKeys])
   const [limits, setLimits] = useState<ReadonlyMap<string, number>>(new Map())
   const limitOf = useCallback((key: string) => limits.get(key) ?? COLUMN_PAGE, [limits])
   const shownColumns = useMemo(() => columns.map((column) => column.group.rows.slice(0, limitOf(column.key)).map((row) => row.noteId)), [columns, limitOf])
@@ -133,6 +150,19 @@ export function BoardView({
     },
     [allProperties, cellEditing, startEdit],
   )
+  const takesCards = useCallback((key: string) => columns.some((column) => column.key === key && column.takesCards), [columns])
+  const scrollerOf = useCallback(() => provided?.current ?? findVerticalScroller(boardRef.current), [provided])
+  const dropCard = useCallback(
+    ({ rowId, sourceColumnKey, place }: CardDrop) =>
+      onMoveRow({
+        rowId,
+        sourceGroupKey: sourceColumnKey,
+        place: { slot: place.index, groupKey: place.columnKey, ...(place.afterRowId ? { afterRowId: place.afterRowId } : {}), ...(place.beforeRowId ? { beforeRowId: place.beforeRowId } : {}) },
+      }),
+    [onMoveRow],
+  )
+  const { drag, begin } = useCardDrag({ boardRef, sideScrollerRef: sideRef, ghostRef, scroller: scrollerOf, takesCards, onDrop: dropCard })
+
   const [menuRow, setMenuRow] = useState<string | null>(null)
   const [addingStatus, setAddingStatus] = useState(false)
   // Two clicks in one task both run before the button is rendered as disabled.
@@ -187,7 +217,7 @@ export function BoardView({
       }}
       className="relative outline-none"
     >
-      <div className="overflow-x-auto pb-2">
+      <div ref={sideRef} className="overflow-x-auto pb-2">
         <div className="flex w-max items-start gap-3">
           {columns.map((column, at) => {
             const rows = column.group.rows
@@ -195,19 +225,33 @@ export function BoardView({
             const more = rows.length - shown.length
             const adds = canEdit && column.takesCards
             return (
-              <div key={column.key} role="row" data-column-key={column.key} style={{ width: COLUMN_WIDTH }} className="flex shrink-0 flex-col gap-1.5">
-                <div className="group/column flex h-8 items-center gap-1.5 px-0.5">
+              <div key={column.key} role="row" data-column-key={column.key} style={{ width: COLUMN_WIDTH }} className="relative flex shrink-0 flex-col gap-1.5">
+                <div data-column-header className="group/column flex h-8 items-center gap-1.5 px-0.5">
                   <GroupLabel group={column.group} property={groupProperty} />
                   <span className="text-[13px] tabular-nums text-ink-3">{rows.length}</span>
-                  {adds ? (
-                    <IconButton
-                      icon="plus"
-                      iconSize={14}
-                      label={t("NotesEditor", "DatabaseBoardAddCard")}
-                      className="ml-auto p-1 opacity-0 group-hover/column:opacity-100 focus-visible:opacity-100"
-                      onClick={() => onCreateRow(column.key, undefined, rows[0]?.noteId)}
-                    />
-                  ) : null}
+                  <span className="ml-auto flex items-center opacity-0 group-hover/column:opacity-100 focus-within:opacity-100 has-[[data-state=open]]:opacity-100">
+                    {onSetColumnHidden ? (
+                      <Menu>
+                        <MenuTrigger asChild>
+                          <IconButton icon="ellipsis" iconSize={14} label={t("NotesEditor", "DatabaseBoardColumnMenu")} className="p-1" />
+                        </MenuTrigger>
+                        <MenuContent align="end">
+                          <MenuItem icon="eye-off" onSelect={() => onSetColumnHidden(column.key, true)}>
+                            {t("NotesEditor", "DatabaseBoardHideColumn")}
+                          </MenuItem>
+                        </MenuContent>
+                      </Menu>
+                    ) : null}
+                    {adds ? (
+                      <IconButton
+                        icon="plus"
+                        iconSize={14}
+                        label={t("NotesEditor", "DatabaseBoardAddCard")}
+                        className="p-1"
+                        onClick={() => onCreateRow(column.key, undefined, rows[0]?.noteId)}
+                      />
+                    ) : null}
+                  </span>
                 </div>
                 {shown.map((id) => {
                   const row = rowOf.get(id)
@@ -223,7 +267,7 @@ export function BoardView({
                       showIcon={showIcon}
                       active={items.active === id}
                       selected={selection.has(id)}
-                      dragging={false}
+                      dragging={drag?.id === id}
                       renaming={items.renaming === id}
                       ops={ops}
                       editProperties={editingProperties}
@@ -233,9 +277,13 @@ export function BoardView({
                       onPress={items.pressItem}
                       onRename={items.startRename}
                       onRenamed={items.finishRename}
+                      {...(canEdit ? { onDragStart: begin } : {})}
                     />
                   )
                 })}
+                {drag?.place?.columnKey === column.key ? (
+                  <div aria-hidden data-drop-line={column.key} style={{ top: drag.place.lineTop - 1 }} className="pointer-events-none absolute inset-x-0 z-10 h-0.5 rounded-full bg-accent" />
+                ) : null}
                 {more > 0 ? (
                   <button
                     type="button"
@@ -254,8 +302,60 @@ export function BoardView({
               </div>
             )
           })}
+          {hiddenColumns.length > 0 ? (
+            <div data-hidden-columns className="flex w-[220px] shrink-0 flex-col gap-0.5">
+              <div className="flex h-8 items-center px-1 text-[13.5px] text-ink-3">{t("NotesEditor", "DatabaseBoardHiddenColumns")}</div>
+              {hiddenColumns.map((group) => (
+                <div key={group.key} data-hidden-column={group.key} className="group/hidden flex h-8 items-center gap-1.5 rounded-md px-1 hover:bg-frame-hover">
+                  <GroupLabel group={group} property={groupProperty} />
+                  <span className="text-[13px] tabular-nums text-ink-3">{group.rows.length}</span>
+                  {onSetColumnHidden ? (
+                    <IconButton
+                      icon="eye"
+                      iconSize={14}
+                      label={t("NotesEditor", "DatabaseBoardShowColumn")}
+                      className="ml-auto p-1 opacity-0 group-hover/hidden:opacity-100 focus-visible:opacity-100"
+                      onClick={() => onSetColumnHidden(group.key, false)}
+                    />
+                  ) : null}
+                </div>
+              ))}
+            </div>
+          ) : null}
         </div>
       </div>
+      {drag && rowOf.get(drag.id)
+        ? createPortal(
+            <div
+              ref={ghostRef}
+              style={{ width: drag.width, transform: `translate(${String(drag.left)}px, ${String(drag.top)}px)` }}
+              className="pointer-events-none fixed top-0 left-0 z-50 opacity-90"
+            >
+              <BoardCard
+                row={rowOf.get(drag.id)!}
+                domId=""
+                columnKey={drag.columnKey}
+                properties={properties}
+                locale={locale}
+                showIcon={showIcon}
+                active={false}
+                selected={false}
+                dragging={false}
+                renaming={false}
+                ops={null}
+                editProperties={editingProperties}
+                onEditProperty={editProperty}
+                menuOpen={false}
+                onMenuOpenChange={onMenuOpenChange}
+                onPress={items.pressItem}
+                onRename={items.startRename}
+                onRenamed={items.finishRename}
+                ghost
+              />
+            </div>,
+            document.body,
+          )
+        : null}
       {cellEditing && editingRow && editingProperty && items.editing ? (
         <RowPropertyEditor
           key={`${items.editing.rowId}:${items.editing.propertyId}`}

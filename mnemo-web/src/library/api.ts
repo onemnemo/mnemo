@@ -5,13 +5,12 @@ import { readNoteSummary } from "@/notes/api"
 import { metadataUpdateOf } from "@/notes/note-metadata"
 import type { TrashActionDto } from "@/trash/types"
 
-import { invalidateLibrary, libraryKey } from "./keys"
+import { invalidateLibrary, libraryItemsKey, libraryKey } from "./keys"
 import { effectiveParentId } from "./tree-model"
 import type { QueryClient } from "@tanstack/react-query"
 import type { LibraryFolder, LibraryItem } from "./types"
 
 const foldersKey = [...libraryKey, "folders"] as const
-const itemsKey = [...libraryKey, "items"] as const
 // Every write that changes how an item shows or where it sits invalidates the library key.
 const LIBRARY_STALE_MS = 5 * 60_000
 
@@ -34,7 +33,7 @@ export function useLibraryData(): LibraryData {
     staleTime: LIBRARY_STALE_MS,
   })
   const items = useQuery<LibraryItem[], ApiError>({
-    queryKey: itemsKey,
+    queryKey: libraryItemsKey,
     queryFn: () => apiFetch<LibraryItem[]>("/library/items"),
     staleTime: LIBRARY_STALE_MS,
   })

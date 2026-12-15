@@ -67,6 +67,15 @@ describe("library sync", () => {
     expect(invalidated()).toEqual([["databases"]])
   })
 
+  it("reads only the databases a notice names", () => {
+    notifySubscribers({
+      type: EventType.LibraryChanged,
+      data: { scope: "databases", origins: ["another-window"], unknown: false, databaseIds: ["a", "b"] },
+    })
+
+    expect(invalidated()).toEqual([["databases", "list"], ["databases", "database", "a"], ["databases", "database", "b"]])
+  })
+
   it("skips the echo of this window's own database writes", () => {
     libraryChanged("databases", getPageOrigin())
 

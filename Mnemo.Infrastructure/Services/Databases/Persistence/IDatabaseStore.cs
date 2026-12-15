@@ -23,7 +23,7 @@ public interface IDatabaseStore
     /// Raised after a write of this store commits and changed something. The bookkeeping a note save does for databases
     /// does not raise it. A handler that throws is logged and never fails the write.
     /// </summary>
-    event EventHandler<string?>? Committed;
+    event EventHandler<DatabaseCommit>? Committed;
 
     /// <summary>The database with this id, or null when there is none.</summary>
     Task<DatabaseRecord?> GetAsync(string id, CancellationToken cancellationToken = default);
@@ -161,3 +161,9 @@ public interface IDatabaseStore
 public sealed record DatabaseRowsChange(
     DatabaseRecord? Record,
     Func<IReadOnlyDictionary<string, CellValue>, IReadOnlyDictionary<string, CellValue>?>? ChangeValues);
+
+/// <summary>
+/// A committed database write. A null id means it may have touched any database. A null origin means the writer is
+/// unknown.
+/// </summary>
+public sealed record DatabaseCommit(string? DatabaseId, string? Origin);

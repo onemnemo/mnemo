@@ -119,6 +119,18 @@ export class ViewHarness {
       const made = { ...created(), values: Object.fromEntries(Object.entries((body.cells as Json | undefined) ?? {})) }
       return json(made)
     }
+    if (/\/cells\/batch$/.test(url) && method === "POST") {
+      const writes = (body.writes as { noteId: string; set?: Json; clear?: string[] }[] | undefined) ?? []
+      const changed = writes.flatMap((write) => {
+        const row = this.rows.find((each) => each.noteId === write.noteId)
+        if (!row) return []
+        const values: Json = { ...row.values, ...write.set }
+        for (const id of write.clear ?? []) delete values[id]
+        return [{ ...row, values }]
+      })
+      this.rows = this.rows.map((row) => changed.find((each) => each.noteId === row.noteId) ?? row)
+      return json({ rows: changed, created: [], previous: [], skipped: [] })
+    }
     const rowPath = /\/rows\/([^/]+)\/(duplicate|position|cells)$/.exec(url)
     if (rowPath) {
       const row = this.rows.find((each) => each.noteId === rowPath[1]) ?? rowDto(0)
@@ -129,9 +141,31 @@ export class ViewHarness {
       const values: Json = { ...row.values, ...set }
       for (const id of clear) delete values[id]
       const previous = [...Object.keys(set), ...clear].map((propertyId) => ({ noteId: row.noteId, propertyId, value: row.values[propertyId] ?? null }))
+      this.rows = this.rows.map((each) => (each.noteId === row.noteId ? { ...row, values } : each))
       return json({ ...row, values, previous })
     }
     if (/\/notes\/[^/]+\/title$/.test(url) || /\/notes\/[^/]+$/.test(url)) return json({})
+    // Undo and redo of view fields use the schema restore route.
+    if (/\/schema\/restore$/.test(url)) {
+      const changes = (body.changes as { kind: string; viewId?: string; set?: Json }[] | undefined) ?? []
+      let views = dto.views as Json[]
+      const applied: number[] = []
+      changes.forEach((change, index) => {
+        if (change.kind !== "view") return
+        views = views.map((view) => {
+          if (view.id !== change.viewId) return view
+          const next: Json = { ...view }
+          for (const [field, value] of Object.entries(change.set ?? {})) {
+            if (value === null) delete next[field]
+            else next[field] = value
+          }
+          return next
+        })
+        applied.push(index)
+      })
+      this.dto = { ...dto, views, updatedAt: LATER } as DatabaseDto
+      return json({ database: this.dto, applied, skipped: [] })
+    }
     // Like the host, return the old values of changed view fields.
     const viewPath = /\/views\/([^/]+)$/.exec(url)
     if (viewPath && method === "PUT") {
