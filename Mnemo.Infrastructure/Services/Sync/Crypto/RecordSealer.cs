@@ -72,7 +72,7 @@ public sealed class RecordSealer
             throw new SyncIntegrityException("The object is not a sealed Mnemo record.");
         var keyId = BinaryPrimitives.ReadInt32BigEndian(sealedBytes[3..]);
         if (!_ring.Keys.TryGetValue(keyId, out var key))
-            throw new SyncIntegrityException($"The object uses key {keyId}, which this device does not have.");
+            throw new SyncKeyUnavailableException($"The object uses key {keyId}, which this device does not have.");
 
         var salt = sealedBytes.Slice(7, SaltLength);
         var nonce = sealedBytes.Slice(7 + SaltLength, NonceLength);

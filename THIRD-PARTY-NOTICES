@@ -171,12 +171,14 @@ cover" below.
 
   MIT License
     CommunityToolkit.Mvvm, Microsoft.Data.Sqlite, Microsoft.Extensions.DependencyInjection,
-    Microsoft.Extensions.Http, Velopack, ZstdSharp.Port
+    Microsoft.Extensions.Http, Velopack, ZstdSharp.Port,
+    Konscious.Security.Cryptography.Argon2 and its dependency Konscious.Security.Cryptography.Blake2
+    (managed Argon2id, used to stretch the sync passphrase)
     (Microsoft.Extensions.DependencyInjection is no longer referenced directly, but
     still reaches a built app through Mnemo.Infrastructure's package graph.)
 
   Apache License, Version 2.0
-    Google.Apis.Auth, PhotinoX (and its native counterpart PhotinoX.Native, pulled in
+    PhotinoX (and its native counterpart PhotinoX.Native, pulled in
     transitively; do not reference it directly, see Mnemo.Host.csproj)
 
   BSD 2-Clause License

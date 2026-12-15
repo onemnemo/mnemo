@@ -293,8 +293,9 @@ public sealed class SyncEngineTests
         var name = _remote.Objects.Keys.Single(k => k.StartsWith("devices/a/", StringComparison.Ordinal));
         _remote.Objects[name][^1] ^= 1;
 
-        await Assert.ThrowsAsync<SyncIntegrityException>(() => b.RunAsync());
+        var result = await b.RunAsync();
 
+        Assert.Equal(1, result.Quarantined);
         Assert.Empty(b.Rows.Items);
     }
 
@@ -309,7 +310,9 @@ public sealed class SyncEngineTests
         _remote.Objects["devices/c/c/000000000001.chg"] = _remote.Objects[name];
         _remote.WrittenAt["devices/c/c/000000000001.chg"] = 0;
 
-        await Assert.ThrowsAsync<SyncIntegrityException>(() => b.RunAsync());
+        var result = await b.RunAsync();
+
+        Assert.Equal(1, result.Quarantined);
     }
 
     [Fact]

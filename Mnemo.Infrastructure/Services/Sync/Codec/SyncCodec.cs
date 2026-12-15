@@ -13,6 +13,9 @@ namespace Mnemo.Infrastructure.Services.Sync.Codec;
 /// </summary>
 public static class SyncCodec
 {
+    /// <summary>The largest changeset body accepted after decompression.</summary>
+    public const int MaxUnpackedBytes = 256 * 1024 * 1024;
+
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     public static byte[] Pack(SyncChangeset changeset)
@@ -31,6 +34,18 @@ public static class SyncCodec
 
     public static SyncChangeset Unpack(ReadOnlySpan<byte> packed)
     {
+        try
+        {
+            return UnpackCore(packed);
+        }
+        catch (Exception ex) when (ex is JsonException or InvalidDataException)
+        {
+            throw new SyncIntegrityException("The changeset is malformed.", ex);
+        }
+    }
+
+    private static SyncChangeset UnpackCore(ReadOnlySpan<byte> packed)
+    {
         if (packed.Length < 4)
             throw new SyncIntegrityException("The changeset is too short.");
         var length = BinaryPrimitives.ReadInt32BigEndian(packed);
@@ -40,7 +55,15 @@ public static class SyncCodec
         using var compressed = new MemoryStream(packed.Slice(4, length).ToArray());
         using var brotli = new BrotliStream(compressed, CompressionMode.Decompress);
         using var json = new MemoryStream();
-        brotli.CopyTo(json);
+        var buffer = new byte[81920];
+        int read;
+        while ((read = brotli.Read(buffer, 0, buffer.Length)) > 0)
+        {
+            // A few kilobytes of compressed data must not be able to claim gigabytes of memory.
+            if (json.Length + read > MaxUnpackedBytes)
+                throw new SyncIntegrityException("The changeset expands past the size limit.");
+            json.Write(buffer, 0, read);
+        }
         return JsonSerializer.Deserialize<SyncChangeset>(json.ToArray(), Json)
             ?? throw new SyncIntegrityException("The changeset is empty.");
     }

@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Mnemo.Core.Services.Sync;
 
 namespace Mnemo.Infrastructure.Services.Sync.State;
@@ -55,12 +56,31 @@ public sealed class SyncState
     /// <summary>Per remote device, the last changeset fetched and saved.</summary>
     public Dictionary<string, long> Cursors { get; set; } = new();
 
+    /// <summary>Devices whose changesets failed authentication, with the reason. The others keep syncing.</summary>
+    public Dictionary<string, string> Quarantined { get; set; } = new();
+
     public Dictionary<string, EntityState> Entities { get; set; } = new();
 
     public List<OutboxItem> Outbox { get; set; } = new();
 
     /// <summary>Fetched records not applied yet: waiting on a parent, or from a newer schema.</summary>
     public List<SyncRecord> Pending { get; set; } = new();
+
+    /// <summary>
+    /// Set before an adapter write and cleared once the state records it. A crash in between leaves
+    /// the marker behind, and the next run checks that entity before it scans for local edits.
+    /// </summary>
+    public string? Applying { get; set; }
+
+    /// <summary>Hash of the body the pending write was going to leave in the store.</summary>
+    public string? ApplyingHash { get; set; }
+
+    /// <summary>Entities changed since the last save, so a store writes rows instead of the whole state.</summary>
+    [JsonIgnore]
+    public HashSet<string> DirtyEntities { get; } = new(StringComparer.Ordinal);
+
+    [JsonIgnore]
+    public bool IsFresh => NextSeq == 1 && Entities.Count == 0;
 }
 
 /// <summary>Saves the engine state. A save is atomic: a reader sees the whole old state or the whole new one.</summary>
@@ -82,6 +102,7 @@ public sealed class InMemorySyncStateStore : ISyncStateStore
     public Task SaveAsync(SyncState state, CancellationToken cancellationToken)
     {
         _json = System.Text.Json.JsonSerializer.Serialize(state);
+        state.DirtyEntities.Clear();
         return Task.CompletedTask;
     }
 }

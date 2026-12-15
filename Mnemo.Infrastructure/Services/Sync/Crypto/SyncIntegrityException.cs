@@ -11,3 +11,15 @@ public sealed class SyncIntegrityException : Exception
     {
     }
 }
+
+/// <summary>
+/// An object was sealed with a key this device does not hold yet, for example after another device
+/// rotated the key ring. Not tampering: the device has to reopen the library, then retry.
+/// </summary>
+public sealed class SyncKeyUnavailableException : Exception
+{
+    public SyncKeyUnavailableException(string message)
+        : base(message)
+    {
+    }
+}
