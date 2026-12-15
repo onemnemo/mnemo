@@ -317,6 +317,8 @@ public sealed class NoteAssetReferenceSourceTests
 
         public Task<NoteCommitResult> PutAsync(Note note, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
+        public Task<NoteCommitResult> PutIfUnchangedAsync(Note note, long expectedVer, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
         public Task<bool> DeleteAsync(string noteId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
     }
 

@@ -126,9 +126,9 @@ public sealed class FlashcardStore : IFlashcardStore, IAsyncDisposable
             await using var tx = (SqliteTransaction)await writer.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
             try
             {
-                var before = await TotalChangesAsync(writer, tx, cancellationToken).ConfigureAwait(false);
+                var before = await SqliteCommands.TotalChangesAsync(writer, tx, cancellationToken).ConfigureAwait(false);
                 result = await write(writer, tx, cancellationToken).ConfigureAwait(false);
-                changed = await TotalChangesAsync(writer, tx, cancellationToken).ConfigureAwait(false) != before;
+                changed = await SqliteCommands.TotalChangesAsync(writer, tx, cancellationToken).ConfigureAwait(false) != before;
                 await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
                 foreach (var kind in FlashcardSyncKinds.Rows)
                     _hints.TryChanged(kind);
@@ -151,14 +151,6 @@ public sealed class FlashcardStore : IFlashcardStore, IAsyncDisposable
         if (changed)
             RaiseCommitted();
         return result;
-    }
-
-    private static async Task<long> TotalChangesAsync(SqliteConnection connection, SqliteTransaction tx, CancellationToken cancellationToken)
-    {
-        await using var cmd = connection.CreateCommand();
-        cmd.Transaction = tx;
-        cmd.CommandText = "SELECT total_changes();";
-        return Convert.ToInt64(await cmd.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false));
     }
 
     private void RaiseCommitted()

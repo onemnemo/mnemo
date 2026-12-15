@@ -115,5 +115,17 @@ public interface INoteCommitStore
     /// <summary>Unlike CommitAsync this does not check the version.</summary>
     Task<NoteCommitResult> PutAsync(Note note, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// <see cref="PutAsync"/> that writes only while the stored note is still at <paramref name="expectedVer"/>. 0
+    /// means it must not exist yet. Otherwise nothing is written and the outcome is <see
+    /// cref="NoteCommitOutcome.Stale"/>.
+    /// </summary>
+    /// <param name="unchanged">
+    /// Gets the stored note inside the write transaction and returns false to refuse the write. The version only
+    /// counts body edits. A rename, move or tag edit does not advance it. The tag edits on every note do not change
+    /// the modified time either. A caller that must not overwrite those has to compare the note here.
+    /// </param>
+    Task<NoteCommitResult> PutIfUnchangedAsync(Note note, long expectedVer, CancellationToken cancellationToken = default);
+
     Task<bool> DeleteAsync(string noteId, CancellationToken cancellationToken = default);
 }

@@ -22,6 +22,13 @@ public interface IMindmapStore
     /// <summary>Returns false and writes nothing when the trash holds a map under that id.</summary>
     Task<bool> SaveAsync(MindmapDocument document, MindmapSearchDelta searchDelta, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// <see cref="SaveAsync(MindmapDocument, MindmapSearchDelta, CancellationToken)"/> that writes only while the
+    /// stored map is still at <paramref name="expectedRevision"/>. 0 means it must not exist yet. Returns false when
+    /// the revision differs or the trash holds the map.
+    /// </summary>
+    Task<bool> SaveIfUnchangedAsync(MindmapDocument document, MindmapSearchDelta searchDelta, long expectedRevision, CancellationToken cancellationToken = default);
+
     Task DeleteAsync(string id, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<MindmapSearchHit>> SearchAsync(string mapId, string query, int limit, CancellationToken cancellationToken = default);

@@ -146,6 +146,12 @@ public sealed partial class MindmapStore : IMindmapStore, IAsyncDisposable
     }
 
     public Task<bool> SaveAsync(MindmapDocument document, MindmapSearchDelta searchDelta, CancellationToken cancellationToken = default) =>
+        SaveCoreAsync(document, searchDelta, null, cancellationToken);
+
+    public Task<bool> SaveIfUnchangedAsync(MindmapDocument document, MindmapSearchDelta searchDelta, long expectedRevision, CancellationToken cancellationToken = default) =>
+        SaveCoreAsync(document, searchDelta, expectedRevision, cancellationToken);
+
+    private Task<bool> SaveCoreAsync(MindmapDocument document, MindmapSearchDelta searchDelta, long? expectedRevision, CancellationToken cancellationToken) =>
         WriteAsync(async (writer, tx) =>
         {
             var sid = await MintSidForInsertAsync(writer, tx, document.Id, cancellationToken).ConfigureAwait(false);
@@ -164,8 +170,9 @@ public sealed partial class MindmapStore : IMindmapStore, IAsyncDisposable
                         Revision = excluded.Revision,
                         Doc = excluded.Doc,
                         ModifiedAt = excluded.ModifiedAt
-                    WHERE Mindmaps.TrashId IS NULL;
+                    WHERE Mindmaps.TrashId IS NULL AND ($expected IS NULL OR Mindmaps.Revision = $expected);
                     """;
+                upsert.Parameters.AddWithValue("$expected", (object?)expectedRevision ?? DBNull.Value);
                 upsert.Parameters.AddWithValue("$id", document.Id);
                 upsert.Parameters.AddWithValue("$title", document.Title);
                 upsert.Parameters.AddWithValue("$schema", document.SchemaVersion);

@@ -69,9 +69,11 @@ public sealed partial class NoteCommitStore
             await using var connection = await OpenReaderAsync(cancellationToken).ConfigureAwait(false);
             // The default takes the write lock and would wait for a save.
             await using var tx = connection.BeginTransaction(deferred: true);
-            var stored = await ReadStoredAsync(connection, tx, noteId, cancellationToken).ConfigureAwait(false);
-            if (stored is null)
+            var json = await StorageJson.ReadBytesAsync(connection, tx, NoteKey(noteId), cancellationToken).ConfigureAwait(false);
+            if (json is null)
                 return Result<Note?>.Failure("Note not found");
+            // A row that holds no note is damaged and must not read as missing.
+            var stored = NoteRecord.Parse(json) ?? throw new JsonException($"Note {noteId} is stored as null.");
             await FillBlocksAsync(connection, tx, noteId, stored, cancellationToken).ConfigureAwait(false);
             return Result<Note?>.Success(stored.Note);
         }

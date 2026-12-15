@@ -60,7 +60,7 @@ public sealed class SyncScanBenchTests
         await h.Storage.SaveAsync("notes_index", ids);
         Report($"notes seeded: {count} in {seeding.Elapsed.TotalSeconds:F1} s");
 
-        var adapter = new NoteSyncAdapter(h.Notes, h.Folders, null!, h.Storage, h.Store);
+        var adapter = new NoteSyncAdapter(h.Notes, h.Folders, null!, h.Storage, h.Store, h.Store);
         // Every seeded note must come back with a body and be the same on the second read.
         var cold = await TimedAsync("notes adapter scan, cold", () => adapter.ScanAsync(default), r =>
         {
@@ -226,7 +226,7 @@ public sealed class SyncScanBenchTests
             await h.Storage.SaveAsync($"note_{id}", Note(id, i));
         }
         await h.Storage.SaveAsync("notes_index", ids);
-        var adapter = new NoteSyncAdapter(h.Notes, h.Folders, null!, h.Storage, h.Store);
+        var adapter = new NoteSyncAdapter(h.Notes, h.Folders, null!, h.Storage, h.Store, h.Store);
         var full = await TimedAsync("notes full scan (for comparison)", () => adapter.ScanAsync(default), r => Assert.Equal(count, r.Count), r => r.Count + " entities");
         var bodies = full.ToDictionary(e => e.Id, e => e.Body, StringComparer.Ordinal);
 

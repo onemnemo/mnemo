@@ -59,12 +59,40 @@ public sealed class NoteFolderSyncAdapter : ISyncEntityAdapter
         if (folder.ParentId is { } parentId && await _folders.GetFolderAsync(parentId).ConfigureAwait(false) is null)
             return new SyncApplyResult(SyncApplyStatus.MissingDependency);
 
+        // Two devices can each move one folder into the other and that makes a loop. The move that arrives second is
+        // refused. The engine sends the kept place on so every device ends with the same tree.
+        var corrected = false;
+        if (folder.ParentId is { } target && await WouldLoopAsync(entityId, target).ConfigureAwait(false))
+        {
+            folder.ParentId = existing?.ParentId;
+            corrected = true;
+        }
+
+        // The store refuses a folder the trash holds. The trash is only read then. The edit wins over the delete.
+        // Restoring the entry also brings back what was deleted with the folder. That is better than losing it.
         var saved = await _folders.SaveFolderAsync(folder).ConfigureAwait(false);
         if (!saved.IsSuccess)
-            return new SyncApplyResult(SyncApplyStatus.Stale);
+        {
+            if (existing is not null
+                || !await SyncTrashRevival.RestoreOwnAsync(_trash, LibraryFolderTrashSource.TrashKind, entityId, cancellationToken).ConfigureAwait(false)
+                || !(await _folders.SaveFolderAsync(folder).ConfigureAwait(false)).IsSuccess)
+                return new SyncApplyResult(SyncApplyStatus.Stale);
+        }
 
         var stored = await _folders.GetFolderAsync(entityId).ConfigureAwait(false);
-        return new SyncApplyResult(SyncApplyStatus.Applied, stored is null ? null : Project(stored));
+        return new SyncApplyResult(SyncApplyStatus.Applied, stored is null ? null : Project(stored)) { Corrected = corrected };
+    }
+
+    private async Task<bool> WouldLoopAsync(string folderId, string parentId)
+    {
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        for (var at = parentId; at is not null && seen.Add(at);)
+        {
+            if (at == folderId)
+                return true;
+            at = (await _folders.GetFolderAsync(at).ConfigureAwait(false))?.ParentId;
+        }
+        return false;
     }
 
     public string Merge(SyncMergeInput input) =>

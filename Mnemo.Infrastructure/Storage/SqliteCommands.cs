@@ -26,6 +26,10 @@ internal static class SqliteCommands
         return await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
     }
 
+    /// <summary>The rows this connection has changed since it opened.</summary>
+    public static async Task<long> TotalChangesAsync(SqliteConnection conn, SqliteTransaction? tx, CancellationToken ct) =>
+        (long)(await ScalarAsync(conn, tx, "SELECT total_changes();", ct).ConfigureAwait(false))!;
+
     public static async Task<bool> TableExistsAsync(SqliteConnection conn, SqliteTransaction? tx, string table, CancellationToken ct)
     {
         await using var cmd = conn.CreateCommand();

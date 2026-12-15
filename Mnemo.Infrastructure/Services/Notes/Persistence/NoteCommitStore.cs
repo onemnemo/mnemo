@@ -281,7 +281,13 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
         }, result => result.Outcome == NoteCommitOutcome.Applied ? (NoteChangeKind.Metadata, noteId, result.Ver) : null, cancellationToken);
     }
 
-    public Task<NoteCommitResult> PutAsync(Note note, CancellationToken cancellationToken = default)
+    public Task<NoteCommitResult> PutAsync(Note note, CancellationToken cancellationToken = default) =>
+        PutCoreAsync(note, null, cancellationToken);
+
+    public Task<NoteCommitResult> PutIfUnchangedAsync(Note note, long expectedVer, CancellationToken cancellationToken = default) =>
+        PutCoreAsync(note, expectedVer, cancellationToken);
+
+    private Task<NoteCommitResult> PutCoreAsync(Note note, long? expectedVer, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(note);
 
@@ -296,6 +302,8 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
             // Writing over a held note would bring a deleted note back with content nobody deleted.
             if (await IsNoteHeldAsync(conn, tx, note.NoteId, ct).ConfigureAwait(false))
                 return new NoteCommitResult(NoteCommitOutcome.NotFound, stored?.Ver ?? 0);
+            if (expectedVer is { } expected && (stored?.Ver ?? 0) != expected)
+                return new NoteCommitResult(NoteCommitOutcome.Stale, stored?.Ver ?? 0);
 
             // Never resets so an old edit token cannot match new content.
             note.Ver = (stored?.Ver ?? 0) + 1;

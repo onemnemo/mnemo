@@ -169,6 +169,23 @@ public sealed class SyncChangeHintsTests : IDisposable
     }
 
     [Fact]
+    public async Task A_refused_folder_move_hints_nothing()
+    {
+        var hints = new RecordingHints();
+        await using var profile = await OldLayoutProfile.CreateAsync(oldLayout: false);
+        await using var library = new LibraryStore(profile.Logger, profile.Path, hints);
+        var notes = new Mnemo.Infrastructure.Services.NoteFolderService(library);
+        await notes.SaveFolderAsync(new NoteFolder { FolderId = "x", Name = "X" });
+        await notes.SaveFolderAsync(new NoteFolder { FolderId = "y", Name = "Y", ParentId = "x" });
+        hints.Seen.Clear();
+
+        var moved = await notes.SaveFolderAsync(new NoteFolder { FolderId = "x", Name = "X", ParentId = "y" });
+
+        Assert.False(moved.IsSuccess);
+        Assert.Empty(hints.Seen);
+    }
+
+    [Fact]
     public async Task Purging_and_releasing_notes_hint_what_they_held()
     {
         var hints = new RecordingHints();
@@ -343,7 +360,7 @@ public sealed class SyncChangeHintsTests : IDisposable
         await using var h = new MindmapTestHarness();
         await SaveMapAsync(h, "m1");
         await SaveMapAsync(h, "m2");
-        var adapter = new MindmapSyncAdapter(h.Store);
+        var adapter = new MindmapSyncAdapter(h.Store, null!);
         var full = (await adapter.ScanAsync(default)).ToDictionary(e => e.Id, e => e.Body);
 
         var partial = await adapter.ScanAsync(new HashSet<string> { "m2", "gone" }, default);
@@ -360,7 +377,7 @@ public sealed class SyncChangeHintsTests : IDisposable
         await SaveMapAsync(h, "m1");
         await h.Store.CaptureMapAsync("m1", "e1");
 
-        Assert.Empty(await new MindmapSyncAdapter(h.Store).ScanAsync(new HashSet<string> { "m1" }, default));
+        Assert.Empty(await new MindmapSyncAdapter(h.Store, null!).ScanAsync(new HashSet<string> { "m1" }, default));
     }
 
     [Fact]
