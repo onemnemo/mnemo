@@ -1,0 +1,125 @@
+/** The writes the row controls make: add, duplicate, trash and move, each with the view and schema it was drawn from. */
+
+import { useQueryClient } from "@tanstack/react-query"
+import { useMemo } from "react"
+
+import { useT } from "@/i18n/useT"
+import { dialog } from "@/stores/dialog"
+import { toast } from "@/stores/toast"
+import type { TrashActionDto } from "@/trash/types"
+import { useUndoDelete } from "@/trash/undo"
+
+import {
+  databaseRowsKey,
+  useCreateDatabaseRow,
+  useDuplicateDatabaseRow,
+  useEditDatabaseView,
+  useMoveDatabaseRow,
+  useSetDatabaseCells,
+  useTrashDatabaseRows,
+} from "../api"
+import type { DatabaseSchema, View } from "../model/schema"
+import { groupPropertyOf } from "../view/engine"
+import { newRowCells } from "../view/newRow"
+import { groupCellChange, type RowMove } from "./row-drag"
+
+/** The most rows the host trashes in one call. */
+const TRASH_CHUNK = 1000
+
+export interface RowActions {
+  /**
+   * Adds a row with the cells the view and group give it. It goes after `afterRowId`, before `beforeRowId` or at the end.
+   * Returns null when the host refused.
+   */
+  create: (groupKey: string, afterRowId?: string) => Promise<string | null>
+  duplicate: (rowId: string) => void
+  trash: (rowIds: readonly string[]) => Promise<void>
+  move: (move: RowMove) => Promise<void>
+}
+
+export function useRowActions(
+  databaseId: string,
+  schema: DatabaseSchema | undefined,
+  view: View | undefined,
+  /** The view is sorted. A dropped row would not stay where it was placed. */
+  sorted: boolean,
+): RowActions | null {
+  const t = useT()
+  const client = useQueryClient()
+  const undo = useUndoDelete()
+  const createRow = useCreateDatabaseRow().mutateAsync
+  const duplicateRow = useDuplicateDatabaseRow().mutate
+  const trashRows = useTrashDatabaseRows().mutateAsync
+  const setCells = useSetDatabaseCells().mutate
+  const moveRow = useMoveDatabaseRow().mutate
+  const editView = useEditDatabaseView().mutateAsync
+
+  return useMemo<RowActions | null>(() => {
+    if (!schema || !view) return null
+    return {
+      create: async (groupKey, afterRowId) => {
+        const cells = newRowCells(view, schema, groupKey)
+        try {
+          const row = await createRow({
+            databaseId,
+            ...(afterRowId === undefined ? {} : { afterRowId }),
+            ...(Object.keys(cells).length === 0 ? {} : { cells }),
+          })
+          return row.noteId
+        } catch {
+          return null
+        }
+      },
+      duplicate: (noteId) => duplicateRow({ databaseId, noteId }),
+      trash: async (noteIds) => {
+        // One toast for the whole delete: the chunks' batch ids are joined, and an undo restores each.
+        const entries: TrashActionDto["entries"] = []
+        const batches: string[] = []
+        let skippedCount = 0
+        let failed = false
+        for (let at = 0; at < noteIds.length; at += TRASH_CHUNK) {
+          try {
+            const { action } = await trashRows({ databaseId, noteIds: noteIds.slice(at, at + TRASH_CHUNK) })
+            entries.push(...action.entries)
+            batches.push(action.batchId)
+            skippedCount += action.skippedCount
+          } catch {
+            failed = true
+            break
+          }
+        }
+        if (batches.length > 0) undo({ batchId: batches.join(","), entries, skippedCount })
+        if (failed) {
+          toast.warning(t("App", "MutationErrorTitle"))
+          void client.invalidateQueries({ queryKey: databaseRowsKey(databaseId) })
+        }
+      },
+      move: async ({ rowId, sourceGroupKey, place }) => {
+        // A drop into another group also sets that group's value, if the group type supports it.
+        const change = place.groupKey === sourceGroupKey ? null : groupCellChange(groupPropertyOf(view, schema), place.groupKey)
+        if (sorted) {
+          const ok = await dialog.confirm({
+            title: t("NotesEditor", "DatabaseSortRemoveTitle"),
+            message: t("NotesEditor", "DatabaseSortRemoveBody"),
+            confirmLabel: t("NotesEditor", "DatabaseSortRemoveConfirm"),
+            cancelLabel: t("Common", "Cancel"),
+          })
+          if (!ok) return
+          try {
+            await editView({ databaseId, viewId: view.id, clear: ["sorts"] })
+          } catch {
+            return
+          }
+        }
+        if (change) setCells({ databaseId, noteId: rowId, ...change })
+        // The neighbours come from the sorted order and the view's manual order can differ. Anchor the row to only one.
+        const where = sorted
+          ? place.afterRowId === undefined
+            ? { beforeRowId: place.beforeRowId }
+            : { afterRowId: place.afterRowId }
+          : { afterRowId: place.afterRowId, beforeRowId: place.beforeRowId }
+        moveRow({ databaseId, noteId: rowId, ...where })
+      },
+    }
+  }, [t, client, undo, schema, view, sorted, databaseId, createRow, duplicateRow, trashRows, setCells, moveRow, editView])
+}

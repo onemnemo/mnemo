@@ -17,7 +17,7 @@ const countKey = [...trashKey, "count"] as const
 const listKey = [...trashKey, "list"] as const
 
 // Refreshing one list alone would leave other views stale after a restore.
-const OWNER_KEYS = [["flashcards"], ["notes"], ["mindmap"], libraryKey] as const
+const OWNER_KEYS = [["flashcards"], ["notes"], ["mindmap"], ["databases"], libraryKey] as const
 
 function json(body: unknown): RequestInit {
   return {
@@ -48,8 +48,16 @@ export function restoreEntries(entryIds: string[], destinationId?: string) {
   return apiFetch<TrashRestoreResponseDto>("/trash/restore", json({ entryIds, destinationId: destinationId ?? null }))
 }
 
-export function restoreBatch(batchId: string) {
-  return apiFetch<TrashRestoreResponseDto>(`/trash/batches/${encodeURIComponent(batchId)}/restore`, { method: "POST" })
+export async function restoreBatch(batchId: string) {
+  // Database rows are deleted in chunks. One delete can then have several batch ids joined with commas. Every id
+  // is tried even when one fails.
+  let last: TrashRestoreResponseDto | undefined
+  let pendingCount = 0
+  for (const id of batchId.split(",")) {
+    last = await apiFetch<TrashRestoreResponseDto>(`/trash/batches/${encodeURIComponent(id)}/restore`, { method: "POST" })
+    pendingCount += last.pendingCount
+  }
+  return { ...last!, pendingCount }
 }
 
 // A 409 means another entry still holds content so it is not treated as an error.

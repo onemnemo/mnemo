@@ -11,18 +11,22 @@ export function Checkbox({
   label,
   disabled,
   className,
+  tabIndex,
 }: {
   checked: boolean | "indeterminate"
   onToggle: () => void
   label: string
   disabled?: boolean
   className?: string
+  /** -1 for a box inside a surface that handles its own keys. */
+  tabIndex?: number
 }) {
   return (
     <RadixCheckbox.Root
       checked={checked}
       onCheckedChange={onToggle}
       disabled={disabled}
+      tabIndex={tabIndex}
       aria-label={label}
       onClick={(event) => event.stopPropagation()}
       onDoubleClick={(event) => event.stopPropagation()}

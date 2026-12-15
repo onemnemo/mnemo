@@ -2,6 +2,7 @@
 
 import { memo } from "react"
 
+import { AppIcon } from "@/components/icon/AppIcon"
 import { Checkbox } from "@/components/ui/checkbox"
 import { TagPill } from "@/components/ui/tag-pill"
 import { useT } from "@/i18n/useT"
@@ -49,7 +50,13 @@ function TitleCell({ row, showIcon }: { row: DatabaseRow; showIcon: boolean }) {
   const untitled = row.title.trim() === ""
   return (
     <>
-      {showIcon && row.emoji ? <span className="shrink-0 text-[15px] leading-none">{row.emoji}</span> : null}
+      {showIcon ? (
+        row.emoji ? (
+          <span className="shrink-0 text-[15px] leading-none">{row.emoji}</span>
+        ) : (
+          <AppIcon name="file-text" size={15} className="shrink-0 text-ink-3" />
+        )
+      ) : null}
       <span className={cn("truncate", untitled ? "text-ink-3" : "text-ink")}>
         {untitled ? t("NotesEditor", "DatabaseRowUntitled") : row.title}
       </span>
