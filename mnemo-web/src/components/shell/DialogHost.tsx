@@ -24,16 +24,22 @@ export function DialogHost() {
     if (request) settle(request.id, request.kind === "confirm" ? false : null)
   }
 
+  // Escape or a press outside chooses neither button.
+  function dismiss() {
+    if (request) settle(request.id, null)
+  }
+
   function accept() {
     if (!request) return
     settle(request.id, request.kind === "confirm" ? true : value)
   }
 
   return (
-    <Dialog.Root open={open} onOpenChange={(next) => !next && cancel()}>
+    <Dialog.Root open={open} onOpenChange={(next) => !next && dismiss()}>
       <Dialog.Portal container={getTopLayer()}>
         <Dialog.Overlay className="animate-scrim-in fixed inset-0 z-50 bg-scrim" />
         <Dialog.Content
+          data-app-dialog=""
           {...(request?.message ? {} : { "aria-describedby": undefined })}
           className={`animate-dialog-in fixed left-1/2 top-1/2 z-50 ${DIALOG_WIDTH_CLASS.sm} -translate-x-1/2 -translate-y-1/2 rounded-dialog bg-surface-float p-5 shadow-pop focus:outline-none`}
         >

@@ -20,6 +20,13 @@ public sealed record DatabaseDto(
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt)
 {
+    /// <summary>
+    /// Set on the answer of a schema edit. Holds what the changed fields stored before the edit. Absent when nothing
+    /// changed.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public JsonElement? Previous { get; init; }
+
     public static DatabaseDto FromModel(DatabaseRecord record, string title, bool isLive) => new(
         record.Id,
         title,
@@ -135,14 +142,33 @@ public sealed record DatabaseListItemDto(
     DateTimeOffset UpdatedAt);
 
 /// <summary>The notes to move to the trash. All must be rows of one database.</summary>
-public sealed record TrashDatabaseRowsDto(IReadOnlyList<string>? NoteIds);
+public sealed record TrashDatabaseRowsDto(IReadOnlyList<string>? NoteIds, Dictionary<string, TrashRowExpectDto>? Expect = null);
+
+/// <summary>What a caller believes a row still holds. A row that holds something else is left alone.</summary>
+public sealed record TrashRowExpectDto(DateTimeOffset? UpdatedAt, string? Title);
 
 /// <summary>
 /// The result of a batch row trash. <c>Skipped</c> lists requested rows that were already in the trash or are not
 /// rows of the database. <c>Action</c> leaves them out. <c>Changed</c> lists rows kept because of <c>Expect</c>.
 /// Their cells or title differ or their page has text by now.
 /// </summary>
-public sealed record TrashDatabaseRowsResultDto(TrashActionDto Action, IReadOnlyList<string> Skipped);
+public sealed record TrashDatabaseRowsResultDto(TrashActionDto Action, IReadOnlyList<string> Skipped, IReadOnlyList<string>? Changed = null);
+
+/// <summary>
+/// The body of <c>POST /api/databases/{id}/schema/restore</c>. Each change is an object that is read by its
+/// <c>kind</c>.
+/// </summary>
+public sealed record SchemaRestoreDto(IReadOnlyList<JsonElement>? Changes);
+
+/// <summary>
+/// A change that a restore skipped. <c>Reason</c> is <c>changed</c>, <c>deleted</c> or <c>invalid</c>.
+/// </summary>
+public sealed record SchemaRestoreSkipDto(int Index, string Reason);
+
+/// <summary>
+/// The result of a schema restore. Holds the database and the indexes of the applied and skipped changes.
+/// </summary>
+public sealed record SchemaRestoreResultDto(DatabaseDto Database, IReadOnlyList<int> Applied, IReadOnlyList<SchemaRestoreSkipDto> Skipped);
 
 /// <summary>
 /// The value a cell or title held before a write replaced it. A title has the <c>PropertyId</c> <c>title</c> and a

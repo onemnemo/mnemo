@@ -13,6 +13,7 @@ import { useI18nStore } from "@/i18n/store"
 import { useDialogStore } from "@/stores/dialog"
 
 import { databaseKey, databaseRowsKey, rowFromDto } from "../api"
+import { entriesForTests, resetHistoryForTests } from "../history"
 import { resetRowsCacheForTests } from "../rows-cache"
 import { DatabaseView } from "./DatabaseView"
 
@@ -52,6 +53,8 @@ const EN = {
   DatabaseSortRemoveTitle: "Remove sorting?",
   DatabaseSortRemoveBody: "Sorting is removed from this view so the row can be placed.",
   DatabaseSortRemoveConfirm: "Remove sorting",
+  DatabaseSortRemoveGroupBody: "Remove sorting to place the row, or keep sorting to change only its group.",
+  DatabaseSortKeep: "Keep sorting",
   DatabaseNewRow: "New",
   DatabaseGroupAddRow: "Add a row to this group",
   DatabaseGroupMore: "Group options",
@@ -149,6 +152,7 @@ afterEach(() => {
   host.remove()
   client.clear()
   resetRowsCacheForTests()
+  resetHistoryForTests()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
   useI18nStore.setState({ bundle: {} })
@@ -170,12 +174,24 @@ function mount(view: object, options: { editable?: boolean; rows?: DatabaseRowDt
     const target = String(url)
     if (method === "GET") return Promise.resolve(json(/\/databases\/db$/.test(target) ? dto : /\/rows$/.test(target) ? rows : {}))
     if (/\/rows\/trash$/.test(target)) {
-      return Promise.resolve(json({ action: { batchId: "b1", entries: [{ id: "e1" }], skippedCount: 0 }, skipped: [] }))
+      const ids = (JSON.parse(String(init?.body ?? "{}")) as { noteIds?: string[] }).noteIds ?? []
+      return Promise.resolve(json({ action: { batchId: "b1", entries: ids.map((id) => ({ id: `e-${id}`, itemId: id })), skippedCount: 0 }, skipped: [] }))
     }
     if (/\/rows$/.test(target)) return Promise.resolve(json(created))
     const rowPath = /\/rows\/([^/]+)\/(duplicate|position|cells)$/.exec(target)
+    if (rowPath?.[2] === "cells") {
+      const row = rows.find((each) => each.noteId === rowPath[1])!
+      const set = (JSON.parse(String(init?.body ?? "{}")) as { set?: Record<string, unknown> }).set ?? {}
+      const previous = Object.keys(set).map((propertyId) => ({ noteId: row.noteId, propertyId, value: row.values[propertyId] ?? null }))
+      return Promise.resolve(json({ ...row, values: { ...row.values, ...set }, previous }))
+    }
     if (rowPath) return Promise.resolve(json(rowPath[2] === "duplicate" ? { ...rowDto(8), noteId: "copy1" } : rows.find((row) => row.noteId === rowPath[1])))
-    return Promise.resolve(json({ ...dto, updatedAt: "2026-12-05T09:00:00.0000000+00:00" }))
+    // Like the host, return the old values of cleared view fields. The history records them.
+    const viewPath = /\/views\/([^/]+)$/.exec(target)
+    const cleared = viewPath ? ((JSON.parse(String(init?.body ?? "{}")) as { clear?: string[] }).clear ?? []) : []
+    const before = view as Record<string, unknown>
+    const previous = viewPath && cleared.length > 0 ? { views: [{ id: viewPath[1], fields: Object.fromEntries(cleared.map((field) => [field, before[field] ?? null])) }] } : undefined
+    return Promise.resolve(json({ ...dto, updatedAt: "2026-12-05T09:00:00.0000000+00:00", ...(previous ? { previous } : {}) }))
   })
   vi.stubGlobal("fetch", fetchMock)
   root = createRoot(host)
@@ -253,6 +269,31 @@ describe("gutter", () => {
     expect(host.querySelector('[data-row-id="n1"] [data-active]')).not.toBeNull()
   })
 
+  it("undoes an added row by trashing it when it is unchanged, and redoes by restoring it", async () => {
+    mount(tableView)
+    act(() => gutter("r1").querySelector<HTMLButtonElement>('button[aria-label="Add a row below"]')!.click())
+    await settle()
+    const grid = host.querySelector<HTMLElement>('[role="grid"]')!
+    act(() => {
+      titleInput()!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }))
+    })
+    act(() => grid.focus())
+    act(() => {
+      grid.dispatchEvent(new KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true, cancelable: true }))
+    })
+    await settle()
+
+    const trash = writesTo(/\/rows\/trash$/)
+    expect(trash).toHaveLength(1)
+    expect(trash[0].body).toMatchObject({ noteIds: ["n1"], expect: { n1: { updatedAt: created.updatedAt, title: "" } } })
+
+    act(() => {
+      grid.dispatchEvent(new KeyboardEvent("keydown", { key: "z", ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true }))
+    })
+    await settle()
+    expect(writesTo(/\/trash\/batches\/b1\/restore$/)).toHaveLength(1)
+  })
+
   it("is not drawn in a read only table", () => {
     mount(tableView, { editable: false })
     expect(host.querySelector("[data-row-gutter]")).toBeNull()
@@ -324,7 +365,7 @@ describe("row menu", () => {
     expect(writes()).toHaveLength(1)
     expect(writes()[0]).toMatchObject({ method: "POST", body: { noteIds: ["r2"] } })
     expect(writes()[0].url).toMatch(/\/databases\/db\/rows\/trash$/)
-    expect(hoisted.undo).toHaveBeenCalledWith(expect.objectContaining({ batchId: "b1" }))
+    expect(hoisted.undo).toHaveBeenCalledWith(expect.objectContaining({ batchId: "b1" }), expect.any(Function))
   })
 })
 
@@ -441,6 +482,38 @@ describe("drag", () => {
     expect(all[0]).toMatchObject({ method: "PUT", body: { clear: ["sorts"] } })
     expect(all[0].url).toMatch(/\/databases\/db\/views\/v1$/)
     expect(all[1]).toMatchObject({ method: "PUT", body: { afterRowId: "r2", beforeRowId: null } })
+    // Clearing the sorts and moving the row are one history entry.
+    const undo = entriesForTests("db").undo
+    expect(undo).toHaveLength(1)
+    expect(undo[0].parts.map((part) => part.kind)).toEqual(["schema", "row-moved"])
+  })
+
+  it("changes only the group of a row dropped in another group when the sort is kept", async () => {
+    mount({ ...groupedView, sorts: [{ id: "s1", propertyId: "qty", direction: "asc" }] }, { rows: groupedRows })
+    dragHandle("r1", 11)
+    pointer(window, "pointerup", { clientX: 5, clientY: LINE(11) })
+    await settle()
+    expect(document.body.textContent).toContain("keep sorting to change only its group")
+    act(() => button("Keep sorting").click())
+    await settle()
+
+    expect(writes()).toHaveLength(1)
+    expect(writesTo(/\/rows\/r1\/cells$/)[0].body).toMatchObject({ set: { st: { t: "select", v: "o2" } } })
+    const undo = entriesForTests("db").undo
+    expect(undo).toHaveLength(1)
+    expect(undo[0].parts.map((part) => part.kind)).toEqual(["cells"])
+  })
+
+  it("writes nothing when the sort prompt is closed with Escape", async () => {
+    mount({ ...groupedView, sorts: [{ id: "s1", propertyId: "qty", direction: "asc" }] }, { rows: groupedRows })
+    dragHandle("r1", 11)
+    pointer(window, "pointerup", { clientX: 5, clientY: LINE(11) })
+    await settle()
+    expect(document.body.textContent).toContain("keep sorting to change only its group")
+    key(document.activeElement ?? document.body, "Escape")
+    await settle()
+    expect(document.body.textContent).not.toContain("keep sorting to change only its group")
+    expect(writes()).toEqual([])
   })
 
   it("sets the value of the group it is dropped in, along with the move", async () => {
@@ -538,7 +611,7 @@ describe("selection", () => {
     expect(writes()).toHaveLength(1)
     expect(writes()[0]).toMatchObject({ method: "POST", body: { noteIds: ["r1", "r2", "r3"] } })
     expect(writes()[0].url).toMatch(/\/databases\/db\/rows\/trash$/)
-    expect(hoisted.undo).toHaveBeenCalledWith(expect.objectContaining({ batchId: "b1" }))
+    expect(hoisted.undo).toHaveBeenCalledWith(expect.objectContaining({ batchId: "b1" }), expect.any(Function))
     expect(host.querySelector("[data-selection-bar]")).toBeNull()
   })
 
@@ -611,7 +684,7 @@ describe("selection", () => {
     const calls = writesTo(/\/rows\/trash$/)
     expect(calls.map((call) => (call.body as { noteIds: string[] }).noteIds.length)).toEqual([1000, 1])
     expect(hoisted.undo).toHaveBeenCalledTimes(1)
-    expect(hoisted.undo).toHaveBeenCalledWith(expect.objectContaining({ batchId: "b1,b1" }))
+    expect(hoisted.undo).toHaveBeenCalledWith(expect.objectContaining({ batchId: "b1,b1" }), expect.any(Function))
   })
 
   it("is cleared by Escape when no cell is active, and by the close button", () => {

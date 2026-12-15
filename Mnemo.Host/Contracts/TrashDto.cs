@@ -32,7 +32,7 @@ public sealed record TrashEntryDto(
 }
 
 /// <summary>Every module delete endpoint answers with this shape so one presenter can raise the Undo toast for all of them.</summary>
-public sealed record TrashActionDto(string BatchId, IReadOnlyList<TrashEntryDto> Entries, int SkippedCount)
+public sealed record TrashActionDto(string BatchId, IReadOnlyList<TrashEntryDto> Entries, int SkippedCount, int FailedCount = 0)
 {
     public static TrashActionDto FromModel(TrashAction model) => new(
         model.BatchId,

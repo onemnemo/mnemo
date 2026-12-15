@@ -17,6 +17,8 @@ export interface TrashActionDto {
   batchId: string
   entries: TrashEntryDto[]
   skippedCount: number
+  /** Rows after the first failure that were not taken. Only a batch row trash that failed partway sets it. */
+  failedCount?: number
 }
 
 export interface TrashPageDto {

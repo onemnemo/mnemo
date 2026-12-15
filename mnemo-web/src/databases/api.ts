@@ -24,6 +24,8 @@ import type {
   MoveDatabaseRowDto,
   MoveViewSortDto,
   SetDatabaseCellsDto,
+  SchemaRestoreChange,
+  SchemaRestoreResultDto,
   TrashDatabaseRowsDto,
   TrashDatabaseRowsResultDto,
 } from "@/api/types"
@@ -34,6 +36,8 @@ import { decodeCell, encodeCell, type CellValue } from "./model/cell"
 import { fetchRowMerged, fetchRowsMerged, finishMove, isLaterStamp, startMove, writeRowToCaches, writeRowsToCaches } from "./rows-cache"
 import { assertForwardWithinLimits, assertUndoRowsFit, batchToWire, type BatchRequest } from "./batch"
 import { addPending, addPendingBatch, nextMutationId, settlePending } from "./rows-overlay"
+import { clearHistory } from "./history"
+import { recordSchemaEdit } from "./history-schema"
 
 // Query keys for one database and what hangs off it. A schema or trash write invalidates the database's
 // whole key, so its record, its row list and every cached row refetch together. Creating, editing and
@@ -123,12 +127,26 @@ export function fetchDatabases(): Promise<DatabaseListItemDto[]> {
 }
 
 /**
+ * Trashes up to 1,000 rows in one action so one Undo restores them all. Rows that are already trashed or
+ * no longer in the database are listed in `skipped`. With `expect`, rows whose cells or title differ are
+ * kept and listed in `changed`. After a partial failure `action.failedCount` is set. Show the Undo toast
+ * only if `action.entries.length > 0`.
+ */
+export function trashDatabaseRows(
+  databaseId: string,
+  noteIds: readonly string[],
+  expect?: TrashDatabaseRowsDto["expect"],
+): Promise<TrashDatabaseRowsResultDto> {
+  const body: TrashDatabaseRowsDto = { noteIds: [...noteIds], ...(expect ? { expect } : {}) }
+  return apiFetch<TrashDatabaseRowsResultDto>(`${path(databaseId)}/rows/trash`, post(body))
+}
+
+/**
  * Restores schema fields for undo or redo in one transaction. Changes that no longer apply are skipped
  * and listed.
  */
-export function trashDatabaseRows(databaseId: string, noteIds: readonly string[]): Promise<TrashDatabaseRowsResultDto> {
-  const body: TrashDatabaseRowsDto = { noteIds: [...noteIds] }
-  return apiFetch<TrashDatabaseRowsResultDto>(`${path(databaseId)}/rows/trash`, post(body))
+export function restoreDatabaseSchema(databaseId: string, changes: readonly SchemaRestoreChange[]): Promise<SchemaRestoreResultDto> {
+  return apiFetch<SchemaRestoreResultDto>(`${path(databaseId)}/schema/restore`, post({ changes }))
 }
 
 /** The host leaves out rows whose note is in the trash. */
@@ -508,12 +526,13 @@ export function invalidateDatabase(client: QueryClient, id: string): Promise<voi
 
 function useDatabaseMutation<TArgs extends { databaseId: string }, TResult = unknown>(
   mutationFn: (args: TArgs) => Promise<TResult>,
-  options: { notes?: boolean; list?: boolean; noteId?: (args: TArgs) => string } = {},
+  options: { notes?: boolean; list?: boolean; noteId?: (args: TArgs) => string; recorded?: (result: TResult, args: TArgs) => void } = {},
 ) {
   const client = useQueryClient()
   return useMutation<TResult, ApiError, TArgs>({
     mutationFn,
-    onSuccess: async (_result, args) => {
+    onSuccess: async (result, args) => {
+      options.recorded?.(result, args)
       // A new or renamed row is also a note.
       if (options.notes) {
         invalidateLibrary(client)
@@ -541,6 +560,11 @@ export function useCreateDatabase() {
 }
 
 /** Puts a row a mutation answered with into the cached list and row, and refreshes the in-note block. */
+/** Puts a row a move answered into the caches, as the move mutation does. */
+export function writeMovedRow(client: QueryClient, databaseId: string, row: DatabaseRow): void {
+  writeRow(client, databaseId, row, "move")
+}
+
 function writeRow(client: QueryClient, databaseId: string, row: DatabaseRow, kind: "create" | "cells" | "move"): void {
   writeRowToCaches(client, databaseId, row, { rows: databaseRowsKey(databaseId), row: databaseRowKey(databaseId, row.noteId) }, kind)
   // The block in a note reads a short page of rows under its own key, which no write here updates.
@@ -583,18 +607,18 @@ export function useDuplicateDatabaseRow() {
 export function useSetDatabaseCells() {
   const client = useQueryClient()
   return useMutation<
-    DatabaseRow,
+    { row: DatabaseRow; previous: CellPrevious[] },
     ApiError,
     { databaseId: string; noteId: string; set?: Record<string, WritableCell>; clear?: string[] },
     { mutationId: number }
   >({
-    mutationFn: ({ databaseId, noteId, ...change }) => setDatabaseCells(databaseId, noteId, change),
+    mutationFn: ({ databaseId, noteId, ...change }) => setDatabaseCellsWithPrevious(databaseId, noteId, change),
     onMutate: ({ databaseId, noteId, ...change }) => {
       const mutationId = nextMutationId()
       addPending(databaseId, mutationId, noteId, change)
       return { mutationId }
     },
-    onSuccess: (row, args, context) => {
+    onSuccess: ({ row }, args, context) => {
       notifyManager.batch(() => {
         writeRow(client, args.databaseId, row, "cells")
         settlePending(args.databaseId, context.mutationId)
@@ -625,6 +649,26 @@ function pendingOf(request: BatchRequest): Map<string, Map<string, WritableCell 
   return cells
 }
 
+/** If `outcome.refetch` is set, resolves only after the rows have been read again. */
+export async function writeBatchOutcome(client: QueryClient, databaseId: string, outcome: BatchOutcome): Promise<void> {
+  notifyManager.batch(() => {
+    if (outcome.database) writeDatabaseIfNewer(client, outcome.database)
+    writeRowsToCaches(
+      client,
+      databaseId,
+      outcome.rows,
+      { rows: databaseRowsKey(databaseId), row: (noteId) => databaseRowKey(databaseId, noteId) },
+      "cells",
+    )
+    if (outcome.created.length > 0 || outcome.previous.some((entry) => entry.propertyId === "title")) {
+      invalidateLibrary(client)
+      void invalidateNoteLibrary(client)
+    }
+    void client.invalidateQueries({ queryKey: [...databaseRowsKey(databaseId), "page"] })
+  })
+  if (outcome.refetch) await client.refetchQueries({ queryKey: databaseRowsKey(databaseId), exact: true })
+}
+
 /**
  * Cells show at once through one overlay entry. If the rows must be read again, the entry stays until
  * that is done. A forward write over a limit fails with `BatchLimitError` before the overlay or network is
@@ -647,24 +691,8 @@ export function useApplyDatabaseBatch() {
       return { mutationId }
     },
     onSuccess: async (outcome, args, context) => {
-      const databaseId = args.databaseId
-      notifyManager.batch(() => {
-        if (outcome.database) writeDatabaseIfNewer(client, outcome.database)
-        writeRowsToCaches(
-          client,
-          databaseId,
-          outcome.rows,
-          { rows: databaseRowsKey(databaseId), row: (noteId) => databaseRowKey(databaseId, noteId) },
-          "cells",
-        )
-        if (outcome.created.length > 0 || outcome.previous.some((entry) => entry.propertyId === "title")) {
-          invalidateLibrary(client)
-          void invalidateNoteLibrary(client)
-        }
-        void client.invalidateQueries({ queryKey: [...databaseRowsKey(databaseId), "page"] })
-      })
-      if (outcome.refetch) await client.refetchQueries({ queryKey: databaseRowsKey(databaseId), exact: true })
-      settlePending(databaseId, context.mutationId)
+      await writeBatchOutcome(client, args.databaseId, outcome)
+      settlePending(args.databaseId, context.mutationId)
     },
     onError: (_error, args, context) => {
       if (!context) return
@@ -701,6 +729,7 @@ export function useMoveDatabaseRow() {
 export function useRenameDatabase() {
   return useDatabaseMutation(({ databaseId, title }: { databaseId: string; title: string }) => renameDatabase(databaseId, title), {
     list: true,
+    recorded: (database) => recordSchemaEdit(database.id, "Title", database, { group: "title" }),
   })
 }
 
@@ -763,15 +792,23 @@ export function writeDatabaseIfNewer(client: QueryClient, database: DatabaseDto)
 /** Runs one database's view writes one at a time, in order. */
 const viewWriteScope = (databaseId: string) => ({ id: `database-view-writes:${databaseId}` })
 
+/** The history label, based on the route arguments. */
+function schemaLabel(args: object): string {
+  if ("viewId" in args) return "View"
+  return "propertyId" in args ? "Option" : "Property"
+}
+
 function useSchemaMutation<TArgs extends { databaseId: string }>(
   mutationFn: (args: TArgs) => Promise<DatabaseDto>,
   scopeDatabaseId?: string,
+  label?: string,
 ) {
   const client = useQueryClient()
   return useMutation<DatabaseDto, ApiError, TArgs>({
     mutationFn,
     ...(scopeDatabaseId === undefined ? {} : { scope: viewWriteScope(scopeDatabaseId) }),
-    onSuccess: (database) => {
+    onSuccess: (database, args) => {
+      recordSchemaEdit(database.id, label ?? schemaLabel(args), database, { request: args })
       // Skip this answer if later writes are queued. The cache already shows their edits and the last answer includes them all.
       if (scopeDatabaseId !== undefined) {
         const scopeId = viewWriteScope(scopeDatabaseId).id
@@ -793,6 +830,8 @@ export function useDeleteDatabaseProperty() {
   return useMutation<DatabaseDto, ApiError, { databaseId: string; propertyId: string }>({
     mutationFn: ({ databaseId, propertyId }) => deleteDatabaseProperty(databaseId, propertyId),
     onSuccess: (database) => {
+      // Rows lose their cells permanently. Earlier history cannot be undone.
+      clearHistory(database.id)
       writeDatabaseIfNewer(client, database)
       void client.invalidateQueries({ queryKey: databaseRowsKey(database.id) })
       void client.invalidateQueries({ queryKey: [...databaseKey(database.id), "row"] })
@@ -806,6 +845,7 @@ export function useEditDatabaseProperty() {
   return useMutation<DatabaseDto, ApiError, { databaseId: string; propertyId: string } & EditDatabasePropertyDto>({
     mutationFn: ({ databaseId, propertyId, ...change }) => editDatabaseProperty(databaseId, propertyId, change),
     onSuccess: (database, args) => {
+      recordSchemaEdit(database.id, "Property", database)
       writeDatabaseIfNewer(client, database)
       if (args.set?.type === undefined) return
       void client.invalidateQueries({ queryKey: databaseRowsKey(database.id) })
@@ -843,6 +883,8 @@ export function useMoveDatabaseOption() {
 export function useAddDatabaseView() {
   return useSchemaMutation(({ databaseId, ...request }: { databaseId: string } & AddDatabaseViewDto) =>
     addDatabaseView(databaseId, request),
+    undefined,
+    "View",
   )
 }
 

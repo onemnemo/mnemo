@@ -12,6 +12,7 @@ import { useI18nStore } from "@/i18n/store"
 import { useToastStore } from "@/stores/toast"
 
 import { databaseKey, databaseRowsKey, rowFromDto } from "../api"
+import { resetHistoryForTests } from "../history"
 import { resetRowsCacheForTests } from "../rows-cache"
 import { DatabaseView } from "./DatabaseView"
 
@@ -85,7 +86,19 @@ beforeEach(() => {
       const body = JSON.parse(String(init.body)) as { set?: Record<string, unknown>; clear?: string[] }
       const values: Record<string, unknown> = { ...dto.values, ...body.set }
       for (const id of body.clear ?? []) delete values[id]
-      return Promise.resolve(new Response(JSON.stringify({ ...dto, values }), { status: 200, headers: { "Content-Type": "application/json" } }))
+      const previous = [...Object.keys(body.set ?? {}), ...(body.clear ?? [])]
+        .map((id) => ({ noteId: dto.noteId, propertyId: id, value: dto.values?.[id] ?? null }))
+      return Promise.resolve(new Response(JSON.stringify({ ...dto, values, previous }), { status: 200, headers: { "Content-Type": "application/json" } }))
+    }
+    if (String(url).endsWith("/cells/batch") && init?.method === "POST") {
+      const body = JSON.parse(String(init.body)) as { writes: { noteId: string; set?: Record<string, unknown>; clear?: string[] }[] }
+      const rows = body.writes.map((write) => {
+        const dto = rowDtos().find((row) => row.noteId === write.noteId)!
+        const values: Record<string, unknown> = { ...dto.values, ...write.set }
+        for (const id of write.clear ?? []) delete values[id]
+        return { ...dto, values }
+      })
+      return Promise.resolve(new Response(JSON.stringify({ rows, created: [], previous: [], skipped: [] }), { status: 200, headers: { "Content-Type": "application/json" } }))
     }
     return Promise.resolve(new Response(null, { status: 204 }))
   })
@@ -100,6 +113,7 @@ afterEach(() => {
   host.remove()
   client.clear()
   resetRowsCacheForTests()
+  resetHistoryForTests()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
   useI18nStore.setState({ bundle: {} })
@@ -165,6 +179,10 @@ const settle = async () => {
   for (let round = 0; round < 3; round++) await act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)))
 }
 
+const batchWrites = () =>
+  (fetchMock.mock.calls as [string, RequestInit | undefined][])
+    .filter(([url, init]) => init?.method === "POST" && String(url).endsWith("/cells/batch"))
+    .flatMap(([, init]) => (JSON.parse(String(init!.body)) as { writes: { noteId: string; set?: unknown; clear?: string[] }[] }).writes)
 const cellWrites = () =>
   (fetchMock.mock.calls as [string, RequestInit | undefined][])
     .filter(([url, init]) => init?.method === "PUT" && String(url).endsWith("/cells"))
@@ -356,7 +374,7 @@ describe("keys on an active cell", () => {
     expect(toast.title).toBe("Cell cleared")
     act(() => toast.primary!.onClick())
     await settle()
-    expect(cellWrites().at(-1)).toEqual({ row: "r1", body: { set: { note: { t: "text", v: "Sand" } } } })
+    expect(batchWrites()).toMatchObject([{ noteId: "r1", set: { note: { t: "text", v: "Sand" } }, expect: { note: null } }])
   })
 
   it("toggles a checkbox on Space and on a click, and undoes the last write on Ctrl+Z", async () => {
@@ -371,17 +389,29 @@ describe("keys on an active cell", () => {
     expect(cellWrites()).toEqual([
       { row: "r2", body: { set: { done: { t: "check", v: true } } } },
       { row: "r1", body: { set: { done: { t: "check", v: true } } } },
-      { row: "r1", body: { clear: ["done"] } },
     ])
+    expect(batchWrites()).toMatchObject([{ noteId: "r1", clear: ["done"] }])
     expect(activeAt()).toEqual(["r1/done"])
   })
 
-  it("lets Ctrl+Z go on to the note when there is nothing to undo", () => {
+  it("closes the clear toast when Ctrl+Z undoes the clear", async () => {
+    mount()
+    activate("r1", "note")
+    press("Delete")
+    await settle()
+    expect(useToastStore.getState().toasts).toHaveLength(1)
+    press("z", { ctrlKey: true })
+    await settle()
+    expect(useToastStore.getState().toasts).toHaveLength(0)
+    expect(batchWrites()).toMatchObject([{ noteId: "r1", set: { note: { t: "text", v: "Sand" } } }])
+  })
+
+  it("keeps Ctrl+Z from the note when there is nothing to undo", () => {
     const parent = vi.fn()
     mount(parent)
     activate("r1", "note")
     press("z", { ctrlKey: true })
-    expect(parent).toHaveBeenCalledTimes(1)
+    expect(parent).not.toHaveBeenCalled()
   })
 
   it("opens a field on a character typed with AltGr", () => {
@@ -401,24 +431,6 @@ describe("keys on an active cell", () => {
     press("Enter", {}, field()!)
     await settle()
     expect(cellWrites()).toEqual([])
-  })
-
-  it("forgets what Undo could reach once a row in it is trashed, the clear toast too", async () => {
-    const parent = vi.fn()
-    mount(parent)
-    activate("r1", "note")
-    press("Delete")
-    await settle()
-    const toast = useToastStore.getState().toasts.at(-1)!
-    act(() => client.setQueryData(databaseRowsKey("db"), rowDtos().filter((row) => row.noteId !== "r1").map(rowFromDto)))
-    await settle()
-    act(() => toast.primary!.onClick())
-    activate("r2", "note")
-    press("z", { ctrlKey: true })
-    await settle()
-
-    expect(cellWrites()).toEqual([{ row: "r1", body: { clear: ["note"] } }])
-    expect(parent).toHaveBeenCalledTimes(1)
   })
 })
 

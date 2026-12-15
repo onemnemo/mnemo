@@ -156,6 +156,7 @@ export function ToastHost() {
     <div
       // The empty column above the stack must not swallow canvas clicks.
       role="region"
+      data-toast-region
       aria-label={t("App", "NotificationsLabel")}
       onPointerEnter={() => setHeld(true)}
       onPointerLeave={() => setHeld(false)}

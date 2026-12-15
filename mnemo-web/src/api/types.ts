@@ -863,6 +863,40 @@ export interface DatabaseDto {
   views: unknown[]
   createdAt: string
   updatedAt: string
+  /** What a schema edit replaced. Absent when it changed nothing. */
+  previous?: SchemaPreviousDto
+}
+
+/**
+ * The stored values of the fields a schema edit changed, from before the edit. The host sends them as
+ * `previous`. A field that was absent is null. `afterOptionId` is the option before this one. It is null for
+ * the first.
+ */
+export interface SchemaPreviousDto {
+  title?: string
+  properties?: { id: string; fields: Record<string, unknown> }[]
+  options?: { propertyId: string; optionId: string; fields: Record<string, unknown> }[]
+  views?: { id: string; fields: Record<string, unknown> }[]
+  removedViews?: { index: number; view: unknown }[]
+  addedViews?: string[]
+  addedProperties?: string[]
+  addedOptions?: { propertyId: string; optionId: string }[]
+}
+
+/** One change of `POST /api/databases/{id}/schema/restore`. */
+export type SchemaRestoreChange =
+  | { kind: "property"; propertyId: string; expect: Record<string, unknown>; set: Record<string, unknown>; clear?: string[] }
+  | { kind: "option"; propertyId: string; optionId: string; expect: Record<string, unknown>; set: Record<string, unknown>; clear?: string[] }
+  | { kind: "view"; viewId: string; expect: Record<string, unknown>; set: Record<string, unknown>; clear?: string[] }
+  | { kind: "view-insert"; view: unknown; index: number }
+  | { kind: "view-remove"; viewId: string; expect: Record<string, unknown> }
+  | { kind: "title"; expect: string; set: string }
+
+/** Mirrors SchemaRestoreResultDto. `skipped` carries the index of a change that was left alone and why. */
+export interface SchemaRestoreResultDto {
+  database: DatabaseDto
+  applied: number[]
+  skipped: { index: number; reason: "changed" | "deleted" | "invalid" }[]
 }
 
 /**
@@ -946,6 +980,8 @@ export interface DatabaseListItemDto {
 
 export interface TrashDatabaseRowsDto {
   noteIds: string[]
+  /** A row whose cells or title differ is left alone and listed in `changed`. */
+  expect?: Record<string, { updatedAt?: string; title?: string }>
 }
 
 /**
@@ -955,6 +991,7 @@ export interface TrashDatabaseRowsDto {
 export interface TrashDatabaseRowsResultDto {
   action: TrashActionDto
   skipped: string[]
+  changed?: string[]
 }
 
 export interface DatabaseCreatedDto {

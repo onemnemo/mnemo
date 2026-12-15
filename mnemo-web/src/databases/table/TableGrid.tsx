@@ -313,7 +313,6 @@ export function TableGrid({
   pendingEdit,
   awaitingRow,
   onEditStarted,
-  onUndoTrash,
 }: {
   schema: DatabaseSchema
   view: View
@@ -341,8 +340,6 @@ export function TableGrid({
   /** A new row was requested but has not arrived. The grid takes focus and buffers typing. */
   awaitingRow: boolean
   onEditStarted: () => void
-  /** Ctrl+Z: puts back the rows the last delete took. False when there is nothing to put back. */
-  onUndoTrash?: () => boolean
 }) {
   const t = useT()
   const gridId = useId()
@@ -634,31 +631,15 @@ export function TableGrid({
         return
       }
       const action = cellKeyAction(property, keyInputOf(event), layoutRef.current.editable && cellEditingRef.current !== null)
-      // Ctrl+Z with nothing to undo here goes on to the note.
       if (action && runCellAction(action, idle.active.rowId, idle.active.columnId)) {
         event.preventDefault()
         event.stopPropagation()
         return
       }
     }
-    // Ctrl+Z puts back the rows the last delete took, the way the toast's Undo does.
-    if (
-      onUndoTrash &&
-      event.target === event.currentTarget &&
-      !stateRef.current.editing &&
-      !event.shiftKey &&
-      !event.altKey &&
-      event.key.toLowerCase() === "z" &&
-      (isMac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey) &&
-      onUndoTrash()
-    ) {
-      event.preventDefault()
-      event.stopPropagation()
-      return
-    }
-    // A button inside the grid, the group toggle say, keeps its own keys.
+    // Buttons inside the grid, such as the group toggle, handle their own keys.
     if (event.target !== event.currentTarget && !(event.target instanceof HTMLInputElement)) return
-    // A menu or panel opened from the header portals out of the grid but still bubbles through it.
+    // Events from portaled header menus still bubble here.
     if (event.target instanceof Node && !event.currentTarget.contains(event.target)) return
     if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return
     const previous = stateRef.current
@@ -797,7 +778,6 @@ export function TableGrid({
       else if (action.kind === "follow") follow(rowId, columnId)
       else if (action.kind === "toggle") writes?.toggle(rowId, columnId)
       else if (action.kind === "clear") writes?.clear(rowId, columnId)
-      else if (action.kind === "undo") return writes?.undo() ?? false
       return true
     },
     [onEditStart, follow],

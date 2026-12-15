@@ -66,7 +66,16 @@ public sealed class TrashService : ITrashService, IDisposable
 
             foreach (var item in items)
             {
-                var entry = await TrashCapture.TakeAsync(_context, item, batchId, cancellationToken).ConfigureAwait(false);
+                TrashEntry? entry;
+                try
+                {
+                    entry = await TrashCapture.TakeAsync(_context, item, batchId, cancellationToken).ConfigureAwait(false);
+                }
+                catch (Exception ex) when (entries.Count > 0)
+                {
+                    ex.Data[TrashAction.ReachedKey] = new TrashAction(batchId, entries, skipped);
+                    throw;
+                }
 
                 // The same item named twice yields one entry and the rest count as skipped.
                 if (entry is null || !taken.Add(entry.Id))

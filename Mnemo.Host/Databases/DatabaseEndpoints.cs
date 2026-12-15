@@ -70,10 +70,19 @@ public static class DatabaseEndpoints
             if (title is null)
                 return Results.BadRequest(new ErrorDto("invalid_name", "A database title is required."));
 
-            var updated = await databases.UpdateAsync(id, current => current with { Title = title }, cancellationToken).ConfigureAwait(false);
-            return updated is null
-                ? UnknownDatabase(id)
-                : Results.Ok(await ToDtoAsync(updated, databases, notes, cancellationToken).ConfigureAwait(false));
+            DatabaseRecord? before = null;
+            var updated = await databases.UpdateAsync(id, current =>
+            {
+                before = current;
+                return current with { Title = title };
+            }, cancellationToken).ConfigureAwait(false);
+            if (updated is null)
+                return UnknownDatabase(id);
+
+            var dto = await ToDtoAsync(updated, databases, notes, cancellationToken).ConfigureAwait(false);
+            return Results.Ok(before is not null && SchemaPrevious.Describe(before, updated) is { } previous
+                ? dto with { Previous = System.Text.Json.JsonSerializer.SerializeToElement(previous) }
+                : dto);
         }).RequireNotesMigrated().RequireLibraryReady();
 
         endpoints.MapGet("/api/databases/{id}/rows", async (
@@ -249,6 +258,7 @@ public static class DatabaseEndpoints
             .RequireTrash();
 
         endpoints.MapDatabaseBatch();
+        endpoints.MapDatabaseSchemaRestore();
         endpoints.MapDatabaseSchema();
     }
 
@@ -339,6 +349,7 @@ public static class DatabaseEndpoints
         IDatabaseStore databases,
         INoteTrashStore heldStore,
         ITrashService trash,
+        ILoggerService logger,
         CancellationToken cancellationToken)
     {
         var requested = body.NoteIds;
@@ -353,19 +364,43 @@ public static class DatabaseEndpoints
             return UnknownDatabase(id);
 
         var members = await databases.ListMemberRowIdsAsync(id, noteIds, cancellationToken).ConfigureAwait(false);
-        if (noteIds.FirstOrDefault(noteId => !members.Contains(noteId)) is { } stranger)
-            return UnknownRow(stranger);
-
         var held = await heldStore.HeldNoteIdsAsync(cancellationToken).ConfigureAwait(false);
-        var skipped = noteIds.Where(held.ContainsKey).ToList();
-        var toTrash = noteIds.Where(noteId => !held.ContainsKey(noteId)).ToList();
-        if (toTrash.Count == 0)
-            return Results.Ok(new TrashDatabaseRowsResultDto(new TrashActionDto(string.Empty, [], 0), skipped));
+        var skipped = noteIds.Where(noteId => !members.Contains(noteId) || held.ContainsKey(noteId)).ToList();
+        var toTrash = noteIds.Where(noteId => members.Contains(noteId) && !held.ContainsKey(noteId)).ToList();
 
-        var action = await trash
-            .DeleteAsync([.. toTrash.Select(noteId => new TrashDeleteRequest(NoteTrashSource.TrashKind, noteId))], CancellationToken.None)
-            .ConfigureAwait(false);
-        return Results.Ok(new TrashDatabaseRowsResultDto(TrashActionDto.FromModel(action), skipped));
+        var changed = new List<string>();
+        if (body.Expect is { Count: > 0 } expect)
+        {
+            foreach (var noteId in toTrash.ToList())
+            {
+                if (!expect.TryGetValue(noteId, out var wanted))
+                    continue;
+                var row = await databases.GetRowAsync(noteId, cancellationToken).ConfigureAwait(false);
+                if (row is null || (wanted.UpdatedAt is { } at && row.UpdatedAt != at) || (wanted.Title is { } title && row.Title.Trim() != title.Trim()))
+                {
+                    changed.Add(noteId);
+                    toTrash.Remove(noteId);
+                }
+            }
+        }
+
+        if (toTrash.Count == 0)
+            return Results.Ok(new TrashDatabaseRowsResultDto(new TrashActionDto(string.Empty, [], 0), skipped, changed));
+
+        try
+        {
+            var action = await trash
+                .DeleteAsync([.. toTrash.Select(noteId => new TrashDeleteRequest(NoteTrashSource.TrashKind, noteId))], CancellationToken.None)
+                .ConfigureAwait(false);
+            return Results.Ok(new TrashDatabaseRowsResultDto(TrashActionDto.FromModel(action), skipped, changed));
+        }
+        catch (Exception ex) when (ex.Data[TrashAction.ReachedKey] is TrashAction reached)
+        {
+            // The rows before the failing one are in the trash. Answer with them so the caller keeps the batch id.
+            logger.Error("Databases", $"Trashing rows of database {id} failed after {reached.Entries.Count} rows.", ex);
+            var failed = toTrash.Count - reached.Entries.Count - reached.SkippedCount;
+            return Results.Ok(new TrashDatabaseRowsResultDto(TrashActionDto.FromModel(reached) with { FailedCount = failed }, skipped, changed));
+        }
     }
 
     /// <summary>

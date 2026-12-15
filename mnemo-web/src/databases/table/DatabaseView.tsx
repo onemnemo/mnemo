@@ -28,6 +28,10 @@ import { pruneSelection } from "./row-select"
 import type { RowOps } from "./row-menu"
 import { SelectionBar } from "./SelectionBar"
 import { TableGrid } from "./TableGrid"
+import { beginEntry } from "../history"
+import { useDatabaseHistory } from "../use-history"
+import { useHistoryClaim } from "./history-claim"
+import { historyKey, type HistoryKeyEvent } from "./history-keys"
 import { useCellWrites } from "./use-cell-writes"
 import { useColumnActions } from "./use-column-actions"
 import { useRowActions } from "./use-row-actions"
@@ -73,6 +77,22 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
   const { rows } = useDatabaseRows(databaseId)
   useRowNotices(databaseId, rows)
   const writes = useCellWrites(databaseId, rows)
+  const history = useDatabaseHistory(databaseId)
+  // The history keys stop here with or without something to undo, so they never change the note around the table.
+  const runHistoryKey = useCallback(
+    (event: HistoryKeyEvent) => {
+      if (event.defaultPrevented) return
+      const direction = historyKey(event)
+      if (direction === null) return
+      event.preventDefault()
+      event.stopPropagation()
+      if (!editable) return
+      if (direction === "undo" ? history.canUndo : history.canRedo) void (direction === "undo" ? history.undo() : history.redo())
+    },
+    [editable, history],
+  )
+  const viewRef = useRef<HTMLDivElement>(null)
+  const claimKeys = useHistoryClaim(runHistoryKey)
   const cellEditing = useMemo<CellEditing | null>(
     () => (editable && rows ? { databaseId, writes, rows } : null),
     [editable, rows, databaseId, writes],
@@ -130,9 +150,27 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
   // A sort on a removed property is skipped. Rows count as sorted only if some sort is not skipped.
   const sorted = selected !== undefined && result !== undefined && (selected.sorts?.length ?? 0) > result.inactiveSortIds.length
   const rowActions = useRowActions(databaseId, schema, selected, sorted)
-  const setTitle = useSetRowTitle().mutate
+  const setTitle = useSetRowTitle().mutateAsync
   const renameDatabase = useRenameDatabase().mutate
-  const setRowTitle = useCallback((noteId: string, title: string) => setTitle({ databaseId, noteId, title }), [setTitle, databaseId])
+  const setRowTitle = useCallback(
+    (noteId: string, title: string) => {
+      const before = rows?.find((row) => row.noteId === noteId)?.title
+      if (before === undefined) {
+        void setTitle({ databaseId, noteId, title }).catch(() => undefined)
+        return
+      }
+      if (before === title) return
+      const recorder = beginEntry(databaseId, "Title")
+      setTitle({ databaseId, noteId, title }).then(
+        () => {
+          recorder.add({ kind: "cells", cells: [], titles: [{ noteId, before, after: title }] })
+          recorder.finish()
+        },
+        () => recorder.cancel(),
+      )
+    },
+    [setTitle, databaseId, rows],
+  )
   const openInPage = selected?.openIn === OPEN_AS_PAGE
   const openRow = useCallback(
     (noteId: string) => (openInPage ? navigateTo(`#/notes/${noteId}`) : openNoteInPeek(noteId)),
@@ -209,11 +247,9 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
         for (const id of ids) next.delete(id)
         return next
       })
-      // The delete is now the newest thing Ctrl+Z should undo.
-      writes.forget()
       void rowActions?.trash(ids)
     },
-    [rowActions, writes],
+    [rowActions],
   )
   const ops = useMemo<RowOps | null>(
     () =>
@@ -277,7 +313,7 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
   const title = database.data.placement === "page" ? null : database.data.title
 
   return (
-    <div data-database-state="ready" data-database-layout={layout} data-database-editable={editable ? "" : undefined} className="group/database">
+    <div data-database-state="ready" data-database-layout={layout} data-database-editable={editable ? "" : undefined} className="group/database" ref={viewRef} onKeyDown={runHistoryKey} onPointerDownCapture={claimKeys} onFocusCapture={claimKeys}>
       {title !== null || selected ? (
         <div data-database-band>
           <DatabaseHeader
@@ -382,7 +418,6 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
               pendingEdit={pendingEdit}
               awaitingRow={awaitingRow}
               onEditStarted={editStarted}
-              onUndoTrash={rowActions?.undoTrash}
             />
           </CellEditingContext>
         ) : null}

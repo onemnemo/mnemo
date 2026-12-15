@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json;
 using Mnemo.Core.Models;
 using Mnemo.Core.Models.Trash;
+using Mnemo.Core.Services;
 using Mnemo.Infrastructure.Services.Databases.Model;
 using Mnemo.Infrastructure.Services.Notes.Trash;
 using Xunit;
@@ -113,19 +114,86 @@ public sealed class DatabaseRowTrashTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public async Task An_id_that_is_not_a_row_of_the_database_is_a_404_and_nothing_is_trashed()
+    public async Task An_id_that_is_not_a_row_of_the_database_is_skipped_and_the_rest_are_trashed()
     {
         await using var h = await SeedAsync();
         await AddDatabaseAsync(h, "db-2", "host-2", 1, "x");
         await h.Notes.SaveNoteAsync(new Note { NoteId = "plain", Title = "Plain" });
 
-        await AssertErrorAsync(await PostAsync(h, "db-1", Ids(["r0", "x0"])), HttpStatusCode.NotFound, "unknown_row", "x0");
-        await AssertErrorAsync(await PostAsync(h, "db-1", Ids(["r0", "plain"])), HttpStatusCode.NotFound, "unknown_row", "plain");
-        await AssertErrorAsync(await PostAsync(h, "db-1", Ids(["r0", "host"])), HttpStatusCode.NotFound, "unknown_row", "host");
-        await AssertErrorAsync(await PostAsync(h, "db-1", Ids(["r0", "ghost"])), HttpStatusCode.NotFound, "unknown_row", "ghost");
+        var body = await ReadAsync(await PostAsync(h, "db-1", Ids(["r0", "x0", "plain", "host", "ghost"])));
+
+        Assert.Equal(["x0", "plain", "host", "ghost"], body.GetProperty("skipped").EnumerateArray().Select(s => s.GetString()));
+        Assert.Equal(["r0"], body.GetProperty("action").GetProperty("entries").EnumerateArray().Select(e => e.GetProperty("itemId").GetString()));
+        Assert.Equal(1, await HeldCountAsync(h));
+        Assert.Equal(["r1", "r2"], (await h.Databases.ListRowsAsync("db-1")).Select(r => r.NoteId));
+    }
+
+    [Fact]
+    public async Task A_row_whose_updated_time_or_title_changed_is_left_live_and_listed_as_changed()
+    {
+        await using var h = await SeedAsync(4);
+        var stamps = (await h.Databases.ListRowsAsync("db-1")).ToDictionary(r => r.NoteId, r => r.UpdatedAt);
+        await h.Databases.UpdateRowAsync("r2", row => row with { Values = new Dictionary<string, CellValue> { ["note"] = new TextCell("text", "later") } });
+        await h.Notes.SaveNoteAsync(new Note { NoteId = "r3", Title = "Typed" });
+        string Expect(string id, string title) => $$"""{"updatedAt":"{{stamps[id].ToString("O")}}","title":{{JsonSerializer.Serialize(title)}}}""";
+
+        var expect = "{\"r0\":" + Expect("r0", string.Empty) + ",\"r2\":" + Expect("r2", string.Empty) + ",\"r3\":" + Expect("r3", string.Empty) + "}";
+        var body = await ReadAsync(await PostAsync(h, "db-1", "{\"noteIds\":[\"r0\",\"r1\",\"r2\",\"r3\"],\"expect\":" + expect + "}"));
+
+        Assert.Equal(["r2", "r3"], body.GetProperty("changed").EnumerateArray().Select(c => c.GetString()));
+        Assert.Equal(["r0", "r1"], body.GetProperty("action").GetProperty("entries").EnumerateArray().Select(e => e.GetProperty("itemId").GetString()));
+        Assert.Equal(["r2", "r3"], (await h.Databases.ListRowsAsync("db-1")).Select(r => r.NoteId));
+    }
+
+    [Fact]
+    public async Task A_failure_on_the_third_of_five_rows_answers_with_the_two_taken_and_the_failed_count()
+    {
+        var calls = 0;
+        await using var h = new DatabaseHttpHarness(realTrash: true, wrapTrashSource: inner => new FailingSource(inner, () => ++calls == 3));
+        await h.StartAsync();
+        await AddDatabaseAsync(h, "db-1", "host", 5, "r");
+
+        var body = await ReadAsync(await PostAsync(h, "db-1", Ids(["r0", "r1", "r2", "r3", "r4"])));
+
+        var action = body.GetProperty("action");
+        Assert.Equal(["r0", "r1"], action.GetProperty("entries").EnumerateArray().Select(e => e.GetProperty("itemId").GetString()));
+        Assert.Equal(3, action.GetProperty("failedCount").GetInt32());
+        Assert.False(string.IsNullOrEmpty(action.GetProperty("batchId").GetString()));
+        Assert.Equal(["r2", "r3", "r4"], (await h.Databases.ListRowsAsync("db-1")).Select(r => r.NoteId));
+        Assert.Equal(2, await HeldCountAsync(h));
+    }
+
+    [Fact]
+    public async Task A_failure_on_the_first_row_is_still_an_error()
+    {
+        await using var h = new DatabaseHttpHarness(realTrash: true, wrapTrashSource: inner => new FailingSource(inner, () => true));
+        await h.StartAsync();
+        await AddDatabaseAsync(h, "db-1", "host", 2, "r");
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => PostAsync(h, "db-1", Ids(["r0", "r1"])));
 
         Assert.Equal(0, await HeldCountAsync(h));
-        Assert.Equal(3, (await h.Databases.ListRowsAsync("db-1")).Count);
+    }
+
+    /// <summary>The note trash source with a prepare step that fails when told to.</summary>
+    private sealed class FailingSource(ITrashSource inner, Func<bool> fail) : ITrashSource
+    {
+        public string Kind => inner.Kind;
+
+        public Task<TrashSnapshot?> PrepareAsync(string itemId, CancellationToken cancellationToken = default) =>
+            fail() ? throw new InvalidOperationException("forced") : inner.PrepareAsync(itemId, cancellationToken);
+
+        public Task<TrashSnapshot?> CaptureAsync(string itemId, string entryId, CancellationToken cancellationToken = default) => inner.CaptureAsync(itemId, entryId, cancellationToken);
+
+        public Task<TrashRestore> RestoreAsync(string entryId, TrashRestoreTarget? target = null, CancellationToken cancellationToken = default) => inner.RestoreAsync(entryId, target, cancellationToken);
+
+        public Task<TrashPurge> PurgeAsync(string entryId, CancellationToken cancellationToken = default) => inner.PurgeAsync(entryId, cancellationToken);
+
+        public Task<bool> HoldsAsync(string entryId, CancellationToken cancellationToken = default) => inner.HoldsAsync(entryId, cancellationToken);
+
+        public Task<IReadOnlyCollection<string>> HeldEntryIdsAsync(CancellationToken cancellationToken = default) => inner.HeldEntryIdsAsync(cancellationToken);
+
+        public Task ReleaseAsync(IReadOnlyCollection<string> entryIds, CancellationToken cancellationToken = default) => inner.ReleaseAsync(entryIds, cancellationToken);
     }
 
     [Fact]

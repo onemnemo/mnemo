@@ -24,7 +24,6 @@ export type CellKeyAction =
   | { readonly kind: "toggle" }
   | { readonly kind: "clear" }
   | { readonly kind: "follow" }
-  | { readonly kind: "undo" }
 
 export interface CellKeyInput {
   readonly key: string
@@ -41,7 +40,7 @@ export function cellKeyAction(property: Property | undefined, input: CellKeyInpu
   // Following a link also works in a read-only table.
   if (input.key === "Enter" && input.shift && !input.primary && property?.type !== undefined && LINK_TYPES.has(property.type)) return { kind: "follow" }
   if (!editable) return null
-  if (input.primary) return input.key.toLowerCase() === "z" && !input.shift ? { kind: "undo" } : null
+  if (input.primary) return null
   const kind = editKindOf(property)
   const { key } = input
   // As in a spreadsheet, F2 opens a cell like Return does. It also works on the title.

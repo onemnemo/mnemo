@@ -50,7 +50,7 @@ internal sealed class DatabaseHttpHarness : IAsyncDisposable
     /// first.</param>
     /// <param name="library">The folder migrator the routes ask. The default is none and that leaves them
     /// open.</param>
-    public DatabaseHttpHarness(bool storedSync = false, ProofingHttpHarness.MemorySettings? settings = null, bool realTrash = false, IDatabaseStore? databases = null, bool initialize = true)
+    public DatabaseHttpHarness(bool storedSync = false, ProofingHttpHarness.MemorySettings? settings = null, bool realTrash = false, IDatabaseStore? databases = null, bool initialize = true, Func<ITrashSource, ITrashSource>? wrapTrashSource = null)
     {
         _initialize = initialize;
         _directory = Path.Combine(Path.GetTempPath(), "mnemo-host-databases", Guid.NewGuid().ToString("N"));
@@ -83,7 +83,7 @@ internal sealed class DatabaseHttpHarness : IAsyncDisposable
             builder.Services.AddSingleton(TrashDatabase);
             builder.Services.AddSingleton<ITrashStore>(new TrashStore(TrashDatabase));
             builder.Services.AddSingleton<IAssetCleanupStore>(new AssetCleanupStore(TrashDatabase));
-            builder.Services.AddSingleton(new TrashSourceRegistry([new NoteTrashSource(Store)]));
+            builder.Services.AddSingleton(new TrashSourceRegistry([wrapTrashSource is null ? new NoteTrashSource(Store) : wrapTrashSource(new NoteTrashSource(Store))]));
             builder.Services.AddSingleton<TrashMaintenance>();
             builder.Services.AddSingleton<ITrashMaintenance>(sp => sp.GetRequiredService<TrashMaintenance>());
             builder.Services.AddSingleton<AssetCleanupWorker>();

@@ -1,16 +1,16 @@
 /** The writes the row controls make: add, duplicate, trash and move, each with the view and schema it was drawn from. */
 
 import { useQueryClient } from "@tanstack/react-query"
-import { useMemo, useRef } from "react"
+import { useMemo } from "react"
 
 import { useT } from "@/i18n/useT"
 import { dialog } from "@/stores/dialog"
 import { toast } from "@/stores/toast"
 import type { TrashActionDto } from "@/trash/types"
-import { restoreBatch, useTrashInvalidator } from "@/trash/api"
 import { useUndoDelete } from "@/trash/undo"
 
 import {
+  type DatabaseRow,
   databaseRowsKey,
   useCreateDatabaseRow,
   useDuplicateDatabaseRow,
@@ -19,6 +19,9 @@ import {
   useSetDatabaseCells,
   useTrashDatabaseRows,
 } from "../api"
+import { normalizeCell } from "../batch"
+import { attachToast, beginEntry, type CellChange, undo as undoEntry } from "../history"
+import { intoEntry } from "../history-schema"
 import type { DatabaseSchema, View } from "../model/schema"
 import { groupPropertyOf } from "../view/engine"
 import { newRowCells, newRowClear } from "../view/newRow"
@@ -35,9 +38,14 @@ export interface RowActions {
   create: (groupKey: string, afterRowId?: string) => Promise<string | null>
   duplicate: (rowId: string) => void
   trash: (rowIds: readonly string[]) => Promise<void>
-  move: (move: RowMove) => Promise<void>
-  /** Puts back the rows the last delete took, as Ctrl+Z does. False when there is nothing to put back. */
-  undoTrash: () => boolean
+  /** Returns the history entry id, or null when nothing was written. */
+  move: (move: RowMove) => Promise<number | null>
+}
+
+function recordCreated(databaseId: string, rows: readonly DatabaseRow[]): void {
+  const recorder = beginEntry(databaseId, "Rows")
+  recorder.add({ kind: "rows-created", rows: rows.map((row) => ({ noteId: row.noteId, updatedAt: row.updatedAt, title: row.title })), batchIds: [] })
+  recorder.finish()
 }
 
 export function useRowActions(
@@ -49,16 +57,13 @@ export function useRowActions(
 ): RowActions | null {
   const t = useT()
   const client = useQueryClient()
-  const undo = useUndoDelete()
+  const offerUndo = useUndoDelete()
   const createRow = useCreateDatabaseRow().mutateAsync
-  const duplicateRow = useDuplicateDatabaseRow().mutate
+  const duplicateRow = useDuplicateDatabaseRow().mutateAsync
   const trashRows = useTrashDatabaseRows().mutateAsync
-  const setCells = useSetDatabaseCells().mutate
-  const moveRow = useMoveDatabaseRow().mutate
+  const setCells = useSetDatabaseCells().mutateAsync
+  const moveRow = useMoveDatabaseRow().mutateAsync
   const editView = useEditDatabaseView(databaseId).mutateAsync
-  const invalidateTrash = useTrashInvalidator()
-  // The batch of the last delete from this table, until it is put back.
-  const lastTrash = useRef<string | null>(null)
 
   return useMemo<RowActions | null>(() => {
     if (!schema || !view) return null
@@ -73,12 +78,18 @@ export function useRowActions(
             ...(Object.keys(cells).length === 0 ? {} : { cells }),
             ...(clear.length === 0 ? {} : { clear }),
           })
+          recordCreated(databaseId, [row])
           return row.noteId
         } catch {
           return null
         }
       },
-      duplicate: (noteId) => duplicateRow({ databaseId, noteId }),
+      duplicate: (noteId) => {
+        duplicateRow({ databaseId, noteId }).then(
+          (row) => recordCreated(databaseId, [row]),
+          () => undefined,
+        )
+      },
       trash: async (noteIds) => {
         // One toast for the whole delete: the chunks' batch ids are joined, and an undo restores each.
         const entries: TrashActionDto["entries"] = []
@@ -91,58 +102,80 @@ export function useRowActions(
             entries.push(...action.entries)
             batches.push(action.batchId)
             skippedCount += action.skippedCount
+            // A trash that failed partway took the rows before the failing one: offer those back and stop.
+            if ((action.failedCount ?? 0) > 0) {
+              failed = true
+              break
+            }
           } catch {
             failed = true
             break
           }
         }
         if (batches.length > 0) {
-          lastTrash.current = batches.join(",")
-          undo({ batchId: batches.join(","), entries, skippedCount })
+          const recorder = beginEntry(databaseId, "Rows")
+          recorder.add({ kind: "rows-trashed", noteIds: entries.map((entry) => entry.itemId), batchIds: batches })
+          recorder.finish()
+          const toastId = offerUndo({ batchId: batches.join(","), entries, skippedCount }, () => void undoEntry(databaseId, recorder.entryId))
+          if (toastId !== undefined) attachToast(databaseId, recorder.entryId, toastId)
         }
         if (failed) {
           toast.warning(t("App", "MutationErrorTitle"))
           void client.invalidateQueries({ queryKey: databaseRowsKey(databaseId) })
         }
       },
-      undoTrash: () => {
-        const batchId = lastTrash.current
-        if (batchId === null) return false
-        lastTrash.current = null
-        void restoreBatch(batchId)
-          .then((result) => {
-            invalidateTrash()
-            if (result.pendingCount > 0) toast.warning(t("Trash", "UndoIncomplete"))
-          })
-          .catch(() => toast.warning(t("Trash", "UndoFailed")))
-        return true
-      },
       move: async ({ rowId, sourceGroupKey, place }) => {
         // A drop into another group also sets that group's value, if the group type supports it.
         const change = place.groupKey === sourceGroupKey ? null : groupCellChange(groupPropertyOf(view, schema), place.groupKey)
+        // With the sort kept, a drop into another group still changes the value. A drop within the group does nothing.
+        let unsort = false
         if (sorted) {
-          const ok = await dialog.confirm({
+          const answer = await dialog.choose({
             title: t("NotesEditor", "DatabaseSortRemoveTitle"),
-            message: t("NotesEditor", "DatabaseSortRemoveBody"),
+            message: t("NotesEditor", change ? "DatabaseSortRemoveGroupBody" : "DatabaseSortRemoveBody"),
             confirmLabel: t("NotesEditor", "DatabaseSortRemoveConfirm"),
-            cancelLabel: t("Common", "Cancel"),
+            cancelLabel: change ? t("NotesEditor", "DatabaseSortKeep") : t("Common", "Cancel"),
           })
-          if (!ok) return
-          try {
-            await editView({ databaseId, viewId: view.id, clear: ["sorts"] })
-          } catch {
-            return
-          }
+          // Closing the prompt without choosing changes nothing.
+          if (answer === null || (!answer && !change)) return null
+          unsort = answer
         }
-        if (change) setCells({ databaseId, noteId: rowId, ...change })
+        const rows = client.getQueryData<DatabaseRow[]>(databaseRowsKey(databaseId))
+        const at = rows?.findIndex((row) => row.noteId === rowId) ?? -1
+        const above = at > 0 ? rows?.[at - 1]?.noteId : undefined
+        const below = at >= 0 ? rows?.[at + 1]?.noteId : undefined
+        // One neighbour is enough to put the row back, and fewer anchors means fewer ways for the undo to be refused.
+        const back = at < 0 ? null : above !== undefined ? { afterRowId: above } : below !== undefined ? { beforeRowId: below } : {}
         // The neighbours come from the sorted order and the view's manual order can differ. Anchor the row to only one.
         const where = sorted
           ? place.afterRowId === undefined
             ? { beforeRowId: place.beforeRowId }
             : { afterRowId: place.afterRowId }
           : { afterRowId: place.afterRowId, beforeRowId: place.beforeRowId }
-        moveRow({ databaseId, noteId: rowId, ...where })
+        // Clearing sorts, setting the value and moving share one entry. One undo restores all of them.
+        const recorder = beginEntry(databaseId, "Move")
+        try {
+          if (unsort) await editView(intoEntry({ databaseId, viewId: view.id, clear: ["sorts"] }, recorder))
+          if (change) {
+            const answer = await setCells({ databaseId, noteId: rowId, ...change })
+            const changes: CellChange[] = answer.previous.map((entry) => ({
+              noteId: rowId,
+              propertyId: entry.propertyId,
+              before: normalizeCell(entry.value),
+              after: normalizeCell(answer.row.values[entry.propertyId] ?? null),
+            }))
+            if (changes.length > 0) recorder.add({ kind: "cells", cells: changes, titles: [] })
+          }
+          if (!sorted || unsort) {
+            const moved = await moveRow({ databaseId, noteId: rowId, ...where })
+            if (back) recorder.add({ kind: "row-moved", noteId: rowId, back, forward: where, sortKey: moved.sortKey })
+          }
+        } catch {
+          // Writes made before the failure stay recorded.
+        }
+        recorder.finish()
+        return recorder.entryId
       },
     }
-  }, [t, client, undo, invalidateTrash, schema, view, sorted, databaseId, createRow, duplicateRow, trashRows, setCells, moveRow, editView])
+  }, [t, client, offerUndo, schema, view, sorted, databaseId, createRow, duplicateRow, trashRows, setCells, moveRow, editView])
 }

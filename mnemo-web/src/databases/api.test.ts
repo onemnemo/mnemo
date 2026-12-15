@@ -43,6 +43,7 @@ import {
   rowFromDto,
   setDatabaseCells,
   setNoteTitle,
+  restoreDatabaseSchema,
   trashDatabaseRows,
   writeDatabaseIfNewer,
   type WritableCell,
@@ -627,9 +628,33 @@ describe("the database list and batch row trash", () => {
     expect(answer).toEqual(result)
   })
 
-  it("surfaces an unknown row as an ApiError", async () => {
-    respondWith(404, { error: "unknown_row", message: "No row 'x' in that database." })
+  it("sends the expected updated time and title and returns the rows it left alone", async () => {
+    const result = { action: { batchId: "b1", entries: [], skippedCount: 0, failedCount: 2 }, skipped: [], changed: ["n2"] }
+    respondWith(200, result)
 
-    await expect(trashDatabaseRows("d1", ["x"])).rejects.toMatchObject({ status: 404 })
+    const answer = await trashDatabaseRows("d1", ["n1", "n2"], { n1: { updatedAt: "2026-12-05T10:00:00.0000001+00:00", title: "A" } })
+
+    expect(lastRequest().body).toEqual({ noteIds: ["n1", "n2"], expect: { n1: { updatedAt: "2026-12-05T10:00:00.0000001+00:00", title: "A" } } })
+    expect(answer.changed).toEqual(["n2"])
+    expect(answer.action.failedCount).toBe(2)
+  })
+
+  it("surfaces a server failure as an ApiError", async () => {
+    respondWith(500, { error: "failed", message: "x" })
+
+    await expect(trashDatabaseRows("d1", ["x"])).rejects.toMatchObject({ status: 500 })
+  })
+
+  it("posts schema restore changes and returns what applied and what was skipped", async () => {
+    const result = { database: { id: "d1" }, applied: [0], skipped: [{ index: 1, reason: "changed" }] }
+    respondWith(200, result)
+
+    const answer = await restoreDatabaseSchema("d 1", [{ kind: "title", expect: "B", set: "A" }])
+
+    const { url, init, body } = lastRequest()
+    expect(url).toBe("/api/databases/d%201/schema/restore")
+    expect(init.method).toBe("POST")
+    expect(body).toEqual({ changes: [{ kind: "title", expect: "B", set: "A" }] })
+    expect(answer).toEqual(result)
   })
 })
