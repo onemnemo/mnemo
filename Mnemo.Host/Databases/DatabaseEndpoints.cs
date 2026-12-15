@@ -1,17 +1,21 @@
+using System.Globalization;
 using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Mnemo.Core.Identity;
 using Mnemo.Core.Models;
+using Mnemo.Core.Models.Trash;
 using Mnemo.Core.Services;
 using Mnemo.Host.Contracts;
 using Mnemo.Host.Contracts.Databases;
 using Mnemo.Host.Library;
 using Mnemo.Host.Notes;
+using Mnemo.Host.Trash;
 using Mnemo.Infrastructure.Services.Databases.Model;
 using Mnemo.Infrastructure.Services.Databases.Persistence;
 using Mnemo.Infrastructure.Services.Notes.Persistence;
+using Mnemo.Infrastructure.Services.Notes.Trash;
 using static Mnemo.Host.Contracts.Input;
 using static Mnemo.Infrastructure.Services.Databases.Model.DatabaseNames;
 
@@ -30,6 +34,10 @@ public static class DatabaseEndpoints
             .RequireNotesMigrated()
             .RequireLibraryReady()
             .RequireDatabaseCreation();
+
+        endpoints.MapGet("/api/databases", ListAsync)
+            .RequireNotesMigrated()
+            .RequireLibraryReady();
 
         endpoints.MapGet("/api/databases/{id}", async (
             string id,
@@ -70,14 +78,23 @@ public static class DatabaseEndpoints
 
         endpoints.MapGet("/api/databases/{id}/rows", async (
             string id,
+            HttpContext http,
             IDatabaseStore databases,
             CancellationToken cancellationToken) =>
         {
+            var limit = int.MaxValue;
+            if (http.Request.Query.TryGetValue("limit", out var raw)
+                && (!int.TryParse(raw.ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out limit) || limit is < 1 or > MaxRowLimit))
+            {
+                return Results.BadRequest(new ErrorDto("invalid_limit", $"The limit must be a whole number from 1 to {MaxRowLimit}."));
+            }
+
             if (await databases.GetAsync(id, cancellationToken).ConfigureAwait(false) is null)
                 return UnknownDatabase(id);
 
             var rows = await databases.ListRowsAsync(id, cancellationToken).ConfigureAwait(false);
-            return Results.Ok(rows.Select(row => DatabaseRowDto.FromModel(row, held: false)).ToList());
+            http.Response.Headers[TotalCountHeader] = rows.Count.ToString(CultureInfo.InvariantCulture);
+            return Results.Ok(rows.Take(limit).Select(row => DatabaseRowDto.FromModel(row, held: false)).ToList());
         }).RequireNotesMigrated().RequireLibraryReady();
 
         endpoints.MapGet("/api/databases/{id}/rows/{noteId}", async (
@@ -200,7 +217,88 @@ public static class DatabaseEndpoints
                 : Refuse(result.Failure!, id);
         }).RequireNotesMigrated().RequireLibraryReady();
 
+        endpoints.MapPost("/api/databases/{id}/rows/trash", TrashRowsAsync)
+            .RequireNotesMigrated()
+            .RequireLibraryReady()
+            .RequireTrash();
+
         endpoints.MapDatabaseSchema();
+    }
+
+    /// <summary>
+    /// The most rows one batch trash takes. Each note is captured one at a time, at about four commits a
+    /// row plus a rewrite of the held map, so a larger batch has no measurement behind it.
+    /// </summary>
+    internal const int MaxTrashRows = 1000;
+
+    /// <summary>The most rows one read of a database's rows may ask for with <c>limit</c>.</summary>
+    internal const int MaxRowLimit = 1000;
+
+    /// <summary>
+    /// Carries the number of rows the database has, whatever <c>limit</c> cut the body to. The body stays
+    /// a plain array so a caller that sends no limit reads what it always did.
+    /// </summary>
+    internal const string TotalCountHeader = "X-Total-Count";
+
+    private static async Task<IResult> ListAsync(
+        IDatabaseStore databases,
+        INoteService notes,
+        CancellationToken cancellationToken)
+    {
+        var records = await databases.ListAsync(cancellationToken).ConfigureAwait(false);
+        var live = await databases.ListLiveAsync([.. records.Select(record => record.Id)], cancellationToken).ConfigureAwait(false);
+
+        var items = new List<DatabaseListItemDto>(records.Count);
+        foreach (var record in records.OrderByDescending(record => record.UpdatedAt).ThenBy(record => record.Id, StringComparer.Ordinal))
+        {
+            var title = record.Title;
+            if (record.Placement == PlacementPage)
+                title = (await notes.GetNoteAsync(record.HostNoteId).ConfigureAwait(false))?.Title ?? string.Empty;
+
+            items.Add(new DatabaseListItemDto(record.Id, title, record.Placement, record.HostNoteId, live.Contains(record.Id), record.UpdatedAt));
+        }
+
+        return Results.Ok(items);
+    }
+
+    /// <summary>
+    /// Moves rows of one database to the trash in one action so one undo restores them together. An id that is not a
+    /// row of the database or is already in the trash is left out and listed. Runs to the end once started. A request
+    /// that is closed early then leaves no half trashed rows.
+    /// </summary>
+    private static async Task<IResult> TrashRowsAsync(
+        string id,
+        TrashDatabaseRowsDto body,
+        IDatabaseStore databases,
+        INoteTrashStore heldStore,
+        ITrashService trash,
+        CancellationToken cancellationToken)
+    {
+        var requested = body.NoteIds;
+        if (requested is null || requested.Any(string.IsNullOrWhiteSpace))
+            return Results.BadRequest(new ErrorDto("invalid_request", "Every row id must be named."));
+
+        var noteIds = requested.Distinct(StringComparer.Ordinal).ToList();
+        if (noteIds.Count is 0 or > MaxTrashRows)
+            return Results.BadRequest(new ErrorDto("invalid_request", $"Name between 1 and {MaxTrashRows} rows."));
+
+        if (await databases.GetAsync(id, cancellationToken).ConfigureAwait(false) is null)
+            return UnknownDatabase(id);
+
+        var members = await databases.ListMemberRowIdsAsync(id, noteIds, cancellationToken).ConfigureAwait(false);
+        if (noteIds.FirstOrDefault(noteId => !members.Contains(noteId)) is { } stranger)
+            return UnknownRow(stranger);
+
+        var held = await heldStore.HeldNoteIdsAsync(cancellationToken).ConfigureAwait(false);
+        var skipped = noteIds.Where(held.ContainsKey).ToList();
+        var toTrash = noteIds.Where(noteId => !held.ContainsKey(noteId)).ToList();
+        if (toTrash.Count == 0)
+            return Results.Ok(new TrashDatabaseRowsResultDto(new TrashActionDto(string.Empty, [], 0), skipped));
+
+        var action = await trash
+            .DeleteAsync([.. toTrash.Select(noteId => new TrashDeleteRequest(NoteTrashSource.TrashKind, noteId))], CancellationToken.None)
+            .ConfigureAwait(false);
+        return Results.Ok(new TrashDatabaseRowsResultDto(TrashActionDto.FromModel(action), skipped));
     }
 
     /// <summary>
@@ -218,13 +316,29 @@ public static class DatabaseEndpoints
         if (placement is not (PlacementPage or PlacementInline))
             return Results.BadRequest(new ErrorDto("database_placement_invalid", "The placement must be 'page' or 'inline'."));
 
+        var parentNoteId = Blank(body.ParentNoteId);
+        if (parentNoteId is not null)
+        {
+            if (placement != PlacementPage)
+                return Results.BadRequest(new ErrorDto("database_parent_page_only", "Only a page database can go under a parent note."));
+            if (Blank(body.FolderId) is not null)
+                return Results.BadRequest(new ErrorDto("database_parent_and_folder", "Name a parent note or a folder, not both."));
+        }
+
         var databaseId = Guid.NewGuid().ToString();
         Note? newHost = null;
         string hostNoteId;
         if (placement == PlacementPage)
         {
             var folderId = Blank(body.FolderId);
-            if (folderId is not null)
+            if (parentNoteId is not null)
+            {
+                // Read for its folder. The write checks the parent again.
+                if (await notes.GetNoteAsync(parentNoteId).ConfigureAwait(false) is not { } parent)
+                    return Results.BadRequest(new ErrorDto("unknown_note", $"No note '{parentNoteId}'."));
+                folderId = parent.FolderId;
+            }
+            else if (folderId is not null)
             {
                 var folders = await folderService.GetAllFoldersAsync().ConfigureAwait(false);
                 if (!folders.Any(f => f.FolderId == folderId))
@@ -236,6 +350,7 @@ public static class DatabaseEndpoints
             {
                 Title = Blank(body.Title) ?? string.Empty,
                 FolderId = folderId,
+                ParentNoteId = parentNoteId,
                 Order = NoteTree.NextNoteOrder(existing, folderId),
                 Blocks =
                 [
@@ -312,6 +427,7 @@ public static class DatabaseEndpoints
         DatabaseFailureKind.DatabaseMissing => UnknownDatabase(databaseId),
         DatabaseFailureKind.RowMissing => Results.NotFound(new ErrorDto("unknown_row", failure.Message)),
         DatabaseFailureKind.IdTaken => Results.Conflict(new ErrorDto("database_exists", failure.Message)),
+        DatabaseFailureKind.ParentUnavailable => Results.BadRequest(new ErrorDto("unknown_note", failure.Message)),
         DatabaseFailureKind.HostUnavailable => Results.Conflict(new ErrorDto("database_host_unavailable", "The page that holds this database is missing or in the trash.")),
         DatabaseFailureKind.NeighbourNotInDatabase => Results.BadRequest(new ErrorDto("database_neighbour_missing", failure.Message)),
         DatabaseFailureKind.NeighboursOutOfOrder => Results.BadRequest(new ErrorDto("database_position_invalid", failure.Message)),

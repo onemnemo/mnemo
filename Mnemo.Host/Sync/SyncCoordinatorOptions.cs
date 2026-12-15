@@ -20,6 +20,11 @@ public sealed class SyncCoordinatorOptions
     /// <summary>Builds the adapters for one run. There is one for every kind that syncs.</summary>
     public required Func<IReadOnlyList<ISyncEntityAdapter>> Adapters { get; init; }
 
+    /// <summary>
+    /// Whether this profile has a database. Sync cannot be turned on and does not run while it has one.
+    /// </summary>
+    public required Func<CancellationToken, Task<bool>> DatabasesExist { get; init; }
+
     public required SyncHints Hints { get; init; }
 
     public ISyncAssetStore? Assets { get; init; }

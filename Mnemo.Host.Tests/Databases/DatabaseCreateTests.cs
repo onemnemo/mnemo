@@ -183,6 +183,53 @@ public sealed class DatabaseCreateTests
     }
 
     [Fact]
+    public async Task A_page_database_under_a_parent_takes_that_parent_and_its_folder()
+    {
+        await using var h = await StartAsync();
+        await h.Notes.SaveNoteAsync(new Note { NoteId = "parent", Title = "Parent", FolderId = "f1" });
+
+        var response = await h.Client.PostAsync("/api/databases", Body("""{"placement":"page","title":"Child","parentNoteId":"parent"}"""));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var host = await h.Notes.GetNoteAsync((await ReadAsync(response)).GetProperty("hostNoteId").GetString()!);
+        Assert.Equal("parent", host!.ParentNoteId);
+        Assert.Equal("f1", host.FolderId);
+    }
+
+    [Theory]
+    [InlineData("""{"placement":"inline","hostNoteId":"parent","parentNoteId":"parent"}""", "database_parent_page_only")]
+    [InlineData("""{"placement":"page","folderId":"f1","parentNoteId":"parent"}""", "database_parent_and_folder")]
+    public async Task A_parent_note_is_refused_with_an_inline_placement_or_a_folder(string json, string code)
+    {
+        await using var h = await StartAsync();
+        await h.Notes.SaveNoteAsync(new Note { NoteId = "parent", Title = "Parent" });
+
+        await AssertErrorAsync(await h.Client.PostAsync("/api/databases", Body(json)), HttpStatusCode.BadRequest, code);
+
+        Assert.Equal(0, await DatabaseCountAsync(h));
+        Assert.Single(await h.Notes.GetAllNoteSummariesAsync());
+    }
+
+    [Theory]
+    [InlineData("ghost")]
+    [InlineData("held")]
+    public async Task A_parent_that_is_missing_or_in_the_trash_is_an_unknown_note_and_writes_nothing(string parent)
+    {
+        await using var h = await StartAsync();
+        await h.Notes.SaveNoteAsync(new Note { NoteId = "held", Title = "Held" });
+        await h.Store.CaptureNoteAsync("held", "entry-1");
+        var notesBefore = (await h.Notes.GetAllNoteSummariesAsync()).Count;
+
+        await AssertErrorAsync(
+            await h.Client.PostAsync("/api/databases", Body($$"""{"placement":"page","parentNoteId":"{{parent}}"}""")),
+            HttpStatusCode.BadRequest,
+            "unknown_note");
+
+        Assert.Equal(notesBefore, (await h.Notes.GetAllNoteSummariesAsync()).Count);
+        Assert.Equal(0, await DatabaseCountAsync(h));
+    }
+
+    [Fact]
     public async Task The_gate_is_closed_by_developer_mode_being_off()
     {
         await using var h = await StartAsync();
@@ -199,9 +246,22 @@ public sealed class DatabaseCreateTests
         await using var h = await StartAsync();
         h.SyncState.IsEnabled = true;
 
+        await AssertErrorAsync(await h.Client.PostAsync("/api/databases", Body(PageBody)), HttpStatusCode.Forbidden, "databases_sync_on");
+
+        Assert.Empty(await h.Notes.GetAllNoteSummariesAsync());
+    }
+
+    [Fact]
+    public async Task Developer_mode_off_wins_over_sync_on()
+    {
+        await using var h = await StartAsync();
+        await h.Settings.SetAsync(DatabaseCreationGate.DeveloperModeKey, false);
+        h.SyncState.IsEnabled = true;
+
         await AssertErrorAsync(await h.Client.PostAsync("/api/databases", Body(PageBody)), HttpStatusCode.Forbidden, "databases_creation_off");
 
         Assert.Empty(await h.Notes.GetAllNoteSummariesAsync());
+        Assert.Equal(0, await DatabaseCountAsync(h));
     }
 
     [Fact]
@@ -222,7 +282,7 @@ public sealed class DatabaseCreateTests
         await h.StartAsync();
         h.SyncStore.Save(new SyncConfig { Enabled = true });
 
-        await AssertErrorAsync(await h.Client.PostAsync("/api/databases", Body(PageBody)), HttpStatusCode.Forbidden, "databases_creation_off");
+        await AssertErrorAsync(await h.Client.PostAsync("/api/databases", Body(PageBody)), HttpStatusCode.Forbidden, "databases_sync_on");
 
         h.SyncStore.Save(new SyncConfig { Enabled = false });
         Assert.Equal(HttpStatusCode.OK, (await h.Client.PostAsync("/api/databases", Body(PageBody))).StatusCode);

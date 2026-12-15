@@ -1,6 +1,6 @@
 import { queryOptions, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query"
 
-import { apiFetch, apiSend, ApiError } from "@/api/client"
+import { apiFetch, apiFetchResponse, apiSend, ApiError } from "@/api/client"
 import type {
   AddDatabaseOptionDto,
   AddDatabasePropertyDto,
@@ -11,6 +11,7 @@ import type {
   CreateDatabaseRowDto,
   DatabaseCreatedDto,
   DatabaseDto,
+  DatabaseListItemDto,
   DatabaseRowDto,
   EditDatabaseOptionDto,
   EditDatabasePropertyDto,
@@ -21,6 +22,8 @@ import type {
   MoveDatabaseRowDto,
   MoveViewSortDto,
   SetDatabaseCellsDto,
+  TrashDatabaseRowsDto,
+  TrashDatabaseRowsResultDto,
 } from "@/api/types"
 import { invalidateLibrary } from "@/library/keys"
 import { invalidateNote, invalidateNoteLibrary } from "@/notes/api"
@@ -30,6 +33,8 @@ import { decodeCell, encodeCell, type CellValue } from "./model/cell"
 // Query keys for one database and what hangs off it. A write invalidates the database's whole key, so
 // its record, its row list and every cached row refetch together.
 export const databasesKey = ["databases"] as const
+/** The list of every database. It sits under {@link databasesKey}, apart from any one database's key. */
+export const databaseListKey = [...databasesKey, "list"] as const
 export const databaseKey = (id: string) => [...databasesKey, "database", id] as const
 export const databaseRowsKey = (id: string) => [...databaseKey(id), "rows"] as const
 export const databaseRowKey = (id: string, noteId: string) => [...databaseKey(id), "row", noteId] as const
@@ -101,10 +106,35 @@ export function fetchDatabase(id: string): Promise<DatabaseDto> {
   return apiFetch<DatabaseDto>(path(id))
 }
 
+/** Moves a database that no block shows to Trash. No entries if its page still shows it or it was always empty. */
+export function fetchDatabases(): Promise<DatabaseListItemDto[]> {
+  return apiFetch<DatabaseListItemDto[]>("/databases")
+}
+
+/**
+ * Restores schema fields for undo or redo in one transaction. Changes that no longer apply are skipped
+ * and listed.
+ */
+export function trashDatabaseRows(databaseId: string, noteIds: readonly string[]): Promise<TrashDatabaseRowsResultDto> {
+  const body: TrashDatabaseRowsDto = { noteIds: [...noteIds] }
+  return apiFetch<TrashDatabaseRowsResultDto>(`${path(databaseId)}/rows/trash`, post(body))
+}
+
 /** The host leaves out rows whose note is in the trash. */
 export async function fetchDatabaseRows(id: string): Promise<DatabaseRow[]> {
   const rows = await apiFetch<DatabaseRowDto[]>(`${path(id)}/rows`)
   return rows.map(rowFromDto)
+}
+
+/** `limit` must be 1 to 1,000 or the host returns 400 `invalid_limit`. `total` counts all rows. */
+export async function fetchDatabaseRowsPage(id: string, limit: number): Promise<{ rows: DatabaseRow[]; total: number }> {
+  const response = await apiFetchResponse(`${path(id)}/rows?limit=${limit}`)
+  const header = response.headers.get("X-Total-Count")
+  const total = header === null ? Number.NaN : Number(header)
+  if (!Number.isFinite(total)) throw new Error("The host sent no usable X-Total-Count header.")
+
+  const rows = ((await response.json()) as DatabaseRowDto[]).map(rowFromDto)
+  return { rows, total }
 }
 
 export async function fetchDatabaseRow(id: string, noteId: string): Promise<DatabaseRow> {
@@ -125,12 +155,14 @@ export function createDatabase(options: {
   hostNoteId?: string
   folderId?: string
   title?: string
+  parentNoteId?: string
 }): Promise<DatabaseCreatedDto> {
   const body: CreateDatabaseDto = {
     placement: options.placement,
     hostNoteId: options.hostNoteId ?? null,
     folderId: options.folderId ?? null,
     title: options.title ?? null,
+    parentNoteId: options.parentNoteId,
   }
   return apiFetch<DatabaseCreatedDto>("/databases", post(body))
 }
@@ -330,6 +362,17 @@ export function useDatabaseQuery(id: string | undefined) {
   return useQuery(databaseQueryOptions(id))
 }
 
+export function databaseListQueryOptions() {
+  return queryOptions<DatabaseListItemDto[], ApiError>({
+    queryKey: databaseListKey,
+    queryFn: fetchDatabases,
+  })
+}
+
+export function useDatabaseListQuery() {
+  return useQuery(databaseListQueryOptions())
+}
+
 export function databaseRowsQueryOptions(id: string | undefined) {
   return queryOptions<DatabaseRow[], ApiError>({
     queryKey: databaseRowsKey(id ?? ""),
@@ -364,7 +407,7 @@ export function invalidateDatabase(client: QueryClient, id: string): Promise<voi
 
 function useDatabaseMutation<TArgs extends { databaseId: string }, TResult = unknown>(
   mutationFn: (args: TArgs) => Promise<TResult>,
-  options: { notes?: boolean; noteId?: (args: TArgs) => string } = {},
+  options: { notes?: boolean; list?: boolean; noteId?: (args: TArgs) => string } = {},
 ) {
   const client = useQueryClient()
   return useMutation<TResult, ApiError, TArgs>({
@@ -376,6 +419,7 @@ function useDatabaseMutation<TArgs extends { databaseId: string }, TResult = unk
         void invalidateNoteLibrary(client)
       }
       if (options.noteId) void invalidateNote(client, options.noteId(args))
+      if (options.list) void client.invalidateQueries({ queryKey: databaseListKey })
       await invalidateDatabase(client, args.databaseId)
     },
   })
@@ -389,6 +433,7 @@ export function useCreateDatabase() {
     onSuccess: async (created) => {
       invalidateLibrary(client)
       void invalidateNoteLibrary(client)
+      void client.invalidateQueries({ queryKey: databaseListKey })
       await invalidateDatabase(client, created.database.id)
     },
   })
@@ -417,14 +462,23 @@ export function useMoveDatabaseRow() {
 }
 
 export function useRenameDatabase() {
-  return useDatabaseMutation(({ databaseId, title }: { databaseId: string; title: string }) => renameDatabase(databaseId, title))
+  return useDatabaseMutation(({ databaseId, title }: { databaseId: string; title: string }) => renameDatabase(databaseId, title), {
+    list: true,
+  })
 }
 
 /**
- * The title is the one cell stored on the note. It shows in the cached row at once. The rows are not
- * refetched here because the note change notice does that. A failed write restores the old title unless a
- * later write changed it.
+ * Callers show the Undo toast only if `action.entries.length > 0` and report errors. Rows already in the
+ * trash are listed in `skipped` and not counted in `action.skippedCount`.
  */
+export function useTrashDatabaseRows() {
+  return useDatabaseMutation(
+    ({ databaseId, noteIds }: { databaseId: string; noteIds: readonly string[] }) => trashDatabaseRows(databaseId, noteIds),
+    { notes: true, list: true },
+  )
+}
+
+/** Sets a row's title, the one cell that lives on the note. */
 export function useSetRowTitle() {
   return useDatabaseMutation(
     ({ noteId, title }: { databaseId: string; noteId: string; title: string }) => setNoteTitle(noteId, title),

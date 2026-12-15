@@ -17,6 +17,7 @@ import {
   createDatabase,
   createDatabaseRow,
   databaseKey,
+  databaseListKey,
   databaseRowKey,
   databaseRowsKey,
   deleteDatabaseView,
@@ -29,8 +30,10 @@ import {
   editViewFilter,
   editViewSort,
   fetchDatabase,
+  fetchDatabases,
   fetchDatabaseRow,
   fetchDatabaseRows,
+  fetchDatabaseRowsPage,
   moveDatabaseOption,
   moveDatabaseRow,
   moveViewSort,
@@ -38,6 +41,7 @@ import {
   rowFromDto,
   setDatabaseCells,
   setNoteTitle,
+  trashDatabaseRows,
   writeDatabaseIfNewer,
   type WritableCell,
 } from "./api"
@@ -161,6 +165,43 @@ describe("requests", () => {
     expect(rows[0].values.p).toEqual({ kind: "check", value: true })
   })
 
+  it("reads a limited page of rows with the total from the header", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() =>
+        Promise.resolve(
+          new Response(JSON.stringify([rowDto({ noteId: "a" })]), {
+            status: 200,
+            headers: { "Content-Type": "application/json", "X-Total-Count": "7" },
+          }),
+        ),
+      ),
+    )
+
+    const page = await fetchDatabaseRowsPage("d1", 50)
+
+    expect(lastRequest().url).toBe("/api/databases/d1/rows?limit=50")
+    expect(page.rows.map((row) => row.noteId)).toEqual(["a"])
+    expect(page.total).toBe(7)
+  })
+
+  it("rejects a page whose total header is missing or not a number", async () => {
+    respondWith(200, [rowDto({ noteId: "a" })])
+    await expect(fetchDatabaseRowsPage("d1", 50)).rejects.toThrow("X-Total-Count")
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.resolve(new Response("[]", { status: 200, headers: { "X-Total-Count": "many" } }))),
+    )
+    await expect(fetchDatabaseRowsPage("d1", 50)).rejects.toThrow("X-Total-Count")
+  })
+
+  it("reports a bad limit as an api error with the host's code", async () => {
+    respondWith(400, { error: "invalid_limit", message: "The limit must be a whole number from 1 to 1000." })
+
+    await expect(fetchDatabaseRowsPage("d1", 0)).rejects.toMatchObject({ status: 400, code: "invalid_limit" })
+  })
+
   it("reads one row", async () => {
     respondWith(200, rowDto({ noteId: "a", held: true }))
 
@@ -189,6 +230,14 @@ describe("requests", () => {
     await createDatabase({ placement: "inline", hostNoteId: "h1" })
 
     expect(lastRequest().body).toEqual({ placement: "inline", hostNoteId: "h1", folderId: null, title: null })
+  })
+
+  it("creates a page database under a parent note", async () => {
+    respondWith(200, { database: { id: "d9" }, hostNoteId: "h9", rows: [] })
+
+    await createDatabase({ placement: "page", parentNoteId: "p1" })
+
+    expect(lastRequest().body).toEqual({ placement: "page", hostNoteId: null, folderId: null, title: null, parentNoteId: "p1" })
   })
 
   it("reports the closed gate as an api error", async () => {
@@ -507,5 +556,44 @@ describe("writeDatabaseIfNewer", () => {
     writeDatabaseIfNewer(client, databaseDto())
 
     expect(client.getQueryData(databaseRowsKey("d1"))).toEqual(["row"])
+  })
+})
+
+describe("the database list and batch row trash", () => {
+  it("keeps the list key under the prefix and apart from every database", () => {
+    expect(databaseListKey).toEqual(["databases", "list"])
+    expect(databaseKey("list")).not.toEqual(databaseListKey)
+    expect(databaseKey("d1").slice(0, 2)).not.toEqual(databaseListKey)
+  })
+
+  it("reads the list with a plain GET", async () => {
+    const item = { id: "d1", title: "Tasks", placement: "page", hostNoteId: "h", isLive: true, updatedAt: "2026-12-02T08:00:00+00:00" }
+    respondWith(200, [item])
+
+    const list = await fetchDatabases()
+
+    const { url, init } = lastRequest()
+    expect(url).toBe("/api/databases")
+    expect(init.method ?? "GET").toBe("GET")
+    expect(list).toEqual([item])
+  })
+
+  it("posts the row ids to the database's trash route and returns the action and skipped rows", async () => {
+    const result = { action: { batchId: "b1", entries: [], skippedCount: 0 }, skipped: ["n2"] }
+    respondWith(200, result)
+
+    const answer = await trashDatabaseRows("d 1", ["n1", "n2"])
+
+    const { url, init, body } = lastRequest()
+    expect(url).toBe("/api/databases/d%201/rows/trash")
+    expect(init.method).toBe("POST")
+    expect(body).toEqual({ noteIds: ["n1", "n2"] })
+    expect(answer).toEqual(result)
+  })
+
+  it("surfaces an unknown row as an ApiError", async () => {
+    respondWith(404, { error: "unknown_row", message: "No row 'x' in that database." })
+
+    await expect(trashDatabaseRows("d1", ["x"])).rejects.toMatchObject({ status: 404 })
   })
 })

@@ -1241,6 +1241,13 @@
   pointer-events: none;
 }
 
+/* Database block. A single neutral line until the block draws the database. */
+.notes-database-block {
+  margin: 0 0 6px;
+  padding: 3px 0;
+  color: var(--ink-3);
+}
+
 /* The page state attribute raises specificity above the inline link rule so the row does not take the link colour. */
 .notes-doc a.notes-page-row[data-page-state] {
   display: flex;

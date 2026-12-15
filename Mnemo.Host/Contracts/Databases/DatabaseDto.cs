@@ -106,7 +106,8 @@ public sealed record CreateDatabaseDto(
     string? Placement,
     string? HostNoteId,
     string? FolderId,
-    string? Title);
+    string? Title,
+    string? ParentNoteId = null);
 
 /// <summary>
 /// The result of creating a database. Holds the database, its host note and its rows. A new database has no rows.
@@ -115,3 +116,25 @@ public sealed record DatabaseCreatedDto(
     DatabaseDto Database,
     string HostNoteId,
     IReadOnlyList<DatabaseRowDto> Rows);
+
+/// <summary>
+/// One database in the list without its properties or views. It is enough to name it in a picker and show whether it
+/// is live. For a <c>page</c> database <c>Title</c> is the host note's title.
+/// </summary>
+public sealed record DatabaseListItemDto(
+    string Id,
+    string Title,
+    string Placement,
+    string HostNoteId,
+    bool IsLive,
+    DateTimeOffset UpdatedAt);
+
+/// <summary>The notes to move to the trash. All must be rows of one database.</summary>
+public sealed record TrashDatabaseRowsDto(IReadOnlyList<string>? NoteIds);
+
+/// <summary>
+/// The result of a batch row trash. <c>Skipped</c> lists requested rows that were already in the trash or are not
+/// rows of the database. <c>Action</c> leaves them out. <c>Changed</c> lists rows kept because of <c>Expect</c>.
+/// Their cells or title differ or their page has text by now.
+/// </summary>
+public sealed record TrashDatabaseRowsResultDto(TrashActionDto Action, IReadOnlyList<string> Skipped);

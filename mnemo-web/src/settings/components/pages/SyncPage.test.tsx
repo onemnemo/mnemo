@@ -412,6 +412,7 @@ describe("SyncPage pauses", () => {
     ["storageFull", "StorageFullTitle", "TryAgain", () => api.requestSyncNow, []],
     ["changesTooLarge", "ChangesTooLargeTitle", "TryAgain", () => api.requestSyncNow, []],
     ["cloudDamaged", "CloudDamagedTitle", "TryAgain", () => api.requestSyncNow, []],
+    ["databasesExist", "DatabasesExistTitle", "TryAgain", () => api.requestSyncNow, []],
     ["signedOut", "SignedOutTitle", "SignInAgain", () => api.requestGoogleConnect, []],
   ] as const)("gives the %s pause its title and action", async (reason, title, label, request, args) => {
     await renderWith(status({ state: "paused", pause: { reason } }))

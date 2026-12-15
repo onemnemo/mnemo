@@ -258,6 +258,7 @@ public static class HostComposition
         services.AddSingleton<Mindmap.MindmapChangeBridge>();
         services.AddSingleton<Notes.NoteChangeBridge>();
         services.AddSingleton<Flashcards.FlashcardChangeBridge>();
+        services.AddSingleton<Databases.DatabaseChangeBridge>();
         services.AddSingleton<Events.LibraryFolderChangeBridge>();
         services.AddSingleton<IChangeOriginAccessor, ChangeOriginAccessor>();
 
@@ -396,6 +397,7 @@ public static class HostComposition
         _ = services.GetRequiredService<Mindmap.MindmapChangeBridge>();
         _ = services.GetRequiredService<Notes.NoteChangeBridge>();
         _ = services.GetRequiredService<Flashcards.FlashcardChangeBridge>();
+        _ = services.GetRequiredService<Databases.DatabaseChangeBridge>();
         _ = services.GetRequiredService<Events.LibraryFolderChangeBridge>();
 
         try

@@ -24,6 +24,7 @@ export const SYNC_ERROR_KEYS: Readonly<Record<string, string>> = {
   already_connected: "AlreadyConnected",
   unsupported: "NotConfigured",
   not_configured: "NotConfigured",
+  databases_exist: "DatabasesExist",
 }
 
 export function renderSyncCopy(copy: SyncCopy, t: TranslateFn, locale: string, now: number): string {

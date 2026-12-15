@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Reflection;
 using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
@@ -9,6 +10,8 @@ using Mnemo.Core.Models;
 using Mnemo.Core.Services;
 using Mnemo.Host.Composition;
 using Mnemo.Host.Library;
+using Mnemo.Infrastructure.Services.Databases.Model;
+using Mnemo.Infrastructure.Services.Databases.Persistence;
 using Mnemo.Host.Tests.Lifecycle;
 using TemporaryDataRoot = Mnemo.Host.Tests.Flashcards.FlashcardAssetUploadHttpTests.TemporaryDataRoot;
 
@@ -28,13 +31,15 @@ public sealed class LibraryTreeEndpointTests
 
         public IServiceProvider Services => _app.Services;
 
-        public static async Task<Rig> StartAsync()
+        public static async Task<Rig> StartAsync(IDatabaseStore? databases = null, ILoggerService? logger = null)
         {
             var builder = WebApplication.CreateBuilder();
             builder.WebHost.UseTestServer();
             builder.Logging.ClearProviders();
             var modules = HostComposition.DiscoverModules(out var failures);
-            HostComposition.AddMnemoBackend(builder.Services, modules);
+            HostComposition.AddMnemoBackend(builder.Services, modules, logger);
+            if (databases is not null)
+                builder.Services.AddSingleton(databases);
 
             var app = builder.Build();
             var rig = new Rig(app);
@@ -211,5 +216,61 @@ public sealed class LibraryTreeEndpointTests
         Assert.Equal("Map", Find(map.Id).GetProperty("title").GetString());
         Assert.Equal(folder, Find(map.Id).GetProperty("folderId").GetString());
         Assert.Equal(JsonValueKind.Null, Find(rootMap.Id).GetProperty("folderId").ValueKind);
+    }
+
+    [Fact]
+    public async Task Library_items_name_the_database_of_a_row_note_and_leave_the_field_out_elsewhere()
+    {
+        await using var rig = await Rig.StartAsync();
+        var notes = rig.Services.GetRequiredService<INoteService>();
+        var plain = new Note { NoteId = "plain", Title = "Plain" };
+        Assert.True((await notes.SaveNoteAsync(plain)).IsSuccess);
+        var decks = rig.Services.GetRequiredService<IFlashcardLibraryService>();
+        var deck = await decks.CreateDeckAsync("Deck", null);
+
+        var record = new DatabaseRecord(
+            "db-1",
+            "host",
+            DatabaseNames.PlacementPage,
+            string.Empty,
+            DatabaseSchemaCodec.DecodeProperties("""[{"id":"title","name":"Name","type":"title","config":{}}]"""),
+            [],
+            default,
+            default);
+        var host = new Note
+        {
+            NoteId = "host",
+            Title = "Page",
+            Blocks = [new Block { Type = BlockType.Database, Payload = new DatabasePayload("db-1"), Spans = [InlineSpan.Plain(string.Empty)] }],
+        };
+        var created = await rig.Services.GetRequiredService<IDatabaseStore>()
+            .CreateAsync(record, host, [new NewRow(new Note { NoteId = "r0", Title = string.Empty })]);
+        Assert.True(created.IsSuccess, created.ErrorMessage);
+
+        var items = await ReadAsync(await rig.Client.GetAsync("/api/library/items"));
+
+        JsonElement Find(string id) => items.EnumerateArray().Single(i => i.GetProperty("id").GetString() == id);
+        Assert.Equal("db-1", Find("r0").GetProperty("databaseId").GetString());
+        Assert.False(Find("host").TryGetProperty("databaseId", out _));
+        Assert.False(Find("plain").TryGetProperty("databaseId", out _));
+        Assert.False(Find(deck.Id).TryGetProperty("databaseId", out _));
+    }
+
+    [Fact]
+    public async Task A_database_store_that_throws_still_gives_the_full_item_list_and_logs_a_warning()
+    {
+        var logger = new Mnemo.Host.Tests.Databases.DatabaseHttpHarness.RecordingLogger();
+        var store = DispatchProxy.Create<IDatabaseStore, Mnemo.Host.Tests.Databases.DatabaseListTests.ThrowingStore>();
+        await using var rig = await Rig.StartAsync(store, logger);
+        var notes = rig.Services.GetRequiredService<INoteService>();
+        Assert.True((await notes.SaveNoteAsync(new Note { NoteId = "a", Title = "Secret title" })).IsSuccess);
+        Assert.True((await notes.SaveNoteAsync(new Note { NoteId = "b", Title = "B" })).IsSuccess);
+
+        var items = await ReadAsync(await rig.Client.GetAsync("/api/library/items"));
+
+        Assert.Equal(2, items.GetArrayLength());
+        Assert.All(items.EnumerateArray(), i => Assert.False(i.TryGetProperty("databaseId", out _)));
+        var warning = Assert.Single(logger.Warnings);
+        Assert.DoesNotContain("Secret title", warning);
     }
 }

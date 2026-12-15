@@ -38,11 +38,20 @@ public static class DatabaseCreationGate
             var developerMode = await services.GetRequiredService<ISettingsService>()
                 .GetAsync(DeveloperModeKey, false)
                 .ConfigureAwait(false);
-            if (developerMode && !services.GetRequiredService<ISyncEnabled>().IsEnabled)
-                return await next(context).ConfigureAwait(false);
+            if (!developerMode)
+            {
+                return Results.Json(
+                    new ErrorDto("databases_creation_off", "Creating databases is not available."),
+                    statusCode: StatusCodes.Status403Forbidden);
+            }
 
-            return Results.Json(
-                new ErrorDto("databases_creation_off", "Creating databases is not available."),
-                statusCode: StatusCodes.Status403Forbidden);
+            if (services.GetRequiredService<ISyncEnabled>().IsEnabled)
+            {
+                return Results.Json(
+                    new ErrorDto("databases_sync_on", "Databases cannot be created while sync is on."),
+                    statusCode: StatusCodes.Status403Forbidden);
+            }
+
+            return await next(context).ConfigureAwait(false);
         });
 }

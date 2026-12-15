@@ -8,6 +8,7 @@ import {
   type LibraryChangedEventData,
   type NoteChangedEventData,
 } from "@/events/types"
+import { databasesKey } from "@/databases/api"
 import { invalidateFlashcardLibrary } from "@/flashcards/api"
 import { refreshAfterFolderWrite } from "@/library/api"
 import { invalidateLibrary } from "@/library/keys"
@@ -18,6 +19,12 @@ export function installLibrarySync(client: QueryClient): () => void {
   const offLibrary = onAppEvent(EventType.LibraryChanged, (event: AppEvent) => {
     const notice = event.data as LibraryChangedEventData
     if (isOwnBurst(notice)) return
+
+    // Databases are not in the shared tree or the note library. Only the queries of the changed ones are refetched.
+    if (notice.scope === "databases") {
+      void client.invalidateQueries({ queryKey: databasesKey })
+      return
+    }
 
     // The shared tree lists every module's items. Any scope refetches it.
     if (notice.scope === "library") refreshAfterFolderWrite(client)
@@ -40,6 +47,7 @@ export function installLibrarySync(client: QueryClient): () => void {
     void invalidateNoteLibrary(client)
     void invalidateFlashcardLibrary(client)
     refreshAfterFolderWrite(client)
+    void client.invalidateQueries({ queryKey: databasesKey })
   })
 
   return () => {

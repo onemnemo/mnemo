@@ -24,6 +24,12 @@ public static class SyncWire
     public const string PassphraseNeeded = "passphraseNeeded";
     public const string CloudDamaged = "cloudDamaged";
 
+    /// <summary>
+    /// Set by the host and not the engine. A profile that has a database does not sync because its row notes would
+    /// reach other devices.
+    /// </summary>
+    public const string DatabasesExist = "databasesExist";
+
     public static string Cloud(SyncCloud cloud) => cloud switch
     {
         SyncCloud.Empty => "empty",

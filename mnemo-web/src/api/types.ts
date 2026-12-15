@@ -1,5 +1,7 @@
 // ASP.NET Core emits these field names in camelCase.
 
+import type { TrashActionDto } from "@/trash/types"
+
 export interface DueCountsDto {
   "new": number
   learning: number
@@ -672,6 +674,8 @@ export interface NoteSummaryDto {
   tags: string[]
   // Only the list sends it. A note body does not.
   isEmpty?: boolean
+  /** The database this note is a row of. Absent for any other note. Read an absent value as null. */
+  databaseId?: string | null
 }
 
 export interface NoteDto extends NoteSummaryDto {
@@ -885,6 +889,30 @@ export interface CreateDatabaseDto {
   hostNoteId?: string | null
   folderId?: string | null
   title?: string | null
+  parentNoteId?: string | null
+}
+
+/** For a `page` database `title` is the host note's title. */
+export interface DatabaseListItemDto {
+  id: string
+  title: string
+  placement: "inline" | "page" | (string & {})
+  hostNoteId: string
+  isLive: boolean
+  updatedAt: string
+}
+
+export interface TrashDatabaseRowsDto {
+  noteIds: string[]
+}
+
+/**
+ * `skipped` lists requested rows that were already in the trash or are not rows of the database. They are not
+ * in `action`. `changed` lists the rows an `expect` kept out.
+ */
+export interface TrashDatabaseRowsResultDto {
+  action: TrashActionDto
+  skipped: string[]
 }
 
 export interface DatabaseCreatedDto {

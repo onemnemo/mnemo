@@ -261,6 +261,7 @@ describe('block type ordinals are pinned', () => {
     'Table',
     'TableRow',
     'TableCell',
+    'Database',
   ];
 
   it('matches the declaration order exported from types.ts', () => {

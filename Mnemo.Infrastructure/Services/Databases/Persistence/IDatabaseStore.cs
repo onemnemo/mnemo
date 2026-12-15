@@ -19,8 +19,29 @@ public interface IDatabaseStore
     /// </summary>
     Task InitializeAsync(CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Raised after a write of this store commits and changed something. The bookkeeping a note save does for databases
+    /// does not raise it. A handler that throws is logged and never fails the write.
+    /// </summary>
+    event EventHandler<string?>? Committed;
+
     /// <summary>The database with this id, or null when there is none.</summary>
     Task<DatabaseRecord?> GetAsync(string id, CancellationToken cancellationToken = default);
+
+    /// <summary>Every database, in id order. Empty when there are none. One that cannot be read is logged and left out.</summary>
+    Task<IReadOnlyList<DatabaseRecord>> ListAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Whether any database exists. It does not initialize the store. A file with no database table has none. Any
+    /// other failure throws.
+    /// </summary>
+    Task<bool> AnyExistAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The database id of every row by note id. It does not initialize the store. A store that failed to start
+    /// therefore throws here.
+    /// </summary>
+    Task<IReadOnlyDictionary<string, string>> ListRowDatabaseIdsAsync(CancellationToken cancellationToken = default);
 
     /// <summary>Every database hosted by the note, in id order. Empty when there are none.</summary>
     Task<IReadOnlyList<DatabaseRecord>> ListByHostAsync(string hostNoteId, CancellationToken cancellationToken = default);
@@ -71,6 +92,9 @@ public interface IDatabaseStore
 
     /// <summary>The rows of a database by sort key and then note id. Leaves out a row whose note is in the trash or not on this device.</summary>
     Task<IReadOnlyList<DatabaseRow>> ListRowsAsync(string databaseId, CancellationToken cancellationToken = default);
+
+    /// <summary>The ids among <paramref name="noteIds"/> that are rows of the database.</summary>
+    Task<IReadOnlySet<string>> ListMemberRowIdsAsync(string databaseId, IReadOnlyCollection<string> noteIds, CancellationToken cancellationToken = default);
 
     /// <summary>The id of the database a note is a row of, or null when it is not a row.</summary>
     Task<string?> GetRowDatabaseIdAsync(string noteId, CancellationToken cancellationToken = default);

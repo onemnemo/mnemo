@@ -164,6 +164,8 @@ function parsePayload(value: unknown): BlockPayload {
         kind: 'page',
         referenceNoteId: str(prop(value, 'referenceNoteId')) || str(prop(value, 'reference_note_id')),
       };
+    case 'database':
+      return { kind: 'database', databaseId: str(prop(value, 'databaseId')) };
     case 'sketch':
       return { kind: 'sketch', width: num(prop(value, 'width')), align: str(prop(value, 'align'), 'left') };
     case 'callout':
@@ -253,7 +255,9 @@ export function parseBlock(value: unknown): Block {
     if (displayed.trim().length === 0) spans = [plainSpan(payload.source)];
   }
 
-  if (type === 'Equation' || type === 'Page') spans = [plainSpan('')];
+  // Equation, page and database blocks render only from their payload. Old spans would give them an editable
+  // caret.
+  if (type === 'Equation' || type === 'Page' || type === 'Database') spans = [plainSpan('')];
 
   const children = prop(raw, 'children');
 

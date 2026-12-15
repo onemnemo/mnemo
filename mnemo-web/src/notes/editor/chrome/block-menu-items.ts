@@ -45,6 +45,7 @@ const BLOCK_LABEL_KEYS: Record<string, string> = {
   twoColumn: 'TwoColumn',
   columnGroup: 'TwoColumn',
   page: 'Page',
+  database: 'Database',
   sketch: 'Sketch',
   callout: 'Callout',
   table: 'Table',

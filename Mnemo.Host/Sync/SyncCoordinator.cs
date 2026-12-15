@@ -260,6 +260,7 @@ public sealed partial class SyncCoordinator : IHostedService, IAsyncDisposable, 
                 return _pause.Reason switch
                 {
                     "storageFull" or "changesTooLarge" => trigger is SyncTrigger.Manual or SyncTrigger.SlowTimer,
+                    SyncWire.DatabasesExist => trigger is SyncTrigger.Manual || (!_config.UserPaused && trigger is SyncTrigger.SlowTimer or SyncTrigger.Start),
                     SyncWire.CloudDamaged => trigger is SyncTrigger.Manual,
                     _ => false,
                 };
@@ -274,6 +275,8 @@ public sealed partial class SyncCoordinator : IHostedService, IAsyncDisposable, 
         // nothing to send. It still looks for remote changes because it may have replaced a remote timer.
         if (trigger == SyncTrigger.Changed && !_options.Hints.Any)
             trigger = SyncTrigger.RemoteTimer;
+        if (await DatabasesBlockRunAsync(cancellationToken).ConfigureAwait(false) is { } blocked)
+            return blocked;
         var confirm = false;
         var atOnce = ShowsAtOnce(trigger);
         Update(() =>

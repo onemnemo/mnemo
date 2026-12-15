@@ -28,6 +28,8 @@ public sealed partial class SyncCoordinator
         return CommandAsync(async ct =>
         {
             RequireSignedIn();
+            if (await _options.DatabasesExist(ct).ConfigureAwait(false))
+                throw SyncRefusedException.Conflict("databases_exist", "Sync is off while this library has databases.");
             if (mode == "create")
             {
                 var created = await Guard(() => Link.CreateAsync(Account.Transport, passphrase, ct)).ConfigureAwait(false);

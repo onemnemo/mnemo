@@ -63,7 +63,7 @@ export interface NoteChangedEventData {
 /** Mirrors Mnemo.Host/Events/LibraryChangeNotifier.cs. */
 export interface LibraryChangedEventData {
   /** "library" is the shared folder tree. Every module lists it. */
-  scope: "notes" | "flashcards" | "library"
+  scope: "notes" | "flashcards" | "library" | "databases"
   /** Every window that wrote in the burst. */
   origins: string[]
   /** True when some write in the burst named no window. AI edits name none. */

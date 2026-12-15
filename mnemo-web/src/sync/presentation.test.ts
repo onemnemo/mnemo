@@ -145,11 +145,16 @@ describe("describeSync", () => {
     ["changesTooLarge", "ChangesTooLargeTitle", "retry"],
     ["signedOut", "SignedOutTitle", "connectGoogle"],
     ["cloudDamaged", "CloudDamagedTitle", "retry"],
+    ["databasesExist", "DatabasesExistTitle", "retry"],
   ] as const)("maps the %s pause to its card and action", (reason: SyncPauseReason, title, action) => {
     const view = on(status({ state: "paused", pause: { reason } }))
     expect(view.card.title).toEqual({ key: title })
     expect(view.card.action).toBe(action)
     expect(view.below).toBeUndefined()
+  })
+
+  it("explains the databases pause in one line and keeps the card to that", () => {
+    expect(detail(status({ state: "paused", pause: { reason: "databasesExist" } }))).toEqual(["DatabasesExistDetail"])
   })
 
   it("asks for the passphrase to unlock under the card", () => {

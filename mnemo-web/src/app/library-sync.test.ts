@@ -61,6 +61,24 @@ describe("library sync", () => {
     expect(invalidated()).toEqual([["library"], ["notes"], ["flashcards"], ["mindmap"]])
   })
 
+  it("reads only the database queries again for the databases scope, not the tree or the note library", () => {
+    libraryChanged("databases", "another-window")
+
+    expect(invalidated()).toEqual([["databases"]])
+  })
+
+  it("skips the echo of this window's own database writes", () => {
+    libraryChanged("databases", getPageOrigin())
+
+    expect(invalidate).not.toHaveBeenCalled()
+  })
+
+  it("refetches the databases for a database write whose origin is unknown", () => {
+    libraryChanged("databases", null)
+
+    expect(invalidated()).toEqual([["databases"]])
+  })
+
   it("skips the echo of this window's own writes", () => {
     libraryChanged("notes", getPageOrigin())
     libraryChanged("flashcards", getPageOrigin())
@@ -92,6 +110,12 @@ describe("library sync", () => {
     expect(invalidated()).toContainEqual(["flashcards", "library"])
     expect(invalidated()).toContainEqual(["notes"])
     expect(client.getQueryData(["notes", "note", "idle"])).toBeUndefined()
+  })
+
+  it("reads the databases again after the event stream reconnects", () => {
+    notifySubscribers({ type: EventType.Reconnected, data: null })
+
+    expect(invalidated()).toContainEqual(["databases"])
   })
 
   it("forgets a cached note nobody has open, and keeps one that is open", () => {

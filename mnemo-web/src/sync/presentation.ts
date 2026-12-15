@@ -169,6 +169,8 @@ function pauseCard(status: SyncStatus, pause: SyncPause): { card: SyncCard; belo
       return { card: conf("PassphraseNeededTitle", [{ key: "PassphraseNeededBody" }]), below: "unlock" }
     case "cloudDamaged":
       return { card: { tone: "err", title: { key: "CloudDamagedTitle" }, detail: [{ key: "CloudDamagedDetail" }], action: "retry" } }
+    case "databasesExist":
+      return { card: conf("DatabasesExistTitle", [{ key: "DatabasesExistDetail" }], "retry") }
   }
 }
 
