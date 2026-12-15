@@ -298,6 +298,8 @@ public sealed class NoteAssetReferenceSourceTests
 
     private sealed class FakeNotes(FakeStorage storage) : INoteCommitStore
     {
+        public event EventHandler<NoteChange>? Changed { add { } remove { } }
+
         public Task<Result<Note?>> LoadAsync(string noteId, CancellationToken cancellationToken = default) =>
             storage.LoadAsync<Note>(NoteCommitStore.NoteKey(noteId));
 

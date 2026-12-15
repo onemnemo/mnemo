@@ -11,6 +11,9 @@ public abstract class SqliteFeatureStore : IAsyncDisposable
     private readonly string _schemaSql;
     private readonly string _pragmas;
     private readonly ILoggerService _logger;
+
+    /// <summary>Where the store reports faults.</summary>
+    protected ILoggerService Logger => _logger;
     private readonly SemaphoreSlim _writeGate = new(1, 1);
     private readonly SemaphoreSlim _initGate = new(1, 1);
     private SqliteConnection? _writer;

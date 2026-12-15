@@ -9,6 +9,7 @@ using Mnemo.Infrastructure.Storage;
 using Mnemo.Core.Models;
 using Mnemo.Core.Models.Trash;
 using Mnemo.Infrastructure.Services.Library;
+using Mnemo.Core.Services;
 
 namespace Mnemo.Infrastructure.Services.Notes.Persistence;
 
@@ -16,6 +17,9 @@ namespace Mnemo.Infrastructure.Services.Notes.Persistence;
 public sealed partial class NoteCommitStore : INoteTrashStore
 {
     public const string NoteTrashKey = "notes_trash";
+
+    private static bool Returned(TrashRestore restore) =>
+        restore.Outcome is TrashRestoreOutcome.Restored or TrashRestoreOutcome.Rooted;
 
     public Task<IReadOnlyDictionary<string, string>> HeldNoteIdsAsync(CancellationToken cancellationToken = default) =>
         ReadMapAsync(NoteTrashKey, cancellationToken);
@@ -55,7 +59,7 @@ public sealed partial class NoteCommitStore : INoteTrashStore
             await WriteValueAsync(conn, tx, NoteTrashKey, held, ct).ConfigureAwait(false);
             HintNote(noteId);
             return snapshot;
-        }, cancellationToken);
+        }, snapshot => snapshot is null ? null : (NoteChangeKind.Deleted, noteId, 0), cancellationToken);
 
     public async Task<TrashRestore> RestoreNoteAsync(string entryId, CancellationToken cancellationToken = default)
     {
@@ -98,6 +102,9 @@ public sealed partial class NoteCommitStore : INoteTrashStore
 
         if (rewritten is not null)
             NotesChanged?.Invoke(rewritten);
+
+        if (Returned(restore))
+            Raise(NoteChangeKind.Library, null, 0);
 
         return restore;
     }

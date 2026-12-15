@@ -104,8 +104,14 @@ public sealed partial class SyncCoordinator
         return GetStatus();
     }
 
-    public void Nudge(string? reason)
+    public void Nudge(string? reason, string? window = null)
     {
+        // Kept even while sync is not ready so the first run after setup polls at the right pace.
+        if (reason == "visible" || reason == "hidden")
+        {
+            _loop.SetVisible(window ?? "", reason == "visible");
+            return;
+        }
         lock (_gate)
         {
             if (_availability != SyncWire.Ready)

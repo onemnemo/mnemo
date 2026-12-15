@@ -26,7 +26,7 @@ public static class SyncEndpoints
 
     public sealed record OffRequest(bool SignOut);
 
-    public sealed record NudgeRequest(string? Reason);
+    public sealed record NudgeRequest(string? Reason, string? Window = null);
 
     public static void MapSync(this IEndpointRouteBuilder endpoints)
     {
@@ -61,7 +61,7 @@ public static class SyncEndpoints
 
         endpoints.MapPost("/api/sync/nudge", (NudgeRequest? body, SyncCoordinator sync) =>
         {
-            sync.Nudge(body?.Reason);
+            sync.Nudge(body?.Reason, body?.Window);
             return Results.NoContent();
         });
     }

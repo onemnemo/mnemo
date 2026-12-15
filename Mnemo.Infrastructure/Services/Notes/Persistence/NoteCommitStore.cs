@@ -23,6 +23,7 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
 
     private readonly ILoggerService _logger;
     private readonly SidGenerator _sids;
+    private readonly IChangeOriginAccessor? _origin;
     private readonly string _connectionString;
     private readonly SemaphoreSlim _writeGate = new(1, 1);
     private readonly SemaphoreSlim _initGate = new(1, 1);
@@ -33,17 +34,37 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
     private SqliteConnection? _writer;
     private bool _initialized;
 
-    public NoteCommitStore(ILoggerService logger, string? databasePath = null, SidGenerator? sids = null, bool blockRows = false, ISyncChangeHints? hints = null)
+    public NoteCommitStore(ILoggerService logger, string? databasePath = null, SidGenerator? sids = null, bool blockRows = false, ISyncChangeHints? hints = null, IChangeOriginAccessor? origin = null)
     {
         _blockRows = blockRows;
         _logger = logger;
         _hints = hints;
+        _origin = origin;
         _sids = sids ?? new SidGenerator();
         var dbPath = databasePath ?? MnemoAppPaths.GetLocalUserDataFile("mnemo.db");
         var dbDir = Path.GetDirectoryName(dbPath);
         if (!string.IsNullOrWhiteSpace(dbDir))
             Directory.CreateDirectory(dbDir);
         _connectionString = $"Data Source={dbPath}";
+    }
+
+    public event EventHandler<NoteChange>? Changed;
+
+    /// <summary>Tells subscribers that a write has committed. Called after the write gate is released.</summary>
+    private void Raise(NoteChangeKind kind, string? noteId, long ver)
+    {
+        var handler = Changed;
+        if (handler is null)
+            return;
+
+        try
+        {
+            handler(this, new NoteChange(noteId, ver, kind, _origin?.Current));
+        }
+        catch (Exception ex)
+        {
+            _logger.Error("Notes", "A note change handler failed.", ex);
+        }
     }
 
     public static string NoteKey(string noteId) => $"note_{noteId}";
@@ -172,7 +193,7 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
 
             HintNote(noteId);
             return new NoteCommitResult(NoteCommitOutcome.Applied, ver + 1);
-        }, cancellationToken);
+        }, result => result.Outcome == NoteCommitOutcome.Applied ? (NoteChangeKind.Content, noteId, result.Ver) : null, cancellationToken);
     }
 
     public Task<NoteCommitResult> UpdateMetadataAsync(string noteId, NoteMetadata metadata, CancellationToken cancellationToken = default)
@@ -196,7 +217,7 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
 
             HintNote(noteId);
             return new NoteCommitResult(NoteCommitOutcome.Applied, stored.Note.Ver);
-        }, cancellationToken);
+        }, result => result.Outcome == NoteCommitOutcome.Applied ? (NoteChangeKind.Metadata, noteId, result.Ver) : null, cancellationToken);
     }
 
     public Task<NoteCommitResult> EditTagsAsync(string noteId, IReadOnlyList<string> add, IReadOnlyList<string> remove, CancellationToken cancellationToken = default)
@@ -226,7 +247,7 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
             }
 
             return new NoteCommitResult(NoteCommitOutcome.Applied, stored.Note.Ver);
-        }, cancellationToken);
+        }, result => result.Outcome == NoteCommitOutcome.Applied ? (NoteChangeKind.Metadata, noteId, result.Ver) : null, cancellationToken);
     }
 
     public Task<NoteCommitResult> RenameTagAsync(string noteId, string from, string to, CancellationToken cancellationToken = default)
@@ -257,7 +278,7 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
             }
 
             return new NoteCommitResult(NoteCommitOutcome.Applied, stored.Note.Ver);
-        }, cancellationToken);
+        }, result => result.Outcome == NoteCommitOutcome.Applied ? (NoteChangeKind.Metadata, noteId, result.Ver) : null, cancellationToken);
     }
 
     public Task<NoteCommitResult> PutAsync(Note note, CancellationToken cancellationToken = default)
@@ -292,7 +313,7 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
 
             HintNote(note.NoteId);
             return new NoteCommitResult(NoteCommitOutcome.Applied, note.Ver);
-        }, cancellationToken);
+        }, result => result.Outcome == NoteCommitOutcome.Applied ? (NoteChangeKind.Content, note.NoteId, result.Ver) : null, cancellationToken);
     }
 
     /// <summary>An existing note keeps its sid. Others are minted inside the transaction so two new notes never share one.</summary>
@@ -368,7 +389,7 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
 
             HintNote(noteId);
             return true;
-        }, cancellationToken);
+        }, deleted => deleted ? (NoteChangeKind.Deleted, noteId, 0) : null, cancellationToken);
     }
 
     private static async Task EnsureIndexedAsync(SqliteConnection conn, SqliteTransaction tx, string noteId, CancellationToken ct)
@@ -403,6 +424,31 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
     {
         var result = await WriteAsync(write, cancellationToken).ConfigureAwait(false);
         NotesChanged?.Invoke(noteId);
+        return result;
+    }
+
+    /// <summary>A write to one note that also raises Changed when the result says it changed something.</summary>
+    private async Task<T> WriteNoteAsync<T>(
+        string noteId,
+        Func<SqliteConnection, SqliteTransaction, CancellationToken, Task<T>> write,
+        Func<T, (NoteChangeKind Kind, string? NoteId, long Ver)?> changed,
+        CancellationToken cancellationToken)
+    {
+        var result = await WriteNoteAsync(noteId, write, cancellationToken).ConfigureAwait(false);
+        if (changed(result) is { } change)
+            Raise(change.Kind, change.NoteId, change.Ver);
+        return result;
+    }
+
+    /// <summary>A write that raises Changed when the result says it changed something.</summary>
+    private async Task<T> WriteAsync<T>(
+        Func<SqliteConnection, SqliteTransaction, CancellationToken, Task<T>> write,
+        Func<T, (NoteChangeKind Kind, string? NoteId, long Ver)?> changed,
+        CancellationToken cancellationToken)
+    {
+        var result = await WriteAsync(write, cancellationToken).ConfigureAwait(false);
+        if (changed(result) is { } change)
+            Raise(change.Kind, change.NoteId, change.Ver);
         return result;
     }
 

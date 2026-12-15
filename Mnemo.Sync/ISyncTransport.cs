@@ -1,7 +1,14 @@
 namespace Mnemo.Sync;
 
 /// <summary>An object listed in the remote store.</summary>
-public sealed record SyncObjectInfo(string Name, long Size);
+public sealed record SyncObjectInfo(string Name, long Size)
+{
+    /// <summary>
+    /// The id the store gives this one object, such as a Drive file id. An object that is deleted and written again
+    /// under the same name gets a new one. Null when the transport cannot tell the two apart.
+    /// </summary>
+    public string? Tag { get; init; }
+}
 
 public sealed record TransportCapabilities(long MaxObjectBytes);
 

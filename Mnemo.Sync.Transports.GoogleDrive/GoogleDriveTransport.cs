@@ -72,7 +72,7 @@ public sealed partial class GoogleDriveTransport : ISyncTransport, ISyncTranspor
             await RefreshAsync(cancellationToken).ConfigureAwait(false);
             return _index.Listed(prefix, afterName)
                 .OrderBy(f => f.Name, StringComparer.Ordinal)
-                .Select(f => new SyncObjectInfo(f.Name, f.Size))
+                .Select(f => new SyncObjectInfo(f.Name, f.Size) { Tag = f.Id })
                 .ToList();
         });
 

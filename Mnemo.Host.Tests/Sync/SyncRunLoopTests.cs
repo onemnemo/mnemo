@@ -42,6 +42,58 @@ public sealed class SyncRunLoopTests
     }
 
     [Fact]
+    public async Task A_showing_window_looks_for_remote_edits_every_few_seconds_and_a_hidden_one_does_not()
+    {
+        await using var rig = new LoopRig();
+
+        rig.Loop.SetVisible("a", true);
+        rig.Time.Advance(SyncPlanner.VisibleRemoteInterval);
+        await rig.SettleAsync();
+        Assert.Equal(new[] { SyncTrigger.RemoteTimer }, rig.Host.Runs);
+
+        rig.Loop.SetVisible("a", false);
+        rig.Time.Advance(SyncPlanner.VisibleRemoteInterval * 3);
+        await rig.SettleAsync();
+        Assert.Single(rig.Host.Runs);
+    }
+
+    [Fact]
+    public async Task A_hidden_window_does_not_slow_down_one_that_shows()
+    {
+        await using var rig = new LoopRig();
+
+        rig.Loop.SetVisible("shown", true);
+        rig.Loop.SetVisible("hidden", false);
+        rig.Time.Advance(SyncPlanner.VisibleRemoteInterval);
+        await rig.SettleAsync();
+
+        Assert.Equal(new[] { SyncTrigger.RemoteTimer }, rig.Host.Runs);
+    }
+
+    [Fact]
+    public async Task A_window_that_stops_reporting_counts_as_hidden_after_the_lease()
+    {
+        await using var rig = new LoopRig();
+        rig.Loop.SetVisible("closed", true);
+
+        var steps = (int)(SyncRunLoop.WindowLease / SyncPlanner.VisibleRemoteInterval) + 2;
+        for (var i = 0; i < steps; i++)
+        {
+            rig.Time.Advance(SyncPlanner.VisibleRemoteInterval);
+            await rig.SettleAsync();
+        }
+        var leased = rig.Host.Runs.Count;
+        for (var i = 0; i < 12; i++)
+        {
+            rig.Time.Advance(SyncPlanner.VisibleRemoteInterval);
+            await rig.SettleAsync();
+        }
+
+        Assert.True(leased >= steps - 2);
+        Assert.Equal(leased, rig.Host.Runs.Count);
+    }
+
+    [Fact]
     public async Task A_focus_nudge_right_after_a_run_is_dropped()
     {
         await using var rig = new LoopRig();
@@ -63,7 +115,9 @@ public sealed class SyncRunLoopTests
     {
         await using var rig = new LoopRig();
 
-        for (var i = 0; i < 20; i++)
+        // Typing goes on a little past the hold limit. One run starts at the limit and one after the typing stops.
+        var steps = (int)(SyncRunLoop.ChangeHoldLimit.TotalSeconds / 2) + 2;
+        for (var i = 0; i < steps; i++)
         {
             rig.Loop.Changed();
             rig.Time.Advance(TimeSpan.FromSeconds(2));

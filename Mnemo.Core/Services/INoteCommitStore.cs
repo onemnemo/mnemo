@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -83,6 +84,11 @@ public sealed record NoteMetadata(
 /// <summary>Each write reads the stored note inside its own transaction so it cannot revert a commit made in the meantime.</summary>
 public interface INoteCommitStore
 {
+    /// <summary>
+    /// Raised after a write to a note, a folder or the note trash commits. A handler that throws is logged.
+    /// </summary>
+    event EventHandler<NoteChange>? Changed;
+
     Task InitializeAsync(CancellationToken cancellationToken = default);
 
     /// <summary>

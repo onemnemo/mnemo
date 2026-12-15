@@ -28,7 +28,7 @@ const settings = vi.hoisted(() => ({ load: vi.fn(() => Promise.resolve()) }))
 vi.mock("@/settings/store", () => ({ useSettingsStore: { getState: () => settings } }))
 
 const { queryClient } = await import("@/app/query-client")
-const { FIRST_READ_DELAYS_MS, NUDGE_INTERVAL_MS, nudgeSync, resetSyncNudgeForTests, startSyncWatch, useSyncStore } =
+const { FIRST_READ_DELAYS_MS, NUDGE_INTERVAL_MS, nudgeSync, resetSyncNudgeForTests, startSyncWatch, useSyncStore, VISIBLE_REPEAT_MS } =
   await import("./store")
 
 function status(patch: Partial<SyncStatus> = {}): SyncStatus {
@@ -238,6 +238,38 @@ describe("startSyncWatch", () => {
     stop()
     resetSyncNudgeForTests()
     window.dispatchEvent(new Event("focus"))
-    expect(api.sendSyncNudge).toHaveBeenCalledTimes(2)
+    const nudges = api.sendSyncNudge.mock.calls.filter(([reason]) => reason === "focus" || reason === "online")
+    expect(nudges).toHaveLength(2)
+  })
+
+  it("tells the host whether the window shows, from the start, on every change and again while it shows", async () => {
+    vi.useFakeTimers()
+    let visibility: DocumentVisibilityState = "visible"
+    const spy = vi.spyOn(document, "visibilityState", "get").mockImplementation(() => visibility)
+    const reports = () => api.sendSyncNudge.mock.calls.filter(([reason]) => reason === "visible" || reason === "hidden")
+    try {
+      const stop = startSyncWatch()
+      const [[, windowId]] = reports()
+      expect(reports()).toEqual([["visible", windowId]])
+      expect(windowId).toEqual(expect.any(String))
+
+      vi.advanceTimersByTime(VISIBLE_REPEAT_MS)
+      expect(reports()).toHaveLength(2)
+
+      visibility = "hidden"
+      document.dispatchEvent(new Event("visibilitychange"))
+      vi.advanceTimersByTime(VISIBLE_REPEAT_MS * 3)
+      expect(reports()).toEqual([["visible", windowId], ["visible", windowId], ["hidden", windowId]])
+
+      visibility = "visible"
+      stop()
+      document.dispatchEvent(new Event("visibilitychange"))
+      vi.advanceTimersByTime(VISIBLE_REPEAT_MS)
+      expect(reports().at(-1)).toEqual(["hidden", windowId])
+      expect(reports()).toHaveLength(4)
+    } finally {
+      spy.mockRestore()
+      vi.useRealTimers()
+    }
   })
 })

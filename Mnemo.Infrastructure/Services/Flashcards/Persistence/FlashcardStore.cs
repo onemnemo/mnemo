@@ -18,6 +18,7 @@ public sealed class FlashcardStore : IFlashcardStore, IAsyncDisposable
     private readonly ILoggerService _logger;
     private readonly TimeProvider _time;
     private readonly ISyncChangeHints? _hints;
+    private readonly IChangeOriginAccessor? _origin;
     private readonly SemaphoreSlim _writeGate = new(1, 1);
     private readonly SemaphoreSlim _initGate = new(1, 1);
 
@@ -27,9 +28,10 @@ public sealed class FlashcardStore : IFlashcardStore, IAsyncDisposable
     private SqliteConnection? _writer;
     private bool _initialized;
 
-    public FlashcardStore(ILoggerService logger, string? databasePath = null, TimeProvider? time = null, ISyncChangeHints? hints = null)
+    public FlashcardStore(ILoggerService logger, string? databasePath = null, TimeProvider? time = null, ISyncChangeHints? hints = null, IChangeOriginAccessor? origin = null)
     {
         _logger = logger;
+        _origin = origin;
         _time = time ?? TimeProvider.System;
         _hints = hints;
         var dbPath = databasePath ?? MnemoAppPaths.GetLocalUserDataFile("mnemo.db");
@@ -84,6 +86,9 @@ public sealed class FlashcardStore : IFlashcardStore, IAsyncDisposable
     }
 
     /// <inheritdoc />
+    public event EventHandler<string?>? Committed;
+
+    /// <inheritdoc />
     public async Task<T> ReadAsync<T>(Func<SqliteConnection, CancellationToken, Task<T>> read, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(read);
@@ -112,6 +117,8 @@ public sealed class FlashcardStore : IFlashcardStore, IAsyncDisposable
         ArgumentNullException.ThrowIfNull(write);
         await InitializeAsync(cancellationToken).ConfigureAwait(false);
 
+        T result;
+        bool changed;
         await _writeGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
@@ -119,13 +126,14 @@ public sealed class FlashcardStore : IFlashcardStore, IAsyncDisposable
             await using var tx = (SqliteTransaction)await writer.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
             try
             {
-                var result = await write(writer, tx, cancellationToken).ConfigureAwait(false);
+                var before = await TotalChangesAsync(writer, tx, cancellationToken).ConfigureAwait(false);
+                result = await write(writer, tx, cancellationToken).ConfigureAwait(false);
+                changed = await TotalChangesAsync(writer, tx, cancellationToken).ConfigureAwait(false) != before;
                 await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
                 foreach (var kind in FlashcardSyncKinds.Rows)
                     _hints.TryChanged(kind);
                 foreach (var (kind, id) in _pendingHints)
                     _hints.TryChanged(kind, id);
-                return result;
             }
             catch
             {
@@ -137,6 +145,31 @@ public sealed class FlashcardStore : IFlashcardStore, IAsyncDisposable
         {
             _pendingHints.Clear();
             _writeGate.Release();
+        }
+
+        // Called after the gate is released so a slow handler does not hold up the next writer.
+        if (changed)
+            RaiseCommitted();
+        return result;
+    }
+
+    private static async Task<long> TotalChangesAsync(SqliteConnection connection, SqliteTransaction tx, CancellationToken cancellationToken)
+    {
+        await using var cmd = connection.CreateCommand();
+        cmd.Transaction = tx;
+        cmd.CommandText = "SELECT total_changes();";
+        return Convert.ToInt64(await cmd.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false));
+    }
+
+    private void RaiseCommitted()
+    {
+        try
+        {
+            Committed?.Invoke(this, _origin?.Current);
+        }
+        catch (Exception ex)
+        {
+            _logger.Error("Flashcards", "A flashcard commit handler failed.", ex);
         }
     }
 

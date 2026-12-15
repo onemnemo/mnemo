@@ -84,7 +84,7 @@ public sealed class LibrarySession
         CancellationToken cancellationToken,
         int minimumIterations = MinimumIterations)
     {
-        var (name, bytes) = await FindHeaderAsync(transport, pinnedVersion, cancellationToken).ConfigureAwait(false);
+        var (name, bytes, _) = await FindHeaderAsync(transport, pinnedVersion, cancellationToken).ConfigureAwait(false);
         if (bytes is null)
         {
             if (pinnedVersion > 0)
@@ -106,7 +106,7 @@ public sealed class LibrarySession
         PassphraseKdf? kdf,
         CancellationToken cancellationToken)
     {
-        var (_, existing) = await FindHeaderAsync(transport, 0, cancellationToken).ConfigureAwait(false);
+        var (_, existing, _) = await FindHeaderAsync(transport, 0, cancellationToken).ConfigureAwait(false);
         if (existing is not null)
             throw new LibraryExistsException();
         return await CreateAsync(transport, passphrase, kdf ?? DefaultKdf(), cancellationToken).ConfigureAwait(false)
@@ -125,7 +125,7 @@ public sealed class LibrarySession
         CancellationToken cancellationToken)
     {
         var saved = ReadRing(savedRing);
-        var (name, bytes) = await FindHeaderAsync(transport, Math.Max(pinnedVersion, saved.Version), cancellationToken).ConfigureAwait(false);
+        var (name, bytes, listed) = await FindHeaderAsync(transport, Math.Max(pinnedVersion, saved.Version), cancellationToken).ConfigureAwait(false);
         if (bytes is null)
             throw new LibraryMissingException("The cloud copy of this library was removed. Nothing was recreated.");
         var header = ReadHeader(name, bytes, pinnedVersion);
@@ -135,7 +135,7 @@ public sealed class LibrarySession
             throw new PassphraseNeededException("The library has a newer key version than this device holds.");
         if (header.Version < saved.Version)
             throw new SyncIntegrityException("The cloud library went back to an older key version.");
-        return new LibrarySession(saved.LibraryId, saved.Version, RingFrom(saved.Ring)) { Header = new SyncObjectInfo(name, bytes.Length) };
+        return new LibrarySession(saved.LibraryId, saved.Version, RingFrom(saved.Ring)) { Header = listed is not null && listed.Size == bytes.Length ? listed : new SyncObjectInfo(name, bytes.Length) };
     }
 
     /// <summary>The unlocked key ring as text for a secret store. It never holds the passphrase.</summary>
@@ -162,16 +162,16 @@ public sealed class LibrarySession
     /// The newest listed header and its bytes. A listing can lag behind a write. When it is empty the expected header
     /// is read by name and <c>Listed</c> is null. The bytes are null when there is no header.
     /// </summary>
-    private static async Task<(string Name, byte[]? Bytes)> FindHeaderAsync(ISyncTransport transport, int pinnedVersion, CancellationToken cancellationToken)
+    private static async Task<(string Name, byte[]? Bytes, SyncObjectInfo? Listed)> FindHeaderAsync(ISyncTransport transport, int pinnedVersion, CancellationToken cancellationToken)
     {
         var headers = await transport.ListAsync("library/", null, cancellationToken).ConfigureAwait(false);
         if (headers.Count > 0)
         {
             var newest = headers.OrderBy(h => h.Name, StringComparer.Ordinal).Last();
-            return (newest.Name, await transport.GetAsync(newest.Name, cancellationToken).ConfigureAwait(false));
+            return (newest.Name, await transport.GetAsync(newest.Name, cancellationToken).ConfigureAwait(false), newest);
         }
         var expected = HeaderName(Math.Max(1, pinnedVersion));
-        return (expected, await TryGetAsync(transport, expected, cancellationToken).ConfigureAwait(false));
+        return (expected, await TryGetAsync(transport, expected, cancellationToken).ConfigureAwait(false), null);
     }
 
     private static LibraryHeader ReadHeader(string name, byte[] bytes, int pinnedVersion)

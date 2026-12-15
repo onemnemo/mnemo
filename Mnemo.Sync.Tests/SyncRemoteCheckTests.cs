@@ -30,8 +30,8 @@ public sealed class SyncRemoteCheckTests : IDisposable
     private async Task RunAsync(SyncDevice device, FakeSyncStore remote)
     {
         await device.RunAsync();
-        var header = remote.Objects.Keys.Where(n => n.StartsWith("library/", StringComparison.Ordinal)).Order(StringComparer.Ordinal).Last();
-        _baselines[device.Id] = await SyncRemoteCheck.BaselineAsync(device.State, new SyncObjectInfo(header, remote.Objects[header].Length), default);
+        var header = (await new FakeSyncTransport(remote).ListAsync("library/", null, default)).Last();
+        _baselines[device.Id] = await SyncRemoteCheck.BaselineAsync(device.State, header, default);
     }
 
     private Task<bool> NeedsAsync(SyncDevice device, ManualTimeProvider time) =>

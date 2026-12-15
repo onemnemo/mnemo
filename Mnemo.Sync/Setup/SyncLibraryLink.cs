@@ -97,6 +97,7 @@ public sealed class SyncLibraryLink
     /// </summary>
     public async Task AdoptAsync(LibrarySession session, CancellationToken cancellationToken)
     {
+        _resumed = null;
         if (await PinsOtherLibraryAsync(session, cancellationToken).ConfigureAwait(false))
             SyncFiles.DeleteState(_syncDirectory);
         await _secrets.SetAsync(SyncFiles.RingSecretKey, session.ExportRing(), cancellationToken).ConfigureAwait(false);
@@ -114,18 +115,34 @@ public sealed class SyncLibraryLink
     {
         var ring = await _secrets.GetAsync(SyncFiles.RingSecretKey, cancellationToken).ConfigureAwait(false)
             ?? throw new PassphraseNeededException("No key ring is kept on this device.");
+        if (_resumed is { } last && ReferenceEquals(last.Transport, transport) && last.Ring == ring && last.Session.Header is { Tag: not null } header)
+        {
+            var headers = await transport.ListAsync("library/", null, cancellationToken).ConfigureAwait(false);
+            if (headers.Count > 0 && headers.OrderBy(h => h.Name, StringComparer.Ordinal).Last() == header)
+                return last.Session;
+        }
+        _resumed = null;
         var link = await ReadLinkAsync(cancellationToken).ConfigureAwait(false);
         var session = await LibrarySession.ResumeAsync(transport, ring, 0, cancellationToken).ConfigureAwait(false);
         if (link is not null && link.LibraryId == session.LibraryId && session.HeaderVersion < link.PinnedVersion)
             throw new SyncIntegrityException("The cloud library went back to an older key version.");
+        _resumed = new Resumed(transport, ring, session);
         return session;
     }
+
+    private Resumed? _resumed;
+
+    private sealed record Resumed(ISyncTransport Transport, string Ring, LibrarySession Session);
 
     public Task ForgetRingAsync(CancellationToken cancellationToken) =>
         _secrets.DeleteAsync(SyncFiles.RingSecretKey, cancellationToken);
 
-    /// <summary>Drops the state, so the next run joins as a new device.</summary>
-    public void ResetState() => SyncFiles.DeleteState(_syncDirectory);
+    /// <summary>Drops the state so the next run joins as a new device.</summary>
+    public void ResetState()
+    {
+        _resumed = null;
+        SyncFiles.DeleteState(_syncDirectory);
+    }
 
     /// <summary>
     /// Deletes every object in the cloud folder, the header last. If this stops half way the cloud still counts as a
@@ -134,6 +151,7 @@ public sealed class SyncLibraryLink
     /// </summary>
     public async Task ClearCloudAsync(ISyncTransport transport, CancellationToken cancellationToken)
     {
+        _resumed = null;
         for (var round = 0; round < ClearRounds; round++)
         {
             var names = await transport.ListAsync("", null, cancellationToken).ConfigureAwait(false);

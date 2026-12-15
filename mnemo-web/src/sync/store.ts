@@ -117,6 +117,9 @@ export function resetSyncNudgeForTests(): void {
   lastNudgeAt = Number.NEGATIVE_INFINITY
 }
 
+/** How often a showing window repeats that it shows. The host forgets a window that stays silent for 90 seconds. */
+export const VISIBLE_REPEAT_MS = 30_000
+
 /** Waits between attempts at the first status read. The last one repeats until it lands. */
 export const FIRST_READ_DELAYS_MS = [1_000, 2_000, 5_000, 10_000, 30_000] as const
 
@@ -154,8 +157,19 @@ export function startSyncWatch(): () => void {
     }
   })
 
+  const windowId = crypto.randomUUID()
+  const report = (visibility: "visible" | "hidden") => {
+    void sendSyncNudge(visibility, windowId).catch(() => {
+      // The host falls back to its slower interval. That still finds every edit.
+    })
+  }
+  const reportVisibility = () => report(document.visibilityState === "visible" ? "visible" : "hidden")
+  const repeat = setInterval(() => {
+    if (document.visibilityState === "visible") report("visible")
+  }, VISIBLE_REPEAT_MS)
   const onFocus = () => void nudgeSync("focus")
   const onVisibility = () => {
+    reportVisibility()
     if (document.visibilityState === "visible") nudgeSync("focus")
   }
   const onOnline = () => void nudgeSync("online")
@@ -163,11 +177,14 @@ export function startSyncWatch(): () => void {
   document.addEventListener("visibilitychange", onVisibility)
   window.addEventListener("online", onOnline)
 
+  reportVisibility()
   void readUntilAnswered()
 
   return () => {
     stopped = true
     clearTimeout(timer)
+    clearInterval(repeat)
+    report("hidden")
     stopStatus()
     stopApplied()
     window.removeEventListener("focus", onFocus)

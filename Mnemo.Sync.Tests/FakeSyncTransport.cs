@@ -67,7 +67,7 @@ public sealed class FakeSyncTransport : ISyncTransport
             .Where(o => afterName is null || string.CompareOrdinal(o.Key, afterName) > 0)
             .Where(o => _store.ListCalls - _store.WrittenAt[o.Key] >= ListLag)
             .Where(o => HideFromListings?.Invoke(o.Key) != true)
-            .Select(o => new SyncObjectInfo(o.Key, o.Value.Length))
+            .Select(o => new SyncObjectInfo(o.Key, o.Value.Length) { Tag = System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(o.Value).ToString(System.Globalization.CultureInfo.InvariantCulture) })
             .ToList();
         return Task.FromResult(result);
     }

@@ -37,6 +37,12 @@ public sealed class SyncPlanner
     /// <summary>How often other devices' writes are looked for while no window is showing. A look that finds nothing costs one Drive request.</summary>
     public static readonly TimeSpan RemoteInterval = TimeSpan.FromSeconds(30);
 
+    /// <summary>
+    /// How often to look for writes of other devices while a window is showing. An edit made elsewhere then shows up
+    /// within seconds.
+    /// </summary>
+    public static readonly TimeSpan VisibleRemoteInterval = TimeSpan.FromSeconds(5);
+
     public static readonly TimeSpan FullInterval = TimeSpan.FromMinutes(30);
 
     public static readonly TimeSpan ChangeDelay = TimeSpan.FromSeconds(3);

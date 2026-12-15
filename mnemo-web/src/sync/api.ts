@@ -1,6 +1,6 @@
 import { apiFetch, apiSend } from "@/api/client"
 
-import type { SyncEnableMode, SyncNudgeReason, SyncResolveRequest, SyncStatus } from "./types"
+import type { SyncEnableMode, SyncNudgeReason, SyncResolveRequest, SyncStatus, SyncVisibility } from "./types"
 
 function post(body?: unknown): RequestInit {
   return body === undefined
@@ -50,6 +50,7 @@ export function requestSyncOff(signOut: boolean): Promise<SyncStatus> {
   return apiFetch<SyncStatus>("/sync/off", post({ signOut }))
 }
 
-export function sendSyncNudge(reason: SyncNudgeReason): Promise<void> {
-  return apiSend("/sync/nudge", post({ reason }))
+/** `window` identifies the page that reports whether it is visible. The host uses it to tell windows apart. */
+export function sendSyncNudge(reason: SyncNudgeReason | SyncVisibility, window?: string): Promise<void> {
+  return apiSend("/sync/nudge", post(window ? { reason, window } : { reason }))
 }
