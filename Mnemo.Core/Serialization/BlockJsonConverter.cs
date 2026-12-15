@@ -144,6 +144,10 @@ public sealed class BlockJsonConverter : JsonConverter<Block>
             "twocolumn" => new TwoColumnPayload(
                 ReadDouble(el, "splitRatio", 0.5)),
             "page" => new PagePayload(ReadPageReferenceNoteId(el)),
+            "database" => new DatabasePayload(
+                TryGetPropertyCaseInsensitive(el, "databaseId", out var dbId) && dbId.ValueKind == JsonValueKind.String
+                    ? dbId.GetString() ?? string.Empty
+                    : string.Empty),
             "sketch" => new SketchPayload(
                 ReadDouble(el, "width", 0),
                 ReadString(el, "align", "left")),
@@ -286,6 +290,10 @@ public sealed class BlockJsonConverter : JsonConverter<Block>
             case PagePayload pg:
                 writer.WriteString("kind", "page");
                 writer.WriteString("referenceNoteId", pg.ReferenceNoteId ?? string.Empty);
+                break;
+            case DatabasePayload db:
+                writer.WriteString("kind", "database");
+                writer.WriteString("databaseId", db.DatabaseId ?? string.Empty);
                 break;
             case SketchPayload sk:
                 writer.WriteString("kind", "sketch");

@@ -28,7 +28,8 @@ public enum BlockType
     // Append new members and never insert. Types are read by ordinal.
     Table,
     TableRow,
-    TableCell
+    TableCell,
+    Database
 }
 
 [JsonConverter(typeof(BlockJsonConverter))]

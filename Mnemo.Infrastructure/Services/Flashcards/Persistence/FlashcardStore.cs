@@ -57,7 +57,7 @@ public sealed class FlashcardStore : IFlashcardStore, IAsyncDisposable
             writer = new SqliteConnection(_connectionString);
             await writer.OpenAsync(cancellationToken).ConfigureAwait(false);
             await ApplyConnectionPragmasAsync(writer, cancellationToken, isWriter: true).ConfigureAwait(false);
-            await NewerSchemaException.ThrowIfNewerAsync(writer, "FlashcardSchemaVersion", FlashcardStoreSchema.TargetVersion, cancellationToken).ConfigureAwait(false);
+            await NewerSchemaException.ThrowIfNewerAsync(writer, null, "FlashcardSchemaVersion", FlashcardStoreSchema.TargetVersion, cancellationToken).ConfigureAwait(false);
 
             await using (var cmd = writer.CreateCommand())
             {

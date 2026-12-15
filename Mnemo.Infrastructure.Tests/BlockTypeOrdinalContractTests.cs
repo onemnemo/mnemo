@@ -30,12 +30,13 @@ public class BlockTypeOrdinalContractTests
         Assert.Equal(18, (int)BlockType.Table);
         Assert.Equal(19, (int)BlockType.TableRow);
         Assert.Equal(20, (int)BlockType.TableCell);
+        Assert.Equal(21, (int)BlockType.Database);
     }
 
     [Fact]
     public void BlockType_HasExactlyTheMembersListedAbove()
     {
-        Assert.Equal(21, Enum.GetValues<BlockType>().Length);
+        Assert.Equal(22, Enum.GetValues<BlockType>().Length);
     }
 
     [Fact]

@@ -44,6 +44,9 @@ public sealed record TablePayload(
 
 public sealed record TableCellPayload(string Fill = "") : BlockPayload;
 
+/// <summary>Names the database a <see cref="BlockType.Database"/> block shows. An empty id matches no database.</summary>
+public sealed record DatabasePayload(string DatabaseId) : BlockPayload;
+
 public sealed record CalloutPayload(
     string Emoji = "",
     string Tone = "note") : BlockPayload;
