@@ -456,7 +456,7 @@ export function deleteViewSort(id: string, viewId: string, sortId: string): Prom
 // ---- Queries --------------------------------------------------------------------------------------
 
 // A missing database or row is not retried. Other errors retry three times and then the screen shows a failure.
-const retryUnlessMissing = (_count: number, error: ApiError) => error.status !== 404
+const retryUnlessMissing = (count: number, error: ApiError) => error.status !== 404 && count < 3
 
 export function databaseQueryOptions(id: string | undefined) {
   return queryOptions<DatabaseDto, ApiError>({

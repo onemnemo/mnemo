@@ -50,6 +50,14 @@ describe('counts', () => {
     expect(calculate('count_not_empty', prop('multi', OPTIONS), rowsOfMulti)).toBe(2);
   });
 
+  it('counts a cell with only deleted options as empty', () => {
+    const cells = rowsOf(multi('d'), multi('a', 'd'), multi('gone'));
+
+    expect(calculate('count_empty', prop('multi', OPTIONS), cells)).toBe(2);
+    expect(calculate('count_values', prop('multi', OPTIONS), cells)).toBe(1);
+    expect(calculate('percent_empty', prop('select', OPTIONS), rowsOf(select('d'), select('a')))).toBe(0.5);
+  });
+
   it('counts the title as empty when the row has no name', () => {
     const named = [makeRow('1', { title: 'x' }), makeRow('2', { title: '' })];
 

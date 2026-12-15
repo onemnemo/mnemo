@@ -6,7 +6,6 @@ import { flushSync } from "react-dom"
 import { Checkbox } from "@/components/ui/checkbox"
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu"
 import { IconButton } from "@/components/ui/icon-button"
-import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu"
 import { useT } from "@/i18n/useT"
 import { isMac } from "@/keybinds/chord"
 import { openExternally } from "@/lib/external"
@@ -16,16 +15,16 @@ import { cn } from "@/lib/utils"
 import type { DatabaseRow } from "../api"
 import { read } from "../model/registry"
 import type { DatabaseSchema, Property, View } from "../model/schema"
+import { GroupHeader } from "../layout/GroupHeader"
 import { groupPropertyOf, type ViewGroupResult } from "../view/engine"
 import { newRowCells, newRowClear } from "../view/newRow"
 import { CellEditingContext, type EditorClose, type EditorCommit } from "./cell-editing"
 import { CellEditor } from "./CellEditor"
 import { cellKeyAction, editKindOf, type CellKeyAction } from "./cell-keys"
-import { CellView, OptionPill } from "./CellView"
+import { CellView } from "./CellView"
 import { freezeGroups } from "./frozen-groups"
 import { linkTarget } from "./link-target"
-import { optionOf } from "./option-tint"
-import { ADD_COLUMN_WIDTH, propertyLabel } from "./column-edits"
+import { ADD_COLUMN_WIDTH } from "./column-edits"
 import { columnWidth } from "./column-width"
 import { cellId, collapsed as collapsedRange, IDLE, indexOfActive, isMultiCell, rangeBetween, rangeOf, reduceGridKey, scrollToReveal, type GridEffect, type GridLayout, type GridPosition, type GridState } from "./grid-keys"
 import { FooterRow } from "./FooterRow"
@@ -44,8 +43,6 @@ import { CELLS_FORMAT, parseTsv, readCells, writeClipboard } from "./clipboard"
 import { planClear, planFill, planPaste, rangeCopy, type PlanInput } from "./range-plan"
 import { columnAtOffset, columnOffsets, rangeRects } from "./range-geometry"
 import { findVerticalScroller, ROW_HEIGHT, useWindowedRows } from "./use-window"
-
-const GROUP_ROW = ROW_HEIGHT
 
 const NO_COLUMNS: ReadonlySet<string> = new Set()
 /** Drag auto scroll. Edge zone in px, max step in px and interval in ms. */
@@ -212,88 +209,6 @@ const Row = memo(function Row({
     </ContextMenu>
   )
 })
-
-function GroupLabel({ group, property }: { group: ViewGroupResult; property: Property | undefined }) {
-  const t = useT()
-  if (group.key === "check:true" || group.key === "check:false") {
-    return <OptionPill name={t("NotesEditor", group.key === "check:true" ? "DatabaseChecked" : "DatabaseUnchecked")} color={undefined} />
-  }
-  const option = group.key.startsWith("opt:") && property ? optionOf(property, group.key.slice(4)) : undefined
-  if (option?.name) return <OptionPill name={option.name} color={option.color} />
-  if (group.label !== undefined) return <span className="min-w-0 truncate text-[13.5px] font-medium text-ink">{group.label}</span>
-  if (group.key === "none" && property) return <OptionPill name={t("NotesEditor", "DatabaseGroupNoneNamed", { name: propertyLabel(property, t) })} color={undefined} />
-  return <OptionPill name={t("NotesEditor", "DatabaseGroupNone")} color={undefined} />
-}
-
-function GroupRow({
-  group,
-  collapsed,
-  property,
-  width,
-  editable,
-  onToggle,
-  onCreate,
-  onSetAll,
-  onEnter,
-}: {
-  group: ViewGroupResult
-  collapsed: boolean
-  property: Property | undefined
-  width: number
-  editable: boolean
-  onToggle: (key: string) => void
-  onCreate: (groupKey: string) => void
-  onSetAll: (collapse: boolean) => void
-  onEnter: () => void
-}) {
-  const t = useT()
-  return (
-    <div
-      role="row"
-      data-group-key={group.key}
-      onPointerEnter={onEnter}
-      style={{ height: GROUP_ROW, width }}
-      className="group/group flex border-b border-line hover:bg-frame-hover"
-    >
-      <div role="gridcell" className="flex items-center gap-1.5 pl-0.5">
-        <IconButton
-          icon={collapsed ? "chevron-right" : "chevron-down"}
-          iconSize={14}
-          label={t("NotesEditor", collapsed ? "DatabaseGroupExpand" : "DatabaseGroupCollapse")}
-          aria-expanded={!collapsed}
-          className="p-1"
-          onClick={() => onToggle(group.key)}
-        />
-        <GroupLabel group={group} property={property} />
-        <span className="text-[13px] tabular-nums text-ink-3">{group.rows.length}</span>
-        {editable ? (
-          <span className="flex items-center opacity-0 transition-opacity duration-[var(--duration-fast)] focus-within:opacity-100 group-hover/group:opacity-100 has-[[data-state=open]]:opacity-100">
-            <IconButton
-              icon="plus"
-              iconSize={14}
-              label={t("NotesEditor", "DatabaseGroupAddRow")}
-              className="p-1"
-              onClick={() => onCreate(group.key)}
-            />
-            <Menu>
-              <MenuTrigger asChild>
-                <IconButton icon="ellipsis" iconSize={14} label={t("NotesEditor", "DatabaseGroupMore")} className="p-1" />
-              </MenuTrigger>
-              <MenuContent>
-                <MenuItem icon="chevrons-down-up" onSelect={() => onSetAll(true)}>
-                  {t("NotesEditor", "DatabaseGroupCollapseAll")}
-                </MenuItem>
-                <MenuItem icon="chevrons-up-down" onSelect={() => onSetAll(false)}>
-                  {t("NotesEditor", "DatabaseGroupExpandAll")}
-                </MenuItem>
-              </MenuContent>
-            </Menu>
-          </span>
-        ) : null}
-      </div>
-    </div>
-  )
-}
 
 /**
  * A key and its modifiers as the grid reads them. AltGr on Windows (Ctrl+Alt) and Option on a Mac type
@@ -1254,7 +1169,7 @@ export function TableGrid({
   const renderEntry = (entry: Entry) => {
     if (entry.kind === "group") {
       return (
-        <GroupRow
+        <GroupHeader
           key={entry.key}
           group={entry.group}
           collapsed={entry.collapsed}

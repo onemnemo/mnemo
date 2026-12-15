@@ -43,7 +43,7 @@ export function OptionPill({ name, color, glyph }: { name: string; color: string
 }
 
 /** A deleted or unnamed option draws nothing. */
-function Pill({ property, optionId }: { property: Property; optionId: string }) {
+export function Pill({ property, optionId }: { property: Property; optionId: string }) {
   const option = optionOf(property, optionId)
   if (option === undefined || option.deleted === true || option.name === undefined || option.name === "") return null
   return <OptionPill name={option.name} color={option.color} glyph={property.type === "status" ? STATUS_GLYPH[statusGroupOf(option)] : undefined} />

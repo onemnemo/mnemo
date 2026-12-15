@@ -1,0 +1,206 @@
+// @vitest-environment jsdom
+
+
+import { act } from "react"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+
+import { entriesForTests, redo, undo } from "../history"
+import { button, click, key, menuItem, pointer, rowDto, settle, ViewHarness } from "../layout/view-test-support"
+
+const hoisted = vi.hoisted(() => ({ undo: vi.fn(), peek: vi.fn(), page: vi.fn() }))
+vi.mock("@/trash/undo", () => ({ useUndoDelete: () => hoisted.undo }))
+vi.mock("@/peek/store", async (original) => ({ ...(await original<typeof import("@/peek/store")>()), openNoteInPeek: hoisted.peek }))
+vi.mock("@/app/router", async (original) => ({ ...(await original<typeof import("@/app/router")>()), navigateTo: hoisted.page }))
+vi.mock("@/keybinds/chord", async (original) => ({ ...(await original<typeof import("@/keybinds/chord")>()), isMac: false }))
+
+const properties = [
+  { id: "title", name: "Name", type: "title" },
+  { id: "qty", name: "Pages", type: "number" },
+  {
+    id: "st",
+    name: "Status",
+    type: "select",
+    config: {
+      options: [
+        { id: "o1", name: "Reading" },
+        { id: "o2", name: "Done" },
+      ],
+    },
+  },
+]
+const listView = { id: "v1", name: "All", layout: "list", order: "a", visible: ["title", "qty", "st"] }
+const rows = [rowDto(1, { qty: { t: "number", v: 4 }, st: { t: "select", v: "o1" } }), rowDto(2, { qty: { t: "number", v: 9 } }), rowDto(3)]
+
+let harness: ViewHarness
+
+beforeEach(() => {
+  harness = new ViewHarness()
+  hoisted.undo.mockClear()
+  hoisted.peek.mockClear()
+  hoisted.page.mockClear()
+})
+
+afterEach(() => harness.dispose())
+
+const grid = () => harness.host.querySelector<HTMLElement>("[data-database-list]")!
+const line = (rowId: string) => harness.host.querySelector<HTMLElement>(`[data-row-id="${rowId}"]`)!
+const active = () => harness.host.querySelector<HTMLElement>("[data-active]")?.dataset.rowId
+const ticked = () => [...harness.host.querySelectorAll<HTMLElement>("[data-row-id][aria-selected='true']")].map((el) => el.dataset.rowId)
+const startsWith = (selector: string, prefix: string) => [...document.querySelectorAll<HTMLElement>(selector)].find((el) => el.textContent?.trim().startsWith(prefix))
+const focusGrid = () => act(() => grid().focus())
+
+function mountList(view: object = listView) {
+  harness.mount([view], { rows, props: properties })
+}
+
+describe("list", () => {
+  it("draws each row with its title and the values it has", () => {
+    mountList()
+    expect([...harness.host.querySelectorAll<HTMLElement>("[data-row-id]")].map((el) => el.dataset.rowId)).toEqual(["r1", "r2", "r3"])
+    expect(line("r1").textContent).toContain("Row 1")
+    expect(line("r1").querySelector("[data-property-id='qty']")?.textContent).toBe("4")
+    expect(line("r1").querySelector("[data-property-id='st']")?.textContent).toBe("Reading")
+    // An empty value is left out rather than drawn as a blank.
+    expect(line("r2").querySelector("[data-property-id='st']")).toBeNull()
+    expect(line("r3").querySelectorAll("[data-property-id]")).toHaveLength(0)
+  })
+
+  it("opens a row on a plain click and ticks it on Ctrl+click", () => {
+    mountList()
+    click(line("r2"))
+    expect(hoisted.peek).toHaveBeenCalledTimes(1)
+    click(line("r1"), { ctrlKey: true })
+    click(line("r3"), { ctrlKey: true })
+    expect(ticked()).toEqual(["r1", "r3"])
+    expect(hoisted.peek).toHaveBeenCalledTimes(1)
+  })
+
+  it("moves the active row with the arrow keys and ticks with Space", () => {
+    mountList()
+    focusGrid()
+    key(grid(), "ArrowDown")
+    expect(active()).toBe("r1")
+    key(grid(), "ArrowDown")
+    key(grid(), "ArrowDown")
+    key(grid(), "ArrowDown")
+    expect(active()).toBe("r3")
+    key(grid(), " ")
+    expect(ticked()).toEqual(["r3"])
+    key(grid(), "Escape")
+    expect(ticked()).toEqual([])
+    expect(active()).toBe("r3")
+  })
+
+  it("renames the active row with F2 and writes the title on Enter", async () => {
+    mountList()
+    focusGrid()
+    key(grid(), "ArrowDown")
+    key(grid(), "F2")
+    const input = document.querySelector<HTMLInputElement>('input[aria-label="Row name"]')
+    expect(input).not.toBeNull()
+    act(() => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!
+      setter.call(input, "First book")
+      input!.dispatchEvent(new Event("input", { bubbles: true }))
+    })
+    key(input!, "Enter")
+    await settle()
+    const titles = harness.writes().filter((call) => /\/notes\/r1/.test(call.url))
+    expect(titles).toHaveLength(1)
+    expect(JSON.stringify(titles[0].body)).toContain("First book")
+  })
+
+  it("moves the active row to the Trash with Delete and keeps a row active", async () => {
+    mountList()
+    focusGrid()
+    key(grid(), "ArrowDown")
+    key(grid(), "ArrowDown")
+    key(grid(), "Delete")
+    await settle()
+    const trashed = harness.writesTo(/\/rows\/trash$/)
+    expect(trashed).toHaveLength(1)
+    expect(trashed[0].body).toMatchObject({ noteIds: ["r2"] })
+    expect(active()).toBe("r3")
+  })
+
+  it("writes a value picked from Edit property in a row's menu", async () => {
+    harness.mount([listView], { rows, props: properties })
+    act(() => line("r2").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: 10, clientY: 10 })))
+    await settle()
+    pointer(menuItem("Edit property")!, "pointerdown")
+    click(menuItem("Edit property")!)
+    await settle()
+    act(() => menuItem("Status")!.click())
+    await settle()
+    const done = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((el) => el.textContent?.startsWith("Done"))!
+    pointer(done, "pointerdown")
+    click(done)
+    await settle()
+    expect(harness.writesTo(/\/cells/)[0]?.body).toMatchObject({ set: { st: { t: "select", v: "o2" } } })
+  })
+
+  it("does not write from the keys in a read-only view", async () => {
+    harness.mount([listView], { rows, props: properties, editable: false })
+    focusGrid()
+    key(grid(), "ArrowDown")
+    key(grid(), "Delete")
+    key(grid(), "F2")
+    await settle()
+    expect(harness.writes()).toEqual([])
+    expect(document.querySelector('input[aria-label="Row name"]')).toBeNull()
+  })
+})
+
+describe("views", () => {
+  it("switches the layout to Table as one entry that undo reverts", async () => {
+    mountList()
+    act(() => button("View settings")!.click())
+    act(() => startsWith("button", "Layout")!.click())
+    const table = startsWith("button[aria-pressed]", "Table")
+    expect(table).toBeDefined()
+    act(() => table!.click())
+    await settle()
+    const edits = harness.writesTo(/\/views\/v1$/)
+    expect(edits).toHaveLength(1)
+    expect(edits[0].body).toMatchObject({ set: { layout: "table" } })
+    expect(entriesForTests("db").undo.map((entry) => entry.label)).toEqual(["View"])
+    await act(() => undo("db"))
+    await settle()
+    // Undo puts the view back through the schema restore route.
+    expect(JSON.stringify(harness.writes().at(-1))).toContain('"layout":"list"')
+    await act(() => redo("db"))
+    await settle()
+    expect(JSON.stringify(harness.writes().at(-1))).toContain('"layout":"table"')
+  })
+
+  it("adds a list view from the plus button", async () => {
+    mountList()
+    const plus = button("Add a view")!
+    pointer(plus, "pointerdown")
+    pointer(plus, "pointerup")
+    const list = menuItem("List")
+    expect(list).toBeDefined()
+    act(() => list!.click())
+    await settle()
+    const added = harness.writesTo(/\/views$/)
+    expect(added).toHaveLength(1)
+    expect(added[0].body).toMatchObject({ name: "List", layout: "list" })
+  })
+
+  it("renames the view from the name field in its settings", async () => {
+    mountList()
+    act(() => button("View settings")!.click())
+    const field = document.querySelector<HTMLInputElement>('input[aria-label="View name"]')!
+    expect(field.value).toBe("All")
+    act(() => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!
+      setter.call(field, "Shelf")
+      field.dispatchEvent(new Event("input", { bubbles: true }))
+    })
+    key(field, "Enter")
+    await settle()
+    const edits = harness.writesTo(/\/views\/v1$/)
+    expect(edits).toHaveLength(1)
+    expect(edits[0].body).toMatchObject({ set: { name: "Shelf" } })
+  })
+})
