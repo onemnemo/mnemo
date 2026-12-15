@@ -139,6 +139,48 @@ public sealed class JsonMergeTests
     private static JsonArray Blocks(string doc) => JsonNode.Parse(doc)!["blocks"]!.AsArray();
 
     [Fact]
+    public void Words_both_sides_added_at_the_end_are_kept_once()
+    {
+        var b = Line("1", "line w0");
+
+        var one = JsonMerge.MergeBlockDocument(b, Line("1", "line w0 w1"), Old, Line("1", "line w0 w1 w2"), New);
+        var two = JsonMerge.MergeBlockDocument(b, Line("1", "line w0 w1 w2"), New, Line("1", "line w0 w1"), Old);
+
+        Assert.Equal(one, two);
+        Assert.Equal("line w0 w1 w2", Plain(Assert.Single(Blocks(one))!));
+    }
+
+    [Fact]
+    public void Two_inserts_that_only_share_their_first_word_are_both_kept_whole()
+    {
+        var b = Line("1", "go");
+
+        var one = JsonMerge.MergeBlockDocument(b, Line("1", "go and buy milk"), Old, Line("1", "go and sell eggs"), New);
+        var two = JsonMerge.MergeBlockDocument(b, Line("1", "go and sell eggs"), New, Line("1", "go and buy milk"), Old);
+
+        Assert.Equal(one, two);
+        Assert.Equal("go and buy milk and sell eggs", Plain(Assert.Single(Blocks(one))!));
+    }
+
+    [Fact]
+    public void A_block_one_side_holds_as_a_criss_cross_ancestor_had_it_takes_the_other_side_whole()
+    {
+        // p and q each edited one block and then merged the edit of the other. The edit of p is the merge base. The
+        // edit of q is the older concurrent ancestor. After that q replaced the word it had added.
+        var fromP = Note(("1", new[] { Run("a b") }), ("2", new[] { Run("x") }));
+        var fromQ = Note(("1", new[] { Run("a") }), ("2", new[] { Run("x y") }));
+        var local = Note(("1", new[] { Run("a b c") }), ("2", new[] { Run("x y") }));
+        var remote = Note(("1", new[] { Run("a b") }), ("2", new[] { Run("x z") }));
+
+        var one = JsonMerge.MergeBlockDocument(fromP, local, Old, remote, New, olderBases: new[] { fromQ });
+        var two = JsonMerge.MergeBlockDocument(fromP, remote, New, local, Old, olderBases: new[] { fromQ });
+
+        Assert.Equal(one, two);
+        var blocks = Blocks(one);
+        Assert.Equal(new[] { "a b c", "x z" }, blocks.Select(block => Plain(block!)).ToArray());
+    }
+
+    [Fact]
     public void Edits_to_different_parts_of_one_paragraph_merge_into_one_paragraph()
     {
         var b = Line("1", "The cat sat on the mat.");
@@ -150,6 +192,36 @@ public sealed class JsonMergeTests
         var blocks = Blocks(one);
         Assert.Single(blocks);
         Assert.Equal("The black cat sat on the red mat.", Plain(blocks[0]!));
+    }
+
+    [Theory]
+    [InlineData("今日は雨です。", "今日は大雨です。", "今日は雨でした。", "今日は大雨でした。")]
+    [InlineData("我们明天去公园。", "我们明天早上去公园。", "我们明天去大公园。", "我们明天早上去大公园。")]
+    [InlineData("วันนี้ฝนตก", "วันนี้ฝนตกหนัก", "เมื่อวันนี้ฝนตก", "เมื่อวันนี้ฝนตกหนัก")]
+    public void Edits_in_different_parts_of_a_sentence_without_spaces_merge(string text, string local, string remote, string expected)
+    {
+        var one = JsonMerge.MergeBlockDocument(Line("1", text), Line("1", local), Old, Line("1", remote), New);
+        var two = JsonMerge.MergeBlockDocument(Line("1", text), Line("1", remote), New, Line("1", local), Old);
+
+        Assert.Equal(one, two);
+        var blocks = Blocks(one);
+        Assert.Single(blocks);
+        Assert.Equal(expected, Plain(blocks[0]!));
+    }
+
+    [Theory]
+    [InlineData("東京に", "京都に", "東京駅に")]
+    [InlineData("ตก", "ต่ก", "ตขก")]
+    public void Characters_added_at_the_same_spot_in_a_script_without_spaces_keep_both_copies(string text, string local, string remote)
+    {
+        var one = JsonMerge.MergeBlockDocument(Line("1", text), Line("1", local), Old, Line("1", remote), New);
+        var two = JsonMerge.MergeBlockDocument(Line("1", text), Line("1", remote), New, Line("1", local), Old);
+
+        Assert.Equal(one, two);
+        var texts = Blocks(one).Select(b => Plain(b!)).ToList();
+        Assert.Equal(2, texts.Count);
+        Assert.Contains(local, texts);
+        Assert.Contains(remote, texts);
     }
 
     [Fact]

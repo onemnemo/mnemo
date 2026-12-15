@@ -60,10 +60,30 @@ internal static class SpanMerge
                 merged.AddRange(localChunk);
             else if (baseChunk.Count == 0)
             {
+                // When one insert starts or ends with all of the other the shorter one was seen and typed on. It is
+                // kept once. Two inserts that only share some words were typed apart and are both kept whole.
+                var head = 0;
+                while (head < localChunk.Count && head < remoteChunk.Count && localChunk[head].Key == remoteChunk[head].Key)
+                    head++;
+                var tail = 0;
+                while (tail < localChunk.Count - head && tail < remoteChunk.Count - head
+                    && localChunk[^(tail + 1)].Key == remoteChunk[^(tail + 1)].Key)
+                    tail++;
+                if (localChunk.Count - head - tail > 0 && remoteChunk.Count - head - tail > 0)
+                {
+                    head = 0;
+                    tail = 0;
+                }
+                var localMiddle = localChunk.GetRange(head, localChunk.Count - head - tail);
+                var remoteMiddle = remoteChunk.GetRange(head, remoteChunk.Count - head - tail);
+                if (localMiddle.Count > 0 && remoteMiddle.Count > 0 && (HasNoSpaceText(localMiddle) || HasNoSpaceText(remoteMiddle)))
+                    return null;
                 var localFirst = localVsRemote < 0
-                    || (localVsRemote == 0 && string.CompareOrdinal(Joined(localChunk), Joined(remoteChunk)) <= 0);
-                merged.AddRange(localFirst ? localChunk : remoteChunk);
-                merged.AddRange(localFirst ? remoteChunk : localChunk);
+                    || (localVsRemote == 0 && string.CompareOrdinal(Joined(localMiddle), Joined(remoteMiddle)) <= 0);
+                merged.AddRange(localChunk.GetRange(0, head));
+                merged.AddRange(localFirst ? localMiddle : remoteMiddle);
+                merged.AddRange(localFirst ? remoteMiddle : localMiddle);
+                merged.AddRange(localChunk.GetRange(localChunk.Count - tail, tail));
             }
             else
                 return null;
@@ -104,26 +124,51 @@ internal static class SpanMerge
     // parts of a sentence still merge.
     // A combining mark, such as a Thai tone mark, stays with the character before it. A merge never moves it to
     // another letter.
-    private static IEnumerable<string> Tokens(string text)
+    private static List<string> Tokens(string text)
     {
+        var tokens = new List<string>();
         var word = new StringBuilder();
+        void Flush()
+        {
+            if (word.Length > 0)
+            {
+                tokens.Add(word.ToString());
+                word.Clear();
+            }
+        }
         foreach (var rune in text.EnumerateRunes())
         {
-            if (Rune.IsLetterOrDigit(rune))
+            if (IsCombiningMark(rune))
+            {
+                if (word.Length > 0)
+                    word.Append(rune.ToString());
+                else if (tokens.Count > 0)
+                    tokens[^1] += rune.ToString();
+                else
+                    tokens.Add(rune.ToString());
+                continue;
+            }
+            if (Rune.IsLetterOrDigit(rune) && !WrittenWithoutSpaces(rune))
             {
                 word.Append(rune.ToString());
                 continue;
             }
-            if (word.Length > 0)
-            {
-                yield return word.ToString();
-                word.Clear();
-            }
-            yield return rune.ToString();
+            Flush();
+            tokens.Add(rune.ToString());
         }
-        if (word.Length > 0)
-            yield return word.ToString();
+        Flush();
+        return tokens;
     }
+
+    private static bool IsCombiningMark(Rune rune) => Rune.GetUnicodeCategory(rune) is
+        System.Globalization.UnicodeCategory.NonSpacingMark
+        or System.Globalization.UnicodeCategory.SpacingCombiningMark
+        or System.Globalization.UnicodeCategory.EnclosingMark;
+
+    // Two inserts at one spot are joined one after the other. Without spaces between words they would run together
+    // into a new word. Both copies of the block are kept instead.
+    private static bool HasNoSpaceText(List<Unit> units) =>
+        units.Any(u => u.Text is { Length: > 0 } t && Rune.DecodeFromUtf16(t, out var first, out _) == System.Buffers.OperationStatus.Done && WrittenWithoutSpaces(first));
 
     /// <summary>
     /// For each base unit the index of the unit it lines up with on the other side, or -1. The indexes only increase
@@ -242,4 +287,25 @@ internal static class SpanMerge
         Flush();
         return spans;
     }
+
+    private static bool WrittenWithoutSpaces(Rune rune) => rune.Value switch
+    {
+        >= 0x0E00 and <= 0x0EFF => true, // Thai, Lao
+        >= 0x0F00 and <= 0x0FFF => true, // Tibetan
+        >= 0x1000 and <= 0x109F => true, // Myanmar
+        >= 0x1780 and <= 0x17FF => true, // Khmer
+        >= 0x19E0 and <= 0x19FF => true, // Khmer symbols
+        >= 0xA9E0 and <= 0xA9FF => true, // Myanmar extended B
+        >= 0xAA60 and <= 0xAA7F => true, // Myanmar extended A
+        >= 0x2E80 and <= 0x2FDF => true, // CJK radicals
+        >= 0x3005 and <= 0x3007 => true, // ideographic marks
+        >= 0x3040 and <= 0x30FF => true, // Hiragana, Katakana
+        >= 0x31F0 and <= 0x31FF => true, // Katakana extension
+        >= 0x3400 and <= 0x4DBF => true, // CJK extension A
+        >= 0x4E00 and <= 0x9FFF => true, // CJK unified ideographs
+        >= 0xF900 and <= 0xFAFF => true, // CJK compatibility ideographs
+        >= 0xFF66 and <= 0xFF9F => true, // halfwidth Katakana
+        >= 0x20000 and <= 0x323AF => true, // CJK extensions B to H
+        _ => false,
+    };
 }

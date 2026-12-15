@@ -75,6 +75,7 @@ internal sealed partial class SyncRun
         var resolved = SyncResolver.Resolve(adapter, record.EntityId, heads);
 
         var stored = state.Body;
+        var corrected = false;
         if (resolved != state.Body)
         {
             if (resolved is null && state.Deleted)
@@ -98,6 +99,7 @@ internal sealed partial class SyncRun
                     return false;
                 }
                 stored = applied.StoredBody;
+                corrected = applied.Corrected && stored != resolved;
                 NoteWantedBlobs(stored);
                 NoteApplied(record.Kind, record.EntityId);
             }
@@ -110,6 +112,14 @@ internal sealed partial class SyncRun
         state.Body = stored;
         state.Deleted = stored is null;
         state.Hash = HashOf(stored);
+        if (corrected)
+        {
+            // The state records the resolved body. The next scan then finds the stored one as a local edit.
+            state.Body = resolved;
+            state.Deleted = resolved is null;
+            state.Hash = HashOf(resolved);
+            _state.RescanIds.Add(key);
+        }
         _state.Entities[key] = state;
         _state.DirtyEntities.Add(key);
         _state.Applying = null;

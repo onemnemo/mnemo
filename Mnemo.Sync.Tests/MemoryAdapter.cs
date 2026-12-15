@@ -43,6 +43,12 @@ public sealed class MemoryAdapter : ISyncEntityAdapter
     /// <summary>Runs once just before the next apply. A test uses it to make a user edit after the scan.</summary>
     public Action? BeforeApply { get; set; }
 
+    /// <summary>
+    /// Acts like a store that cannot take a body as given, such as a folder move that would close a loop. Returns the
+    /// body to store instead. Null stores the given one.
+    /// </summary>
+    public Func<string, string, string?>? Correct { get; set; }
+
     /// <summary>The id of an entity whose apply throws.</summary>
     public string? FailApplyFor { get; set; }
 
@@ -65,6 +71,11 @@ public sealed class MemoryAdapter : ISyncEntityAdapter
         if (_parentExists is not null && JsonNode.Parse(body)?["parent"]?.GetValue<string>() is { } parent && !_parentExists(parent))
             return Task.FromResult(new SyncApplyResult(SyncApplyStatus.MissingDependency));
         Applies++;
+        if (Correct?.Invoke(entityId, body) is { } corrected && corrected != body)
+        {
+            Items[entityId] = corrected;
+            return Task.FromResult(new SyncApplyResult(SyncApplyStatus.Applied, corrected) { Corrected = true });
+        }
         Items[entityId] = body;
         return Task.FromResult(new SyncApplyResult(SyncApplyStatus.Applied, body));
     }
@@ -75,7 +86,7 @@ public sealed class MemoryAdapter : ISyncEntityAdapter
             : MergeCore(input);
 
     private string MergeCore(SyncMergeInput input) => _isDoc
-        ? JsonMerge.MergeBlockDocument(input.BaseBody, input.LocalBody, input.LocalHlc, input.RemoteBody, input.RemoteHlc)
+        ? JsonMerge.MergeBlockDocument(input.BaseBody, input.LocalBody, input.LocalHlc, input.RemoteBody, input.RemoteHlc, olderBases: input.OlderBaseBodies)
         : JsonMerge.MergeObject(input.BaseBody, input.LocalBody, input.LocalHlc, input.RemoteBody, input.RemoteHlc);
 
     public void Put(string id, string json) => Items[id] = JsonMerge.Canonicalize(json);

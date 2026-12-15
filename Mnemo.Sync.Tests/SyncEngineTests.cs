@@ -146,6 +146,150 @@ public sealed class SyncEngineTests
     }
 
     [Fact]
+    public async Task An_edit_the_deleting_device_had_not_seen_survives_a_newer_delete()
+    {
+        var a = Device("a");
+        var b = Device("b");
+        a.Rows.Put("r1", "{\"n\":1}");
+        await SyncDevice.SettleAsync(new[] { a, b });
+
+        // b sends its edit first. Then a deletes with a newer stamp. a scans before it pulls and deletes without seeing
+        // the edit.
+        b.Rows.Put("r1", "{\"n\":2}");
+        await b.RunAsync();
+        _time.Advance(TimeSpan.FromSeconds(10));
+        a.Rows.Remove("r1");
+        await a.RunAsync();
+        await SyncDevice.SettleAsync(new[] { a, b });
+
+        Assert.Equal("{\"n\":2}", a.Rows.Items["r1"]);
+        Assert.Equal(a.Snapshot(), b.Snapshot());
+    }
+
+    [Fact]
+    public async Task Undoing_an_edit_is_not_lost_to_a_concurrent_edit_of_the_same_paragraph()
+    {
+        var a = Device("a");
+        var b = Device("b");
+        a.Docs.Put("d1", Doc(("1", "buy milk")));
+        await SyncDevice.SettleAsync(new[] { a, b });
+        a.Docs.Put("d1", Doc(("1", "buy oat milk")));
+        await SyncDevice.SettleAsync(new[] { a, b });
+
+        // a undoes its edit while b adds a word. These test documents merge a paragraph as a whole and both versions
+        // are kept. The undo must not be lost.
+        a.Docs.Put("d1", Doc(("1", "buy milk")));
+        b.Docs.Put("d1", Doc(("1", "buy oat milk today")));
+        await a.RunAsync();
+        await b.RunAsync();
+        await SyncDevice.SettleAsync(new[] { a, b });
+
+        var texts = JsonNode.Parse(a.Docs.Items["d1"])!["blocks"]!.AsArray().Select(x => x!["text"]!.GetValue<string>()).ToArray();
+        Assert.Contains("buy milk", texts);
+        Assert.Contains("buy oat milk today", texts);
+        Assert.Equal(a.Snapshot(), b.Snapshot());
+    }
+
+    [Fact]
+    public async Task A_body_the_store_corrects_is_sent_on_so_every_device_ends_the_same()
+    {
+        var a = Device("a");
+        var b = Device("b");
+        foreach (var device in new[] { a, b })
+        {
+            // Acts like a folder store. A move that would put a folder inside itself keeps the old parent.
+            var rows = device.Rows;
+            rows.Correct = (id, body) =>
+            {
+                var parent = JsonNode.Parse(body)!["parent"]?.GetValue<string>();
+                for (var at = parent; at is not null; at = rows.Items.TryGetValue(at, out var p) ? JsonNode.Parse(p)!["parent"]?.GetValue<string>() : null)
+                {
+                    if (at == id)
+                        return rows.Items.TryGetValue(id, out var current) ? current : "{\"parent\":null}";
+                }
+                return null;
+            };
+        }
+        a.Rows.Put("x", "{\"parent\":null}");
+        a.Rows.Put("y", "{\"parent\":null}");
+        await SyncDevice.SettleAsync(new[] { a, b });
+
+        a.Rows.Put("x", "{\"parent\":\"y\"}");
+        b.Rows.Put("y", "{\"parent\":\"x\"}");
+        await SyncDevice.SettleAsync(new[] { a, b });
+
+        Assert.Equal(a.Snapshot(), b.Snapshot());
+        Assert.Equal(a.Rows.Items, b.Rows.Items);
+        Assert.False(
+            JsonNode.Parse(a.Rows.Items["x"])!["parent"]?.GetValue<string>() == "y"
+            && JsonNode.Parse(a.Rows.Items["y"])!["parent"]?.GetValue<string>() == "x");
+    }
+
+    public static IEnumerable<object[]> TypingSeeds => Enumerable.Range(1, 20).Select(seed => new object[] { seed });
+
+    [Theory]
+    [MemberData(nameof(TypingSeeds))]
+    public async Task Devices_that_each_keep_typing_in_their_own_paragraph_never_duplicate_or_lose_words(int seed)
+    {
+        var random = new Random(seed);
+        var devices = new[] { "a", "b", "c", "d" }.Select(id => Device(id)).ToArray();
+        string Body(SyncDevice device) => device.Docs.Items["d1"];
+        static string Text(string body, string block) =>
+            string.Concat(JsonNode.Parse(body)!["blocks"]!.AsArray().Single(b => b!["id"]!.GetValue<string>() == block)!["spans"]!.AsArray()
+                .Select(s => s!["text"]!.GetValue<string>()));
+        devices[0].Rows.Put("p1", "{}");
+        devices[0].Docs.Put("d1", "{\"parent\":\"p1\",\"blocks\":["
+            + string.Join(",", devices.Select(d => $"{{\"id\":\"b-{d.Id}\",\"spans\":[{{\"kind\":\"text\",\"text\":\"line\"}}]}}")) + "]}");
+        await SyncDevice.SettleAsync(devices);
+
+        var written = devices.ToDictionary(d => d.Id, _ => "line");
+        for (var round = 0; round < 12; round++)
+        {
+            foreach (var device in devices.OrderBy(_ => random.Next()))
+            {
+                // Each device adds a word to its own paragraph. Then some of them sync.
+                var node = JsonNode.Parse(Body(device))!.AsObject();
+                var block = node["blocks"]!.AsArray().Single(b => b!["id"]!.GetValue<string>() == $"b-{device.Id}")!;
+                var text = Text(Body(device), $"b-{device.Id}") + $" w{round}";
+                block["spans"] = new JsonArray(new JsonObject { ["kind"] = "text", ["text"] = text });
+                device.Docs.Put("d1", node.ToJsonString());
+                written[device.Id] = text;
+                _time.Advance(TimeSpan.FromMilliseconds(random.Next(100, 2000)));
+                // The last device is offline for most of the rounds and keeps typing.
+                var offline = device == devices[^1] && round is >= 2 and < 10;
+                if (!offline && random.Next(3) > 0)
+                {
+                    // Sometimes the user types again while the run is applying what it fetched.
+                    if (random.Next(2) == 0)
+                    {
+                        var typed = $" t{round}";
+                        device.Docs.BeforeApply = () =>
+                        {
+                            var again = JsonNode.Parse(Body(device))!.AsObject();
+                            var own = again["blocks"]!.AsArray().Single(b => b!["id"]!.GetValue<string>() == $"b-{device.Id}")!;
+                            var more = Text(Body(device), $"b-{device.Id}") + typed;
+                            own["spans"] = new JsonArray(new JsonObject { ["kind"] = "text", ["text"] = more });
+                            device.Docs.Put("d1", again.ToJsonString());
+                            written[device.Id] = more;
+                        };
+                    }
+                    await device.RunAsync();
+                    device.Docs.BeforeApply = null;
+                }
+            }
+        }
+        await SyncDevice.SettleAsync(devices);
+
+        foreach (var device in devices)
+        {
+            Assert.Equal(Body(devices[0]), Body(device));
+            foreach (var other in devices)
+                Assert.Equal(written[other.Id], Text(Body(device), $"b-{other.Id}"));
+        }
+        Assert.DoesNotContain("conflict", Body(devices[0]));
+    }
+
+    [Fact]
     public async Task A_child_waits_for_its_parent_instead_of_failing()
     {
         var a = Device("a");
