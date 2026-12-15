@@ -875,6 +875,8 @@ export interface DatabaseRowDto {
   emoji: string | null
   createdAt: string | null
   modifiedAt: string | null
+  /** When the row's cells last changed. */
+  updatedAt: string
   sortKey: string
   values: Record<string, unknown>
   held: boolean

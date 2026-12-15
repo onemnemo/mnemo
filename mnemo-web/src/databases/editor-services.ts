@@ -18,24 +18,17 @@ import { getSettingValue } from "@/settings/store"
 import { toast } from "@/stores/toast"
 
 import { createDatabase, databaseListKey, databaseQueryOptions, databaseRowsPageQueryOptions } from "./api"
+import { decodeSchema, orderedViews } from "./model/schema"
 
 const isMissing = (error: unknown) => error instanceof ApiError && error.status === 404
 
-/** The host sends each stored view as it was stored, so one that is not an object with an id is left out. */
+/** The tabs follow the views' order. A view that breaks a rule of the stored shape is read only and left out. */
 function readViews(views: readonly unknown[]): DatabaseViewSummary[] {
-  const read: DatabaseViewSummary[] = []
-  const seen = new Set<string>()
-  for (const view of views) {
-    if (typeof view !== "object" || view === null || !("id" in view) || typeof view.id !== "string") continue
-    if (seen.has(view.id)) continue
-    seen.add(view.id)
-    read.push({
-      id: view.id,
-      name: "name" in view && typeof view.name === "string" ? view.name : "",
-      layout: "layout" in view && typeof view.layout === "string" ? view.layout : "",
-    })
-  }
-  return read
+  return orderedViews(decodeSchema({ properties: [], views })).map((view) => ({
+    id: view.id,
+    name: view.name ?? "",
+    layout: view.layout ?? "",
+  }))
 }
 
 export const databaseReadServices: DatabaseReadServices = {

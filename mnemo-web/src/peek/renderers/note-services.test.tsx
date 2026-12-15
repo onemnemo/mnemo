@@ -32,7 +32,7 @@ const databaseDto = {
   updatedAt: "",
 }
 
-const rowDto = { noteId: "r1", title: "Dune", emoji: null, createdAt: null, modifiedAt: null, sortKey: "a", values: {}, held: false }
+const rowDto = { noteId: "r1", title: "Dune", emoji: null, createdAt: null, modifiedAt: null, updatedAt: "2026-01-01T00:00:00+00:00", sortKey: "a", values: {}, held: false }
 
 let root: Root | null = null
 

@@ -53,6 +53,7 @@ function rowDto(overrides: Partial<DatabaseRowDto> = {}): DatabaseRowDto {
     emoji: null,
     createdAt: "2026-12-02T08:00:00+00:00",
     modifiedAt: null,
+    updatedAt: "2026-12-02T09:00:00+00:00",
     sortKey: "hzz8m",
     values: {},
     held: false,
@@ -109,7 +110,7 @@ describe("rowFromDto", () => {
       }),
     )
 
-    expect(row).toMatchObject({ noteId: "n1", title: "First", emoji: "x", held: true, sortKey: "hzz8m" })
+    expect(row).toMatchObject({ noteId: "n1", title: "First", emoji: "x", held: true, sortKey: "hzz8m", updatedAt: "2026-12-02T09:00:00+00:00" })
     expect(row.values.a).toEqual({ kind: "text", tag: "text", value: "hi" })
     expect(row.values.b).toEqual({ kind: "number", value: 2.5 })
     expect(row.values.c).toEqual({ kind: "multi", optionIds: ["o1", "o2"] })

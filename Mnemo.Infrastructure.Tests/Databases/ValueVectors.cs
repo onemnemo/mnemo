@@ -40,6 +40,51 @@ public static class ValueVectors
         public override string ToString() => Name;
     }
 
+    public sealed record TypeCase(string Type, string? ValueTag, bool Known)
+    {
+        public override string ToString() => Type.Length == 0 ? "(empty)" : Type;
+    }
+
+    public sealed record NameCase(string Name, bool Known)
+    {
+        public override string ToString() => Name.Length == 0 ? "(empty)" : Name;
+    }
+
+    public sealed record ConversionCase(string Name, JsonElement Cell, string ToType, JsonElement? Options, JsonElement Expected)
+    {
+        public override string ToString() => Name;
+    }
+
+    public static IEnumerable<object[]> Types() =>
+        Document.Value.GetProperty("types").EnumerateArray().Select(e => new object[]
+        {
+            new TypeCase(
+                e.GetProperty("type").GetString()!,
+                e.GetProperty("valueTag").ValueKind == JsonValueKind.Null ? null : e.GetProperty("valueTag").GetString(),
+                e.GetProperty("known").GetBoolean()),
+        });
+
+    public static IEnumerable<object[]> Layouts() => Names("layouts");
+
+    public static IEnumerable<object[]> StatusGroups() => Names("statusGroups");
+
+    private static IEnumerable<object[]> Names(string section) =>
+        Document.Value.GetProperty(section).EnumerateArray().Select(e => new object[]
+        {
+            new NameCase(e.GetProperty("name").GetString()!, e.GetProperty("known").GetBoolean()),
+        });
+
+    public static IEnumerable<object[]> Conversions() =>
+        Document.Value.GetProperty("conversions").EnumerateArray().Select(e => new object[]
+        {
+            new ConversionCase(
+                e.GetProperty("name").GetString()!,
+                e.GetProperty("cell"),
+                e.GetProperty("toType").GetString()!,
+                e.TryGetProperty("options", out var options) ? options : null,
+                e.GetProperty("expected")),
+        });
+
     public static IEnumerable<object[]> Cells() =>
         Document.Value.GetProperty("cells").EnumerateArray().Select(e => new object[]
         {

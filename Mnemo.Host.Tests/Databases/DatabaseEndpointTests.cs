@@ -153,6 +153,7 @@ public sealed class DatabaseEndpointTests
         Assert.False(second.GetProperty("held").GetBoolean());
         foreach (var key in new[] { "emoji", "createdAt", "modifiedAt" })
             Assert.True(second.TryGetProperty(key, out _), key);
+        Assert.Equal((await h.Databases.GetRowAsync("r1"))!.UpdatedAt, second.GetProperty("updatedAt").GetDateTimeOffset());
 
         await h.Store.CaptureNoteAsync("r1", "entry-1");
         Assert.Equal(["r0", "r2"], await OrderAsync(h));
@@ -298,7 +299,6 @@ public sealed class DatabaseEndpointTests
         await AssertErrorAsync(await h.Client.PostAsync("/api/databases/db-1/rows", Body("{}")), HttpStatusCode.Conflict, "database_host_unavailable");
     }
 
-    // ---- Cells -------------------------------------------------------------------------------------
 
     [Fact]
     public async Task Setting_and_clearing_cells_changes_only_those_cells_and_stamps_the_edit()
@@ -312,11 +312,14 @@ public sealed class DatabaseEndpointTests
             """{"set":{"chk11111":{"t":"check","v":true}},"clear":["num11111"]}"""));
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var values = (await ReadAsync(response)).GetProperty("values");
+        var body = await ReadAsync(response);
+        var values = body.GetProperty("values");
         Assert.Equal("keep", values.GetProperty("txt11111").GetProperty("v").GetString());
         Assert.True(values.GetProperty("chk11111").GetProperty("v").GetBoolean());
         Assert.False(values.TryGetProperty("num11111", out _));
-        Assert.True((await h.Databases.GetRowAsync("r0"))!.UpdatedAt > before.UpdatedAt);
+        var after = (await h.Databases.GetRowAsync("r0"))!;
+        Assert.True(after.UpdatedAt > before.UpdatedAt);
+        Assert.Equal(after.UpdatedAt, body.GetProperty("updatedAt").GetDateTimeOffset());
     }
 
     [Fact]

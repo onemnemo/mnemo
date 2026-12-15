@@ -50,6 +50,7 @@ public sealed record DatabaseRowDto(
     string? Emoji,
     DateTimeOffset? CreatedAt,
     DateTimeOffset? ModifiedAt,
+    DateTimeOffset UpdatedAt,
     string SortKey,
     JsonElement Values,
     bool Held)
@@ -60,6 +61,7 @@ public sealed record DatabaseRowDto(
         row.Emoji,
         row.CreatedAt,
         row.ModifiedAt,
+        row.UpdatedAt,
         row.SortKey,
         DatabaseDto.ParseJson(CellValueCodec.EncodeValues(row.Values)),
         held);
