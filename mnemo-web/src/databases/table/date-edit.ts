@@ -135,6 +135,43 @@ export function parseTypedTime(text: string, locale = "en"): string | null {
   return `${pad(hour)}:${pad(minute)}`
 }
 
+const monthsByLocale = new Map<string, ReadonlyMap<string, number>>()
+
+/** Includes the English month names for every locale. */
+function monthNames(locale: string): ReadonlyMap<string, number> {
+  let names = monthsByLocale.get(locale)
+  if (names) return names
+  const found = new Map<string, number>()
+  for (const each of ["en", locale]) {
+    for (const month of ["short", "long"] as const) {
+      // Some locales write a month differently on its own and inside a date.
+      for (const options of [{ month }, { year: "numeric", month, day: "numeric" }] as const) {
+        const format = new Intl.DateTimeFormat(each, { ...options, timeZone: "UTC" })
+        for (let index = 0; index < 12; index++) {
+          const name = format.formatToParts(new Date(Date.UTC(2026, index, 15))).find((part) => part.type === "month")?.value
+          if (name && !/^\d/.test(name)) found.set(plain(name), index + 1)
+        }
+      }
+    }
+  }
+  monthsByLocale.set(locale, found)
+  return found
+}
+
+const MONTH_FIRST = /^(\p{L}+)\.?\s+(\d{1,2}),?\s+(\d{4})(?:[\s,]+(.+))?$/u
+const DAY_FIRST = /^(\d{1,2})\.?\s+(?:de\s+)?(\p{L}+)\.?,?\s+(?:de\s+)?(\d{4})(?:[\s,]+(.+))?$/u
+
+/** Parses dates like "Dec 24, 2026" or "24. des. 2026". */
+function namedMonthDate(text: string, locale: string): { day: string | null; rest: string | undefined } | null {
+  const first = MONTH_FIRST.exec(text)
+  const second = first ? null : DAY_FIRST.exec(text)
+  const match = first ?? second
+  if (!match) return null
+  const month = monthNames(locale).get(plain(first ? match[1] : match[2]))
+  if (month === undefined) return null
+  return { day: validDay(Number(match[3]), month, Number(first ? match[2] : match[1])), rest: match[4]?.replace(/^at\s+/i, "") }
+}
+
 /**
  * Accepts ISO dates, the locale's numeric dates and dates with a month name, with an optional time.
  * Numeric dates with dots such as 05.12.2026 are always day first.
@@ -143,9 +180,13 @@ export function parseTypedDate(text: string, locale: string): { day: string; tim
   const trimmed = text.trim()
   const iso = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:[T\s,]+(.+))?$/.exec(trimmed)
   const numeric = /^(\d{1,4})[./\-\s]+(\d{1,2})[./\-\s]+(\d{1,4})\.?(?:[\s,]+(.+))?$/.exec(trimmed)
+  const named = namedMonthDate(trimmed, locale)
   let day: string | null = null
   let rest: string | undefined
-  if (iso) {
+  if (named) {
+    day = named.day
+    rest = named.rest
+  } else if (iso) {
     day = validDay(Number(iso[1]), Number(iso[2]), Number(iso[3]))
     rest = iso[4]
   } else if (numeric) {

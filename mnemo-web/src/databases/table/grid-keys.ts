@@ -7,7 +7,54 @@ export interface GridPosition {
 
 export interface GridState {
   readonly active: GridPosition | null
+  /** The other corner of a range. Absent for a single cell. Stored as ids to survive scrolling and refetches. */
+  readonly anchor?: GridPosition | null
+  /** Every shown cell is selected. The active cell does not move. */
+  readonly all?: boolean
   readonly editing: boolean
+}
+
+/** Indexes into the layout. Both ends are included. */
+export interface GridRange {
+  readonly rowFrom: number
+  readonly rowTo: number
+  readonly columnFrom: number
+  readonly columnTo: number
+}
+
+/** Null without an active cell. Only the active cell if the anchor is missing or no longer in the layout. */
+export function rangeOf(state: GridState, layout: GridLayout): GridRange | null {
+  const position = indexOfActive(state, layout)
+  if (!position) return null
+  if (state.all) return { rowFrom: 0, rowTo: layout.rowIds.length - 1, columnFrom: 0, columnTo: layout.columnIds.length - 1 }
+  const other = state.anchor
+    ? { row: layout.rowIds.indexOf(state.anchor.rowId), column: layout.columnIds.indexOf(state.anchor.columnId) }
+    : null
+  const corner = other && other.row !== -1 && other.column !== -1 ? other : position
+  return {
+    rowFrom: Math.min(corner.row, position.row),
+    rowTo: Math.max(corner.row, position.row),
+    columnFrom: Math.min(corner.column, position.column),
+    columnTo: Math.max(corner.column, position.column),
+  }
+}
+
+export function collapsed(state: GridState): GridState {
+  return { active: state.active, anchor: undefined, editing: state.editing }
+}
+
+export function isMultiCell(range: GridRange | null): boolean {
+  return range !== null && (range.rowFrom !== range.rowTo || range.columnFrom !== range.columnTo)
+}
+
+/** Keeps the anchor to grow the range. A new anchor is the previously active cell. */
+function extend(state: GridState, layout: GridLayout, row: number, column: number): GridState {
+  const anchor = state.anchor && layout.rowIds.includes(state.anchor.rowId) && layout.columnIds.includes(state.anchor.columnId) ? state.anchor : state.active
+  return { active: { rowId: layout.rowIds[row], columnId: layout.columnIds[column] }, anchor, editing: false }
+}
+
+export function rangeBetween(anchor: GridPosition, active: GridPosition): GridState {
+  return { active, anchor: anchor.rowId === active.rowId && anchor.columnId === active.columnId ? undefined : anchor, editing: false }
 }
 
 export interface GridLayout {
@@ -49,7 +96,7 @@ export interface GridResult {
 /** The DOM id for `aria-activedescendant`. Ids cannot contain spaces and a text group key can. */
 export const cellId = (gridId: string, rowId: string, columnId: string) => `${gridId}-${rowId}-${columnId}`
 
-export const IDLE: GridState = { active: null, editing: false }
+export const IDLE: GridState = { active: null, anchor: undefined, editing: false }
 
 const MOVES: Readonly<Record<string, readonly [number, number]>> = {
   ArrowUp: [-1, 0],
@@ -65,7 +112,7 @@ function resultOf(state: GridState, handled = true, effects: readonly GridEffect
 }
 
 function at(layout: GridLayout, row: number, column: number): GridState {
-  return { active: { rowId: layout.rowIds[row], columnId: layout.columnIds[column] }, editing: false }
+  return { active: { rowId: layout.rowIds[row], columnId: layout.columnIds[column] }, anchor: undefined, editing: false }
 }
 
 /** Null when there is no active cell or it is no longer in the table. */
@@ -101,15 +148,27 @@ export function reduceGridKey(state: GridState, input: GridKeyInput, layout: Gri
   }
 
   if (key === "Escape") {
+    if (position && rangeOf(state, layout) && isMultiCell(rangeOf(state, layout))) return resultOf(collapsed(state))
     // With nothing to clear the key is not the grid's, so it reaches whatever sits behind it.
     return state.active ? resultOf(IDLE, true, position ? [{ kind: "select", rowId: layout.rowIds[position.row] }] : []) : resultOf(state, false)
   }
   if (input.other) return resultOf(state, false)
 
   const move = MOVES[key]
+  if (position && key.toLowerCase() === "a" && input.primary && !input.shift) return resultOf({ active: state.active, all: true, editing: false })
+  if (move && position && (input.shift || input.primary)) {
+    // Shift extends the range. Ctrl goes to the edge.
+    const toEdge = input.primary
+    const row = toEdge && move[0] !== 0 ? (move[0] < 0 ? 0 : rows - 1) : clamp(position.row + move[0], rows - 1)
+    const column = toEdge && move[1] !== 0 ? (move[1] < 0 ? 0 : columns - 1) : clamp(position.column + move[1], columns - 1)
+    return resultOf(input.shift ? extend(state, layout, row, column) : at(layout, row, column))
+  }
   if (move && !input.primary) {
     if (!position) return resultOf(at(layout, first, 0))
     return resultOf(at(layout, clamp(position.row + move[0], rows - 1), clamp(position.column + move[1], columns - 1)))
+  }
+  if ((key === "Home" || key === "End") && input.shift && !input.primary && position) {
+    return resultOf(extend(state, layout, position.row, key === "Home" ? 0 : columns - 1))
   }
   if ((key === "Home" || key === "End") && !input.primary) {
     if (!position) return resultOf(at(layout, first, key === "Home" ? 0 : columns - 1))
@@ -135,12 +194,12 @@ export function reduceGridKey(state: GridState, input: GridKeyInput, layout: Gri
     if (!position) return resultOf(state, false)
     if (input.primary) return resultOf(state, true, [{ kind: "open", rowId: layout.rowIds[position.row] }])
     if (layout.columnIds[position.column] === layout.titleColumnId && layout.editable) {
-      return resultOf({ ...state, editing: true }, true, [{ kind: "edit", seed: null }])
+      return resultOf({ ...collapsed(state), editing: true }, true, [{ kind: "edit", seed: null }])
     }
-    return resultOf(state)
+    return resultOf(collapsed(state))
   }
   if (position && isPrintable(input) && layout.editable && layout.columnIds[position.column] === layout.titleColumnId) {
-    return resultOf({ ...state, editing: true }, true, [{ kind: "edit", seed: key }])
+    return resultOf({ ...collapsed(state), editing: true }, true, [{ kind: "edit", seed: key }])
   }
   return resultOf(state, false)
 }

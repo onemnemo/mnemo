@@ -68,8 +68,8 @@ export interface HistoryApi {
   restoreBatch(batchId: string): Promise<{ pendingCount: number }>
   restoreSchema(databaseId: string, changes: readonly SchemaRestoreChange[]): Promise<SchemaRestoreResultDto>
   moveRow(databaseId: string, noteId: string, place: RowPlace): Promise<DatabaseRow>
-  /** The sort key the cached row has, or undefined when the row is not cached. */
-  sortKeyOf(databaseId: string, noteId: string): string | undefined
+  /** The sort key of a row, read from the host when the row is not cached. Null when the row is gone. */
+  sortKeyOf(databaseId: string, noteId: string): Promise<string | null>
   dismiss(toastId: string): void
   /** Shows that an undo or redo is still running. Returns the toast id. */
   busy?(direction: "undo" | "redo"): string
@@ -474,9 +474,9 @@ async function runRowsCreated(databaseId: string, part: Extract<Part, { kind: "r
 }
 
 async function runRowMoved(databaseId: string, part: Extract<Part, { kind: "row-moved" }>, direction: Direction): Promise<PartRun> {
-  // A later move, here or elsewhere, wins over this undo.
-  if (client().sortKeyOf(databaseId, part.noteId) !== part.sortKey) return { applied: null, remaining: null, kept: true }
   try {
+    // A later move, here or elsewhere, wins over this undo.
+    if ((await client().sortKeyOf(databaseId, part.noteId)) !== part.sortKey) return { applied: null, remaining: null, kept: true }
     const row = await client().moveRow(databaseId, part.noteId, direction === "undo" ? part.back : part.forward)
     return { applied: { ...part, sortKey: row.sortKey }, remaining: null, kept: false }
   } catch (error) {
@@ -534,23 +534,31 @@ async function run(databaseId: string, direction: Direction, entryId?: number): 
   const found = stacks(databaseId)
   const first = entryOf(databaseId, entryId, from)
   if (!first) return false
-  await first.settled
 
+  // For a slow undo the undo toast is closed early because the rows are already changing.
+  // The timer also covers the wait for an entry that is still being saved.
+  let progress: string | undefined
+  const slow = setTimeout(() => {
+    if (direction === "undo" && first.toastId !== undefined) client().dismiss(first.toastId)
+    progress = client().busy?.(direction)
+  }, SLOW_MS)
+  const endProgress = () => {
+    clearTimeout(slow)
+    if (progress !== undefined) client().dismiss(progress)
+  }
+
+  await first.settled
   const entry = entryOf(databaseId, first.id, from)
-  if (!entry) return false
+  if (!entry) {
+    endProgress()
+    return false
+  }
   const alone = entryId !== undefined && found[from].at(-1) !== entry
   const order = direction === "undo" ? [...entry.parts].reverse() : [...entry.parts]
   const applied: Part[] = []
   let kept = false
   let incomplete = false
   let rest: Part[] = []
-
-  // A long run shows that it is running, and the offer to undo it goes as the rows start to change.
-  let progress: string | undefined
-  const slow = setTimeout(() => {
-    if (direction === "undo" && entry.toastId !== undefined) client().dismiss(entry.toastId)
-    progress = client().busy?.(direction)
-  }, SLOW_MS)
 
   for (let index = 0; index < order.length; index++) {
     try {
@@ -568,8 +576,7 @@ async function run(databaseId: string, direction: Direction, entryId?: number): 
       break
     }
   }
-  clearTimeout(slow)
-  if (progress !== undefined) client().dismiss(progress)
+  endProgress()
 
   const list = found[from]
   const at = list.indexOf(entry)

@@ -27,17 +27,25 @@ export function decimalsOf(config: PropertyConfig | undefined): number | undefin
   return typeof decimals === "number" && Number.isInteger(decimals) && decimals >= 0 && decimals <= 5 ? decimals : undefined
 }
 
+/**
+ * Removes float noise so 0.1 + 0.2 shows as 0.3. A double is accurate to 15 significant digits.
+ * Integers keep all digits. For display only. Never store the result.
+ */
+export function tidyNumber(value: number): number {
+  return Number.isInteger(value) ? value : Number(value.toPrecision(15))
+}
+
 /** Percent does not multiply. 50 shows as 50%. A currency without set decimals uses its usual ones. */
 export function formatNumberCell(value: number, config: PropertyConfig | undefined, locale: string): string {
   const decimals = decimalsOf(config)
   const format = numberFormatOf(config)
   const percent = format === "percent" ? "%" : ""
-  if (decimals === undefined && format === "plain") return formatNumber(value)
+  const shown = tidyNumber(value)
+  if (decimals === undefined && format === "plain") return formatNumber(shown)
   const text = new Intl.NumberFormat(locale, {
-    // 15 significant digits is what a double always holds, so 0.1 + 0.2 shows as 0.3.
-    ...(decimals === undefined ? { maximumSignificantDigits: 15 } : { minimumFractionDigits: decimals, maximumFractionDigits: decimals }),
+    ...(decimals === undefined ? { maximumFractionDigits: 20 } : { minimumFractionDigits: decimals, maximumFractionDigits: decimals }),
     useGrouping: format === "separators",
-  }).format(value)
+  }).format(shown)
   return text + percent
 }
 

@@ -21,6 +21,7 @@ export interface RowGutterProps {
   /** The row is hovered, has its menu open or is being dragged. */
   active: boolean
   selected: boolean
+  inRange?: boolean
   /** Some row is selected. Every row then shows its checkbox. */
   anySelected: boolean
   /** The note is too narrow for the full gutter. The add button is hidden. */
@@ -40,6 +41,7 @@ export const RowGutter = memo(function RowGutter({
   style,
   active,
   selected,
+  inRange,
   anySelected,
   narrow,
   menuOpen,
@@ -58,10 +60,11 @@ export const RowGutter = memo(function RowGutter({
     <div
       role="presentation"
       data-row-gutter={rowId}
+      data-in-range={inRange ? "" : undefined}
       style={style}
       onPointerEnter={() => onHover(rowId)}
       onPointerLeave={() => onLeave(rowId)}
-      className="absolute inset-x-0 flex items-center justify-end gap-0.5 pr-1.5"
+      className={cn("absolute inset-x-0 flex items-center justify-end gap-0.5 pr-1.5", inRange && "bg-accent/10")}
     >
       <span className={cn("flex items-center", reveal, active ? "opacity-100" : "opacity-0 focus-within:opacity-100")}>
         {narrow ? null : (

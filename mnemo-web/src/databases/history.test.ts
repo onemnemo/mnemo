@@ -50,7 +50,7 @@ class Fake implements HistoryApi {
   restoreBatch = vi.fn(async () => ({ pendingCount: 0 }))
   restoreSchema = vi.fn(async (_id: string, changes: readonly unknown[]): Promise<SchemaRestoreResultDto> => ({ database: {} as never, applied: changes.map((_, i) => i), skipped: [] }))
   moveRow = vi.fn(async (): Promise<DatabaseRow> => ({ sortKey: "k2" }) as DatabaseRow)
-  sortKeyOf = vi.fn((): string | undefined => "k1")
+  sortKeyOf = vi.fn(async (): Promise<string | null> => "k1")
   dismiss = vi.fn()
   say = vi.fn((message: string) => void this.said.push(message))
 }
@@ -373,6 +373,16 @@ describe("undo and redo", () => {
     expect(fake.moveRow).not.toHaveBeenCalled()
   })
 
+  it("keeps a move whose row could not be looked up, so it can be undone later", async () => {
+    record("d1", "Move", { kind: "row-moved", noteId: "n1", back: { afterRowId: "n0" }, forward: { afterRowId: "n2" }, sortKey: "k1" })
+    fake.sortKeyOf.mockRejectedValueOnce(Object.assign(new Error("down"), { status: 503 }))
+
+    expect(await undo("d1")).toBe(false)
+    expect(fake.said).toEqual(["failed"])
+    expect(await undo("d1")).toBe(true)
+    expect(fake.moveRow).toHaveBeenCalledTimes(1)
+  })
+
   it("trashes created rows with the expected updated time and title, and restores them on redo", async () => {
     record("d1", "Rows", { kind: "rows-created", rows: [{ noteId: "n1", updatedAt: "t1", title: "A" }], batchIds: [] })
 
@@ -448,6 +458,20 @@ describe("a slow undo", () => {
 
     answer(outcome())
     await running
+    expect(fake.dismiss).toHaveBeenCalledWith("progress")
+  })
+
+  it("says it is running while the entry is still being saved", async () => {
+    vi.useFakeTimers()
+    const busy = vi.fn(() => "progress")
+    setHistoryApi(Object.assign(fake, { busy }))
+    const recorder = beginEntry("d1", "Rows")
+    const undone = undo("d1")
+    await vi.advanceTimersByTimeAsync(500)
+    expect(busy).toHaveBeenCalledWith("undo")
+
+    recorder.cancel()
+    expect(await undone).toBe(false)
     expect(fake.dismiss).toHaveBeenCalledWith("progress")
   })
 

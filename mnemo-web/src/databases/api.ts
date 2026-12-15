@@ -526,11 +526,12 @@ export function invalidateDatabase(client: QueryClient, id: string): Promise<voi
 
 function useDatabaseMutation<TArgs extends { databaseId: string }, TResult = unknown>(
   mutationFn: (args: TArgs) => Promise<TResult>,
-  options: { notes?: boolean; list?: boolean; noteId?: (args: TArgs) => string; recorded?: (result: TResult, args: TArgs) => void } = {},
+  options: { notes?: boolean; list?: boolean; noteId?: (args: TArgs) => string; recorded?: (result: TResult, args: TArgs) => void; silentError?: boolean } = {},
 ) {
   const client = useQueryClient()
   return useMutation<TResult, ApiError, TArgs>({
     mutationFn,
+    meta: { silentError: options.silentError },
     onSuccess: async (result, args) => {
       options.recorded?.(result, args)
       // A new or renamed row is also a note.
@@ -678,6 +679,7 @@ export function useApplyDatabaseBatch() {
   const client = useQueryClient()
   return useMutation<BatchOutcome, ApiError, { databaseId: string; request: BatchRequest }, { mutationId: number }>({
     mutationFn: ({ databaseId, request }) => batchDatabaseCells(databaseId, request),
+    meta: { silentError: true },
     onMutate: ({ databaseId, request }) => {
       if (!request.guarded) {
         const cached = new Map((client.getQueryData<DatabaseRow[]>(databaseRowsKey(databaseId)) ?? []).map((row) => [row.noteId, row]))
@@ -740,7 +742,7 @@ export function useRenameDatabase() {
 export function useTrashDatabaseRows() {
   return useDatabaseMutation(
     ({ databaseId, noteIds }: { databaseId: string; noteIds: readonly string[] }) => trashDatabaseRows(databaseId, noteIds),
-    { notes: true, list: true },
+    { notes: true, list: true, silentError: true },
   )
 }
 

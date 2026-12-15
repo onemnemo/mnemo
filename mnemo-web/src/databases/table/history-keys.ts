@@ -4,7 +4,8 @@ import type { KeyboardEvent as ReactKeyboardEvent } from "react"
 
 import { isMac } from "@/keybinds/chord"
 
-const isTextTarget = (target: EventTarget | null): boolean =>
+/** True for text fields. They handle their own keys and clipboard. */
+export const isTextTarget = (target: EventTarget | null): boolean =>
   target instanceof HTMLElement && (target.isContentEditable || target instanceof HTMLTextAreaElement || target instanceof HTMLInputElement)
 
 export type HistoryKeyEvent = Pick<ReactKeyboardEvent | KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "shiftKey" | "altKey" | "target" | "defaultPrevented" | "preventDefault" | "stopPropagation">

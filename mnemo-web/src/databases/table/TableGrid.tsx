@@ -1,6 +1,6 @@
 /** The grid of a table view: a sticky header strip over the rows of every group as one windowed list. */
 
-import { memo, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type KeyboardEvent, type FocusEvent, type MouseEvent } from "react"
+import { memo, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type KeyboardEvent, type FocusEvent, type MouseEvent, type ClipboardEvent } from "react"
 import { flushSync } from "react-dom"
 
 import { Checkbox } from "@/components/ui/checkbox"
@@ -17,6 +17,7 @@ import type { DatabaseRow } from "../api"
 import { read } from "../model/registry"
 import type { DatabaseSchema, Property, View } from "../model/schema"
 import { groupPropertyOf, type ViewGroupResult } from "../view/engine"
+import { newRowCells, newRowClear } from "../view/newRow"
 import { CellEditingContext, type EditorClose, type EditorCommit } from "./cell-editing"
 import { CellEditor } from "./CellEditor"
 import { cellKeyAction, editKindOf, type CellKeyAction } from "./cell-keys"
@@ -26,7 +27,7 @@ import { linkTarget } from "./link-target"
 import { optionOf } from "./option-tint"
 import { ADD_COLUMN_WIDTH, propertyLabel } from "./column-edits"
 import { columnWidth } from "./column-width"
-import { cellId, IDLE, indexOfActive, reduceGridKey, scrollToReveal, type GridEffect, type GridLayout, type GridPosition, type GridState } from "./grid-keys"
+import { cellId, collapsed as collapsedRange, IDLE, indexOfActive, isMultiCell, rangeBetween, rangeOf, reduceGridKey, scrollToReveal, type GridEffect, type GridLayout, type GridPosition, type GridState } from "./grid-keys"
 import { FooterRow } from "./FooterRow"
 import { HeaderStrip, type HeaderEditing } from "./HeaderStrip"
 import { NewRowLine } from "./NewRowLine"
@@ -37,9 +38,26 @@ import type { RowOps } from "./row-menu"
 import { extendRange, headerState, toggleAll, toggleId } from "./row-select"
 import { TitleEditor } from "./TitleEditor"
 import { useRowDrag } from "./use-row-drag"
+import { toast } from "@/stores/toast"
+
+import { CELLS_FORMAT, parseTsv, readCells, writeClipboard } from "./clipboard"
+import { planClear, planFill, planPaste, rangeCopy, type PlanInput } from "./range-plan"
+import { columnAtOffset, columnOffsets, rangeRects } from "./range-geometry"
 import { findVerticalScroller, ROW_HEIGHT, useWindowedRows } from "./use-window"
 
 const GROUP_ROW = ROW_HEIGHT
+
+const NO_COLUMNS: ReadonlySet<string> = new Set()
+/** Drag auto scroll. Edge zone in px, max step in px and interval in ms. */
+const SCROLL_EDGE = 36
+const SCROLL_STEP = 24
+const AUTO_SCROLL_MS = 30
+
+/** Scroll step for a pointer at `at`. 0 away from the edges and faster closer to or past them. */
+function edgeStep(at: number, from: number, to: number): number {
+  const into = at < from + SCROLL_EDGE ? at - (from + SCROLL_EDGE) : at > to - SCROLL_EDGE ? at - (to - SCROLL_EDGE) : 0
+  return Math.sign(into) * Math.ceil((Math.min(Math.abs(into), SCROLL_EDGE) / SCROLL_EDGE) * SCROLL_STEP)
+}
 
 type Entry =
   | { readonly kind: "group"; readonly key: string; readonly group: ViewGroupResult; readonly collapsed: boolean }
@@ -87,7 +105,7 @@ interface RowProps {
   ops: RowOps | null
   onHover: (rowId: string) => void
   onLeave: (rowId: string) => void
-  onCellDown: (rowId: string, columnId: string) => void
+  onCellDown: (rowId: string, columnId: string, event: MouseEvent<HTMLDivElement>) => void
   onCellClick: (rowId: string, columnId: string, event: MouseEvent<HTMLDivElement>) => void
   onEditStart: (rowId: string, columnId: string, typed: string) => void
   onDraft: (value: string) => void
@@ -147,7 +165,7 @@ const Row = memo(function Row({
             data-active={active ? "" : undefined}
             data-column-id={property.id}
             style={{ width: widths[index] }}
-            onMouseDown={() => onCellDown(row.noteId, property.id)}
+            onMouseDown={(event) => onCellDown(row.noteId, property.id, event)}
             onClick={(event) => onCellClick(row.noteId, property.id, event)}
             onDoubleClick={() => onEditStart(row.noteId, property.id, "")}
             className={cn(
@@ -292,6 +310,7 @@ function keyInputOf(event: KeyboardEvent<HTMLDivElement>) {
 }
 
 export function TableGrid({
+  databaseId,
   schema,
   view,
   groups,
@@ -314,6 +333,7 @@ export function TableGrid({
   awaitingRow,
   onEditStarted,
 }: {
+  databaseId: string
   schema: DatabaseSchema
   view: View
   groups: readonly ViewGroupResult[]
@@ -359,6 +379,7 @@ export function TableGrid({
     [columns, view, liveWidth],
   )
   const total = useMemo(() => widths.reduce((sum, width) => sum + width, 0), [widths])
+  const offsets = useMemo(() => columnOffsets(widths), [widths])
   // The header's add column is part of the table's width, so the rules under the rows run through it too.
   const tail = headerEditing ? ADD_COLUMN_WIDTH : 0
   const groupProperty = useMemo(() => groupPropertyOf(view, schema), [view, schema])
@@ -395,6 +416,8 @@ export function TableGrid({
     if (!next.editing) setFrozen(null)
   }, [])
 
+  const entriesRef = useRef(entries)
+  entriesRef.current = entries
   const layout = useMemo<GridLayout>(() => {
     const rowIds: string[] = []
     for (const entry of entries) if (entry.kind === "row") rowIds.push(entry.row.noteId)
@@ -575,6 +598,82 @@ export function TableGrid({
     [onSetTitle, onOpenRow, onSelectionChange, editorCommit],
   )
 
+  /** Default values for a row added after the last one. Same as "+ New" in that row's group. */
+  const newRowOf = () => {
+    const last = entriesRef.current.findLast((entry) => entry.kind === "row")
+    const groupKey = last?.kind === "row" ? last.groupKey : "all"
+    const cells = newRowCells(view, schema, groupKey)
+    return { cells, clear: newRowClear(view, schema, groupKey, cells) }
+  }
+  const planInput = (): PlanInput => ({
+    databaseId,
+    checkWords: { yes: t("NotesEditor", "DatabaseCheckYes"), no: t("NotesEditor", "DatabaseCheckNo") },
+    rowIds: layoutRef.current.rowIds,
+    columnIds: layoutRef.current.columnIds,
+    rowOf: (id) => rowOfRef.current.get(id),
+    propertyOf,
+    locale,
+  })
+
+  // A pasted block to select once it is in the table.
+  const pasted = useRef<{ rowIds: readonly string[]; columnIds: readonly string[]; state: GridState } | null>(null)
+  const [pasteCount, setPasteCount] = useState(0)
+
+  /** Null while a field is open or when nothing is active. */
+  const clipboardRange = () => (stateRef.current.editing ? null : rangeOf(stateRef.current, layoutRef.current))
+
+  const onCopy = (event: ClipboardEvent<HTMLDivElement>, cut: boolean) => {
+    // Controls and portaled menus inside the grid have their own clipboard. The view handles copy for selected rows.
+    if (event.target !== event.currentTarget || selectionRef.current.size > 0) return
+    const range = clipboardRange()
+    if (!range || !event.clipboardData) return
+    event.preventDefault()
+    writeClipboard(event.clipboardData, rangeCopy(range, planInput()))
+    if (cut && layoutRef.current.editable && cellEditingRef.current) void cellEditingRef.current.writes.applyPlan(planClear(range, planInput(), layoutRef.current.titleColumnId), "cut")
+  }
+
+  const onPaste = (event: ClipboardEvent<HTMLDivElement>) => {
+    if (event.target !== event.currentTarget) return
+    const range = clipboardRange()
+    if (!range || !layoutRef.current.editable || !cellEditingRef.current) return
+    event.preventDefault()
+    event.stopPropagation()
+    const copied = readCells(event.clipboardData?.getData(CELLS_FORMAT) ?? "") ?? undefined
+    const text = event.clipboardData?.getData("text/plain") ?? ""
+    if (!copied && text === "") {
+      toast.warning(t("NotesEditor", "DatabasePasteNothing"))
+      return
+    }
+    const values = copied ? copied.rows.map((row) => row.map((cell) => cell.text)) : parseTsv(text)
+    const plan = planPaste(values, range, { ...planInput(), newRow: newRowOf() }, copied)
+    const state = stateRef.current
+    const { rowIds, columnIds } = layoutRef.current
+    void cellEditingRef.current.writes.applyPlan(plan, "paste").then((done) => {
+      if (!done || !plan.extent) return
+      pasted.current = {
+        rowIds: [...rowIds.slice(range.rowFrom, range.rowFrom + plan.extent.rows), ...done.created],
+        columnIds: columnIds.slice(range.columnFrom, range.columnFrom + plan.extent.columns),
+        state,
+      }
+      setPasteCount((count) => count + 1)
+    })
+  }
+
+  // WebKit disables copy and cut without a text selection unless these events are cancelled.
+  useEffect(() => {
+    const element = gridRef.current
+    if (!element) return
+    const allow = (event: Event) => {
+      if (clipboardRange()) event.preventDefault()
+    }
+    element.addEventListener("beforecopy", allow)
+    element.addEventListener("beforecut", allow)
+    return () => {
+      element.removeEventListener("beforecopy", allow)
+      element.removeEventListener("beforecut", allow)
+    }
+  }, [])
+
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     // Buffer keys typed before the new row's title field exists.
     if (awaitingRef.current && event.target === event.currentTarget && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) {
@@ -630,7 +729,30 @@ export function TableGrid({
         }
         return
       }
-      const action = cellKeyAction(property, keyInputOf(event), layoutRef.current.editable && cellEditingRef.current !== null)
+      const multi = rangeOf(stateRef.current, layoutRef.current)
+      const keyInput = keyInputOf(event)
+      // Ctrl+D fills a range down. On a single cell it duplicates the row. The view handles selected rows.
+      const duplicates = keyInput.primary && !keyInput.shift && !keyInput.other && event.key.toLowerCase() === "d"
+      if (duplicates && !isMultiCell(multi) && ops && selectionRef.current.size === 0) {
+        event.preventDefault()
+        event.stopPropagation()
+        ops.duplicate(idle.active.rowId)
+        return
+      }
+      if (isMultiCell(multi) && multi && selectionRef.current.size === 0 && layoutRef.current.editable && cellEditingRef.current) {
+        const clearKey = !keyInput.primary && !keyInput.other && (event.key === "Delete" || event.key === "Backspace")
+        const fillKey = keyInput.primary && !keyInput.shift && !keyInput.other && event.key.toLowerCase() === "d"
+        if (clearKey || fillKey) {
+          event.preventDefault()
+          event.stopPropagation()
+          void cellEditingRef.current.writes.applyPlan(
+            clearKey ? planClear(multi, planInput(), layoutRef.current.titleColumnId) : planFill(multi, planInput()),
+            clearKey ? "clear" : "fill",
+          )
+          return
+        }
+      }
+      const action = cellKeyAction(property, keyInput, layoutRef.current.editable && cellEditingRef.current !== null)
       if (action && runCellAction(action, idle.active.rowId, idle.active.columnId)) {
         event.preventDefault()
         event.stopPropagation()
@@ -654,17 +776,183 @@ export function TableGrid({
     event.preventDefault()
     event.stopPropagation()
     setGrid(result.state)
+    if ((result.state.anchor || result.state.all) && selectionRef.current.size > 0) selectionChangeRef.current(new Set())
     runEffects(result.effects, previous)
     if (previous.editing && !result.state.editing) gridRef.current?.focus({ preventScroll: true })
   }
 
-  const onCellDown = useCallback(
-    (rowId: string, columnId: string) => {
-      const current = stateRef.current
-      if (current.active?.rowId === rowId && current.active.columnId === columnId) return
-      finishEdit({ active: { rowId, columnId }, editing: false })
+  // A drag or Shift+click still fires a click afterwards. Ignore that click.
+  const swallowClick = useRef(false)
+  // A newly active cell that should not be scrolled into view. A press and a drag set it because scrolling would
+  // move the cell from under the pointer. A pasted block and a selected column set it so the table stays in place.
+  const quiet = useRef<GridPosition | null>(null)
+  const endDrag = useRef<(() => void) | null>(null)
+  useEffect(() => () => endDrag.current?.(), [])
+  const offsetsRef = useRef<number[]>([])
+  offsetsRef.current = offsets
+  const selectionChangeRef = useRef(onSelectionChange)
+  selectionChangeRef.current = onSelectionChange
+
+  /** Setting a range clears the selected rows. Only one of the two can exist. */
+  const setRange = useCallback(
+    (next: GridState) => {
+      finishEdit(next)
+      if ((next.anchor || next.all) && selectionRef.current.size > 0) selectionChangeRef.current(new Set())
     },
     [finishEdit],
+  )
+
+  useEffect(() => {
+    const block = pasted.current
+    if (!block) return
+    const from = layout.rowIds.indexOf(block.rowIds[0])
+    // Select the block only if its rows stayed together. After a sort a rectangle would cover other rows.
+    if (from < 0 || !block.rowIds.every((id, index) => layout.rowIds[from + index] === id)) {
+      if (block.rowIds.every((id) => layout.rowIds.includes(id))) pasted.current = null
+      return
+    }
+    pasted.current = null
+    if (stateRef.current !== block.state) return
+    const active = { rowId: block.rowIds[0], columnId: block.columnIds[0] }
+    quiet.current = active
+    setRange({ ...rangeBetween({ rowId: block.rowIds[block.rowIds.length - 1], columnId: block.columnIds[block.columnIds.length - 1] }, active) })
+  }, [layout, pasteCount, setRange])
+
+  /** Computed from the position instead of the DOM. This also works for rows that are not rendered. */
+  const cellAt = useCallback(
+    (clientX: number, clientY: number): GridPosition | null => {
+      const body = bodyRef.current
+      if (!body) return null
+      const box = body.getBoundingClientRect()
+      const entry = Math.min(Math.max(Math.floor((clientY - box.top) / ROW_HEIGHT), 0), entriesRef.current.length - 1)
+      // A header or footer maps to the nearest row above it, else below.
+      let at = entry
+      while (at >= 0 && entriesRef.current[at]?.kind !== "row") at--
+      if (at < 0) {
+        at = entry
+        while (at < entriesRef.current.length && entriesRef.current[at]?.kind !== "row") at++
+      }
+      const found = entriesRef.current[at]
+      const column = columnAtOffset(offsetsRef.current, clientX - box.left)
+      if (found?.kind !== "row" || column < 0) return null
+      return { rowId: found.row.noteId, columnId: layoutRef.current.columnIds[column] }
+    },
+    [],
+  )
+
+  /** The visible area for drag scrolling. Null where an element has no size. */
+  const scrollEdges = useCallback(() => {
+    const outer = scrollerOf()?.getBoundingClientRect()
+    const header = headRef.current?.getBoundingClientRect()
+    const inner = sidewaysRef.current?.getBoundingClientRect()
+    return {
+      view: outer && outer.height > 0 ? { top: Math.max(outer.top, header?.bottom ?? outer.top), bottom: outer.bottom } : null,
+      sideways: inner && inner.width > 0 ? { left: inner.left, right: inner.right } : null,
+    }
+  }, [scrollerOf])
+
+  /** For a pointer past an edge, pick the last visible cell. */
+  const clampToView = useCallback(
+    (x: number, y: number): [number, number] => {
+      const { view: shown, sideways } = scrollEdges()
+      return [
+        sideways ? Math.min(Math.max(x, sideways.left + 1), sideways.right - 1) : x,
+        shown ? Math.min(Math.max(y, shown.top + 1), shown.bottom - 1) : y,
+      ]
+    },
+    [scrollEdges],
+  )
+
+  /** Shift+click on a header selects the column. Another one extends the range. */
+  const selectColumn = useCallback(
+    (columnId: string) => {
+      const rows = layoutRef.current.rowIds
+      if (rows.length === 0) return
+      const current = stateRef.current
+      const range = rangeOf(current, layoutRef.current)
+      const wholeColumns = current.anchor && range && range.rowFrom === 0 && range.rowTo === rows.length - 1
+      const active = { rowId: rows[0], columnId }
+      quiet.current = active
+      setRange({ active, anchor: { rowId: rows[rows.length - 1], columnId: wholeColumns ? current.anchor!.columnId : columnId }, editing: false })
+      gridRef.current?.focus({ preventScroll: true })
+    },
+    [setRange],
+  )
+
+  const onCellDown = useCallback(
+    (rowId: string, columnId: string, event: MouseEvent<HTMLDivElement>) => {
+      // Reset in case an earlier drag never got its click.
+      swallowClick.current = false
+      endDrag.current?.()
+      const current = stateRef.current
+      const pressed = { rowId, columnId }
+      const moves = current.active?.rowId !== rowId || current.active.columnId !== columnId
+      // Scrolling the pressed cell into view would move it from under the pointer and lose the click.
+      if (moves) quiet.current = pressed
+      if (event.button !== 0 || current.editing) {
+        if (moves) finishEdit({ active: pressed, editing: false })
+        return
+      }
+      if (event.shiftKey && current.active) {
+        const stretched = rangeBetween(current.anchor ?? current.active, pressed)
+        if (moves) quiet.current = stretched.active
+        setRange(stretched)
+        swallowClick.current = true
+        event.preventDefault()
+        return
+      }
+      if (!(current.active?.rowId === rowId && current.active.columnId === columnId && !current.anchor && !current.all)) finishEdit({ active: pressed, editing: false })
+      let dragged = false
+      let at = { x: event.clientX, y: event.clientY }
+      let scrolling: number | undefined
+      const follow = () => {
+        const over = cellAt(...clampToView(at.x, at.y))
+        if (!over) return
+        if (!dragged && over.rowId === rowId && over.columnId === columnId) return
+        if (!dragged) scrolling = window.setInterval(autoScroll, AUTO_SCROLL_MS)
+        dragged = true
+        window.getSelection()?.removeAllRanges()
+        const next = rangeBetween(pressed, over)
+        const now = stateRef.current
+        if (now.active?.rowId === next.active?.rowId && now.active?.columnId === next.active?.columnId) return
+        // The drag already scrolls at the edges. Revealing the cell would also move the table under the pointer.
+        quiet.current = next.active
+        setRange(next)
+      }
+      // A pointer held still at an edge fires no events. Scroll on a timer.
+      const autoScroll = () => {
+        const { view: shown, sideways } = scrollEdges()
+        const down = shown ? edgeStep(at.y, shown.top, shown.bottom) : 0
+        const right = sideways ? edgeStep(at.x, sideways.left, sideways.right) : 0
+        if (down === 0 && right === 0) return
+        const vertical = scrollerOf()
+        if (vertical) vertical.scrollTop += down
+        const wide = sidewaysRef.current
+        if (wide) {
+          wide.scrollLeft += right
+          if (headRef.current) headRef.current.scrollLeft = wide.scrollLeft
+        }
+        follow()
+      }
+      const move = (pointer: PointerEvent) => {
+        if ((pointer.buttons & 1) === 0) return up()
+        at = { x: pointer.clientX, y: pointer.clientY }
+        follow()
+      }
+      const up = () => {
+        window.clearInterval(scrolling)
+        endDrag.current = null
+        window.removeEventListener("pointermove", move)
+        window.removeEventListener("pointerup", up)
+        window.removeEventListener("pointercancel", up)
+        if (dragged) swallowClick.current = true
+      }
+      endDrag.current = up
+      window.addEventListener("pointermove", move)
+      window.addEventListener("pointerup", up)
+      window.addEventListener("pointercancel", up)
+    },
+    [finishEdit, setRange, cellAt, scrollEdges, clampToView, scrollerOf],
   )
 
   // `typed` replaces the stored value like a key press does. Empty starts from the stored value.
@@ -785,6 +1073,10 @@ export function TableGrid({
 
   const onCellClick = useCallback(
     (rowId: string, columnId: string, event: MouseEvent<HTMLDivElement>) => {
+      if (swallowClick.current) {
+        swallowClick.current = false
+        return
+      }
       if (event.button !== 0 || event.detail > 1) return
       const target = event.target instanceof Element ? event.target : null
       if (target?.closest("button")) return
@@ -804,6 +1096,12 @@ export function TableGrid({
     },
     [propertyOf, follow, onEditStart],
   )
+
+  // Selecting rows ends the range.
+  useEffect(() => {
+    const current = stateRef.current
+    if (selection.size > 0 && (current.anchor || current.all)) setGrid(collapsedRange(current))
+  }, [selection, setGrid])
 
   const onDraft = useCallback((value: string) => {
     draft.current = value
@@ -869,6 +1167,11 @@ export function TableGrid({
 
   useLayoutEffect(() => {
     if (activeEntry === undefined || position === null) return
+    if (stateRef.current.active === quiet.current) {
+      // Skip once only. Later sorts or new rows above must be followed.
+      quiet.current = null
+      return
+    }
     const body = bodyRef.current
     if (!body) return
     const scroller = provided?.current ?? findVerticalScroller(body)
@@ -902,6 +1205,19 @@ export function TableGrid({
 
   // Keep the edited row mounted outside the window so the draft is not lost.
   const keepEntry = grid.editing && activeEntry !== undefined && (activeEntry < start || activeEntry >= end) ? activeEntry : null
+  const range = useMemo(() => rangeOf(grid, layout), [grid, layout])
+  const rects = useMemo(
+    () => (range && isMultiCell(range) ? rangeRects(range, layout.rowIds, entryIndexOf, offsets, ROW_HEIGHT) : []),
+    [range, layout, entryIndexOf, offsets],
+  )
+  const tinted = useMemo(
+    () => (range && isMultiCell(range) ? new Set(layout.columnIds.slice(range.columnFrom, range.columnTo + 1)) : NO_COLUMNS),
+    [range, layout],
+  )
+  const tintedRows = useMemo(
+    () => (range && isMultiCell(range) ? new Set(layout.rowIds.slice(range.rowFrom, range.rowTo + 1)) : NO_COLUMNS),
+    [range, layout],
+  )
   const spacer = (count: number): CSSProperties => ({ height: count * ROW_HEIGHT })
   const activeMounted = activeEntry !== undefined && ((activeEntry >= start && activeEntry < end) || activeEntry === keepEntry)
   const activeDescendant = activeMounted && activeRowId && activeColumnId ? cellId(gridId, activeRowId, activeColumnId) : undefined
@@ -999,6 +1315,7 @@ export function TableGrid({
             style={{ top: index * ROW_HEIGHT, height: ROW_HEIGHT }}
             active={gutterOn === entry.row.noteId}
             selected={selection.has(entry.row.noteId)}
+            inRange={tintedRows.has(entry.row.noteId)}
             anySelected={selection.size > 0}
             narrow={narrow}
             menuOpen={menuRow === entry.row.noteId}
@@ -1029,6 +1346,9 @@ export function TableGrid({
       data-database-table
       data-grid-id={gridId}
       onKeyDown={onKeyDown}
+      onCopy={(event) => onCopy(event, false)}
+      onCut={(event) => onCopy(event, true)}
+      onPaste={onPaste}
       onFocus={onFocus}
       onBlur={onBlur}
       onPointerLeave={() => setHover(null)}
@@ -1036,7 +1356,7 @@ export function TableGrid({
     >
       <div className="sticky top-0 z-10 bg-canvas">
         <div ref={headRef} role="rowgroup" onScroll={onHeadScroll} className="overflow-hidden">
-          <HeaderStrip columns={columns} widths={widths} total={total} editing={headerEditing} onLiveWidth={setLiveWidth} />
+          <HeaderStrip columns={columns} widths={widths} total={total} editing={headerEditing} onLiveWidth={setLiveWidth} tinted={tinted} onSelectColumn={selectColumn} />
         </div>
         {canEdit && allRowIds.length > 0 ? (
           <div
@@ -1064,6 +1384,15 @@ export function TableGrid({
         <div ref={sidewaysRef} className="scroll-thin overflow-x-auto" onScroll={onSideways}>
           <div ref={bodyRef} role="rowgroup" data-database-body style={{ width: total + tail }} className="relative">
             {nodes}
+            {rects.map((rect) => (
+              <div
+                key={`${String(rect.top)}`}
+                aria-hidden
+                data-range-rect
+                style={{ top: rect.top, left: rect.left, width: rect.width, height: rect.height }}
+                className="pointer-events-none absolute z-[5] border border-accent bg-accent/10"
+              />
+            ))}
             {drag?.place ? (
               <div
                 aria-hidden
