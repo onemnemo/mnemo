@@ -1,8 +1,12 @@
 // @vitest-environment jsdom
 
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { act, StrictMode } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+
+import { pdfDatabaseViews } from "@/databases/export/pdf-views"
+import { noteKey } from "@/notes/api"
 
 import { NotePdfExport } from "./NotePdfExport"
 import * as api from "./api"
@@ -21,6 +25,10 @@ vi.mock("@/api/export-file", () => ({
   fetchExportFolders: vi.fn(async () => ({ available: false, folders: [] })),
 }))
 
+vi.mock("@/databases/export/pdf-views", async (original) => ({
+  ...(await original<typeof import("@/databases/export/pdf-views")>()),
+  pdfDatabaseViews: vi.fn(async () => ({ db: { rowIds: ["r3", "r2"], propertyIds: ["title", "qty"] } })),
+}))
 vi.mock("./components/PdfPreview", () => ({ PdfPreview: () => <div /> }))
 vi.mock("@/i18n/useT", () => ({ useT: () => (_ns: string, key: string) => key }))
 vi.mock("@/stores/toast", () => ({ toast: { warning: vi.fn(), info: vi.fn(), success: vi.fn() } }))
@@ -29,11 +37,14 @@ vi.mock("@/stores/toast", () => ({ toast: { warning: vi.fn(), info: vi.fn(), suc
 
 let container: HTMLElement
 let root: Root
+let client: QueryClient
 const onClose = vi.fn()
 
 beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(api.fetchNotePdfHeader).mockResolvedValue({ headerFields: [], skipFirstPage: false })
+  client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
+  client.setQueryData(noteKey("n1"), { blocks: [] })
   container = document.createElement("div")
   document.body.appendChild(container)
   root = createRoot(container)
@@ -48,7 +59,9 @@ async function mount(): Promise<void> {
   await act(async () => {
     root.render(
       <StrictMode>
-        <NotePdfExport target={{ noteId: "n1", title: "My note" }} onClose={onClose} />
+        <QueryClientProvider client={client}>
+          <NotePdfExport target={{ noteId: "n1", title: "My note" }} onClose={onClose} />
+        </QueryClientProvider>
       </StrictMode>,
     )
     await new Promise((resolve) => setTimeout(resolve, 0))
@@ -196,5 +209,39 @@ describe("remembering the header", () => {
     await mount()
     await click(button("Save"))
     expect(api.saveNotePdfHeader).not.toHaveBeenCalled()
+  })
+})
+
+describe("databases on the page", () => {
+  it("keeps Save off until the views of the databases are read", async () => {
+    client.setQueryData(noteKey("n1"), { blocks: [{ type: "Database", payload: { kind: "database", databaseId: "db" } }] })
+    let resolve: (views: Awaited<ReturnType<typeof pdfDatabaseViews>>) => void = () => undefined
+    const pending = new Promise<Awaited<ReturnType<typeof pdfDatabaseViews>>>((done) => (resolve = done))
+    vi.mocked(pdfDatabaseViews).mockImplementation(() => pending)
+
+    try {
+      await mount()
+      expect(button("Save").hasAttribute("disabled")).toBe(true)
+
+      await act(async () => resolve({}))
+      expect(button("Save").hasAttribute("disabled")).toBe(false)
+    } finally {
+      vi.mocked(pdfDatabaseViews).mockImplementation(async () => ({ db: { rowIds: ["r3", "r2"], propertyIds: ["title", "qty"] } }))
+    }
+  })
+
+  it("previews and saves the rows and columns of the view each database has open", async () => {
+    client.setQueryData(noteKey("n1"), { blocks: [{ type: "Database", payload: { kind: "database", databaseId: "db" } }] })
+    const shown = { db: { rowIds: ["r3", "r2"], propertyIds: ["title", "qty"] } }
+
+    await mount()
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 400))
+    })
+    expect(pdfDatabaseViews).toHaveBeenCalledWith(client, ["db"], expect.any(String))
+    expect(vi.mocked(api.fetchNotePdfPreview).mock.calls.at(-1)?.[4]).toEqual(shown)
+
+    await click(button("Save"))
+    expect(vi.mocked(api.saveNotePdf).mock.calls.at(-1)?.[5]).toEqual(shown)
   })
 })

@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query"
 import { useEffect, useRef, useState } from "react"
 
 import {
@@ -8,15 +9,18 @@ import {
   type ChosenTarget,
 } from "@/api/export-file"
 import { describeError } from "@/api/error-copy"
+import { databaseIdsOf, pdfDatabaseViews, type PdfDatabaseView } from "@/databases/export/pdf-views"
 import { AppIcon } from "@/components/icon/AppIcon"
 import { Button } from "@/components/ui/button"
 import { Modal } from "@/components/ui/modal"
 import { Segmented } from "@/components/ui/segmented"
 import { tPlural } from "@/i18n/plural"
+import { useI18nStore } from "@/i18n/store"
 import { useT } from "@/i18n/useT"
 import { formatChord, isMac } from "@/keybinds/chord"
 import { cn } from "@/lib/utils"
 import { formatFileSize } from "@/components/transfer/import-queue"
+import { noteQueryOptions } from "@/notes/api"
 import { useEquationAlign } from "@/notes/page/useEquationAlign"
 import { SelectControl } from "@/settings/components/controls/SelectControl"
 import { toast } from "@/stores/toast"
@@ -84,6 +88,28 @@ export function NotePdfExport({ target, onClose }: { target: NotePdfTarget; onCl
   const [lastFolder, setLastFolder] = useState("")
   const [canChoose, setCanChoose] = useState(false)
 
+  // The rows and columns of the view open in each database, so the PDF prints what the page shows.
+  // Null until read, so the first preview already has them.
+  const client = useQueryClient()
+  const language = useI18nStore((state) => state.language)
+  const [databaseViews, setDatabaseViews] = useState<Record<string, PdfDatabaseView> | null>(null)
+  useEffect(() => {
+    let live = true
+    void client
+      .fetchQuery(noteQueryOptions(target.noteId))
+      .then((note) => {
+        const ids = databaseIdsOf(note.blocks)
+        return ids.length === 0 ? {} : pdfDatabaseViews(client, ids, language)
+      })
+      .catch(() => ({}))
+      .then((views) => {
+        if (live) setDatabaseViews(views)
+      })
+    return () => {
+      live = false
+    }
+  }, [client, target.noteId, language])
+
   useEffect(() => {
     setOptions((current) => ({ ...current, equationAlign }))
   }, [equationAlign])
@@ -102,11 +128,11 @@ export function NotePdfExport({ target, onClose }: { target: NotePdfTarget; onCl
   // The server turns an aborted fetch into a killed compile, so each run aborts the last.
   const optionsKey = JSON.stringify(toRequestBody(options, documentText))
   useEffect(() => {
-    if (!headerLoaded) return
+    if (!headerLoaded || databaseViews === null) return
     const controller = new AbortController()
     setPreviewState("loading")
     const timer = setTimeout(() => {
-      fetchNotePdfPreview(target.noteId, options, documentText, controller.signal)
+      fetchNotePdfPreview(target.noteId, options, documentText, controller.signal, databaseViews)
         .then((bytes) => {
           setPreview(bytes)
           setPreviewState("ready")
@@ -124,7 +150,7 @@ export function NotePdfExport({ target, onClose }: { target: NotePdfTarget; onCl
     }
     // Keyed on the serialized options and the note since nt and toast are stable.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [optionsKey, target.noteId, headerLoaded])
+  }, [optionsKey, target.noteId, headerLoaded, databaseViews])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -174,7 +200,8 @@ export function NotePdfExport({ target, onClose }: { target: NotePdfTarget; onCl
     }
   }, [])
 
-  const ready = stem.trim().length > 0
+  // Waits for the databases' views too, or a quick Save would print every row in stored order.
+  const ready = stem.trim().length > 0 && databaseViews !== null
   const destination = chosen?.status === "chosen" ? folderOf(chosen.path) : lastFolder
 
   const doExport = async () => {
@@ -187,6 +214,7 @@ export function NotePdfExport({ target, onClose }: { target: NotePdfTarget; onCl
         documentText,
         { ...exportSaveOptions(common), fileName },
         chosen,
+        databaseViews ?? undefined,
       )
       // A dismissed chooser leaves the dialog open.
       if (!announceExport(outcome, { title: nt("PdfExportCompleteTitle"), downloaded: nt("PdfExportCompleteMessage") })) {

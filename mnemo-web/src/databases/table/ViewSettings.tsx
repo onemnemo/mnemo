@@ -153,6 +153,7 @@ export function ViewSettings({
   viewActions,
   viewCount,
   onSwitchView,
+  onExportCsv,
 }: {
   schema: DatabaseSchema
   view: View
@@ -161,6 +162,7 @@ export function ViewSettings({
   viewCount: number
   /** Called with the copy's id once the host has made it. */
   onSwitchView: (viewId: string) => void
+  onExportCsv: () => void
 }) {
   const t = useT()
   const [open, setOpen] = useState(false)
@@ -278,6 +280,17 @@ export function ViewSettings({
               >
                 <AppIcon name="copy" size={15} className={ICON_CLASS} />
                 <span className="flex-1 truncate text-left">{t("NotesEditor", "DatabaseDuplicateView")}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false)
+                  onExportCsv()
+                }}
+                className={`${itemClass()} ${HOVER} w-full`}
+              >
+                <AppIcon name="download" size={15} className={ICON_CLASS} />
+                <span className="flex-1 truncate text-left">{t("NotesEditor", "DatabaseExportCsv")}</span>
               </button>
               <button type="button" disabled={viewCount <= 1} onClick={removeView} className={`${itemClass(true)} w-full hover:bg-danger-wash disabled:pointer-events-none disabled:opacity-45`}>
                 <AppIcon name="trash-2" size={15} />

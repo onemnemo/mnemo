@@ -85,6 +85,17 @@ public static class ValueVectors
                 e.GetProperty("expected")),
         });
 
+    public sealed record TextCase(string Name, JsonElement Property, JsonElement Row, string Expected)
+    {
+        public override string ToString() => Name;
+    }
+
+    public static IEnumerable<object[]> Texts() =>
+        Document.Value.GetProperty("text").EnumerateArray().Select(e => new object[]
+        {
+            new TextCase(e.GetProperty("name").GetString()!, e.GetProperty("property"), e.GetProperty("row"), e.GetProperty("expected").GetString()!),
+        });
+
     public static IEnumerable<object[]> Cells() =>
         Document.Value.GetProperty("cells").EnumerateArray().Select(e => new object[]
         {

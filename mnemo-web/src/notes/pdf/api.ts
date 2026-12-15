@@ -7,19 +7,24 @@ import {
   type ExportRequest,
 } from "@/api/export-file"
 
+import type { PdfDatabaseView } from "@/databases/export/pdf-views"
+
 import { toRequestBody, type PdfDocumentText, type PdfHeaderBody, type PdfOptions } from "./options"
+
+type DatabaseViews = Readonly<Record<string, PdfDatabaseView>>
 
 async function preview(
   noteId: string,
   options: PdfOptions,
   text: PdfDocumentText,
   signal?: AbortSignal,
+  databases?: DatabaseViews,
 ): Promise<Response> {
   const headers = new Headers({ "Content-Type": "application/json", Accept: "application/pdf" })
   const response = await apiRequest(`/notes/${encodeURIComponent(noteId)}/pdf/preview`, {
     method: "POST",
     headers,
-    body: JSON.stringify(toRequestBody(options, text)),
+    body: JSON.stringify(toRequestBody(options, text, databases)),
     signal,
   })
 
@@ -41,8 +46,9 @@ export async function fetchNotePdfPreview(
   options: PdfOptions,
   text: PdfDocumentText,
   signal?: AbortSignal,
+  databases?: DatabaseViews,
 ): Promise<ArrayBuffer> {
-  const response = await preview(noteId, options, text, signal)
+  const response = await preview(noteId, options, text, signal, databases)
   return response.arrayBuffer()
 }
 
@@ -53,8 +59,9 @@ export function saveNotePdf(
   text: PdfDocumentText,
   save: ExportRequest,
   settled?: ChosenTarget | null,
+  databases?: DatabaseViews,
 ): Promise<ExportOutcome> {
-  const body = toRequestBody(options, text)
+  const body = toRequestBody(options, text, databases)
   return saveServerExport(
     save,
     (grant) =>

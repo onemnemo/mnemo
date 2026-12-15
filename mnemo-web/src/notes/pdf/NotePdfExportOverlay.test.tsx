@@ -2,6 +2,7 @@
 
 // PdfPreview is stubbed since importing it pulls in pdfjs-dist.
 
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { act, StrictMode, type ReactNode } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
@@ -52,7 +53,14 @@ afterEach(() => {
 })
 
 function mount(node: ReactNode): void {
-  act(() => root.render(<StrictMode>{node}</StrictMode>))
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  act(() =>
+    root.render(
+      <StrictMode>
+        <QueryClientProvider client={client}>{node}</QueryClientProvider>
+      </StrictMode>,
+    ),
+  )
 }
 
 async function settle(): Promise<void> {

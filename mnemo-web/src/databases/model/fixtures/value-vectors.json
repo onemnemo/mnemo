@@ -2005,7 +2005,7 @@
       "name": "small number to email",
       "cell": {
         "t": "number",
-        "v": 1e-07
+        "v": 1e-7
       },
       "toType": "email",
       "options": [
@@ -5686,6 +5686,822 @@
         }
       ],
       "expected": null
+    }
+  ],
+  "text": [
+    {
+      "name": "title",
+      "property": {
+        "id": "p",
+        "type": "title"
+      },
+      "row": {
+        "title": "Hello, \"world\"",
+        "createdAt": "2026-03-01T09:05:07.250+00:00",
+        "modifiedAt": "2026-03-02T10:00:00+00:00",
+        "updatedAt": "2026-03-02T11:30:15+00:00",
+        "values": {}
+      },
+      "expected": "Hello, \"world\""
+    },
+    {
+      "name": "empty title",
+      "property": {
+        "id": "p",
+        "type": "title"
+      },
+      "row": {
+        "title": "",
+        "createdAt": "2026-03-01T09:05:07.250+00:00",
+        "modifiedAt": "2026-03-02T10:00:00+00:00",
+        "updatedAt": "2026-03-02T11:30:15+00:00",
+        "values": {}
+      },
+      "expected": ""
+    },
+    {
+      "name": "text",
+      "property": {
+        "id": "p",
+        "type": "text"
+      },
+      "row": {
+        "title": "Row",
+        "createdAt": "2026-03-01T09:05:07.250+00:00",
+        "modifiedAt": "2026-03-02T10:00:00+00:00",
+        "updatedAt": "2026-03-02T11:30:15+00:00",
+        "values": {
+          "p": {
+            "t": "text",
+            "v": "line 1\nline 2"
+          }
+        }
+      },
+      "expected": "line 1\nline 2"
+    },
+    {
+      "name": "url",
+      "property": {
+        "id": "p",
+        "type": "url"
+      },
+      "row": {
+        "title": "Row",
+        "createdAt": "2026-03-01T09:05:07.250+00:00",
+        "modifiedAt": "2026-03-02T10:00:00+00:00",
+        "updatedAt": "2026-03-02T11:30:15+00:00",
+        "values": {
+          "p": {
+            "t": "url",
+            "v": "https://example.com/a?b=1"
+          }
+        }
+      },
+      "expected": "https://example.com/a?b=1"
+    },
+    {
+      "name": "email",
+      "property": {
+        "id": "p",
+        "type": "email"
+      },
+      "row": {
+        "title": "Row",
+        "createdAt": "2026-03-01T09:05:07.250+00:00",
+        "modifiedAt": "2026-03-02T10:00:00+00:00",
+        "updatedAt": "2026-03-02T11:30:15+00:00",
+        "values": {
+          "p": {
+            "t": "email",
+            "v": "a@example.com"
+          }
+        }
+      },
+      "expected": "a@example.com"
+    },
+    {
+      "name": "phone",
+      "property": {
+        "id": "p",
+        "type": "phone"
+      },
+      "row": {
+        "title": "Row",
+        "createdAt": "2026-03-01T09:05:07.250+00:00",
+        "modifiedAt": "2026-03-02T10:00:00+00:00",
+        "updatedAt": "2026-03-02T11:30:15+00:00",
+        "values": {
+          "p": {
+            "t": "phone",
+            "v": "+47 900 00 000"
+          }
+        }
+      },
+      "expected": "+47 900 00 000"
+    },
+    {
+      "name": "empty text",
+      "property": {
+        "id": "p",
+        "type": "text"
+      },
+      "row": {
+        "title": "Row",
+        "createdAt": "2026-03-01T09:05:07.250+00:00",
+        "modifiedAt": "2026-03-02T10:00:00+00:00",
+        "updatedAt": "2026-03-02T11:30:15+00:00",
+        "values": {}
+      },
+      "expected": ""
+    },
+    {
+      "name": "number ignores format",
+      "property": {
+        "id": "p",
+        "type": "number",
+        "config": {
+          "format": "percent",
+          "decimals": 2
+        }
+      },
+      "row": {
+        "title": "Row",
+        "createdAt": "2026-03-01T09:05:07.250+00:00",
+        "modifiedAt": "2026-03-02T10:00:00+00:00",
+        "updatedAt": "2026-03-02T11:30:15+00:00",
+        "values": {
+          "p": {
+            "t": "number",
+            "v": 1234.5
+          }
+        }
+      },
+      "expected": "1234.5"
+    },
+    {
+      "name": "negative number",
+      "property": {
+        "id": "p",
+        "type": "number"
+      },
+      "row": {
+        "title": "Row",
+        "createdAt": "2026-03-01T09:05:07.250+00:00",
+        "modifiedAt": "2026-03-02T10:00:00+00:00",
+        "updatedAt": "2026-03-02T11:30:15+00:00",
+        "values": {
+          "p": {
+            "t": "number",
+            "v": -0.25
+          }
+        }
+      },
+      "expected": "-0.25"
+    },
+    {
+      "name": "large number",
+      "property": {
+        "id": "p",
+        "type": "number"
+      },
+      "row": {
+        "title": "Row",
+        "createdAt": "2026-03-01T09:05:07.250+00:00",
+        "modifiedAt": "2026-03-02T10:00:00+00:00",
+        "updatedAt": "2026-03-02T11:30:15+00:00",
+        "values": {
+          "p": {
+            "t": "number",
+            "v": 12345678901234567000
+          }
+        }
+      },
+      "expected": "12345678901234567000"
+    },
+    {
+      "name": "small number",
+      "property": {
+        "id": "p",
+        "type": "number"
+      },
+      "row": {
+        "title": "Row",
+        "createdAt": "2026-03-01T09:05:07.250+00:00",
+        "modifiedAt": "2026-03-02T10:00:00+00:00",
+        "updatedAt": "2026-03-02T11:30:15+00:00",
+        "values": {
+          "p": {
+            "t": "number",
+            "v": 0.000001
+          }
+        }
+      },
+      "expected": "0.000001"
+    },
+    {
+      "name": "empty number",
+      "property": {
+        "id": "p",
+        "type": "number"
+      },
+      "row": {
+        "title": "Row",
+        "createdAt": "2026-03-01T09:05:07.250+00:00",
+        "modifiedAt": "2026-03-02T10:00:00+00:00",
+        "updatedAt": "2026-03-02T11:30:15+00:00",
+        "values": {}
+      },
+      "expected": ""
+    },
+    {
+      "name": "select",
+      "property": {
+        "id": "p",
+        "type": "select",
+        "config": {
+          "options": [
+            {
+              "id": "o1",
+              "name": "Red"
+            },
+            {
+              "id": "o2",
+              "name": "Blue, dark"
+            },
+            {
+              "id": "o3",
+              "name": "Gone",
+              "deleted": true
+            },
+            {
+              "id": "o4",
+              "name": ""
+            }
+          ]
+        }
+      },
+      "row": {
+        "title": "Row",
+        "createdAt": "2026-03-01T09:05:07.250+00:00",
+        "modifiedAt": "2026-03-02T10:00:00+00:00",
+        "updatedAt": "2026-03-02T11:30:15+00:00",
+        "values": {
+          "p": {
+            "t": "select",
+            "v": "o1"
+          }
+        }
+      },
+      "expected": "Red"
+    },
+    {
+      "name": "select deleted option",
+      "property": {
+        "id": "p",
+        "type": "select",
+        "config": {
+          "options": [
+            {
+              "id": "o1",
+              "name": "Red"
+            },
+            {
+              "id": "o2",
+              "name": "Blue, dark"
+            },
+            {
+              "id": "o3",
+              "name": "Gone",
+              "deleted": true
+            },
+            {
+              "id": "o4",
+              "name": ""
+            }
+          ]
+        }
+      },
+      "row": {
+        "title": "Row",
+        "createdAt": "2026-03-01T09:05:07.250+00:00",
+        "modifiedAt": "2026-03-02T10:00:00+00:00",
+        "updatedAt": "2026-03-02T11:30:15+00:00",
+        "values": {
+          "p": {
+            "t": "select",
+            "v": "o3"
+          }
+        }
+      },
+      "expected": ""
+    },
+    {
+      "name": "select unknown option",
+      "property": {
+        "id": "p",
+        "type": "select",
+        "config": {
+          "options": [
+            {
+              "id": "o1",
+              "name": "Red"
+            },
+            {
+              "id": "o2",
+              "name": "Blue, dark"
+            },
+            {
+              "id": "o3",
+              "name": "Gone",
+              "deleted": true
+            },
+            {
+              "id": "o4",
+              "name": ""
+            }
+          ]
+        }
+      },
+      "row": {
+        "title": "Row",
+        "createdAt": "2026-03-01T09:05:07.250+00:00",
+        "modifiedAt": "2026-03-02T10:00:00+00:00",
+        "updatedAt": "2026-03-02T11:30:15+00:00",
+        "values": {
+          "p": {
+            "t": "select",
+            "v": "zz"
+          }
+        }
+      },
+      "expected": ""
+    },
+    {
+      "name": "status",
+      "property": {
+        "id": "p",
+        "type": "status",
+        "config": {
+          "options": [
+            {
+              "id": "o1",
+              "name": "Red"
+            },
+            {
+              "id": "o2",
+              "name": "Blue, dark"
+            },
+            {
+              "id": "o3",
+              "name": "Gone",
+              "deleted": true
+            },
+            {
+              "id": "o4",
+              "name": ""
+            }
+          ]
+        }
+      },
+      "row": {
+        "title": "Row",
+        "createdAt": "2026-03-01T09:05:07.250+00:00",
+        "modifiedAt": "2026-03-02T10:00:00+00:00",
+        "updatedAt": "2026-03-02T11:30:15+00:00",
+        "values": {
+          "p": {
+            "t": "status",
+            "v": "o1"
+          }
+        }
+      },
+      "expected": "Red"
+    },
+    {
+      "name": "multi keeps stored order",
+      "property": {
+        "id": "p",
+        "type": "multi",
+        "config": {
+          "options": [
+            {
+              "id": "o1",
+              "name": "Red"
+            },
+            {
+              "id": "o2",
+              "name": "Blue, dark"
+            },
+            {
+              "id": "o3",
+              "name": "Gone",
+              "deleted": true
+            },
+            {
+              "id": "o4",
+              "name": ""
+            }
+          ]
+        }
+      },
+      "row": {
+        "title": "Row",
+        "createdAt": "2026-03-01T09:05:07.250+00:00",
+        "modifiedAt": "2026-03-02T10:00:00+00:00",
+        "updatedAt": "2026-03-02T11:30:15+00:00",
+        "values": {
+          "p": {
+            "t": "multi",
+            "v": [
+              "o2",
+              "o1"
+            ]
+          }
+        }
+      },
+      "expected": "Blue, dark, Red"
+    },
+    {
+      "name": "multi skips deleted, unknown and unnamed",
+      "property": {
+        "id": "p",
+        "type": "multi",
+        "config": {
+          "options": [
+            {
+              "id": "o1",
+              "name": "Red"
+            },
+            {
+              "id": "o2",
+              "name": "Blue, dark"
+            },
+            {
+              "id": "o3",
+              "name": "Gone",
+              "deleted": true
+            },
+            {
+              "id": "o4",
+              "name": ""
+            }
+          ]
+        }
+      },
+      "row": {
+        "title": "Row",
+        "createdAt": "2026-03-01T09:05:07.250+00:00",
+        "modifiedAt": "2026-03-02T10:00:00+00:00",
+        "updatedAt": "2026-03-02T11:30:15+00:00",
+        "values": {
+          "p": {
+            "t": "multi",
+            "v": [
+              "o3",
+              "o1",
+              "zz",
+              "o4"
+            ]
+          }
+        }
+      },
+      "expected": "Red"
+    },
+    {
+      "name": "day",
+      "property": {
+        "id": "p",
+        "type": "date",
+        "config": {
+          "format": "medium"
+        }
+      },
+      "row": {
+        "title": "Row",
+        "createdAt": "2026-03-01T09:05:07.250+00:00",
+        "modifiedAt": "2026-03-02T10:00:00+00:00",
+        "updatedAt": "2026-03-02T11:30:15+00:00",
+        "values": {
+          "p": {
+            "t": "date",
+            "v": {
+              "start": "2026-03-01"
+            }
+          }
+        }
+      },
+      "expected": "2026-03-01"
+    },
+    {
+      "name": "wall time",
+      "property": {
+        "id": "p",
+        "type": "date"
+      },
+      "row": {
+        "title": "Row",
+        "createdAt": "2026-03-01T09:05:07.250+00:00",
+        "modifiedAt": "2026-03-02T10:00:00+00:00",
+        "updatedAt": "2026-03-02T11:30:15+00:00",
+        "values": {
+          "p": {
+            "t": "date",
+            "v": {
+              "start": "2026-03-01T09:05"
+            }
+          }
+        }
+      },
+      "expected": "2026-03-01T09:05"
+    },
+    {
+      "name": "range",
+      "property": {
+        "id": "p",
+        "type": "date"
+      },
+      "row": {
+        "title": "Row",
+        "createdAt": "2026-03-01T09:05:07.250+00:00",
+        "modifiedAt": "2026-03-02T10:00:00+00:00",
+        "updatedAt": "2026-03-02T11:30:15+00:00",
+        "values": {
+          "p": {
+            "t": "date",
+            "v": {
+              "start": "2026-03-01",
+              "end": "2026-03-04"
+            }
+          }
+        }
+      },
+      "expected": "2026-03-01/2026-03-04"
+    },
+    {
+      "name": "zone is left out",
+      "property": {
+        "id": "p",
+        "type": "date"
+      },
+      "row": {
+        "title": "Row",
+        "createdAt": "2026-03-01T09:05:07.250+00:00",
+        "modifiedAt": "2026-03-02T10:00:00+00:00",
+        "updatedAt": "2026-03-02T11:30:15+00:00",
+        "values": {
+          "p": {
+            "t": "date",
+            "v": {
+              "start": "2026-03-01T09:05",
+              "tz": "Europe/Oslo"
+            }
+          }
+        }
+      },
+      "expected": "2026-03-01T09:05"
+    },
+    {
+      "name": "checked",
+      "property": {
+        "id": "p",
+        "type": "check"
+      },
+      "row": {
+        "title": "Row",
+        "createdAt": "2026-03-01T09:05:07.250+00:00",
+        "modifiedAt": "2026-03-02T10:00:00+00:00",
+        "updatedAt": "2026-03-02T11:30:15+00:00",
+        "values": {
+          "p": {
+            "t": "check",
+            "v": true
+          }
+        }
+      },
+      "expected": "true"
+    },
+    {
+      "name": "unchecked",
+      "property": {
+        "id": "p",
+        "type": "check"
+      },
+      "row": {
+        "title": "Row",
+        "createdAt": "2026-03-01T09:05:07.250+00:00",
+        "modifiedAt": "2026-03-02T10:00:00+00:00",
+        "updatedAt": "2026-03-02T11:30:15+00:00",
+        "values": {
+          "p": {
+            "t": "check",
+            "v": false
+          }
+        }
+      },
+      "expected": "false"
+    },
+    {
+      "name": "empty checkbox",
+      "property": {
+        "id": "p",
+        "type": "check"
+      },
+      "row": {
+        "title": "Row",
+        "createdAt": "2026-03-01T09:05:07.250+00:00",
+        "modifiedAt": "2026-03-02T10:00:00+00:00",
+        "updatedAt": "2026-03-02T11:30:15+00:00",
+        "values": {}
+      },
+      "expected": "false"
+    },
+    {
+      "name": "created",
+      "property": {
+        "id": "p",
+        "type": "created"
+      },
+      "row": {
+        "title": "Row",
+        "createdAt": "2026-03-01T09:05:07.250+00:00",
+        "modifiedAt": "2026-03-02T10:00:00+00:00",
+        "updatedAt": "2026-03-02T11:30:15+00:00",
+        "values": {}
+      },
+      "expected": "2026-03-01T09:05:07Z"
+    },
+    {
+      "name": "edited is the later stamp",
+      "property": {
+        "id": "p",
+        "type": "edited"
+      },
+      "row": {
+        "title": "Row",
+        "createdAt": "2026-03-01T09:05:07.250+00:00",
+        "modifiedAt": "2026-03-02T10:00:00+00:00",
+        "updatedAt": "2026-03-02T11:30:15+00:00",
+        "values": {}
+      },
+      "expected": "2026-03-02T11:30:15Z"
+    },
+    {
+      "name": "created without a stamp",
+      "property": {
+        "id": "p",
+        "type": "created"
+      },
+      "row": {
+        "title": "Row",
+        "createdAt": null,
+        "modifiedAt": "2026-03-02T10:00:00+00:00",
+        "updatedAt": "2026-03-02T11:30:15+00:00",
+        "values": {}
+      },
+      "expected": ""
+    },
+    {
+      "name": "text read as number",
+      "property": {
+        "id": "p",
+        "type": "number"
+      },
+      "row": {
+        "title": "Row",
+        "createdAt": "2026-03-01T09:05:07.250+00:00",
+        "modifiedAt": "2026-03-02T10:00:00+00:00",
+        "updatedAt": "2026-03-02T11:30:15+00:00",
+        "values": {
+          "p": {
+            "t": "text",
+            "v": " 42 "
+          }
+        }
+      },
+      "expected": "42"
+    },
+    {
+      "name": "number read as text",
+      "property": {
+        "id": "p",
+        "type": "text"
+      },
+      "row": {
+        "title": "Row",
+        "createdAt": "2026-03-01T09:05:07.250+00:00",
+        "modifiedAt": "2026-03-02T10:00:00+00:00",
+        "updatedAt": "2026-03-02T11:30:15+00:00",
+        "values": {
+          "p": {
+            "t": "number",
+            "v": 3
+          }
+        }
+      },
+      "expected": "3"
+    },
+    {
+      "name": "text read as select by name",
+      "property": {
+        "id": "p",
+        "type": "select",
+        "config": {
+          "options": [
+            {
+              "id": "o1",
+              "name": "Red"
+            },
+            {
+              "id": "o2",
+              "name": "Blue, dark"
+            },
+            {
+              "id": "o3",
+              "name": "Gone",
+              "deleted": true
+            },
+            {
+              "id": "o4",
+              "name": ""
+            }
+          ]
+        }
+      },
+      "row": {
+        "title": "Row",
+        "createdAt": "2026-03-01T09:05:07.250+00:00",
+        "modifiedAt": "2026-03-02T10:00:00+00:00",
+        "updatedAt": "2026-03-02T11:30:15+00:00",
+        "values": {
+          "p": {
+            "t": "text",
+            "v": "Red"
+          }
+        }
+      },
+      "expected": "Red"
+    },
+    {
+      "name": "text that is not a date",
+      "property": {
+        "id": "p",
+        "type": "date"
+      },
+      "row": {
+        "title": "Row",
+        "createdAt": "2026-03-01T09:05:07.250+00:00",
+        "modifiedAt": "2026-03-02T10:00:00+00:00",
+        "updatedAt": "2026-03-02T11:30:15+00:00",
+        "values": {
+          "p": {
+            "t": "text",
+            "v": "soon"
+          }
+        }
+      },
+      "expected": ""
+    },
+    {
+      "name": "ref cell",
+      "property": {
+        "id": "p",
+        "type": "text"
+      },
+      "row": {
+        "title": "Row",
+        "createdAt": "2026-03-01T09:05:07.250+00:00",
+        "modifiedAt": "2026-03-02T10:00:00+00:00",
+        "updatedAt": "2026-03-02T11:30:15+00:00",
+        "values": {
+          "p": {
+            "t": "ref",
+            "v": [
+              "n1"
+            ]
+          }
+        }
+      },
+      "expected": ""
+    },
+    {
+      "name": "unknown type",
+      "property": {
+        "id": "p",
+        "type": "formula"
+      },
+      "row": {
+        "title": "Row",
+        "createdAt": "2026-03-01T09:05:07.250+00:00",
+        "modifiedAt": "2026-03-02T10:00:00+00:00",
+        "updatedAt": "2026-03-02T11:30:15+00:00",
+        "values": {
+          "p": {
+            "t": "text",
+            "v": "x"
+          }
+        }
+      },
+      "expected": ""
     }
   ]
 }

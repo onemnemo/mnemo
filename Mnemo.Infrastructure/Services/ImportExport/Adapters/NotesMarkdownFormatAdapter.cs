@@ -4,6 +4,9 @@ using Mnemo.Core.Models;
 using Mnemo.Core.Models.Trash;
 using Mnemo.Core.Services;
 using Mnemo.Infrastructure.Common;
+using Mnemo.Infrastructure.Services.Databases.Export;
+using Mnemo.Infrastructure.Services.Databases.Model;
+using Mnemo.Infrastructure.Services.Databases.Persistence;
 using Mnemo.Infrastructure.Services.Notes.Markdown;
 using Mnemo.Infrastructure.Services.Notes.Trash;
 
@@ -16,11 +19,22 @@ public sealed class NotesMarkdownFormatAdapter : IContentFormatAdapter
 
     private readonly IImageAssetService _images;
 
-    public NotesMarkdownFormatAdapter(INoteService noteService, ITrashService trash, IImageAssetService images)
+    private readonly IDatabaseStore? _databases;
+
+    private readonly ILocalizationService? _localization;
+
+    public NotesMarkdownFormatAdapter(
+        INoteService noteService,
+        ITrashService trash,
+        IImageAssetService images,
+        IDatabaseStore? databases = null,
+        ILocalizationService? localization = null)
     {
         _noteService = noteService;
         _trash = trash;
         _images = images;
+        _databases = databases;
+        _localization = localization;
     }
 
     public string ContentType => "notes";
@@ -48,7 +62,7 @@ public sealed class NotesMarkdownFormatAdapter : IContentFormatAdapter
 
     public async Task<ImportExportResult> ImportAsync(ImportExportRequest request, CancellationToken cancellationToken = default)
     {
-        var markdown = await File.ReadAllTextAsync(request.FilePath, cancellationToken).ConfigureAwait(false);
+        var markdown = MarkdownFrontMatter.Strip(await File.ReadAllTextAsync(request.FilePath, cancellationToken).ConfigureAwait(false));
         var fileTitle = Path.GetFileNameWithoutExtension(request.FilePath);
         var title = string.IsNullOrWhiteSpace(fileTitle) ? "Imported Note" : fileTitle;
         var policy = ImportExportOptionKeys.GetConflictPolicy(request.Options);
@@ -184,9 +198,15 @@ public sealed class NotesMarkdownFormatAdapter : IContentFormatAdapter
             };
         }
 
+        var names = DatabaseTables.DefaultNames(_localization);
+        var tables = _databases is not null && note.Blocks is { Count: > 0 }
+            ? await DatabaseTables.ForBlocksAsync(_databases, note.Blocks, names, cancellationToken).ConfigureAwait(false)
+            : null;
         var markdown = note.Blocks is { Count: > 0 }
-            ? NoteBlockMarkdownConverter.Serialize(note.Blocks)
+            ? NoteBlockMarkdownConverter.Serialize(DatabaseBlocks.Expand(note.Blocks, tables))
             : note.Content ?? string.Empty;
+        if (await FrontMatterAsync(note.NoteId, names, cancellationToken).ConfigureAwait(false) is { } frontMatter)
+            markdown = frontMatter + markdown;
         await File.WriteAllTextAsync(request.FilePath, markdown, Encoding.UTF8, cancellationToken).ConfigureAwait(false);
 
         return new ImportExportResult
@@ -196,6 +216,16 @@ public sealed class NotesMarkdownFormatAdapter : IContentFormatAdapter
             FormatId = FormatId,
             ProcessedCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase) { ["notes"] = 1 }
         };
+    }
+
+    /// <summary>The properties of a database row, or null for a note that is not a row.</summary>
+    private async Task<string?> FrontMatterAsync(string noteId, Func<DatabaseProperty, string> names, CancellationToken cancellationToken)
+    {
+        if (_databases is null || await _databases.GetRowAsync(noteId, cancellationToken).ConfigureAwait(false) is not { } row)
+            return null;
+        if (await _databases.GetAsync(row.DatabaseId, cancellationToken).ConfigureAwait(false) is not { } record)
+            return null;
+        return DatabaseFrontMatter.Write(record, row, names);
     }
 
     /// <summary>The original id must stay live for existing references so the copy is the one held in the trash.</summary>

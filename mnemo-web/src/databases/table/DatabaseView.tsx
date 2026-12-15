@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query"
 import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react"
 
 import { ApiError } from "@/api/client"
+import type { NoteSummaryDto } from "@/api/types"
 import { navigateTo } from "@/app/router"
 import { Button } from "@/components/ui/button"
 import { IconButton } from "@/components/ui/icon-button"
@@ -18,12 +19,14 @@ import { tPlural } from "@/i18n/plural"
 import { toast } from "@/stores/toast"
 import { useT } from "@/i18n/useT"
 import { NoteEditableContext } from "@/lib/scroller-context"
+import { noteListKey } from "@/notes/api"
 import { DatabaseHeader } from "@/notes/editor/blocks/DatabaseBlock"
 import { isMac } from "@/keybinds/chord"
 import { openRowInPeek, usePeekStore } from "@/peek/store"
 
 import { invalidateDatabase, useDatabaseQuery, useRenameDatabase } from "../api"
 import { useDatabaseRows, useDatabaseSchema, useDatabaseView } from "../hooks"
+import { exportViewCsv } from "../export/export-csv"
 import { boardColumns, boardGroupProperty } from "../board/board-layout"
 import type { RowMove } from "./row-drag"
 import { groupPropertyOf } from "../view/engine"
@@ -467,6 +470,12 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
   const layout = selected?.layout ?? ""
   const selectedLabel = selected ? viewLabel(selected) : ""
   const title = database.data.placement === "page" ? null : database.data.title
+  const exportCsv = () => {
+    if (!selected || !rows) return
+    // A page database is named by its page.
+    const fileTitle = title ?? client.getQueryData<NoteSummaryDto[]>(noteListKey)?.find((note) => note.id === database.data?.hostNoteId)?.title ?? ""
+    void exportViewCsv({ schema, view: selected, rows, title: fileTitle, language }, t)
+  }
   const selectionBar = (buttonId: string, announce: boolean) =>
     editable && actions && viewActions && rowSelection.size > 0 && ops ? (
       <SelectionBar count={rowSelection.size} announce={announce} onDelete={() => ops.trash([...rowSelection])} onClear={() => setRowSelection(NO_ROWS)}>
@@ -513,6 +522,7 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
                           viewActions={viewActions}
                           viewCount={views.length}
                           onSwitchView={switchView}
+                          onExportCsv={exportCsv}
                         />
                       ) : null}
                     </span>
