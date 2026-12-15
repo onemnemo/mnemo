@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { describeSync, formatUntil, passphraseProblem, syncAvailable } from "./presentation"
+import { describeSync, formatUntil, passphraseProblem, syncAvailable, syncTurnedOn, type SyncView } from "./presentation"
 import type { SyncPauseReason, SyncStatus } from "./types"
 
 function status(patch: Partial<SyncStatus> = {}): SyncStatus {
@@ -16,28 +16,32 @@ function status(patch: Partial<SyncStatus> = {}): SyncStatus {
   }
 }
 
-const keys = (s: SyncStatus) => describeSync(s).body.map((copy) => copy.key)
+function on(s: SyncStatus): Extract<SyncView, { step: "on" }> {
+  const view = describeSync(s)
+  if (view.step !== "on") throw new Error(`expected the on step, got ${view.step}`)
+  return view
+}
+
+const detail = (s: SyncStatus) => on(s).card.detail.map((copy) => copy.key)
 
 describe("describeSync", () => {
   it.each([
     ["notConfigured", "NotConfigured"],
     ["unsupported", "NotConfigured"],
     ["otherInstance", "OtherInstance"],
-  ] as const)("gives %s a bare message with nothing to press", (availability, key) => {
-    const panel = describeSync(status({ availability }))
-    expect(panel.view).toBe("message")
-    expect(panel.body.map((copy) => copy.key)).toEqual([key])
-    expect(panel.actions).toEqual([])
+  ] as const)("gives %s one line with nothing to press", (availability, key) => {
+    expect(describeSync(status({ availability }))).toEqual({ step: "message", notice: { key } })
   })
 
-  it("offers to connect when sync is off", () => {
-    const panel = describeSync(status({ state: "off", account: { connected: false } }))
-    expect(panel).toMatchObject({ view: "setup", title: "OffTitle", actions: ["connectGoogle"] })
-    expect(keys(status({ state: "off" }))).toEqual(["OffBody"])
+  it.each(["off", "needsSignIn"] as const)("starts from the choice when sync is %s", (state) => {
+    expect(describeSync(status({ state, account: { connected: false } }))).toEqual({ step: "choose", notices: [] })
   })
 
   it("says why sync went off after a restore", () => {
-    expect(keys(status({ state: "off", turnedOffReason: "restored" }))).toEqual(["OffBody", "TurnedOffRestored"])
+    expect(describeSync(status({ state: "off", turnedOffReason: "restored" }))).toEqual({
+      step: "choose",
+      notices: [{ key: "TurnedOffRestored" }],
+    })
   })
 
   it.each([
@@ -45,136 +49,134 @@ describe("describeSync", () => {
     ["timedOut", "SignInTimedOut"],
     ["scopeMissing", "SignInScopeMissing"],
     ["failed", "SignInFailed"],
-  ] as const)("names a %s sign-in", (signInError, key) => {
-    expect(keys(status({ state: "needsSignIn", signInError }))).toEqual(["OffBody", key])
-    expect(describeSync(status({ state: "needsSignIn", signInError })).actions).toEqual(["connectGoogle"])
+  ] as const)("names a %s sign-in on the choice", (signInError, key) => {
+    expect(describeSync(status({ state: "off", signInError }))).toEqual({ step: "choose", notices: [{ key }] })
   })
 
-  it("lets a sign-in in the browser be cancelled", () => {
-    expect(describeSync(status({ state: "signingIn" }))).toMatchObject({
-      body: [{ key: "SigningIn" }],
-      actions: ["cancelSignIn"],
+  it("has a step of its own while the browser sign-in is open", () => {
+    expect(describeSync(status({ state: "signingIn" }))).toEqual({ step: "signingIn" })
+  })
+
+  it.each([
+    ["empty", "create"],
+    ["hasLibrary", "join"],
+    ["unknown", "cloudUnknown"],
+  ] as const)("picks the library step for a Drive that is %s", (cloud, step) => {
+    expect(describeSync(status({ state: "needsLibrary", cloud }))).toEqual({ step })
+  })
+
+  it("is up to date with Sync now, reading the last sync time or that there was none", () => {
+    expect(on(status({ lastSyncedAt: "2026-10-25T10:00:00Z" })).card).toEqual({
+      tone: "ok",
+      title: { key: "StatusUpToDate" },
+      detail: [{ key: "LastSynced", time: { at: "2026-10-25T10:00:00Z", direction: "past" } }],
+      action: "syncNow",
     })
+    expect(detail(status())).toEqual(["NeverSynced"])
   })
 
-  it("asks for a new passphrase when the Drive is empty", () => {
-    const panel = describeSync(status({ state: "needsLibrary", cloud: "empty" }))
-    expect(panel).toMatchObject({ form: "create", title: "CreateTitle", body: [{ key: "PassphraseWarning" }] })
+  it("shows a run in progress with an open-ended bar and no action", () => {
+    const card = on(status({ state: "syncing" })).card
+    expect(card).toMatchObject({ tone: "busy", title: { key: "Syncing" }, progress: true })
+    expect(card.action).toBeUndefined()
   })
 
-  it("asks for the existing passphrase when the Drive has a library, with the way out", () => {
-    const panel = describeSync(status({ state: "needsLibrary", cloud: "hasLibrary" }))
-    expect(panel).toMatchObject({ form: "join", title: "JoinTitle", body: [{ key: "JoinBody" }] })
-    expect(panel.actions).toContain("forgotPassphrase")
-  })
-
-  it("offers another look when the Drive could not be read", () => {
-    const panel = describeSync(status({ state: "needsLibrary", cloud: "unknown" }))
-    expect(panel.form).toBeUndefined()
-    expect(panel).toMatchObject({ body: [{ key: "CloudUnknown" }] })
-    expect(panel.actions).toContain("probe")
-  })
-
-  it("reads the last sync time, or that there was none", () => {
-    expect(describeSync(status({ lastSyncedAt: "2026-10-25T10:00:00Z" })).body).toEqual([
-      { key: "LastSynced", time: { at: "2026-10-25T10:00:00Z", direction: "past" } },
-    ])
-    expect(describeSync(status()).body).toEqual([{ key: "NeverSynced" }])
-    expect(describeSync(status()).actions).toEqual(["syncNow", "pause", "disconnectGoogle", "turnOff"])
-  })
-
-  it("hides Sync now while the user has paused", () => {
-    for (const state of ["idle", "retrying"] as const) {
-      const panel = describeSync(status({ state, userPaused: true }))
-      expect(panel.body).toEqual([{ key: "UserPaused" }])
-      expect(panel.actions).toEqual(["resume", "turnOff"])
+  it("offers Resume while the user has paused, whatever the run state", () => {
+    for (const state of ["idle", "retrying", "syncing"] as const) {
+      const view = on(status({ state, userPaused: true }))
+      expect(view.card).toEqual({ tone: "paused", title: { key: "StatusPaused" }, detail: [{ key: "PausedDetail" }], action: "resume" })
+      expect(view.userPaused).toBe(true)
     }
   })
 
-  it("lets a run in progress be paused", () => {
-    expect(describeSync(status({ state: "syncing" }))).toMatchObject({
-      body: [{ key: "Syncing" }],
-      actions: ["pause"],
-      spinning: true,
+  it("waits quietly while offline", () => {
+    expect(on(status({ state: "retrying", error: { code: "offline" } })).card).toEqual({
+      tone: "off",
+      title: { key: "StatusOffline" },
+      detail: [{ key: "OfflineDetail" }],
     })
   })
 
   it.each([
-    ["offline", "RetryOffline", undefined],
-    ["transient", "RetryLater", "future"],
-    ["rateLimited", "RetryLater", "future"],
-    ["internal", "RetryInternal", "future"],
-  ] as const)("words a %s retry", (code, key, direction) => {
-    const panel = describeSync(status({ state: "retrying", error: { code }, nextRetryAt: "2026-10-25T10:05:00Z" }))
-    expect(panel.body[0].key).toBe(key)
-    expect(panel.body[0].time?.direction).toBe(direction)
-    expect(panel.actions).toEqual(["syncNow"])
+    ["transient", "StatusUnreachable"],
+    ["rateLimited", "StatusUnreachable"],
+    ["internal", "StatusProblem"],
+  ] as const)("words a %s retry with its time and Try again", (code, title) => {
+    const card = on(status({ state: "retrying", error: { code }, nextRetryAt: "2026-10-25T10:05:00Z" })).card
+    expect(card).toEqual({
+      tone: "err",
+      title: { key: title },
+      detail: [{ key: "RetryAt", time: { at: "2026-10-25T10:05:00Z", direction: "future" } }],
+      action: "retry",
+    })
   })
 
   it("does not promise a time it was not given", () => {
-    expect(keys(status({ state: "retrying", error: { code: "transient" } }))).toEqual(["RetryLaterSoon"])
-    expect(keys(status({ state: "retrying", error: { code: "internal" } }))).toEqual(["RetryInternalSoon"])
+    expect(detail(status({ state: "retrying", error: { code: "transient" } }))).toEqual(["RetrySoon"])
   })
 
   it("counts a bulk delete by what is gone, and carries the total", () => {
-    const panel = describeSync(status({ state: "paused", pause: { reason: "bulkDelete", count: 40, total: 300 } }))
-    expect(panel).toMatchObject({ view: "attention", title: "BulkDeleteTitle", actions: ["confirmDeletes"] })
-    expect(panel.body[0]).toEqual({
+    const card = on(status({ state: "paused", pause: { reason: "bulkDelete", count: 40, total: 300 } })).card
+    expect(card).toMatchObject({ tone: "conf", title: { key: "BulkDeleteTitle" } })
+    expect(card.action).toBeUndefined()
+    expect(on(status({ state: "paused", pause: { reason: "bulkDelete", count: 40, total: 300 } })).below).toBe("confirmDeletes")
+    expect(card.detail[0]).toEqual({
       key: "BulkDeleteBody",
       plural: { one: "BulkDeleteBodyOne", many: "BulkDeleteBodyMany", count: 40 },
       params: { total: 300 },
     })
   })
 
-  it.each(["libraryChanged", "libraryMissing"] as const)("offers add or disconnect for %s, counting this device's items", (reason) => {
-    const panel = describeSync(
-      status({ state: "paused", pause: { reason, localItems: { note: 12, mindmap: 3 } } }),
-    )
-    expect(panel.actions).toEqual(["addToLibrary", "disconnect"])
-    expect(panel.addItems).toBe(15)
-    expect(keys(status({ state: "paused", pause: { reason, localItems: 7 } }))).toEqual([
-      reason === "libraryChanged" ? "LibraryChangedBody" : "LibraryMissingBody",
-    ])
+  it.each([
+    ["libraryChanged", "LibraryChangedTitle"],
+    ["libraryMissing", "LibraryMissingTitle"],
+  ] as const)("offers to add this device's items for %s, counting them", (reason, title) => {
+    const view = on(status({ state: "paused", pause: { reason, localItems: { note: 12, mindmap: 3 } } }))
+    expect(view.card.title).toEqual({ key: title })
+    expect(view.card.action).toBeUndefined()
+    expect(view.below).toBe("addToLibrary")
+    expect(view.addItems).toBe(15)
+    expect(on(status({ state: "paused", pause: { reason, localItems: 7 } })).addItems).toBe(7)
   })
 
   it.each([
-    ["deviceIdentityConflict", "CopiedDeviceBody", ["becomeNewDevice"]],
-    ["storageFull", "StorageFullBody", ["syncNow"]],
-    ["changesTooLarge", "ChangesTooLargeBody", ["syncNow"]],
-    ["signedOut", "SignedOutBody", ["connectGoogle"]],
-    ["passphraseNeeded", "PassphraseNeededBody", ["forgotPassphrase", "turnOff"]],
-    ["cloudDamaged", "CloudDamagedBody", ["syncNow", "turnOff"]],
-  ] as const)("maps the %s pause", (reason: SyncPauseReason, key, actions) => {
-    const panel = describeSync(status({ state: "paused", pause: { reason } }))
-    expect(panel.view).toBe("attention")
-    expect(panel.body.map((copy) => copy.key)).toEqual([key])
-    expect(panel.actions).toEqual(actions)
+    ["deviceIdentityConflict", "CopiedDeviceTitle", "becomeNewDevice"],
+    ["storageFull", "StorageFullTitle", "retry"],
+    ["changesTooLarge", "ChangesTooLargeTitle", "retry"],
+    ["signedOut", "SignedOutTitle", "connectGoogle"],
+    ["cloudDamaged", "CloudDamagedTitle", "retry"],
+  ] as const)("maps the %s pause to its card and action", (reason: SyncPauseReason, title, action) => {
+    const view = on(status({ state: "paused", pause: { reason } }))
+    expect(view.card.title).toEqual({ key: title })
+    expect(view.card.action).toBe(action)
+    expect(view.below).toBeUndefined()
   })
 
-  it("asks for the passphrase to unlock", () => {
-    expect(describeSync(status({ state: "paused", pause: { reason: "passphraseNeeded" } })).form).toBe("unlock")
+  it("asks for the passphrase to unlock under the card", () => {
+    const view = on(status({ state: "paused", pause: { reason: "passphraseNeeded" } }))
+    expect(view.card).toMatchObject({ title: { key: "PassphraseNeededTitle" }, action: undefined })
+    expect(view.below).toBe("unlock")
   })
 
   it("says why the sign-in failed on the signed out pause too", () => {
-    expect(keys(status({ state: "paused", pause: { reason: "signedOut" }, signInError: "scopeMissing" }))).toEqual([
+    expect(detail(status({ state: "paused", pause: { reason: "signedOut" }, signInError: "scopeMissing" }))).toEqual([
       "SignedOutBody",
       "SignInScopeMissing",
     ])
   })
 
-  it("offers the replace flow and turning off when the passphrase is needed", () => {
-    const panel = describeSync(status({ state: "paused", pause: { reason: "passphraseNeeded" } }))
-    expect(panel.actions).toContain("forgotPassphrase")
-    expect(panel.actions).toContain("turnOff")
+  it("carries the quarantine count while linked, paused included", () => {
+    expect(on(status({ quarantinedDevices: 2 })).quarantined).toBe(2)
+    expect(on(status({ state: "paused", pause: { reason: "storageFull" }, quarantinedDevices: 1 })).quarantined).toBe(1)
+    expect(on(status()).quarantined).toBe(0)
   })
+})
 
-  it("adds the quarantine notice while linked, paused included", () => {
-    expect(describeSync(status({ quarantinedDevices: 2 })).quarantined).toBe(2)
-    expect(
-      describeSync(status({ state: "paused", pause: { reason: "storageFull" }, quarantinedDevices: 1 })).quarantined,
-    ).toBe(1)
-    expect(describeSync(status({ quarantinedDevices: 0 })).quarantined).toBeUndefined()
-    expect(describeSync(status({ state: "off", quarantinedDevices: 2 })).quarantined).toBeUndefined()
+describe("syncTurnedOn", () => {
+  it("is true while sync runs, waits or is paused, and false before it is turned on", () => {
+    expect(syncTurnedOn(null)).toBe(false)
+    for (const state of ["idle", "syncing", "paused", "retrying"] as const) expect(syncTurnedOn(status({ state }))).toBe(true)
+    for (const state of ["off", "signingIn", "needsSignIn", "needsLibrary"] as const) expect(syncTurnedOn(status({ state }))).toBe(false)
   })
 })
 

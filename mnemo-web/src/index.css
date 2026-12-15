@@ -168,7 +168,13 @@
     --animate-menu-in: menu-in var(--duration-menu) var(--ease-out);
     --animate-dialog-in: dialog-in var(--duration-dialog) var(--ease-out);
     --animate-scrim-in: fade-in var(--duration-dialog) ease-out;
+    --animate-spin-slow: spin 1.2s linear infinite;
+    --animate-indeterminate: indeterminate 1.3s ease-in-out infinite;
 
+    @keyframes indeterminate {
+        0% { left: -40%; }
+        100% { left: 100%; }
+    }
     @keyframes pop-in {
         from { opacity: 0; transform: scale(0.97); }
     }

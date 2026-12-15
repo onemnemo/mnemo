@@ -147,11 +147,14 @@ describe("isRowHidden", () => {
     expect(JSON.stringify(openTo)).not.toContain("soma")
   })
 
-  it("lists the Sync page only where the host can sync", () => {
-    const listed = (syncAvailable: boolean) =>
-      visibleCategories({ developerGateUnlocked: false, developerMode: false, syncAvailable }).map((c) => c.id)
+  it("lists the Sync page only where the host can sync, and developer mode or sync is on", () => {
+    const listed = (syncAvailable: boolean, developerMode = true, syncOn = false) =>
+      visibleCategories({ developerGateUnlocked: true, developerMode, syncAvailable, syncOn }).map((c) => c.id)
 
     expect(listed(false)).not.toContain("Sync")
+    expect(listed(true, false)).not.toContain("Sync")
+    // A library that already syncs keeps the page. Sync can still be turned off there.
+    expect(listed(true, false, true)).toContain("Sync")
     expect(listed(true)).toContain("Sync")
     // Beside the other app pages, right after Updates.
     const order = listed(true)
