@@ -1,0 +1,355 @@
+
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from "react"
+
+import { AppIcon } from "@/components/icon/AppIcon"
+import { IconButton } from "@/components/ui/icon-button"
+import { Menu, MenuTrigger } from "@/components/ui/menu"
+import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { useT } from "@/i18n/useT"
+import { tPlural } from "@/i18n/plural"
+import { cn } from "@/lib/utils"
+import { dialog } from "@/stores/dialog"
+
+import type { DatabaseRow } from "../api"
+import { specOf } from "../model/registry"
+import type { Property, View } from "../model/schema"
+import { emptyAfterConversion } from "../view/newRow"
+import { AddPropertyPanel } from "./AddPropertyPanel"
+import { ADD_COLUMN_WIDTH, clampWidth, propertyLabel, reorderTarget, slotLeft, type InsertPlace } from "./column-edits"
+import { ColumnMenuContent } from "./ColumnMenu"
+import type { ColumnActions } from "./use-column-actions"
+
+export interface HeaderEditing {
+  view: View
+  rows: readonly DatabaseRow[]
+  actions: ColumnActions
+}
+
+interface DragState {
+  readonly id: string
+  readonly from: number
+  readonly dx: number
+  readonly target: number
+}
+
+/** Pointer movement under this many pixels is a click, not a drag. */
+const DRAG_THRESHOLD = 4
+
+/** A pointer capture keeps the move events coming off the cell; where there is none (a test) the events still arrive. */
+function capture(element: HTMLElement, pointerId: number) {
+  try {
+    element.setPointerCapture(pointerId)
+  } catch {
+    // Not supported here.
+  }
+}
+
+/** While a drag or resize is on, Escape (before anything else sees it) calls `cancel`. */
+function useEscapeWatch() {
+  const off = useRef<(() => void) | null>(null)
+  const stop = () => {
+    off.current?.()
+    off.current = null
+  }
+  const watch = (cancel: () => void) => {
+    stop()
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return
+      event.preventDefault()
+      event.stopPropagation()
+      cancel()
+    }
+    window.addEventListener("keydown", onKey, true)
+    off.current = () => window.removeEventListener("keydown", onKey, true)
+  }
+  useEffect(() => stop, [])
+  return { watch, stop }
+}
+
+function HeaderCell({
+  property,
+  index,
+  columns,
+  widths,
+  editing,
+  rowRef,
+  drag,
+  onDrag,
+  onLiveWidth,
+}: {
+  property: Property
+  index: number
+  columns: readonly Property[]
+  widths: readonly number[]
+  editing: HeaderEditing | null
+  rowRef: RefObject<HTMLDivElement | null>
+  drag: DragState | null
+  onDrag: (next: DragState | null) => void
+  onLiveWidth: (next: { id: string; width: number } | null) => void
+}) {
+  const t = useT()
+  const spec = specOf(property.type)
+  const isTitle = property.type === "title"
+  const width = widths[index]
+  const named = (property.name ?? "").trim() !== ""
+  const name = propertyLabel(property, t)
+
+  const [open, setOpen] = useState(false)
+  const [insert, setInsert] = useState<"left" | "right" | null>(null)
+  const escape = useEscapeWatch()
+  const draft = useRef<string | null>(null)
+  const opensField = useRef(false)
+  const press = useRef<{ startX: number; wasOpen: boolean; moved: boolean; target: number } | null>(null)
+  const resizing = useRef<{ startX: number; startWidth: number; width: number } | null>(null)
+
+  const dragging = drag?.id === property.id
+  const cellClass = cn(
+    "relative flex h-[34px] shrink-0 items-center gap-1.5 overflow-hidden border-b border-line px-2 text-[13px] font-medium text-ink-3",
+    index < columns.length - 1 && "border-r",
+    editing && "hover:bg-frame-hover hover:text-ink",
+    dragging && "z-20 bg-canvas opacity-80",
+  )
+  const label = (
+    <>
+      {spec ? <AppIcon name={spec.icon} size={14} className="shrink-0" /> : null}
+      <span className={cn("truncate", !named && "text-ink-3")}>{name}</span>
+    </>
+  )
+
+  if (!editing) {
+    return (
+      <div role="columnheader" data-column-id={property.id} style={{ width }} className={cellClass}>
+        {label}
+      </div>
+    )
+  }
+  const { actions, view, rows } = editing
+
+  const commitName = () => {
+    const next = draft.current
+    draft.current = null
+    if (next !== null && next.trim() !== (property.name ?? "").trim()) actions.rename(property.id, next.trim())
+  }
+  const onOpenChange = (next: boolean) => {
+    setOpen(next)
+    if (next) {
+      draft.current = null
+      opensField.current = false
+    } else {
+      commitName()
+    }
+  }
+  /** Returns true if a dialog opened. The menu must not take focus back then. */
+  const changeType = (type: string): boolean => {
+    const count = emptyAfterConversion(rows, property, type)
+    if (count === 0) {
+      actions.changeType(property.id, type)
+      return false
+    }
+    void dialog
+      .confirm({
+        title: t("NotesEditor", "DatabaseChangeTypeTitle", { type: t("NotesEditor", specOf(type)?.labelKey ?? "") }),
+        message: tPlural(t, "NotesEditor", "DatabaseChangeTypeEmpty", count),
+        confirmLabel: t("NotesEditor", "DatabaseChangeTypeConfirm"),
+        cancelLabel: t("Common", "Cancel"),
+      })
+      .then((ok) => {
+        if (ok) actions.changeType(property.id, type)
+      })
+    return true
+  }
+  const place: InsertPlace | null =
+    insert === "right" ? { afterPropertyId: property.id } : insert === "left" ? (index > 0 ? { afterPropertyId: columns[index - 1].id } : { atStart: true }) : null
+
+  const onPointerDown = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    if (event.button !== 0) return
+    // Stops the menu from opening on pointer down. It opens on pointer up. This keeps the cell draggable.
+    event.preventDefault()
+    capture(event.currentTarget, event.pointerId)
+    press.current = { startX: event.clientX, wasOpen: open, moved: false, target: index }
+    escape.watch(cancelPress)
+  }
+  const cancelPress = () => {
+    press.current = null
+    escape.stop()
+    onDrag(null)
+  }
+  const onPointerMove = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    const current = press.current
+    if (!current || isTitle || (event.buttons & 1) === 0) return
+    const dx = event.clientX - current.startX
+    if (!current.moved && Math.abs(dx) < DRAG_THRESHOLD) return
+    current.moved = true
+    const x = event.clientX - (rowRef.current?.getBoundingClientRect().left ?? 0)
+    current.target = reorderTarget(widths, index, x, columns[0]?.type === "title" ? 1 : 0)
+    onDrag({ id: property.id, from: index, dx, target: current.target })
+  }
+  const onPointerUp = () => {
+    const current = press.current
+    press.current = null
+    escape.stop()
+    if (!current) return
+    if (current.moved) {
+      onDrag(null)
+      if (current.target !== index) actions.reorder(property.id, current.target)
+    } else if (!current.wasOpen) {
+      onOpenChange(true)
+    }
+  }
+
+  const onResizeDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0) return
+    event.preventDefault()
+    event.stopPropagation()
+    capture(event.currentTarget, event.pointerId)
+    resizing.current = { startX: event.clientX, startWidth: width, width }
+    escape.watch(cancelResize)
+  }
+  const cancelResize = () => {
+    resizing.current = null
+    escape.stop()
+    onLiveWidth(null)
+  }
+  const onResizeMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const current = resizing.current
+    if (!current || (event.buttons & 1) === 0) return
+    current.width = clampWidth(current.startWidth + event.clientX - current.startX)
+    onLiveWidth({ id: property.id, width: current.width })
+  }
+  const onResizeUp = () => {
+    const current = resizing.current
+    resizing.current = null
+    escape.stop()
+    if (!current) return
+    // The live width stays until the host answers, so the column does not jump back first.
+    if (current.width === current.startWidth) onLiveWidth(null)
+    else actions.resize(property.id, current.width, () => onLiveWidth(null))
+  }
+
+  return (
+    <>
+      <Popover open={insert !== null} onOpenChange={(next) => {
+        if (!next) setInsert(null)
+      }}>
+        <PopoverAnchor asChild>
+          <div
+            role="columnheader"
+            data-column-id={property.id}
+            style={{ width, transform: drag && dragging ? `translateX(${String(drag.dx)}px)` : undefined }}
+            className={cellClass}
+          >
+            <Menu open={open} onOpenChange={onOpenChange}>
+              <MenuTrigger asChild>
+                <button
+                  type="button"
+                  onPointerDown={onPointerDown}
+                  onPointerMove={onPointerMove}
+                  onPointerUp={onPointerUp}
+                  onPointerCancel={cancelPress}
+                  onLostPointerCapture={cancelPress}
+                  className="flex h-full min-w-0 flex-1 touch-none items-center gap-1.5 text-left outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+                >
+                  {label}
+                </button>
+              </MenuTrigger>
+              <ColumnMenuContent
+                property={property}
+                view={view}
+                actions={actions}
+                draft={draft}
+                commitName={commitName}
+                onNameEnter={() => onOpenChange(false)}
+                onChangeType={changeType}
+                onInsert={setInsert}
+                opensField={opensField}
+              />
+            </Menu>
+            <div
+              role="separator"
+              aria-orientation="vertical"
+              aria-label={t("NotesEditor", "DatabaseColumnResize")}
+              onPointerDown={onResizeDown}
+              onPointerMove={onResizeMove}
+              onPointerUp={onResizeUp}
+              onPointerCancel={cancelResize}
+              onLostPointerCapture={cancelResize}
+              className="absolute inset-y-0 right-0 z-10 w-1.5 cursor-col-resize touch-none hover:bg-accent"
+            />
+          </div>
+        </PopoverAnchor>
+        <PopoverContent label={t("NotesEditor", "DatabaseAddProperty")}>
+          {place ? (
+            <AddPropertyPanel
+              onCreate={(newName, type) => {
+                actions.insert(place, newName, type)
+                setInsert(null)
+              }}
+            />
+          ) : null}
+        </PopoverContent>
+      </Popover>
+    </>
+  )
+}
+
+function AddColumn({ lastId, actions }: { lastId: string | null; actions: ColumnActions }) {
+  const t = useT()
+  const [open, setOpen] = useState(false)
+  return (
+    <div role="presentation" style={{ width: ADD_COLUMN_WIDTH }} className="flex h-[34px] shrink-0 items-center justify-center border-b border-line">
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger asChild>
+          <IconButton icon="plus" iconSize={14} label={t("NotesEditor", "DatabaseAddProperty")} className="p-1" />
+        </PopoverTrigger>
+        <PopoverContent align="end" label={t("NotesEditor", "DatabaseAddProperty")}>
+          <AddPropertyPanel
+            onCreate={(name, type) => {
+              actions.insert(lastId === null ? { atStart: true } : { afterPropertyId: lastId }, name, type)
+              setOpen(false)
+            }}
+          />
+        </PopoverContent>
+      </Popover>
+    </div>
+  )
+}
+
+export function HeaderStrip({
+  columns,
+  widths,
+  total,
+  editing,
+  onLiveWidth,
+}: {
+  columns: readonly Property[]
+  widths: readonly number[]
+  total: number
+  editing: HeaderEditing | null
+  onLiveWidth: (next: { id: string; width: number } | null) => void
+}) {
+  const rowRef = useRef<HTMLDivElement>(null)
+  const [drag, setDrag] = useState<DragState | null>(null)
+
+  return (
+    <div ref={rowRef} role="row" style={{ width: total + (editing ? ADD_COLUMN_WIDTH : 0) }} className="relative flex">
+      {columns.map((property, index) => (
+        <HeaderCell
+          key={property.id}
+          property={property}
+          index={index}
+          columns={columns}
+          widths={widths}
+          editing={editing}
+          rowRef={rowRef}
+          drag={drag}
+          onDrag={setDrag}
+          onLiveWidth={onLiveWidth}
+        />
+      ))}
+      {editing ? <AddColumn lastId={columns[columns.length - 1]?.id ?? null} actions={editing.actions} /> : null}
+      {drag ? (
+        <div aria-hidden style={{ left: slotLeft(widths, drag.from, drag.target) }} className="pointer-events-none absolute inset-y-0 z-30 w-0.5 bg-accent" />
+      ) : null}
+    </div>
+  )
+}

@@ -26,6 +26,7 @@ export function MenuContent({
   container,
   onCloseAutoFocus,
   onKeyDown,
+  onEscapeKeyDown,
 }: {
   children: ReactNode
   align?: "start" | "center" | "end"
@@ -37,6 +38,8 @@ export function MenuContent({
   onCloseAutoFocus?: (event: Event) => void
   /** Submenus portal out but their keys still bubble here. */
   onKeyDown?: KeyboardEventHandler<HTMLDivElement>
+  /** Runs before Escape closes the menu, for a field inside it that drops its draft. */
+  onEscapeKeyDown?: (event: KeyboardEvent) => void
 }) {
   return (
     <DropdownMenu.Portal container={container ?? undefined}>
@@ -46,6 +49,7 @@ export function MenuContent({
         sideOffset={4}
         className={cn(CONTENT_CLASS, className)}
         onKeyDown={onKeyDown}
+        onEscapeKeyDown={onEscapeKeyDown}
         onCloseAutoFocus={onCloseAutoFocus ?? closeFocusHandler(opensDialog)}
       >
         {children}

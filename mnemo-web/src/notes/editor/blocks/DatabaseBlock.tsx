@@ -94,11 +94,14 @@ function useDatabaseLoad(services: DatabaseReadServices, databaseId: string) {
 export function DatabaseHeader({
   title,
   viewTabs,
+  tools,
 }: {
   /** Null for a page database. An empty string is an inline database nobody has named. */
   title: string | null;
   /** The view tab bar, drawn under the title. Absent until there are tabs to show. */
   viewTabs?: ReactNode;
+  /** Controls at the right end of the tab bar. */
+  tools?: ReactNode;
 }) {
   const t = useT();
   if (title === null && viewTabs == null) return null;
@@ -110,7 +113,12 @@ export function DatabaseHeader({
           {untitled ? t('NotesEditor', 'DatabaseUntitled') : title}
         </div>
       )}
-      {viewTabs != null && <div data-slot="database-view-tabs">{viewTabs}</div>}
+      {viewTabs != null && (
+        <div data-slot="database-view-tabs" className="relative">
+          {viewTabs}
+          {tools != null && <div className="absolute inset-y-0 right-0 flex items-center gap-0.5">{tools}</div>}
+        </div>
+      )}
     </div>
   );
 }
