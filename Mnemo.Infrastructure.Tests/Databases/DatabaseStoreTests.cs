@@ -3,6 +3,7 @@ using System.Text.Json;
 using Mnemo.Core.Identity;
 using Mnemo.Core.Services;
 using Mnemo.Infrastructure.Services.Databases.Model;
+using Mnemo.Infrastructure.Services.Databases.Persistence;
 using Mnemo.Infrastructure.Services.Sync.Adapters;
 using static Mnemo.Infrastructure.Tests.Databases.NoteStoreKit;
 
@@ -62,6 +63,7 @@ public sealed class DatabaseStoreTests
 
         Assert.True(created.IsSuccess);
         Assert.False(missing.IsSuccess);
+        Assert.Equal(DatabaseFailureKind.HostUnavailable, missing.Failure!.Kind);
         Assert.Null(await kit.Databases.GetAsync("db-2"));
         Assert.Equal(3, (await kit.StoredNotesAsync()).Count);
     }
@@ -95,7 +97,35 @@ public sealed class DatabaseStoreTests
         var again = await kit.Databases.CreateAsync(NewDatabase("h2", "db-1"), NewNote("h2"), NewRows(1));
 
         Assert.False(again.IsSuccess);
+        Assert.Equal(DatabaseFailureKind.IdTaken, again.Failure!.Kind);
         Assert.Single(await kit.StoredNotesAsync());
+    }
+
+    [Fact]
+    public async Task A_host_that_is_held_by_the_trash_is_refused_as_unavailable()
+    {
+        await using var kit = new NoteStoreKit();
+        await kit.Notes.PutAsync(NewNote("host"));
+        await kit.Databases.InitializeAsync();
+        await kit.Notes.CaptureNoteAsync("host", "entry-1");
+
+        var refused = await kit.Databases.CreateAsync(NewDatabase("host", "db-1"), null, []);
+
+        Assert.Equal(DatabaseFailureKind.HostUnavailable, refused.Failure!.Kind);
+        Assert.Null(await kit.Databases.GetAsync("db-1"));
+    }
+
+    [Fact]
+    public async Task A_note_that_is_already_a_row_is_refused_as_taken()
+    {
+        await using var kit = new NoteStoreKit();
+        await kit.Notes.PutAsync(NewNote("host"));
+        Assert.True((await kit.Databases.CreateAsync(NewDatabase("host", "db-1"), null, NewRows(1))).IsSuccess);
+
+        var refused = await kit.Databases.CreateAsync(NewDatabase("host", "db-2"), null, NewRows(1));
+
+        Assert.Equal(DatabaseFailureKind.RowTaken, refused.Failure!.Kind);
+        Assert.Null(await kit.Databases.GetAsync("db-2"));
     }
 
     [Fact]
@@ -108,7 +138,7 @@ public sealed class DatabaseStoreTests
         Assert.True((await kit.Databases.CreateAsync(NewDatabase("host", "db-1"), null, [])).IsSuccess);
         var progress = new List<int>();
 
-        var result = await kit.Databases.CreateRowsAsync("db-1", NewRows(2000), null, new SynchronousProgress(progress.Add));
+        var result = await kit.Databases.CreateRowsAsync("db-1", NewRows(2000), null, progress: new SynchronousProgress(progress.Add));
 
         Assert.True(result.IsSuccess, result.ErrorMessage);
         var stored = await kit.StoredNotesAsync();
@@ -193,6 +223,7 @@ public sealed class DatabaseStoreTests
         Assert.Equal(["a-0", "a-1", "b-0", "b-1"], (await kit.Databases.ListRowsAsync("db-1")).Select(r => r.NoteId));
     }
 
+    // ---- Refusals ----------------------------------------------------------------------------------
 
     private static async Task<(int Notes, long Rows)> CountsAsync(NoteStoreKit kit) =>
         ((await kit.StoredNotesAsync()).Count, long.Parse(await kit.TextAsync("SELECT COUNT(*) FROM DatabaseRows") ?? "0"));
@@ -280,12 +311,12 @@ public sealed class DatabaseStoreTests
             "db-1",
             NewRows(2000, "b"),
             null,
-            new SynchronousProgress(done =>
+            progress: new SynchronousProgress(done =>
             {
                 if (done == 100)
                     cts.Cancel();
             }),
-            cts.Token));
+            cancellationToken: cts.Token));
 
         Assert.Equal(before, await CountsAsync(kit));
         Assert.Equal(changes, kit.Changes.Count);
@@ -293,6 +324,7 @@ public sealed class DatabaseStoreTests
         Assert.Equal(3, (await kit.IndexAsync()).Count);
     }
 
+    // ---- Listing -----------------------------------------------------------------------------------
 
     [Fact]
     public async Task Listing_orders_by_key_then_note_id_and_leaves_out_a_trashed_note_and_an_absent_one()

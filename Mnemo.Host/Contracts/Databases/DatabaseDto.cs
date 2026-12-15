@@ -1,0 +1,117 @@
+using System.Text.Json;
+using Mnemo.Infrastructure.Services.Databases.Model;
+
+namespace Mnemo.Host.Contracts.Databases;
+
+/// <summary>
+/// A database as the web reads it. <c>Properties</c> and <c>Views</c> are the stored arrays sent as JSON. An element
+/// this version could not read reaches the client as it was stored. For a <c>page</c> database <c>Title</c> is the
+/// host note's title. The web keeps a copy of every shape in this file by hand in <c>mnemo-web/src/api/types.ts</c>.
+/// </summary>
+public sealed record DatabaseDto(
+    string Id,
+    string Title,
+    string Placement,
+    string HostNoteId,
+    bool IsLive,
+    JsonElement Properties,
+    JsonElement Views,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset UpdatedAt)
+{
+    public static DatabaseDto FromModel(DatabaseRecord record, string title, bool isLive) => new(
+        record.Id,
+        title,
+        record.Placement,
+        record.HostNoteId,
+        isLive,
+        ParseJson(DatabaseSchemaCodec.EncodeProperties(record.Properties)),
+        ParseJson(DatabaseSchemaCodec.EncodeViews(record.Views)),
+        record.CreatedAt,
+        record.UpdatedAt);
+
+    internal static JsonElement ParseJson(string json)
+    {
+        using var document = JsonDocument.Parse(json);
+        return document.RootElement.Clone();
+    }
+}
+
+/// <summary>
+/// One row with its note's fields, its place and its cells. <c>Cells</c> is the stored JSON object keyed by property
+/// id. <c>UpdatedAt</c> is when the row's cells last changed. A note edit changes <c>ModifiedAt</c> instead.
+/// <c>Orders</c> maps a view id to the row's place in that view. A view it does not name places the row by
+/// <c>SortKey</c>. It is left out when empty. <c>Held</c> is true when the trash holds the row's note.
+/// <c>Previous</c> is set only by a cell write. It lists what the changed cells held before.
+/// </summary>
+public sealed record DatabaseRowDto(
+    string NoteId,
+    string Title,
+    string? Emoji,
+    DateTimeOffset? CreatedAt,
+    DateTimeOffset? ModifiedAt,
+    string SortKey,
+    JsonElement Values,
+    bool Held)
+{
+    public static DatabaseRowDto FromModel(DatabaseRow row, bool held) => new(
+        row.NoteId,
+        row.Title,
+        row.Emoji,
+        row.CreatedAt,
+        row.ModifiedAt,
+        row.SortKey,
+        DatabaseDto.ParseJson(CellValueCodec.EncodeValues(row.Values)),
+        held);
+}
+
+/// <summary>
+/// A new row. <c>AfterRowId</c> puts it right after that row and <c>BeforeRowId</c> right before that row. It goes
+/// between the two when both are set and at the end when neither is. With <c>ViewId</c> the place applies to that
+/// view only and the row goes to the end of every other view. <c>Cells</c> maps property id to a cell, <c>{"t": tag,
+/// "v": value}</c>. <c>Clear</c> lists property ids that start empty. This keeps a status property from taking its
+/// starting option. A property in both <c>Cells</c> and <c>Clear</c> is refused.
+/// </summary>
+public sealed record CreateDatabaseRowDto(
+    string? AfterRowId,
+    string? BeforeRowId,
+    Dictionary<string, JsonElement>? Cells);
+
+/// <summary>
+/// Cell changes for one row. <c>Set</c> maps property id to the new cell and replaces what is stored. <c>Clear</c>
+/// lists property ids to empty. A property in both ends up set. Other cells are untouched. The edit bodies in this
+/// folder use <c>Set</c> and <c>Clear</c> instead of the whole object. A key that a change leaves out keeps its
+/// stored value even when a newer version or another window wrote it.
+/// </summary>
+public sealed record SetDatabaseCellsDto(
+    Dictionary<string, JsonElement>? Set,
+    IReadOnlyList<string>? Clear);
+
+/// <summary>
+/// A new place for a row in the view <c>ViewId</c>, with the same meaning as on <see cref="CreateDatabaseRowDto"/>.
+/// The other views keep their order.
+/// </summary>
+public sealed record MoveDatabaseRowDto(string? AfterRowId, string? BeforeRowId);
+
+public sealed record RenameDatabaseDto(string? Title);
+
+/// <summary>
+/// A new database. <c>Placement</c> is <c>page</c> or <c>inline</c>. A page database is a note of its own named
+/// <c>Title</c> in <c>FolderId</c>. An inline database belongs to the existing note <c>HostNoteId</c> and uses that
+/// note's folder. <c>Title</c> names it. A field the placement does not use is ignored. <c>ParentNoteId</c> files a
+/// page database under that note and in its folder. It is refused with an inline placement or together with
+/// <c>FolderId</c>.
+/// </summary>
+public sealed record CreateDatabaseDto(
+    string? Placement,
+    string? HostNoteId,
+    string? FolderId,
+    string? Title);
+
+/// <summary>
+/// The result of creating a database. Holds the database, its host note and its rows. A new database has no rows.
+/// </summary>
+public sealed record DatabaseCreatedDto(
+    DatabaseDto Database,
+    string HostNoteId,
+    IReadOnlyList<DatabaseRowDto> Rows);

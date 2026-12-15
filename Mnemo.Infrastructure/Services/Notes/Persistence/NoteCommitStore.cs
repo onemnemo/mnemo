@@ -223,6 +223,29 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
         }, result => result.Outcome == NoteCommitOutcome.Applied ? (NoteChangeKind.Metadata, noteId, result.Ver) : null, cancellationToken);
     }
 
+    public Task<NoteCommitResult> RenameAsync(string noteId, string title, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(noteId);
+        ArgumentNullException.ThrowIfNull(title);
+
+        return WriteNoteAsync(noteId, async (conn, tx, ct) =>
+        {
+            var stored = await ReadStoredAsync(conn, tx, noteId, ct).ConfigureAwait(false);
+            if (stored is null || await IsNoteHeldAsync(conn, tx, noteId, ct).ConfigureAwait(false))
+                return new NoteCommitResult(NoteCommitOutcome.NotFound, 0);
+
+            stored.Note.Title = title;
+            stored.Note.ModifiedAt = DateTime.UtcNow;
+
+            await WriteStoredAsync(conn, tx, noteId, stored, ct).ConfigureAwait(false);
+            await EnsureIndexedAsync(conn, tx, noteId, ct).ConfigureAwait(false);
+            await NotifyNoteWrittenAsync(conn, tx, stored, null, ct).ConfigureAwait(false);
+
+            HintNote(noteId);
+            return new NoteCommitResult(NoteCommitOutcome.Applied, stored.Note.Ver);
+        }, result => result.Outcome == NoteCommitOutcome.Applied ? (NoteChangeKind.Metadata, noteId, result.Ver) : null, cancellationToken);
+    }
+
     public Task<NoteCommitResult> EditTagsAsync(string noteId, IReadOnlyList<string> add, IReadOnlyList<string> remove, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(noteId);

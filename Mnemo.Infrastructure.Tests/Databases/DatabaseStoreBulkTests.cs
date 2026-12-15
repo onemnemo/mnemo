@@ -35,7 +35,7 @@ public sealed class DatabaseStoreBulkTests(ITestOutputHelper output)
         var started = Stopwatch.StartNew();
         var bulk = Task.Run(async () =>
         {
-            var result = await kit.Databases.CreateRowsAsync("db-1", NewRows(Rows), null, progress);
+            var result = await kit.Databases.CreateRowsAsync("db-1", NewRows(Rows), null, progress: progress);
             return (Result: result, Elapsed: started.Elapsed);
         });
         await midway.Task.WaitAsync(TimeSpan.FromMinutes(2));

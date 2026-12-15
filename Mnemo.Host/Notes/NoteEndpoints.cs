@@ -8,6 +8,8 @@ using Mnemo.Core.Models.Trash;
 using Mnemo.Core.Services;
 using Mnemo.Host.Contracts;
 using Mnemo.Host.Trash;
+using Mnemo.Infrastructure.Services.Databases.Model;
+using Mnemo.Infrastructure.Services.Databases.Persistence;
 using Mnemo.Infrastructure.Services.Notes.Trash;
 using static Mnemo.Host.Contracts.Input;
 
@@ -118,6 +120,19 @@ public static class NoteEndpoints
             };
         }).RequireNotesMigrated();
 
+        // Writes only the title and reads the note inside the transaction. It then cannot undo a metadata change from
+        // another window. An empty title is allowed.
+        endpoints.MapPut("/api/notes/{id}/title", async (string id, RenameNoteDto body, INoteCommitStore commits) =>
+        {
+            if (body.Title is null)
+                return Results.BadRequest(new ErrorDto("invalid_name", "A note title is required."));
+
+            var result = await commits.RenameAsync(id, body.Title.Trim()).ConfigureAwait(false);
+            return result.Outcome == NoteCommitOutcome.Applied
+                ? Results.NoContent()
+                : Results.NotFound(new ErrorDto("unknown_note", $"No note '{id}'."));
+        }).RequireNotesMigrated();
+
         // Tags are read fresh inside the transaction so a stale snapshot cannot undo a rename.
         endpoints.MapPost("/api/notes/{id}/tags", async (string id, EditNoteTagsDto body, INoteCommitStore commits) =>
         {
@@ -197,7 +212,6 @@ public static class NoteEndpoints
         };
     }
 
-    // Walks up the parent chain so a move cannot form a ring that no root walk reaches.
     private static async Task<bool> WouldCycleAsync(INoteService notes, string noteId, string parentNoteId)
     {
         var seen = new HashSet<string>(StringComparer.Ordinal);

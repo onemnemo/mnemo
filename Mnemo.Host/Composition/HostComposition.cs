@@ -128,6 +128,7 @@ public static class HostComposition
         services.AddSingleton<SyncHints>();
         services.AddSingleton<ISyncChangeHints>(sp => sp.GetRequiredService<SyncHints>());
         Sync.SyncComposition.AddMnemoSync(services);
+        services.AddSingleton<Databases.ISyncEnabled>(_ => new Databases.StoredSyncEnabled(new Mnemo.Sync.Setup.SyncConfigStore(Mnemo.Infrastructure.Common.MnemoAppPaths.GetSyncDirectory())));
         services.AddSingleton<ImageFileLocks>();
         services.AddSingleton<ISpellDictionaryCatalogService, SpellDictionaryCatalogService>();
         services.AddSingleton<IUserSpellbookService, UserSpellbookService>();

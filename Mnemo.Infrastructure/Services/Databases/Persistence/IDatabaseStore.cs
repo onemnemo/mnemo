@@ -38,7 +38,7 @@ public interface IDatabaseStore
     /// and the parent and folder of each row note. An empty cell is not stored. A <c>ref</c> or unreadable cell
     /// throws <see cref="ArgumentException"/>. The passed notes are changed even when the create is refused.
     /// </summary>
-    Task<Result<DatabaseCreated>> CreateAsync(
+    Task<DatabaseResult<DatabaseCreated>> CreateAsync(
         DatabaseRecord database,
         Note? newHostNote,
         IReadOnlyList<NewRow> rows,
@@ -51,11 +51,22 @@ public interface IDatabaseStore
     /// view alone and the rows go last in every other view. The notes and cells follow the rules of
     /// <see cref="CreateAsync"/>.
     /// </summary>
-    Task<Result<IReadOnlyList<DatabaseRow>>> CreateRowsAsync(
+    Task<DatabaseResult<IReadOnlyList<DatabaseRow>>> CreateRowsAsync(
         string databaseId,
         IReadOnlyList<NewRow> rows,
         string? afterRowId,
+        string? beforeRowId = null,
         IProgress<int>? progress = null,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Moves a row in one view. The neighbours work as in <see cref="CreateRowsAsync"/>. Its place in the other views
+    /// and its edit time do not change.
+    /// </summary>
+    Task<DatabaseResult<DatabaseRow>> MoveRowAsync(
+        string noteId,
+        string? afterRowId,
+        string? beforeRowId,
         CancellationToken cancellationToken = default);
 
     /// <summary>The rows of a database by sort key and then note id. Leaves out a row whose note is in the trash or not on this device.</summary>

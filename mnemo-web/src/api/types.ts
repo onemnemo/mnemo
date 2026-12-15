@@ -844,3 +844,67 @@ export interface SearchResultGroupDto {
 export interface GlobalSearchResponseDto {
   groups: SearchResultGroupDto[]
 }
+
+/**
+ * `properties` and `views` are the stored JSON arrays. An element the host could not read is sent as stored.
+ * Check each one when reading. For a `page` database `title` is the host note's title.
+ */
+export interface DatabaseDto {
+  id: string
+  title: string
+  placement: "inline" | "page" | (string & {})
+  hostNoteId: string
+  isLive: boolean
+  properties: unknown[]
+  views: unknown[]
+  createdAt: string
+  updatedAt: string
+}
+
+/**
+ * `values` holds the stored cells by property id. Decode each one with `decodeCell`. `held` is true when the
+ * trash holds the row's note.
+ */
+export interface DatabaseRowDto {
+  noteId: string
+  title: string
+  emoji: string | null
+  createdAt: string | null
+  modifiedAt: string | null
+  sortKey: string
+  values: Record<string, unknown>
+  held: boolean
+}
+
+/**
+ * A `page` database is a note of its own named `title`. It is filed in `folderId` or under `parentNoteId`. An
+ * `inline` database belongs to the note `hostNoteId` and `title` names the database.
+ */
+export interface CreateDatabaseDto {
+  placement: "inline" | "page"
+  hostNoteId?: string | null
+  folderId?: string | null
+  title?: string | null
+}
+
+export interface DatabaseCreatedDto {
+  database: DatabaseDto
+  hostNoteId: string
+  rows: DatabaseRowDto[]
+}
+
+export interface CreateDatabaseRowDto {
+  afterRowId?: string | null
+  beforeRowId?: string | null
+  cells?: Record<string, unknown>
+}
+
+export interface SetDatabaseCellsDto {
+  set?: Record<string, unknown>
+  clear?: string[]
+}
+
+export interface MoveDatabaseRowDto {
+  afterRowId?: string | null
+  beforeRowId?: string | null
+}
