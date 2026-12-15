@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Text.Json.Nodes;
 using Microsoft.Data.Sqlite;
 using Mnemo.Core.Models.Flashcards;
-using Mnemo.Core.Services.Sync;
+using Mnemo.Sync;
 using Mnemo.Infrastructure.Services.Flashcards.Persistence;
 
 namespace Mnemo.Infrastructure.Services.Sync.Adapters.Flashcards;

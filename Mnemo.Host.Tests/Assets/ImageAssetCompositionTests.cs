@@ -1,11 +1,12 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Mnemo.Core.Services;
-using Mnemo.Core.Services.Sync;
+using Mnemo.Sync;
 using Mnemo.Host.Assets;
 using Mnemo.Host.Composition;
 using Mnemo.Infrastructure.Services;
 using Mnemo.Infrastructure.Services.Sync.Assets;
+using Mnemo.Sync.Assets;
 
 namespace Mnemo.Host.Tests.Assets;
 

@@ -1,11 +1,11 @@
 using System.Net;
-using Mnemo.Core.Services.Sync;
+using Mnemo.Sync;
 using Mnemo.Host.Sync;
-using Mnemo.Infrastructure.Services.Sync.Engine;
-using Mnemo.Infrastructure.Services.Sync.Setup;
-using Mnemo.Infrastructure.Services.Sync.State;
-using Mnemo.Infrastructure.Services.Sync.Transports.GoogleDrive;
-using Mnemo.Infrastructure.Tests.Sync;
+using Mnemo.Sync.Engine;
+using Mnemo.Sync.Setup;
+using Mnemo.Sync.State;
+using Mnemo.Sync.Transports.GoogleDrive;
+using Mnemo.Sync.Tests;
 
 namespace Mnemo.Host.Tests.Sync;
 

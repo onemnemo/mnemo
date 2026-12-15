@@ -1,5 +1,5 @@
-using Mnemo.Core.Services.Sync;
-using Mnemo.Infrastructure.Services.Sync.Transports.GoogleDrive;
+using Mnemo.Sync;
+using Mnemo.Sync.Transports.GoogleDrive;
 
 namespace Mnemo.Host.Sync;
 

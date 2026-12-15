@@ -1,6 +1,6 @@
 using Mnemo.Host.Sync;
-using Mnemo.Infrastructure.Services.Sync.Engine;
-using Mnemo.Infrastructure.Tests.Sync;
+using Mnemo.Sync.Engine;
+using Mnemo.Sync.Tests;
 
 namespace Mnemo.Host.Tests.Sync;
 

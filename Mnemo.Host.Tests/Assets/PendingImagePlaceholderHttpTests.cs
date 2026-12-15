@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using LogLevel = Mnemo.Core.Enums.LogLevel;
 using Mnemo.Core.Services;
-using Mnemo.Core.Services.Sync;
+using Mnemo.Sync;
 using Mnemo.Host.Flashcards;
 using Mnemo.Host.Lifecycle;
 using Mnemo.Host.Mindmap;
@@ -17,7 +17,7 @@ using Mnemo.Host.Tests.Mindmap;
 using Mnemo.Host.Web;
 using Mnemo.Infrastructure.Common;
 using Mnemo.Infrastructure.Services;
-using Mnemo.Infrastructure.Services.Sync.Assets;
+using Mnemo.Sync.Assets;
 using Xunit;
 
 namespace Mnemo.Host.Tests.Assets;

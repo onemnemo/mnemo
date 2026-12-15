@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
-using Mnemo.Core.Services.Sync;
+using Mnemo.Sync.Tests;
+using Mnemo.Sync;
 using Mnemo.Infrastructure.Services.Sync.Adapters.Flashcards;
 using Xunit;
 

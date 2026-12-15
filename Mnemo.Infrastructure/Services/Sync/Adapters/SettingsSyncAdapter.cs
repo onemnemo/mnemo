@@ -1,8 +1,8 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Mnemo.Core.Services;
-using Mnemo.Core.Services.Sync;
-using Mnemo.Infrastructure.Services.Sync.Merge;
+using Mnemo.Sync;
+using Mnemo.Sync.Merge;
 
 namespace Mnemo.Infrastructure.Services.Sync.Adapters;
 

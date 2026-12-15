@@ -1,11 +1,11 @@
 using System.Reflection;
 using Microsoft.Extensions.DependencyInjection;
-using Mnemo.Core.Services.Sync;
+using Mnemo.Sync;
 using Mnemo.Host.Composition;
 using Mnemo.Infrastructure.Services.Flashcards.Persistence;
 using Mnemo.Infrastructure.Services.Mindmap.Persistence;
 using Mnemo.Infrastructure.Services.Notes.Persistence;
-using Mnemo.Infrastructure.Services.Sync.Engine;
+using Mnemo.Sync.Engine;
 
 namespace Mnemo.Host.Tests.Sync;
 

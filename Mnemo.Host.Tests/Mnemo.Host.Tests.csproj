@@ -25,11 +25,11 @@
 
   <!-- The sync fakes are shared with the engine tests rather than copied. -->
   <ItemGroup>
-    <Compile Include="..\Mnemo.Infrastructure.Tests\Sync\FakeSyncTransport.cs" Link="Sync\Shared\FakeSyncTransport.cs" />
-    <Compile Include="..\Mnemo.Infrastructure.Tests\Sync\MemoryAdapter.cs" Link="Sync\Shared\MemoryAdapter.cs" />
-    <Compile Include="..\Mnemo.Infrastructure.Tests\Sync\FakeDriveHandler.cs" Link="Sync\Shared\FakeDriveHandler.cs" />
-    <Compile Include="..\Mnemo.Infrastructure.Tests\Sync\FakeDriveHandler.Uploads.cs" Link="Sync\Shared\FakeDriveHandler.Uploads.cs" />
-    <Compile Include="..\Mnemo.Infrastructure.Tests\Sync\FakeDriveDoubles.cs" Link="Sync\Shared\FakeDriveDoubles.cs" />
+    <Compile Include="..\Mnemo.Sync.Tests\FakeSyncTransport.cs" Link="Sync\Shared\FakeSyncTransport.cs" />
+    <Compile Include="..\Mnemo.Sync.Tests\MemoryAdapter.cs" Link="Sync\Shared\MemoryAdapter.cs" />
+    <Compile Include="..\Mnemo.Sync.Tests\FakeDriveHandler.cs" Link="Sync\Shared\FakeDriveHandler.cs" />
+    <Compile Include="..\Mnemo.Sync.Tests\FakeDriveHandler.Uploads.cs" Link="Sync\Shared\FakeDriveHandler.Uploads.cs" />
+    <Compile Include="..\Mnemo.Sync.Tests\FakeDriveDoubles.cs" Link="Sync\Shared\FakeDriveDoubles.cs" />
   </ItemGroup>
 
 </Project>

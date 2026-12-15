@@ -30,4 +30,13 @@
     <ProjectReference Include="..\Mnemo.Infrastructure\Mnemo.Infrastructure.csproj" />
   </ItemGroup>
 
+  <!-- The adapter tests run on the same fake devices and transport as the engine tests. -->
+  <ItemGroup>
+    <Compile Include="..\Mnemo.Sync.Tests\SyncTestKit.cs" Link="Sync\Shared\SyncTestKit.cs" />
+    <Compile Include="..\Mnemo.Sync.Tests\FakeSyncTransport.cs" Link="Sync\Shared\FakeSyncTransport.cs" />
+    <Compile Include="..\Mnemo.Sync.Tests\LibraryTestKit.cs" Link="Sync\Shared\LibraryTestKit.cs" />
+    <Compile Include="..\Mnemo.Sync.Tests\MemoryAdapter.cs" Link="Sync\Shared\MemoryAdapter.cs" />
+    <Compile Include="..\Mnemo.Sync.Tests\BenchFactAttribute.cs" Link="Sync\Shared\BenchFactAttribute.cs" />
+  </ItemGroup>
+
 </Project>

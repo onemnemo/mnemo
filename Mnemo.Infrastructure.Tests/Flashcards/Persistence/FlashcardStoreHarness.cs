@@ -46,7 +46,7 @@ internal sealed class FlashcardStoreHarness : IAsyncDisposable
 
     public FlashcardFactService FactService { get; }
 
-    public FlashcardStoreHarness(DateTimeOffset? now = null, TimeZoneInfo? zone = null, Mnemo.Core.Services.Sync.ISyncChangeHints? hints = null)
+    public FlashcardStoreHarness(DateTimeOffset? now = null, TimeZoneInfo? zone = null, Mnemo.Sync.ISyncChangeHints? hints = null)
     {
         Time = new TestTimeProvider(now ?? DateTimeOffset.UtcNow, zone);
         Clock = new FlashcardClock(Time);

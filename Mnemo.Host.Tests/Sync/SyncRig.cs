@@ -1,8 +1,8 @@
-using Mnemo.Core.Services.Sync;
+using Mnemo.Sync;
 using Mnemo.Host.Sync;
-using Mnemo.Infrastructure.Services.Sync.Engine;
-using Mnemo.Infrastructure.Services.Sync.Setup;
-using Mnemo.Infrastructure.Tests.Sync;
+using Mnemo.Sync.Engine;
+using Mnemo.Sync.Setup;
+using Mnemo.Sync.Tests;
 
 namespace Mnemo.Host.Tests.Sync;
 
@@ -47,7 +47,7 @@ public sealed class SyncRig : IAsyncDisposable
                     return Task.CompletedTask;
                 },
                 SignInPages = () => new("Verbunden.", "Fehlgeschlagen."),
-                Link = new SyncLinkOptions(new Mnemo.Infrastructure.Services.Sync.Crypto.PassphraseKdf("pbkdf2-sha256", 1000, ""), 1000),
+                Link = new SyncLinkOptions(new Mnemo.Sync.Crypto.PassphraseKdf("pbkdf2-sha256", 1000, ""), 1000),
                 Engine = engine,
                 Backoff = new SyncBackoff(() => 0.5),
             },

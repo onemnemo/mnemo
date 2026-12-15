@@ -1,5 +1,5 @@
 using Mnemo.Core.Services;
-using Mnemo.Core.Services.Sync;
+using Mnemo.Sync;
 using Mnemo.Infrastructure.Services.Flashcards.Persistence;
 
 namespace Mnemo.Infrastructure.Services.Sync.Adapters.Flashcards;

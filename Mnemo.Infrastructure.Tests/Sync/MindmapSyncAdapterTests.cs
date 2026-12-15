@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Mnemo.Core.Models.Mindmap;
-using Mnemo.Core.Services.Sync;
+using Mnemo.Sync.Tests;
+using Mnemo.Sync;
 using Mnemo.Infrastructure.Services.Mindmap;
 using Mnemo.Infrastructure.Services.Sync.Adapters;
 using Mnemo.Infrastructure.Tests.Mindmap;

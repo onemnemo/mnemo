@@ -1,0 +1,211 @@
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
+using Mnemo.Sync;
+using Mnemo.Sync.Assets;
+using Mnemo.Sync.Crypto;
+using Mnemo.Sync.State;
+
+namespace Mnemo.Sync.Engine;
+
+/// <summary>One sync run over a loaded state. The steps live in the partial files next to this one.</summary>
+internal sealed partial class SyncRun
+{
+    private readonly ISyncTransport _transport;
+    private readonly LibrarySession _library;
+    private readonly Dictionary<string, ISyncEntityAdapter> _adapters;
+    private readonly ISyncStateStore _store;
+    private readonly SyncOptions _options;
+    private readonly TimeProvider _time;
+    private readonly SyncState _state;
+    private readonly HlcClock _clock;
+    private readonly bool _confirmBulkDelete;
+    private readonly ISyncAssetStore? _assets;
+    private readonly SyncPendingAssets? _pending;
+    private int _emitted;
+    private int _fetched;
+    private int _applied;
+    private int _merged;
+    private int _failed;
+    private long _hintMark;
+    private readonly Dictionary<string, List<string>> _appliedIds = new(StringComparer.Ordinal);
+
+    /// <summary>Which adapters this run scans for local edits. A device that is joining always scans everything.</summary>
+    public SyncScan Scan { get; init; } = SyncScan.Full;
+
+    public SyncHints? Hints { get; init; }
+
+    public SyncRun(
+        ISyncTransport transport,
+        LibrarySession library,
+        Dictionary<string, ISyncEntityAdapter> adapters,
+        ISyncStateStore store,
+        TimeProvider time,
+        SyncOptions options,
+        SyncState state,
+        bool confirmBulkDelete,
+        ISyncAssetStore? assets,
+        SyncPendingAssets? pending)
+    {
+        _transport = transport;
+        _library = library;
+        _adapters = adapters;
+        _store = store;
+        _options = options;
+        _time = time;
+        _state = state;
+        _clock = new HlcClock(time, state.DeviceId, state.ClockWall, state.ClockCounter);
+        _confirmBulkDelete = confirmBulkDelete;
+        _assets = assets;
+        _pending = pending;
+    }
+
+    /// <summary>Time per step of this run and the number of state saves.</summary>
+    public SyncTally Profile { get; init; } = new();
+
+    public Action? Working { get; init; }
+
+    private bool _working;
+
+    private void NoteWork()
+    {
+        if (_working)
+            return;
+        _working = true;
+        Working?.Invoke();
+    }
+
+    public async Task<SyncRunResult> ExecuteAsync(CancellationToken ct)
+    {
+        _pending?.Replace(_state.WantedBlobs.Keys);
+        await Profile.TimeAsync("identity", () => CheckIdentityAsync(ct)).ConfigureAwait(false);
+        await RecoverInterruptedApplyAsync(ct).ConfigureAwait(false);
+        await Profile.TimeAsync("upload.first", () => UploadAsync(ct)).ConfigureAwait(false);
+
+        // A device with no history of its own, such as a reinstall, reads the cloud first. Its local copies then join
+        // the library as the oldest versions and do not overwrite newer ones.
+        var joining = _state.IsFresh;
+        if (joining)
+            await Profile.TimeAsync("pull", () => PullAsync(ct)).ConfigureAwait(false);
+
+        var scanned = await ScanAsync(joining, joining ? SyncScan.Full : Scan, ct).ConfigureAwait(false);
+        await Profile.TimeAsync("seal", () => SealAsync(scanned, ct)).ConfigureAwait(false);
+
+        if (!joining)
+            await Profile.TimeAsync("pull", () => PullAsync(ct)).ConfigureAwait(false);
+        await Profile.TimeAsync("apply", () => ApplyPendingAsync(ct)).ConfigureAwait(false);
+        _hintMark = Hints?.Sequence ?? 0;
+        await SeedBlobsAsync(ct).ConfigureAwait(false);
+        await Profile.TimeAsync("blobs.download", () => DownloadWantedAsync(ct)).ConfigureAwait(false);
+
+        await Profile.TimeAsync("upload", () => UploadAsync(ct)).ConfigureAwait(false);
+        return new SyncRunResult(
+            _emitted, _fetched, _applied, _merged, _state.Pending.Count, _state.Quarantined.Count, _failed,
+            _blobsUploaded, _blobsDownloaded, _state.WantedBlobs.Count, _blobsRejected, _blobsSkipped)
+        {
+            AppliedIds = _appliedIds.ToDictionary(k => k.Key, k => (IReadOnlyList<string>)k.Value, StringComparer.Ordinal),
+            HintMark = _hintMark,
+            Profile = Profile,
+            Scan = joining ? SyncScan.Full : Scan,
+        };
+    }
+
+    private void NoteApplied(string kind, string id)
+    {
+        if (!_appliedIds.TryGetValue(kind, out var ids))
+            _appliedIds[kind] = ids = new List<string>();
+        ids.Add(id);
+    }
+
+    internal static string HashOf(string? body) =>
+        body is null ? "" : Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(body)));
+
+    internal static string EntityKey(string kind, string id) => kind + "/" + id;
+
+    private static string ChangesetName(string deviceId, long seq) =>
+        string.Create(CultureInfo.InvariantCulture, $"devices/{deviceId}/c/{seq:D12}.chg");
+
+    private static string Aad(string libraryId, string deviceId, long seq) =>
+        string.Create(CultureInfo.InvariantCulture, $"{libraryId}|cs|{deviceId}|{seq}");
+
+    private static bool TryParseSeq(string name, out long seq)
+    {
+        seq = 0;
+        var file = name[(name.LastIndexOf('/') + 1)..];
+        return file.EndsWith(".chg", StringComparison.Ordinal)
+            && long.TryParse(file.AsSpan(0, file.Length - 4), NumberStyles.None, CultureInfo.InvariantCulture, out seq);
+    }
+
+    private async Task SaveAsync(CancellationToken ct)
+    {
+        _state.ClockWall = _clock.WallMs;
+        _state.ClockCounter = _clock.Counter;
+        await Profile.TimeAsync("state.save", () => _store.SaveAsync(_state, ct)).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// A restored or copied profile uses a device id whose changesets are already in the store. Writing on would
+    /// split the history of that device in two and the run stops.
+    /// </summary>
+    private async Task CheckIdentityAsync(CancellationToken ct)
+    {
+        var own = await _transport.ListAsync($"devices/{_state.DeviceId}/c/", null, ct).ConfigureAwait(false);
+        foreach (var info in own)
+        {
+            if (TryParseSeq(info.Name, out var seq) && seq >= _state.NextSeq)
+            {
+                throw new SyncPausedException(
+                    SyncPauseReason.DeviceIdentityConflict,
+                    "The cloud already holds changes from this device that this copy never wrote.");
+            }
+        }
+    }
+
+    /// <summary>
+    /// After a crash between an adapter write and the state save the store holds a value the state does not know. The
+    /// state takes it over when it matches the interrupted write or what the pending records resolve to. Otherwise
+    /// the scan would send the applied value as a user edit.
+    /// </summary>
+    private async Task RecoverInterruptedApplyAsync(CancellationToken ct)
+    {
+        if (_state.Applying is not { } key)
+            return;
+
+        var separator = key.IndexOf('/', StringComparison.Ordinal);
+        var kind = separator > 0 ? key[..separator] : key;
+        var id = separator > 0 ? key[(separator + 1)..] : "";
+        if (_adapters.TryGetValue(kind, out var adapter))
+        {
+            var scanned = adapter is ISyncPartialScanAdapter partial
+                ? await partial.ScanAsync(new HashSet<string>(StringComparer.Ordinal) { id }, ct).ConfigureAwait(false)
+                : await adapter.ScanAsync(ct).ConfigureAwait(false);
+            var local = scanned.FirstOrDefault(e => e.Id == id)?.Body;
+            _state.Entities.TryGetValue(key, out var entity);
+            var recorded = entity?.Hash ?? "";
+            if (HashOf(local) != recorded && (local is not null || entity is not null))
+            {
+                var heads = SyncResolver.Reduce((entity?.Heads ?? new List<SyncRecord>()).Concat(
+                    _state.Pending.Where(r => r.Kind == kind && r.EntityId == id)));
+                var expected = _state.ApplyingHash is not null && HashOf(local) == _state.ApplyingHash
+                    || heads.Count > 0 && HashOf(SyncResolver.Resolve(adapter, id, heads)) == HashOf(local);
+                if (expected)
+                {
+                    entity ??= new EntityState { Kind = kind, Id = id };
+                    entity.Body = local;
+                    entity.Deleted = local is null;
+                    entity.Hash = HashOf(local);
+                    _state.Entities[key] = entity;
+                    _state.DirtyEntities.Add(key);
+                    NoteWantedBlobs(local);
+                }
+                else
+                {
+                    _state.RescanIds.Add(key);
+                }
+            }
+        }
+        _state.Applying = null;
+        _state.ApplyingHash = null;
+        await SaveAsync(ct).ConfigureAwait(false);
+    }
+}

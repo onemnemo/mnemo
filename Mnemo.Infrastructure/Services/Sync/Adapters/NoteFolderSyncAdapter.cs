@@ -3,9 +3,9 @@ using System.Text.Json.Nodes;
 using Mnemo.Core.Models;
 using Mnemo.Core.Models.Trash;
 using Mnemo.Core.Services;
-using Mnemo.Core.Services.Sync;
+using Mnemo.Sync;
 using Mnemo.Infrastructure.Services.Library;
-using Mnemo.Infrastructure.Services.Sync.Merge;
+using Mnemo.Sync.Merge;
 
 namespace Mnemo.Infrastructure.Services.Sync.Adapters;
 

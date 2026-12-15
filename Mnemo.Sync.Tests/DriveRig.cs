@@ -1,0 +1,45 @@
+using Mnemo.Sync;
+using Mnemo.Sync.Transports.GoogleDrive;
+
+namespace Mnemo.Sync.Tests;
+
+/// <summary>One Drive transport over the fake Drive. The test controls its clock and delays.</summary>
+internal sealed class DriveRig
+{
+    public DriveRig(FakeDriveHandler? handler = null, ISyncCacheStore? cache = null, ManualTimeProvider? time = null, int? chunkBytes = null)
+    {
+        Handler = handler ?? new FakeDriveHandler();
+        Time = time ?? new ManualTimeProvider();
+        Tokens = new FakeTokenSource();
+        Transport = new GoogleDriveTransport(
+            new HttpClient(Handler) { BaseAddress = new Uri("https://www.googleapis.com") },
+            Tokens,
+            Time,
+            (wait, _) =>
+            {
+                Delays.Add(wait);
+                Time.Advance(wait);
+                OnDelay?.Invoke();
+                return Task.CompletedTask;
+            },
+            cache)
+        {
+            UploadChunkBytes = chunkBytes ?? 8 * 1024 * 1024,
+        };
+    }
+
+    public FakeDriveHandler Handler { get; }
+
+    public ManualTimeProvider Time { get; }
+
+    public FakeTokenSource Tokens { get; }
+
+    public List<TimeSpan> Delays { get; } = new();
+
+    /// <summary>Runs on every wait. A test uses it to let the fake Drive catch up.</summary>
+    public Action? OnDelay { get; set; }
+
+    public GoogleDriveTransport Transport { get; }
+
+    public static byte[] Bytes(string text) => System.Text.Encoding.UTF8.GetBytes(text);
+}

@@ -1,7 +1,7 @@
-using Mnemo.Core.Services.Sync;
-using Mnemo.Infrastructure.Services.Sync.Crypto;
-using Mnemo.Infrastructure.Services.Sync.Engine;
-using Mnemo.Infrastructure.Services.Sync.Setup;
+using Mnemo.Sync;
+using Mnemo.Sync.Crypto;
+using Mnemo.Sync.Engine;
+using Mnemo.Sync.Setup;
 
 namespace Mnemo.Host.Sync;
 

@@ -1,6 +1,6 @@
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
-using Mnemo.Core.Services.Sync;
+using Mnemo.Sync;
 
 namespace Mnemo.Infrastructure.Services.Sync.Assets;
 
@@ -25,6 +25,8 @@ public sealed partial class ImageSyncAssetStore : ISyncAssetStore
         }
         return names;
     }
+
+    public long MaxAssetBytes => ImageContentType.MaxImageBytes;
 
     public bool Exists(string name) => SharedImageStore.IsContentName(name) && _images.Locate(name) is not null;
 

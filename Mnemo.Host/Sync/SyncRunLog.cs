@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
-using Mnemo.Core.Services.Sync;
-using Mnemo.Infrastructure.Services.Sync.Engine;
+using Mnemo.Sync;
+using Mnemo.Sync.Engine;
 
 namespace Mnemo.Host.Sync;
 

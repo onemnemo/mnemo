@@ -143,5 +143,6 @@
   <ItemGroup>
     <ProjectReference Include="..\Mnemo.Core\Mnemo.Core.csproj" />
     <ProjectReference Include="..\Mnemo.Infrastructure\Mnemo.Infrastructure.csproj" />
+    <ProjectReference Include="..\Mnemo.Sync.Transports.GoogleDrive\Mnemo.Sync.Transports.GoogleDrive.csproj" />
   </ItemGroup>
 </Project>

@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using Mnemo.Core.Enums;
 using Mnemo.Core.Services;
-using Mnemo.Infrastructure.Services.Sync.Setup;
+using Mnemo.Sync.Setup;
 
 namespace Mnemo.Infrastructure.Services.ProfileBackup;
 

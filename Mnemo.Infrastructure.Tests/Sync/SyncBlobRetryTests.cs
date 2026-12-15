@@ -1,8 +1,9 @@
 using System.Security.Cryptography;
-using Mnemo.Core.Services.Sync;
-using Mnemo.Infrastructure.Services.Sync.Assets;
-using Mnemo.Infrastructure.Services.Sync.Codec;
-using Mnemo.Infrastructure.Services.Sync.State;
+using Mnemo.Sync.Tests;
+using Mnemo.Sync;
+using Mnemo.Sync.Assets;
+using Mnemo.Sync.Codec;
+using Mnemo.Sync.State;
 using Xunit;
 using static Mnemo.Infrastructure.Tests.Sync.BlobSyncTestKit;
 

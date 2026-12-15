@@ -1,8 +1,8 @@
 using Mnemo.Host.Sync;
-using Mnemo.Infrastructure.Services.Sync.Engine;
-using Mnemo.Infrastructure.Services.Sync.Setup;
-using Mnemo.Infrastructure.Services.Sync.State;
-using Mnemo.Infrastructure.Tests.Sync;
+using Mnemo.Sync.Engine;
+using Mnemo.Sync.Setup;
+using Mnemo.Sync.State;
+using Mnemo.Sync.Tests;
 
 namespace Mnemo.Host.Tests.Sync;
 
@@ -128,7 +128,7 @@ public sealed class SyncRunControlTests
         state.Quarantined["elsewhere"] = "failed authentication";
         await store.SaveAsync(state, default);
         remote.Objects.Clear();
-        await Mnemo.Infrastructure.Services.Sync.Crypto.LibrarySession.CreateNewAsync(
+        await Mnemo.Sync.Crypto.LibrarySession.CreateNewAsync(
             new FakeSyncTransport(remote), "someone else's library", new("pbkdf2-sha256", 1000, ""), default);
 
         var again = new SyncRig(remote, directory: directory);

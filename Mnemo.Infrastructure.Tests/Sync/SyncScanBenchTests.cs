@@ -2,26 +2,17 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json.Nodes;
 using Mnemo.Core.Models;
-using Mnemo.Core.Services.Sync;
+using Mnemo.Sync.Tests;
+using Mnemo.Sync;
 using Mnemo.Infrastructure.Services.Sync.Adapters;
-using Mnemo.Infrastructure.Services.Sync.Crypto;
-using Mnemo.Infrastructure.Services.Sync.Engine;
-using Mnemo.Infrastructure.Services.Sync.State;
+using Mnemo.Sync.Crypto;
+using Mnemo.Sync.Engine;
+using Mnemo.Sync.State;
 using Mnemo.Infrastructure.Tests.Notes;
 using Xunit;
 using Xunit.Abstractions;
 
 namespace Mnemo.Infrastructure.Tests.Sync;
-
-/// <summary>Runs only when SYNC_BENCH=1. Run scripts/sync-bench.ps1 to produce the numbers.</summary>
-public sealed class BenchFactAttribute : FactAttribute
-{
-    public BenchFactAttribute()
-    {
-        if (Environment.GetEnvironmentVariable("SYNC_BENCH") != "1")
-            Skip = "Set SYNC_BENCH=1 to run the scan cost measurement.";
-    }
-}
 
 public sealed class SyncScanBenchTests
 {

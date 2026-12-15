@@ -1,8 +1,10 @@
-using Mnemo.Core.Services.Sync;
+using Mnemo.Sync.Tests;
+using Mnemo.Sync;
 using Mnemo.Infrastructure.Services;
 using Mnemo.Infrastructure.Services.Sync.Assets;
-using Mnemo.Infrastructure.Services.Sync.Crypto;
-using Mnemo.Infrastructure.Services.Sync.State;
+using Mnemo.Sync.Assets;
+using Mnemo.Sync.Crypto;
+using Mnemo.Sync.State;
 
 namespace Mnemo.Infrastructure.Tests.Sync;
 

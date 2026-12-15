@@ -36,7 +36,7 @@ internal sealed class MindmapTestHarness : IAsyncDisposable
         await command.ExecuteNonQueryAsync();
     }
 
-    public MindmapTestHarness(MindmapShortIdGenerator? idGenerator = null, Mnemo.Core.Services.Sync.ISyncChangeHints? hints = null)
+    public MindmapTestHarness(MindmapShortIdGenerator? idGenerator = null, Mnemo.Sync.ISyncChangeHints? hints = null)
     {
         _dbPath = Path.Combine(Path.GetTempPath(), $"mnemo_mm_{Guid.NewGuid():N}.db");
         Store = new MindmapStore(new TestLogger(), _dbPath, hints: hints);

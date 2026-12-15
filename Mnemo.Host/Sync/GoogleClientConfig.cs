@@ -1,5 +1,5 @@
 using System.Reflection;
-using Mnemo.Infrastructure.Services.Sync.Transports.GoogleDrive;
+using Mnemo.Sync.Transports.GoogleDrive;
 
 namespace Mnemo.Host.Sync;
 

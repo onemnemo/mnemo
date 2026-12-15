@@ -1,5 +1,5 @@
 using Mnemo.Host.Sync;
-using Mnemo.Infrastructure.Tests.Sync;
+using Mnemo.Sync.Tests;
 
 namespace Mnemo.Host.Tests.Sync;
 
@@ -63,7 +63,7 @@ public sealed class SyncInstanceTests
     public async Task A_lock_file_that_cannot_be_opened_is_not_mistaken_for_another_instance()
     {
         await using var rig = new SyncRig(new FakeSyncStore());
-        Directory.CreateDirectory(Path.Combine(rig.Directory, Mnemo.Infrastructure.Services.Sync.Setup.SyncFiles.LockFileName));
+        Directory.CreateDirectory(Path.Combine(rig.Directory, Mnemo.Sync.Setup.SyncFiles.LockFileName));
 
         await rig.StartAsync();
 
@@ -80,7 +80,7 @@ public sealed class SyncInstanceTests
         await first.CreateAsync();
         await first.Coordinator.StopAsync(default);
         await first.Coordinator.DisposeAsync();
-        var marker = Path.Combine(first.Directory, Mnemo.Infrastructure.Services.Sync.Setup.SyncRestoreReset.PendingMarkerName);
+        var marker = Path.Combine(first.Directory, Mnemo.Sync.Setup.SyncRestoreReset.PendingMarkerName);
         await File.WriteAllTextAsync(marker, "");
 
         await using (var blocked = new SyncRig(remote, directory: first.Directory))
