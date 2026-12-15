@@ -46,8 +46,14 @@ public sealed class FakeSyncTransport : ISyncTransport
 
     public bool FailEverything { get; set; }
 
+    /// <summary>Every write fails with this kind of failure.</summary>
+    public SyncTransportFailure? FailPuts { get; set; }
+
     /// <summary>A put larger than <see cref="MaxObjectBytes"/> fails the way a real store refuses it.</summary>
     public bool EnforceMaxObjectBytes { get; set; }
+
+    /// <summary>A put larger than this fails as too large although <see cref="Capabilities"/> promised room.</summary>
+    public long? RefuseBeyondBytes { get; set; }
 
     /// <summary>Reads of the names this matches fail as transient.</summary>
     public Func<string, bool>? FailGetFor { get; set; }
@@ -83,8 +89,10 @@ public sealed class FakeSyncTransport : ISyncTransport
     public Task<bool> PutNewAsync(string name, ReadOnlyMemory<byte> data, CancellationToken cancellationToken)
     {
         Fail();
-        if (EnforceMaxObjectBytes && data.Length > MaxObjectBytes)
-            throw new SyncTransportException(SyncTransportFailure.QuotaExceeded, "The object is too large.");
+        if (FailPuts is { } failure)
+            throw new SyncTransportException(failure, "The store refused the write.");
+        if ((EnforceMaxObjectBytes && data.Length > MaxObjectBytes) || (RefuseBeyondBytes is { } refuse && data.Length > refuse))
+            throw new SyncTransportException(SyncTransportFailure.TooLarge, "The object is too large.");
         Puts++;
         if (_store.Objects.ContainsKey(name))
             return Task.FromResult(false);

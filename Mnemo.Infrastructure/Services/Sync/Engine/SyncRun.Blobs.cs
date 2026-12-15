@@ -92,7 +92,18 @@ internal sealed partial class SyncRun
             }
 
             // False means the blob is already there, from another device or a reply that was lost.
-            await _transport.PutNewAsync(BlobName(blobId), sealedBytes, ct).ConfigureAwait(false);
+            try
+            {
+                await _transport.PutNewAsync(BlobName(blobId), sealedBytes, ct).ConfigureAwait(false);
+            }
+            catch (SyncTransportException ex) when (ex.Failure == SyncTransportFailure.TooLarge)
+            {
+                // The cloud refused it for size, so retrying every run would wedge the outbox behind it.
+                _state.DropUnsent(name);
+                _blobsNotSent.Add(name);
+                _blobsSkipped++;
+                continue;
+            }
             remote[blobId] = sealedBytes.Length;
             _state.MarkUploaded(name);
             _blobsUploaded++;
