@@ -7,6 +7,7 @@ import { Modal } from "@/components/ui/modal"
 import { tPlural } from "@/i18n/plural"
 import { useI18nStore } from "@/i18n/store"
 import { useT } from "@/i18n/useT"
+import { useNow } from "@/lib/use-now"
 import { dialog } from "@/stores/dialog"
 import { toast } from "@/stores/toast"
 import { describeSyncError, renderSyncCopy } from "@/sync/copy"
@@ -233,7 +234,7 @@ function CardFor({ view }: { view: Extract<SyncView, { step: "on" }> }) {
   const t = useT()
   const language = useI18nStore((state) => state.language)
   const busy = useSyncStore((state) => state.busy)
-  const now = useNow()
+  const now = useNow(CLOCK_TICK_MS)
   const card = view.card
   const render = (copy: SyncCopy) => renderSyncCopy(copy, t, language, now)
 
@@ -433,14 +434,4 @@ function AddDeviceDialog({ open, onClose }: { open: boolean; onClose: () => void
       </ol>
     </Modal>
   )
-}
-
-/** Read on every render, so a new status is never worded against a clock up to a tick old. */
-function useNow(): number {
-  const [, setTick] = useState(0)
-  useEffect(() => {
-    const timer = window.setInterval(() => setTick((tick) => tick + 1), CLOCK_TICK_MS)
-    return () => window.clearInterval(timer)
-  }, [])
-  return Date.now()
 }

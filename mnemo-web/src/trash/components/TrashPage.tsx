@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { EmptyState } from "@/components/ui/empty-state"
 import { tPlural } from "@/i18n/plural"
 import { useT } from "@/i18n/useT"
+import { useNow } from "@/lib/use-now"
 import { cn } from "@/lib/utils"
 import { dialog } from "@/stores/dialog"
 import { toast } from "@/stores/toast"
@@ -77,8 +78,9 @@ export function TrashPage() {
   const selected = useMemo(() => entries.filter((entry) => pickedSet.has(entry.id)), [entries, pickedSet])
   const selectedNote = selected.length > 0 ? tPlural(t, "Trash", "Selected", selected.length) : ""
   const allSelected = entries.length > 0 && selected.length === entries.length
-  // Rounded to the minute so memoized rows stay still between renders.
-  const now = Math.ceil(Date.now() / 60_000) * 60_000
+  // The start of the current minute. Memoized rows do not redraw between minutes. A row deleted this minute is
+  // dated today.
+  const now = Math.floor(useNow(60_000) / 60_000) * 60_000
   const filtering = query.trim().length > 0 || kind !== null
   const keepDays = entries[0] ? retentionDays(entries[0]) : DEFAULT_RETENTION_DAYS
   const nothingHere = trash.isSuccess && entries.length === 0 && !filtering
