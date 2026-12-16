@@ -109,8 +109,8 @@ The current Linux build supports x64 and targets Ubuntu 22.04 or newer. Download
 make it executable, then run it:
 
 ```bash
-chmod +x Mnemo.Desktop.V2-linux-x64-*.AppImage
-./Mnemo.Desktop.V2-linux-x64-*.AppImage
+chmod +x Mnemo-linux-x64.AppImage
+./Mnemo-linux-x64.AppImage
 ```
 
 Install the native runtime packages first. On Ubuntu 24.04:
@@ -134,7 +134,7 @@ on some graphics drivers. It skips this if `WEBKIT_DISABLE_DMABUF_RENDERER` is a
 the window is still blank, check that the variable is not `0`, or set it explicitly:
 
 ```bash
-WEBKIT_DISABLE_DMABUF_RENDERER=1 ./Mnemo.Desktop.V2-linux-x64-*.AppImage
+WEBKIT_DISABLE_DMABUF_RENDERER=1 ./Mnemo-linux-x64.AppImage
 ```
 
 ## Backups

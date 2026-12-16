@@ -562,58 +562,47 @@ jobs:
             done
           done
 
-      # Velopack bakes the channel into the installer it builds, so the beta-named
-      # Setup.exe a stable release also produces would put whoever ran it on the beta
-      # track without saying so. The upload has to carry it, because it is in that
-      # channel's asset manifest, so it comes off the release page here instead.
-      #
-      # Velopack's own portable zip goes too, so each platform has one portable download.
-      # On macOS the Mnemo-Portable zip is a renamed copy of it.
-      - name: Take the wrong-channel downloads off the release page
-        shell: bash
-        env:
-          CHANNEL: ${{ needs.meta.outputs.channel }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          api="${{ github.api_url }}/repos/${{ github.repository }}"
-
-          # Read off the packages that were built rather than spelled out, because the
-          # installer's extension is the platform's own: Setup.exe on Windows, and on Linux
-          # an AppImage, which carries no installer word in its name at all. Both forms are
-          # matched, so the keep list holds this channel's installer on every platform.
-          shopt -s nullglob
-          keep=""
-          for installer in artifacts/vpk-*/*-"$CHANNEL"-Setup.* artifacts/vpk-*/*-"$CHANNEL".AppImage; do
-            keep="$keep $(basename "$installer")"
-          done
-          echo "keeping:$keep"
-
-          curl -sS -H "Authorization: Bearer $GH_TOKEN" "$api/releases/tags/${{ env.RELEASE_TAG }}" \
-            | jq -r --arg keep "$keep" '
-                ($keep | split(" ") | map(select(length > 0))) as $keep
-                | .assets[]
-                | select((.name | test("-Setup\\.")) or (.name | test("-Portable\\.")) or (.name | test("\\.AppImage$")))
-                | select(.name as $n | ($keep | index($n)) | not)
-                | "\(.id) \(.name)"' \
-            | while read -r id name; do
-                echo "removing $name"
-                curl -sS -X DELETE -H "Authorization: Bearer $GH_TOKEN" "$api/releases/assets/$id"
-              done
-
-  # After the feed, so the release already exists and this only adds to it. The installer
-  # named here is the tag's own channel, spelled out rather than globbed, so this cannot
-  # put back a download the step above just removed.
+  # After the feed, so the release already exists and this only adds to it. Only the tag's
+  # own channel installer is copied, because Velopack bakes the channel into it and a beta
+  # installer on a stable release would put whoever ran it on the beta track.
   upload-to-release:
     needs: [meta, publish-update-feed]
     if: ${{ !cancelled() && needs['publish-update-feed'].result == 'success' }}
     runs-on: ubuntu-latest
+    env:
+      PACK_ID: Mnemo.Desktop.V2
     steps:
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
           pattern: vpk-*
           merge-multiple: false
+
+      # Linux has no -Setup file: vpk's installer there is the AppImage, named
+      # {packId}-{rid}-{channel}.AppImage.
+      - name: Give the installers plain names
+        shell: bash
+        env:
+          CHANNEL: ${{ needs.meta.outputs.channel }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          mkdir -p installers
+          for src in artifacts/vpk-*; do
+            rid="$(basename "$src")"
+            rid="${rid#vpk-}"
+            found=0
+            for f in "$src"/*-"$CHANNEL"-Setup.*; do
+              cp "$f" "installers/Mnemo-Setup-$rid.${f##*.}"
+              found=1
+            done
+            for f in "$src"/*-"$CHANNEL".AppImage; do
+              cp "$f" "installers/Mnemo-$rid.AppImage"
+              found=1
+            done
+            [ "$found" = 1 ] || { echo "::error::$rid has no $CHANNEL installer"; exit 1; }
+          done
+          ls -l installers
 
       - name: Upload to GitHub Release
         uses: softprops/action-gh-release@v2
@@ -623,16 +612,38 @@ jobs:
           # The curated notes are what the in-app update prompt shows; the release page also
           # gets the commit list appended, which is the part worth reading on a nightly.
           generate_release_notes: true
-          # Linux has no -Setup file: vpk's installer there is the AppImage, named
-          # {packId}-{rid}-{channel}.AppImage with no installer word in it at all. Matching
-          # only -Setup would leave the one download a Linux user needs off the page.
           files: |
             artifacts/**/Mnemo-Portable-*.zip
             artifacts/**/Mnemo-Portable-*.tar.gz
-            artifacts/**/*-${{ needs.meta.outputs.channel }}-Setup.*
-            artifacts/**/*-${{ needs.meta.outputs.channel }}.AppImage
+            installers/*
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # vpk's upload put every installer it built on the release, named after the pack id and
+      # with the channel baked in. They come off only now, after the plain-named ones above are
+      # up, so the published release is never without an installer. The update feed reads only
+      # the nupkgs and the releases json, so it never needs these files.
+      #
+      # Velopack's own portable zip goes too, so each platform has one portable download.
+      # On macOS the Mnemo-Portable zip is a renamed copy of it.
+      - name: Take the pack-id downloads off the release page
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          api="${{ github.api_url }}/repos/${{ github.repository }}"
+
+          curl -sS -H "Authorization: Bearer $GH_TOKEN" "$api/releases/tags/${{ env.RELEASE_TAG }}" \
+            | jq -r --arg pack "$PACK_ID-" '
+                .assets[]
+                | select(.name | startswith($pack))
+                | select((.name | test("-Setup\\.")) or (.name | test("-Portable\\.")) or (.name | test("\\.AppImage$")))
+                | "\(.id) \(.name)"' \
+            | while read -r id name; do
+                echo "removing $name"
+                curl -sS -X DELETE -H "Authorization: Bearer $GH_TOKEN" "$api/releases/assets/$id"
+              done
 
       # Hash the final published installer and portable assets so the list reflects the platforms
       # that succeeded.
@@ -646,9 +657,7 @@ jobs:
           set -euo pipefail
           mkdir -p downloads
           gh release download "$TAG" --repo "$REPO" --dir downloads --clobber \
-            --pattern '*-Setup.*' \
-            --pattern '*.AppImage' \
-            --pattern 'Mnemo-Portable-*'
+            --pattern 'Mnemo-*'
           # Write outside the directory to exclude the checksum file itself; use bare names for
           # sha256sum -c.
           ( cd downloads && sha256sum -- * ) > SHA256SUMS.txt
