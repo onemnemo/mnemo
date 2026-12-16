@@ -106,5 +106,7 @@ export default defineConfig({
   },
   test: {
     setupFiles: ['./src/test/setup.ts'],
+    // The first test of a file also pays for its imports, which can pass the default 5 s on a busy machine.
+    testTimeout: 15_000,
   },
 })

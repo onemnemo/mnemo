@@ -51,6 +51,22 @@ function page(entries: TrashEntryDto[], nextCursor: string | null = null): Trash
 let root: Root
 let host: HTMLDivElement
 let listResponse: () => Promise<TrashPageDto>
+const answered = new WeakSet<Promise<unknown>>()
+const watched = new WeakSet<Promise<unknown>>()
+
+/** True once every request the page made has answered. */
+function requestsAnswered(): boolean {
+  const requests = api.fetch.mock.results.map((result) => result.value).filter((value) => value instanceof Promise)
+  for (const request of requests) {
+    if (watched.has(request)) continue
+    watched.add(request)
+    request.then(
+      () => answered.add(request),
+      () => answered.add(request),
+    )
+  }
+  return requests.length > 0 && requests.every((request) => answered.has(request))
+}
 
 async function flush() {
   await act(async () => {
@@ -72,6 +88,12 @@ async function mount() {
       </StrictMode>,
     ),
   )
+  // Wait for the page's requests rather than a fixed time, so a busy machine does not test the loading state.
+  // A request that never answers stops the wait after a few rounds.
+  for (let round = 0; round < 20; round++) {
+    await flush()
+    if (requestsAnswered()) break
+  }
   await flush()
 }
 
@@ -102,18 +124,20 @@ async function type(value: string) {
 beforeEach(() => {
   api.fetch.mockReset()
   api.expecting.mockReset()
-  api.fetch.mockImplementation((path: string) => {
-    if (path.startsWith("/trash/restore")) {
-      return Promise.resolve({
-        results: [{ entryId: "e1", kind: "note", itemId: "n1", title: "Cell biology", outcome: "restored", destinationId: null, destinationName: null }],
-        restoredCount: 1,
-        pendingCount: 0,
-      })
-    }
-    return listResponse()
-  })
+  api.fetch.mockImplementation(answer)
   listResponse = () => Promise.resolve(page([entry()]))
 })
+
+function answer(path: string): Promise<unknown> {
+  if (path.startsWith("/trash/restore")) {
+    return Promise.resolve({
+      results: [{ entryId: "e1", kind: "note", itemId: "n1", title: "Cell biology", outcome: "restored", destinationId: null, destinationName: null }],
+      restoredCount: 1,
+      pendingCount: 0,
+    })
+  }
+  return listResponse()
+}
 
 afterEach(() => {
   act(() => root.unmount())

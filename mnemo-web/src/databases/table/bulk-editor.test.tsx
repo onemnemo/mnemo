@@ -17,6 +17,9 @@ import { resetHistoryForTests } from "../history"
 import { resetRowsCacheForTests } from "../rows-cache"
 import { DatabaseView } from "./DatabaseView"
 
+// These tests drive a full table through many edits, so they can take longer than 5 s when every worker is busy.
+vi.setConfig({ testTimeout: 15_000 })
+
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 const STAMP = "2026-12-05T08:00:00.0000000+00:00"

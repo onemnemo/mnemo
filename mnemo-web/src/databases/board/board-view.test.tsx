@@ -6,7 +6,7 @@ import { act } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { entriesForTests, undo } from "../history"
-import { button, click, key, menuItem, pointer, rowDto, settle, ViewHarness } from "../layout/view-test-support"
+import { button, click, found, key, menuItem, pointer, rowDto, settle, ViewHarness } from "../layout/view-test-support"
 
 const hoisted = vi.hoisted(() => ({ undo: vi.fn(), peek: vi.fn(), page: vi.fn() }))
 vi.mock("@/trash/undo", () => ({ useUndoDelete: () => hoisted.undo }))
@@ -101,13 +101,12 @@ describe("columns and cards", () => {
   it("writes a value picked from Edit property on a card", async () => {
     harness.mount([boardView], { rows, props: properties })
     click(card("r1").querySelector("[aria-label='Page options']")!)
-    await settle()
-    pointer(menuItem("Edit property")!, "pointerdown")
-    click(menuItem("Edit property")!)
-    await settle()
-    act(() => menuItem("Status")!.click())
-    await settle()
-    const done = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((el) => el.textContent?.startsWith("Done"))!
+    const edit = await found("Edit property", () => menuItem("Edit property"))
+    pointer(edit, "pointerdown")
+    click(edit)
+    const status = await found("Status", () => menuItem("Status"))
+    act(() => status.click())
+    const done = await found("Done", () => [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((el) => el.textContent?.startsWith("Done")))
     pointer(done, "pointerdown")
     act(() => done.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true })))
     click(done)

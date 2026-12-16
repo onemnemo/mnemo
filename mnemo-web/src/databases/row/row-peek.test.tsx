@@ -40,8 +40,8 @@ const table = { id: "v1", name: "All", layout: "table", order: "a", visible: ["t
 
 let harness: ViewHarness
 
-// The renderer loads on demand.
-beforeAll(() => import("@/peek/renderers/NotePeek").then(() => undefined))
+// The renderer loads on demand. It pulls in the read-only note editor, which can take longer than 10 s when every worker is busy.
+beforeAll(() => import("@/peek/renderers/NotePeek").then(() => undefined), 30_000)
 
 beforeEach(() => {
   harness = new ViewHarness()

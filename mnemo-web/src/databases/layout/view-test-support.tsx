@@ -229,6 +229,17 @@ export const settle = async () => {
   for (let round = 0; round < 4; round++) await act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)))
 }
 
+/** Settles until `find` returns an element, so a slow render under load does not fail the test. */
+export const found = async <T,>(what: string, find: () => T | null | undefined, timeout = 4000): Promise<T> => {
+  const end = Date.now() + timeout
+  for (;;) {
+    const hit = find()
+    if (hit) return hit
+    if (Date.now() > end) throw new Error(`${what} did not appear.`)
+    await settle()
+  }
+}
+
 export const pointer = (target: EventTarget, type: string, init: PointerEventInit = {}) =>
   act(() => {
     target.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, button: 0, pointerId: 1, ...init }))

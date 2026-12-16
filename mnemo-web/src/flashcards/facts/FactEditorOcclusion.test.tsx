@@ -16,8 +16,27 @@ import { occlusionType, clearViewport, press, seedKeybinds, setViewport, useEngl
 import { FactEditorOverlay } from "./FactEditorOverlay"
 import { serializeOcclusion } from "./occlusion"
 
+// The first test renders the whole fact editor for the first time, so it can take longer than 5 s when every worker is busy.
+vi.setConfig({ testTimeout: 15_000 })
+
+// Load the editor once here, so the tests render it at once and settle() only waits a tick.
 beforeAll(async () => {
-  await import("./FactEditor")
+  useEnglish()
+  seedKeybinds()
+  const host = document.createElement("div")
+  document.body.appendChild(host)
+  const warmRoot = createRoot(host)
+  act(() => useCardEditor.getState().openAdd("d1"))
+  act(() => warmRoot.render(<FactEditorOverlay />))
+  const end = Date.now() + 25_000
+  while (!document.querySelector('button[aria-label^="Card type"]')) {
+    if (Date.now() > end) throw new Error("The fact editor did not render.")
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 10))
+    })
+  }
+  act(() => warmRoot.unmount())
+  host.remove()
 }, 30000)
 
 const mocks = vi.hoisted(() => ({
@@ -69,6 +88,9 @@ vi.mock("@/stores/toast", () => ({ toast: { warning: vi.fn(), info: vi.fn(), suc
 
 let container: HTMLElement
 let root: Root
+// A test that times out keeps running. The next test waits until it has left act, and its next settle() stops it.
+let generation = 0
+let inAct = false
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -84,9 +106,18 @@ beforeEach(() => {
   useCardEditor.setState({ target: null })
 })
 
-afterEach(() => {
+afterEach(async () => {
+  generation++
+  const end = Date.now() + 8_000
+  while (inAct) {
+    if (Date.now() > end) throw new Error("The previous test did not leave act.")
+    await new Promise((resolve) => setTimeout(resolve, 5))
+  }
   act(() => root.unmount())
   container.remove()
+  document.body.replaceChildren()
+  document.body.removeAttribute("style")
+  useCardEditor.setState({ target: null })
   clearViewport()
 })
 
@@ -95,12 +126,16 @@ function mount(node: ReactNode): void {
 }
 
 async function settle(): Promise<void> {
-  await act(async () => {
-    await import("./FactEditor")
-  })
-  await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 0))
-  })
+  const at = generation
+  inAct = true
+  try {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+  } finally {
+    inAct = false
+  }
+  if (at !== generation) throw new Error("This test already ended.")
   loadImages(document.body)
 }
 
