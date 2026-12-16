@@ -39,6 +39,8 @@ export const TrashRow = memo(function TrashRow({
   onPurge: (entry: TrashEntryDto) => void
 }) {
   const t = useT()
+  // now is the start of the current minute. Time left counts from its end, so a row deleted this minute reads its full retention.
+  const endOfMinute = now + 60_000
   const title = entry.title || t("Notes", "Untitled")
   const language = useI18nStore((state) => state.language)
   const reasonId = useId()
@@ -86,8 +88,8 @@ export const TrashRow = memo(function TrashRow({
       <span role="cell" className="truncate text-ink-3">
         {formatDeleted(entry.deletedAt, now, language)}
       </span>
-      <span role="cell" className={cn("tabular-nums", expiresSoon(entry.expiresAt, now) ? "font-medium text-danger" : "text-ink-3")}>
-        {formatExpiresIn(entry.expiresAt, now, t)}
+      <span role="cell" className={cn("tabular-nums", expiresSoon(entry.expiresAt, endOfMinute) ? "font-medium text-danger" : "text-ink-3")}>
+        {formatExpiresIn(entry.expiresAt, endOfMinute, t)}
       </span>
 
       <span role="cell" className="flex shrink-0 items-center justify-end gap-1 pr-1">

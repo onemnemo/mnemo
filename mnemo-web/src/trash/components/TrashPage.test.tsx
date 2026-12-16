@@ -158,6 +158,20 @@ describe("TrashPage", () => {
     expect(host.querySelector('[role="img"]')?.getAttribute("aria-label")).toBe("KindNote")
   })
 
+  it("turns Today into Yesterday on a page left open past midnight", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"], now: new Date(2026, 5, 10, 23, 59, 30) })
+    try {
+      listResponse = () => Promise.resolve(page([entry({ deletedAt: new Date(2026, 5, 10, 20, 0).toISOString() })]))
+      await mount()
+      const deleted = () => host.querySelectorAll('[role="row"]')[1]?.querySelectorAll('[role="cell"]')[3]?.textContent
+      expect(deleted()).toMatch(/^Today \d/)
+      act(() => void vi.advanceTimersByTime(60_000))
+      expect(deleted()).toBe("Yesterday")
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it("writes Today with the time for something deleted today and Yesterday for the day before", async () => {
     const hour = 3600_000
     listResponse = () =>
@@ -173,6 +187,36 @@ describe("TrashPage", () => {
     const deleted = rows.map((row) => row.querySelectorAll('[role="cell"]')[3]?.textContent ?? "")
     expect(deleted[0]).toMatch(/^Today \d/)
     expect(deleted[1]).toMatch(/^Yesterday$|^[A-Z][a-z]{2} \d{1,2}$/)
+  })
+
+  it("writes Today for something deleted in the last minute before midnight", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] })
+    try {
+      vi.setSystemTime(new Date(2026, 11, 15, 23, 59, 30))
+      listResponse = () => Promise.resolve(page([entry({ id: "e1", deletedAt: new Date(Date.now() - 10_000).toISOString() })]))
+      await mount()
+
+      const row = [...host.querySelectorAll('[role="row"]')][1]
+      expect(row?.querySelectorAll('[role="cell"]')[3]?.textContent).toMatch(/^Today \d/)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("gives a row deleted a moment ago its full retention", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] })
+    try {
+      vi.setSystemTime(new Date(2026, 11, 15, 12, 0, 30))
+      const deletedAt = Date.now() - 5_000
+      listResponse = () =>
+        Promise.resolve(page([entry({ id: "e1", deletedAt: new Date(deletedAt).toISOString(), expiresAt: new Date(deletedAt + 30 * DAY).toISOString() })]))
+      await mount()
+
+      const row = [...host.querySelectorAll('[role="row"]')][1]
+      expect(row?.querySelectorAll('[role="cell"]')[4]?.textContent).toBe("ExpiresDays 30")
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it("draws the time left in red from three days down and quietly above", async () => {
