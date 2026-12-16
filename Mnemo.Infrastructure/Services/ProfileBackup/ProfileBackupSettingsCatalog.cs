@@ -32,6 +32,7 @@ internal static class ProfileBackupSettingsCatalog
             ["App.ReduceMotion"] = ProfileSettingClassification.Portable,
             ["App.DeveloperMode"] = ProfileSettingClassification.Portable,
             ["Editor.AutoSave"] = ProfileSettingClassification.Portable,
+            ["Editor.SlashPreviews"] = ProfileSettingClassification.Portable,
             ["Editor.Width"] = ProfileSettingClassification.Portable,
             ["Editor.EquationAlign"] = ProfileSettingClassification.Portable,
             ["Notes.TagColours"] = ProfileSettingClassification.Portable,

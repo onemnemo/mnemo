@@ -29,12 +29,6 @@
     background: var(--canvas);
     pointer-events: none;
   }
-
-  .notes-slash-menu-preview-title {
-    color: var(--ink-3);
-    font-weight: 500;
-    font-size: 12px;
-  }
 }
 
 .notes-slash-menu-caption {
@@ -43,13 +37,12 @@
   line-height: 1.5;
 }
 
+/* The card. Each block draws an abstract version of itself in the figure inside it. */
 .notes-slash-menu-sample {
   display: flex;
-  min-height: 0;
   height: 106px;
   flex-direction: column;
   justify-content: center;
-  gap: 10px;
   overflow: hidden;
   padding: 0 16px;
   border: 1px solid var(--line);
@@ -57,17 +50,28 @@
   background: var(--surface-float);
   color: var(--ink-3);
   counter-reset: item;
+}
 
-  & i {
+.notes-slash-menu-figure {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+
+  & > i {
     position: relative;
     height: 4px;
     border-radius: var(--radius-pill);
     background: color-mix(in oklab, currentColor 45%, transparent);
   }
-  & i:nth-child(3) { width: 85%; }
-  & i:last-child { width: 63%; }
+  & > i:nth-of-type(2) { width: 85%; }
+  & > i:nth-of-type(3) { width: 63%; }
+  & > i:nth-of-type(n + 4) { display: none; }
+  & > .notes-slash-menu-row-tile { display: none; }
+}
 
-  & .notes-slash-menu-row-tile { display: none; }
+.notes-slash-menu-sample {
+  /* Text blocks */
   &[data-block^="Heading"] i:first-of-type {
     height: 11px;
     margin-bottom: 4px;
@@ -77,10 +81,10 @@
   &[data-block="Heading3"] i:first-of-type { height: 6px; width: 75%; }
   &[data-block="Heading4"] i:first-of-type { height: 5px; width: 65%; }
 
-  &:is([data-block="Todo"], [data-block$="List"]) {
+  &:is([data-block="Checklist"], [data-block$="List"]) .notes-slash-menu-figure {
     gap: 16px;
-    padding-left: 37px;
-    & i::before {
+    padding-left: 21px;
+    & > i::before {
       position: absolute;
       left: -21px;
       top: 50%;
@@ -92,11 +96,11 @@
       border-radius: 3px;
     }
   }
-  &[data-block="Todo"] i:first-of-type::before {
+  &[data-block="Checklist"] i:first-of-type::before {
     background: var(--accent);
     border-color: var(--accent);
   }
-  &[data-block="Todo"] i:first-of-type::after {
+  &[data-block="Checklist"] i:first-of-type::after {
     position: absolute;
     left: -18px;
     top: -1px;
@@ -107,58 +111,218 @@
     border-width: 0 0 1.5px 1.5px;
     transform: rotate(-45deg);
   }
-  &[data-block="BulletList"] i::before {
+  &[data-block="BulletList"] .notes-slash-menu-figure > i::before {
     left: -16px;
     width: 6px;
     height: 6px;
     background: currentColor;
   }
-  &[data-block="NumberedList"] i::before {
+  &[data-block="NumberedList"] .notes-slash-menu-figure > i::before {
     counter-increment: item;
     content: counter(item) ".";
     border: 0;
     font: 600 11px/12px var(--font-sans);
   }
-  &[data-block="Quote"] {
-    border-left: 4px solid var(--accent);
+
+  /* The bar sits beside the text, as the block draws it. */
+  &[data-block="Quote"] .notes-slash-menu-figure {
+    padding: 4px 0 4px 13px;
+    border-left: 3px solid var(--accent);
   }
-  &[data-block="Divider"] i:nth-child(3) {
-    height: 1px;
-    width: 100%;
-    margin-block: 8px;
-    background: var(--accent-ink);
-  }
-  &[data-block="TwoColumn"] i {
-    width: 43%;
-    box-shadow: 72px 0 currentColor;
-  }
-  &[data-block="Table"] {
-    gap: 0;
-    & i {
-      width: 100%;
-      height: 18px;
-      border: 1px solid var(--line);
-      border-radius: 0;
-      background: repeating-linear-gradient(to right, transparent 0 32%, var(--line) 32% 33%);
-    }
-    & i:first-of-type { background: var(--accent-wash); }
-  }
-  &[data-block="Code"] {
-    font-family: var(--font-mono);
-    & i:first-of-type { width: 60%; background: var(--accent-ink); }
-    & i:nth-child(3) { margin-left: 12px; }
-    & i:last-child { width: 25%; }
-  }
-  &:is([data-block^="Callout"], [data-block="Page"], [data-block="Image"], [data-block="Equation"], [data-block="Symbol"]) {
-    align-items: center;
-    & .notes-slash-menu-row-tile {
+
+  /* Insert blocks */
+  &[data-block^="Callout"] .notes-slash-menu-figure {
+    display: grid;
+    grid-template-columns: 16px 1fr;
+    gap: 9px 10px;
+    padding: 13px 12px;
+    border-radius: var(--radius-md);
+    background: var(--accent-wash);
+    & > .notes-slash-menu-row-tile {
       display: flex;
+      grid-row: 1 / span 2;
+      align-self: start;
+      margin-top: -6px;
       color: var(--accent-ink);
-      transform: scale(1.4);
-      margin-bottom: 6px;
     }
-    & i:first-of-type { display: none; }
+    & > i { grid-column: 2; }
+    & > i:nth-of-type(2) { width: 70%; }
+    & > i:nth-of-type(3) { display: none; }
   }
-  &[data-block^="Callout"] { background: var(--accent-wash); }
-  &[data-block="CalloutWarning"] .notes-slash-menu-row-tile { color: var(--state-learn); }
+  &[data-block="CalloutWarning"] .notes-slash-menu-figure {
+    background: var(--callout-warn);
+    & > .notes-slash-menu-row-tile { color: var(--state-learn); }
+  }
+
+  &[data-block="Code"] .notes-slash-menu-figure {
+    gap: 11px;
+    padding: 13px 12px 13px 30px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    background: var(--frame);
+    counter-reset: line;
+    & > i { background: color-mix(in oklab, currentColor 55%, transparent); }
+    & > i::before {
+      position: absolute;
+      left: -20px;
+      top: 50%;
+      transform: translateY(-50%);
+      counter-increment: line;
+      content: counter(line);
+      color: var(--ink-3);
+      font: 500 10px/1 var(--font-mono);
+    }
+    & > i::after {
+      position: absolute;
+      inset: 0 auto 0 0;
+      content: "";
+      border-radius: inherit;
+    }
+    & > i:nth-of-type(1) { width: 72%; }
+    & > i:nth-of-type(1)::after { width: 30%; background: var(--code-key); }
+    & > i:nth-of-type(2) { width: 58%; margin-left: 12px; }
+    & > i:nth-of-type(2)::after { width: 45%; background: var(--code-fn); }
+    & > i:nth-of-type(2)::before { left: -32px; }
+    & > i:nth-of-type(3) { width: 22%; }
+  }
+
+  /* A clear rule between two short paragraphs. */
+  &[data-block="Divider"] .notes-slash-menu-figure {
+    gap: 8px;
+    & > i:nth-of-type(1) { width: 85%; }
+    & > i:nth-of-type(2) { width: 55%; }
+    & > i:nth-of-type(3) {
+      width: 100%;
+      height: 1.5px;
+      margin-block: 7px;
+      border-radius: 0;
+      background: var(--accent-ink);
+    }
+    & > i:nth-of-type(4) { display: block; width: 70%; }
+  }
+
+  &[data-block="TwoColumn"] .notes-slash-menu-figure {
+    display: grid;
+    grid-auto-flow: column;
+    grid-template-rows: repeat(3, auto);
+    grid-template-columns: 1fr 1fr;
+    gap: 10px 14px;
+    & > i { width: 100%; }
+    & > i:nth-of-type(n + 4):nth-of-type(-n + 6) { display: block; }
+    & > i:nth-of-type(3), & > i:nth-of-type(6) { width: 62%; }
+  }
+
+  &[data-block="Image"] .notes-slash-menu-figure {
+    gap: 9px;
+    & > i:nth-of-type(1) {
+      height: 52px;
+      width: 100%;
+      border-radius: var(--radius-md);
+      background: var(--accent-wash);
+    }
+    & > .notes-slash-menu-row-tile {
+      display: flex;
+      position: absolute;
+      top: 18px;
+      left: 50%;
+      z-index: 1;
+      transform: translateX(-50%);
+      color: var(--accent-ink);
+    }
+    & > i:nth-of-type(2) { width: 40%; align-self: center; }
+    & > i:nth-of-type(3) { display: none; }
+  }
+
+  /* Cells drawn as a grid whose gaps are the cell borders, each holding a short line of text. */
+  &:is([data-block="Table"], [data-block="DatabaseInline"]) .notes-slash-menu-figure {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1px;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    background: var(--line);
+    & > i {
+      display: block;
+      width: auto;
+      height: 20px;
+      border-radius: 0;
+      background: var(--surface-float);
+    }
+    & > i::after {
+      position: absolute;
+      left: 7px;
+      top: 50%;
+      width: 55%;
+      height: 4px;
+      transform: translateY(-50%);
+      content: "";
+      border-radius: var(--radius-pill);
+      background: color-mix(in oklab, currentColor 45%, transparent);
+    }
+    & > i:nth-of-type(3n + 2)::after { width: 38%; }
+    & > i:nth-of-type(3n)::after { width: 62%; }
+    & > i:nth-of-type(-n + 3) { background: var(--frame); }
+    & > i:nth-of-type(-n + 3)::after { width: 45%; background: var(--accent-ink); }
+  }
+  /* A database is the same grid under its own title. */
+  &[data-block="DatabaseInline"]::before {
+    content: "";
+    width: 42%;
+    height: 6px;
+    margin-bottom: 10px;
+    border-radius: var(--radius-pill);
+    background: color-mix(in oklab, currentColor 70%, transparent);
+  }
+  &[data-block="DatabaseInline"] .notes-slash-menu-figure > i { height: 17px; }
+
+  /* A fraction, the most recognisable shape of typeset maths. */
+  &[data-block="Equation"] .notes-slash-menu-figure {
+    align-items: center;
+    gap: 7px;
+    & > i:nth-of-type(1) { width: 36%; }
+    & > i:nth-of-type(2) {
+      width: 58%;
+      height: 2px;
+      background: var(--accent-ink);
+    }
+    & > i:nth-of-type(3) { width: 30%; }
+  }
+
+  /* One character set into a line of text. */
+  &[data-block="Symbol"] .notes-slash-menu-figure {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    & > .notes-slash-menu-row-tile {
+      display: flex;
+      order: 2;
+      color: var(--accent-ink);
+    }
+    & > i:nth-of-type(1) { order: 1; flex: 1; }
+    & > i:nth-of-type(2) { order: 3; flex: 0.6; width: auto; }
+    & > i:nth-of-type(3) { display: none; }
+  }
+
+  /* A link to a page, sitting between two lines of text. */
+  &:is([data-block="Page"], [data-block="DatabasePage"]) .notes-slash-menu-figure {
+    display: grid;
+    grid-template-columns: 16px 1fr;
+    align-items: center;
+    gap: 10px 8px;
+    & > i:nth-of-type(1) { grid-column: 1 / -1; grid-row: 1; }
+    & > .notes-slash-menu-row-tile {
+      display: flex;
+      grid-column: 1;
+      grid-row: 2;
+      color: var(--accent-ink);
+    }
+    & > i:nth-of-type(2) {
+      grid-column: 2;
+      grid-row: 2;
+      width: 55%;
+      background: var(--accent-ink);
+    }
+    & > i:nth-of-type(3) { grid-column: 1 / -1; grid-row: 3; }
+  }
 }

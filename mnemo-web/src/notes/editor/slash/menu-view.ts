@@ -1,8 +1,15 @@
 import type { IconName } from '@/components/icon/icon-registry';
 import { getIconMarkup } from '@/components/icon/icon-registry';
+import { getSettingValue } from '@/settings/store';
 import './block-preview.css';
 
 const ROOT = 'notes-slash-menu';
+
+/** The switch on the Notes settings page. On by default. */
+export const PREVIEW_SETTING = 'Editor.SlashPreviews';
+
+/** Enough lines for the largest sample, a table of three by three. The stylesheet hides what a block does not use. */
+const SAMPLE_LINES = 9;
 
 let instanceCount = 0;
 
@@ -86,7 +93,7 @@ export function createMenuView(
   const caption = element('div', `${ROOT}-caption`);
   if (root.dataset.variant === 'blocks') {
     preview.setAttribute('aria-hidden', 'true');
-    preview.append(element('div', `${ROOT}-preview-title`, translate('BlockPreview')), sample, caption);
+    preview.append(sample, caption);
     root.append(preview);
   }
   root.append(list, empty);
@@ -104,11 +111,15 @@ export function createMenuView(
     const selected = rowElements[index];
     const row = rendered[index];
     if (preview.parentNode) {
-      root.toggleAttribute('data-preview', !!row?.description);
-      if (row?.description && sample.dataset.block !== row.key) {
+      const shown = !!row?.description && getSettingValue(PREVIEW_SETTING, true);
+      root.toggleAttribute('data-preview', shown);
+      if (shown && sample.dataset.block !== row.key) {
         sample.dataset.block = row.key;
-        sample.replaceChildren(tile(row.tile), element('i', ''), element('i', ''), element('i', ''));
-        caption.textContent = row.description;
+        const figure = element('span', `${ROOT}-figure`);
+        figure.append(tile(row.tile));
+        for (let line = 0; line < SAMPLE_LINES; line++) figure.append(element('i', ''));
+        sample.replaceChildren(figure);
+        caption.textContent = row.description ?? '';
       }
     }
     // jsdom has no scrollIntoView so the call is guarded.

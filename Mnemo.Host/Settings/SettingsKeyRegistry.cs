@@ -44,6 +44,7 @@ public static class SettingsKeyRegistry
         new("App.WhatsNewSeenVersion", SettingValueKind.Text),
 
         new("Editor.AutoSave", SettingValueKind.Boolean),
+        new("Editor.SlashPreviews", SettingValueKind.Boolean),
         // Stores the translated label because the desktop database already does.
         new("Editor.Width", SettingValueKind.Text),
         // A stable id unlike the label Editor.Width stores.

@@ -235,7 +235,7 @@ describe('the rows', () => {
       'Heading4',
       'BulletList',
       'NumberedList',
-      'Todo',
+      'Checklist',
       'Quote',
       'Callout',
       'CalloutWarning',
@@ -269,6 +269,14 @@ describe('the rows', () => {
   it('filters to what the query matches', () => {
     openMenu('quo');
     expect(rowLabels()).toEqual(['Quote']);
+  });
+
+  it('finds the checklist by its other names', () => {
+    for (const query of ['task', 'todo', 'to-do']) {
+      openMenu(query);
+      expect(rowLabels()).toEqual(['Checklist']);
+      document.body.replaceChildren();
+    }
   });
 
   it('closes when nothing matches', () => {
