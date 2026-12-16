@@ -29,18 +29,6 @@ const BUTTON_GROUPS: readonly (readonly string[])[] = [
 
 const COLOR_BEFORE_GROUP = 0;
 
-export const BLOCK_ICONS: Readonly<Record<string, string>> = {
-  text: 'notes/text',
-  heading1: 'notes/heading-1',
-  heading2: 'notes/heading-2',
-  heading3: 'notes/heading-3',
-  bullet: 'notes/bullet-list',
-  numbered: 'notes/numbered-list',
-  checklist: 'notes/todo',
-  quote: 'notes/quote',
-  code: 'notes/code',
-};
-
 export type ToolbarButton =
   | { readonly kind: 'command'; readonly el: HTMLButtonElement; readonly command: DirectCommand }
   | { readonly kind: 'link'; readonly el: HTMLButtonElement };
@@ -136,7 +124,7 @@ export function buildBlockPopover(translate: (key: string) => string): { popover
     label.textContent = translate(option.labelKey);
     const tick = iconSpan('common/check');
     tick.classList.add(`${ROOT}-turn-tick`);
-    el.append(iconSpan(BLOCK_ICONS[option.id]), label, tick);
+    el.append(iconSpan(option.icon), label, tick);
     popover.appendChild(el);
     return { el, option };
   });

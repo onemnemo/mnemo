@@ -1,14 +1,16 @@
 import type { EditorView } from 'prosemirror-view';
 
-import { MenuCheckItem, MenuItem, MenuSeparator, MenuSubMenu } from '@/components/ui/menu';
+import { MenuCheckItem, MenuItem, MenuRadioGroup, MenuRadioItem, MenuSeparator, MenuSubMenu } from '@/components/ui/menu';
 
 import { getBlockSelection } from '../../selection/block-selection-plugin';
-import type {
-  BlockMenuAction,
-  BlockMenuChoice,
-  BlockMenuEntry,
-  BlockMenuRequest,
-  BlockMenuVerb,
+import {
+  radioValue,
+  type BlockMenuAction,
+  type BlockMenuChoice,
+  type BlockMenuEntry,
+  type BlockMenuRequest,
+  type BlockMenuSeparator,
+  type BlockMenuVerb,
 } from './block-menu-items';
 import { useBlockKeyHints } from './useBlockKeyHints';
 
@@ -27,19 +29,23 @@ export function BlockMenuEntries({
 }) {
   const hintFor = useBlockKeyHints();
 
-  const renderVerb = (verb: BlockMenuVerb) => (
-    <MenuItem
-      key={verb.id}
-      icon={verb.icon}
-      danger={verb.danger}
-      emphasis={verb.emphasis}
-      disabled={verb.disabled}
-      hint={verb.disabled ? undefined : hintFor(verb.id, getBlockSelection(view.state).selected.size > 0)}
-      onSelect={() => onVerb(verb)}
-    >
-      {verb.label}
-    </MenuItem>
-  );
+  const renderVerb = (verb: BlockMenuVerb) =>
+    verb.checked !== undefined ? (
+      <MenuRadioItem key={verb.id} value={verb.id} icon={verb.icon} disabled={verb.disabled} onSelect={() => onVerb(verb)}>
+        {verb.label}
+      </MenuRadioItem>
+    ) : (
+      <MenuItem
+        key={verb.id}
+        icon={verb.icon}
+        danger={verb.danger}
+        disabled={verb.disabled}
+        hint={verb.disabled ? undefined : hintFor(verb.id, getBlockSelection(view.state).selected.size > 0)}
+        onSelect={() => onVerb(verb)}
+      >
+        {verb.label}
+      </MenuItem>
+    );
 
   const renderAction = (action: BlockMenuAction) =>
     action.checked === undefined ? (
@@ -64,8 +70,25 @@ export function BlockMenuEntries({
       </MenuCheckItem>
     );
 
-  const renderChoice = (choice: BlockMenuChoice) =>
-    choice.kind === 'verb' ? renderVerb(choice) : renderAction(choice);
+  const renderChoice = (choice: BlockMenuChoice | BlockMenuSeparator) =>
+    choice.kind === 'separator' ? (
+      <MenuSeparator key={choice.id} />
+    ) : choice.kind === 'verb' ? (
+      renderVerb(choice)
+    ) : (
+      renderAction(choice)
+    );
+
+  const renderSubmenuItems = (items: readonly (BlockMenuChoice | BlockMenuSeparator)[]) => {
+    const value = radioValue(items);
+    if (value === null) return items.map(renderChoice);
+    // Selecting a row runs its verb, which changes the block, so the group itself ignores the change.
+    return (
+      <MenuRadioGroup value={value} onValueChange={() => undefined}>
+        {items.map(renderChoice)}
+      </MenuRadioGroup>
+    );
+  };
 
   return (
     <>
@@ -76,7 +99,7 @@ export function BlockMenuEntries({
               case 'submenu':
                 return (
                   <MenuSubMenu key={entry.id} label={entry.label} icon={entry.icon}>
-                    {entry.items.map(renderChoice)}
+                    {renderSubmenuItems(entry.items)}
                   </MenuSubMenu>
                 );
               case 'request':

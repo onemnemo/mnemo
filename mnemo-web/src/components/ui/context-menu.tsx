@@ -104,6 +104,53 @@ export function ContextMenuCheckItem({
   )
 }
 
+export function ContextMenuRadioGroup({
+  value,
+  onValueChange,
+  children,
+}: {
+  value: string
+  onValueChange: (value: string) => void
+  children: ReactNode
+}) {
+  return (
+    <RadixContextMenu.RadioGroup value={value} onValueChange={onValueChange}>
+      {children}
+    </RadixContextMenu.RadioGroup>
+  )
+}
+
+export function ContextMenuRadioItem({
+  value,
+  icon,
+  disabled,
+  onSelect,
+  children,
+}: {
+  value: string
+  icon?: IconName
+  disabled?: boolean
+  onSelect?: () => void
+  children: ReactNode
+}) {
+  return (
+    <RadixContextMenu.RadioItem value={value} disabled={disabled} onSelect={onSelect} className={itemClass()}>
+      <MenuItemBody
+        icon={icon}
+        trailing={
+          <span className="grid size-[14px] shrink-0 place-items-center">
+            <RadixContextMenu.ItemIndicator className="flex">
+              <AppIcon name="common/check" size={13} className="text-ink-2" />
+            </RadixContextMenu.ItemIndicator>
+          </span>
+        }
+      >
+        {children}
+      </MenuItemBody>
+    </RadixContextMenu.RadioItem>
+  )
+}
+
 export function ContextMenuSubMenu({
   children,
   label,

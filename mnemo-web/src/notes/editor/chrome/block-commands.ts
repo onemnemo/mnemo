@@ -3,6 +3,8 @@
 import { TextSelection, type EditorState, type Transaction } from 'prosemirror-state';
 import type { Node as PMNode } from 'prosemirror-model';
 
+import type { IconName } from '@/components/icon/icon-registry';
+
 import { isListItem } from '../blocks/shared';
 import { indentTransaction, outdentTransaction } from '../commands/list-nesting';
 import { convertBlockType } from '../commands/structure';
@@ -89,20 +91,23 @@ export function canTurnInto(node: PMNode): boolean {
 export interface TurnIntoOption {
   readonly id: string;
   readonly labelKey: string;
+  readonly icon: IconName;
+  /** Menus draw a separator where the group changes. */
+  readonly group: 'text' | 'heading' | 'list' | 'other';
   readonly nodeName: string;
   readonly attrs?: Record<string, unknown>;
 }
 
 export const TURN_INTO_OPTIONS: readonly TurnIntoOption[] = [
-  { id: 'text', labelKey: 'Text', nodeName: 'paragraph' },
-  { id: 'heading1', labelKey: 'Heading1', nodeName: 'heading', attrs: { level: 1 } },
-  { id: 'heading2', labelKey: 'Heading2', nodeName: 'heading', attrs: { level: 2 } },
-  { id: 'heading3', labelKey: 'Heading3', nodeName: 'heading', attrs: { level: 3 } },
-  { id: 'bullet', labelKey: 'BulletList', nodeName: 'bulletItem' },
-  { id: 'numbered', labelKey: 'NumberedList', nodeName: 'numberedItem' },
-  { id: 'checklist', labelKey: 'Checklist', nodeName: 'checklistItem' },
-  { id: 'quote', labelKey: 'Quote', nodeName: 'quote' },
-  { id: 'code', labelKey: 'Code', nodeName: 'codeBlock' },
+  { id: 'text', labelKey: 'Text', icon: 'notes/text', group: 'text', nodeName: 'paragraph' },
+  { id: 'heading1', labelKey: 'Heading1', icon: 'notes/heading-1', group: 'heading', nodeName: 'heading', attrs: { level: 1 } },
+  { id: 'heading2', labelKey: 'Heading2', icon: 'notes/heading-2', group: 'heading', nodeName: 'heading', attrs: { level: 2 } },
+  { id: 'heading3', labelKey: 'Heading3', icon: 'notes/heading-3', group: 'heading', nodeName: 'heading', attrs: { level: 3 } },
+  { id: 'bullet', labelKey: 'BulletList', icon: 'notes/bullet-list', group: 'list', nodeName: 'bulletItem' },
+  { id: 'numbered', labelKey: 'NumberedList', icon: 'notes/numbered-list', group: 'list', nodeName: 'numberedItem' },
+  { id: 'checklist', labelKey: 'Checklist', icon: 'notes/todo', group: 'list', nodeName: 'checklistItem' },
+  { id: 'quote', labelKey: 'Quote', icon: 'notes/quote', group: 'other', nodeName: 'quote' },
+  { id: 'code', labelKey: 'Code', icon: 'notes/code', group: 'other', nodeName: 'codeBlock' },
 ];
 
 export function isCurrentType(node: PMNode, option: TurnIntoOption): boolean {

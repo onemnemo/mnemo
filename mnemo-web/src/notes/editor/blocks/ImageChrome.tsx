@@ -20,6 +20,7 @@ import {
   runBlockAction,
   runBlockVerb,
   type BlockMenuChoice,
+  type BlockMenuSeparator,
 } from '../chrome/block-menu-items';
 import { imageMenuItems } from '../chrome/image-menu-items';
 import type { BlockRegistry } from '../registry/build';
@@ -83,8 +84,24 @@ export function ImageChrome({ view, registry, services, node, getPos, onAlign }:
     setOpen(true);
   };
 
-  const renderChoice = (entry: BlockMenuChoice) => {
+  const renderChoice = (entry: BlockMenuChoice | BlockMenuSeparator) => {
+    if (entry.kind === 'separator') return <MenuSeparator key={entry.id} />;
     if (entry.kind === 'verb') {
+      if (entry.checked !== undefined) {
+        return (
+          <MenuCheckItem
+            key={entry.id}
+            checked={entry.checked}
+            icon={entry.icon}
+            disabled={entry.disabled}
+            onSelect={() => {
+              if (target) runBlockVerb(view, registry, target, entry);
+            }}
+          >
+            {entry.label}
+          </MenuCheckItem>
+        );
+      }
       return (
         <MenuItem
           key={entry.id}

@@ -124,12 +124,21 @@ describe('blockMenuItems', () => {
     expect(verb(items(state, registry, 2), 'move-down').disabled).toBe(true);
   });
 
-  it('offers turn-into on text and marks the block its own current type', () => {
+  it('offers turn-into on text and checks the block its own current type', () => {
     const { state, registry } = mount([block('Heading2', [span('h')])]);
     const submenu = items(state, registry, 0).find((entry) => entry.kind === 'submenu');
     if (submenu?.kind !== 'submenu') throw new Error('no turn-into submenu');
-    const current = submenu.items.filter((option) => option.kind === 'verb' && option.emphasis === true);
+    const current = submenu.items.filter((option) => option.kind === 'verb' && option.checked === true);
     expect(current.map((option) => option.id)).toEqual(['turn-into.heading2']);
+  });
+
+  it('groups the turn-into rows with separators and gives each row an icon', () => {
+    const { state, registry } = mount([block('Text', [span('t')])]);
+    const submenu = items(state, registry, 0).find((entry) => entry.kind === 'submenu');
+    if (submenu?.kind !== 'submenu') throw new Error('no turn-into submenu');
+    const layout = submenu.items.map((item) => (item.kind === 'separator' ? '|' : item.id.replace('turn-into.', '')));
+    expect(layout).toEqual(['text', '|', 'heading1', 'heading2', 'heading3', '|', 'bullet', 'numbered', 'checklist', '|', 'quote', 'code']);
+    expect(submenu.items.every((item) => item.kind === 'separator' || item.icon !== undefined)).toBe(true);
   });
 
   it('omits turn-into on a block that has no text to convert', () => {
