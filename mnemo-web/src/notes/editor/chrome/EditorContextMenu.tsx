@@ -16,6 +16,8 @@ import {
   ContextMenuCheckItem,
   ContextMenuContent,
   ContextMenuItem,
+  ContextMenuRadioGroup,
+  ContextMenuRadioItem,
   ContextMenuSeparator,
   ContextMenuSubMenu,
   ContextMenuTrigger,
@@ -37,12 +39,14 @@ import { locateBlock } from './block-commands';
 import {
   blockMenuItems,
   runBlockAction,
+  radioValue,
   runBlockRequest,
   runBlockVerb,
   type BlockMenuAction,
   type BlockMenuChoice,
   type BlockMenuEntry,
   type BlockMenuRequest,
+  type BlockMenuSeparator,
   type BlockMenuVerb,
 } from './block-menu-items';
 import { imageMenuItems } from './image-menu-items';
@@ -214,18 +218,23 @@ export function EditorContextMenu({
     work(spelling.issue).catch(() => undefined);
   };
 
-  const renderVerb = (verb: BlockMenuVerb) => (
-    <ContextMenuItem
-      key={verb.id}
-      icon={verb.icon}
-      danger={verb.danger}
-      disabled={verb.disabled}
-      hint={verb.disabled || !view ? undefined : hintFor(verb.id, getBlockSelection(view.state).selected.size > 0)}
-      onSelect={() => run(verb)}
-    >
-      {verb.label}
-    </ContextMenuItem>
-  );
+  const renderVerb = (verb: BlockMenuVerb) =>
+    verb.checked !== undefined ? (
+      <ContextMenuRadioItem key={verb.id} value={verb.id} icon={verb.icon} disabled={verb.disabled} onSelect={() => run(verb)}>
+        {verb.label}
+      </ContextMenuRadioItem>
+    ) : (
+      <ContextMenuItem
+        key={verb.id}
+        icon={verb.icon}
+        danger={verb.danger}
+        disabled={verb.disabled}
+        hint={verb.disabled || !view ? undefined : hintFor(verb.id, getBlockSelection(view.state).selected.size > 0)}
+        onSelect={() => run(verb)}
+      >
+        {verb.label}
+      </ContextMenuItem>
+    );
 
   const renderAction = (action: BlockMenuAction) =>
     action.checked === undefined ? (
@@ -250,8 +259,25 @@ export function EditorContextMenu({
       </ContextMenuCheckItem>
     );
 
-  const renderChoice = (choice: BlockMenuChoice) =>
-    choice.kind === 'verb' ? renderVerb(choice) : renderAction(choice);
+  const renderChoice = (choice: BlockMenuChoice | BlockMenuSeparator) =>
+    choice.kind === 'separator' ? (
+      <ContextMenuSeparator key={choice.id} />
+    ) : choice.kind === 'verb' ? (
+      renderVerb(choice)
+    ) : (
+      renderAction(choice)
+    );
+
+  const renderSubmenuItems = (items: readonly (BlockMenuChoice | BlockMenuSeparator)[]) => {
+    const value = radioValue(items);
+    if (value === null) return items.map(renderChoice);
+    // Selecting a row already changes the block. The group ignores the change.
+    return (
+      <ContextMenuRadioGroup value={value} onValueChange={() => undefined}>
+        {items.map(renderChoice)}
+      </ContextMenuRadioGroup>
+    );
+  };
 
   return (
     <>
@@ -301,7 +327,7 @@ export function EditorContextMenu({
               case 'submenu':
                 return (
                   <ContextMenuSubMenu key={entry.id} label={entry.label} icon={entry.icon}>
-                    {entry.items.map(renderChoice)}
+                    {renderSubmenuItems(entry.items)}
                   </ContextMenuSubMenu>
                 );
               case 'request':

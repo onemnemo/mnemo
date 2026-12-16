@@ -186,6 +186,33 @@ describe('EditorContextMenu', () => {
     expect(text).not.toContain('ImageCropReposition');
   });
 
+  it('draws turn-into as one radio group in four parts and converts the block on a pick', () => {
+    const mounted = mount(0);
+    rightClick(mounted.surface);
+    const trigger = Array.from(document.querySelectorAll('[role="menuitem"]')).find(
+      (item) => item.textContent?.includes('TurnInto') === true,
+    );
+    if (!trigger) throw new Error('no turn-into row');
+    act(() => {
+      trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    });
+
+    const radios = Array.from(document.querySelectorAll<HTMLElement>('[role="menuitemradio"]'));
+    expect(radios.map((item) => item.textContent?.trim())).toEqual([
+      'Text', 'Heading1', 'Heading2', 'Heading3', 'BulletList', 'NumberedList', 'Checklist', 'Quote', 'Code',
+    ]);
+    expect(radios.map((item) => item.getAttribute('aria-checked'))).toEqual([
+      'true', 'false', 'false', 'false', 'false', 'false', 'false', 'false', 'false',
+    ]);
+    expect(radios[0].closest('[role="group"]')?.querySelectorAll('[role="separator"]')).toHaveLength(3);
+
+    act(() => {
+      radios[1].click();
+    });
+    expect(mounted.view.state.doc.child(0).type.name).toBe('heading');
+    expect(mounted.view.state.doc.child(0).attrs.level).toBe(1);
+  });
+
   it('offers the picture rows on the press alone, with nothing selected', () => {
     const mounted = mount(null, null);
     recordImagePress({ pos: mounted.posOf(1), sid: mounted.sidOf(1) });

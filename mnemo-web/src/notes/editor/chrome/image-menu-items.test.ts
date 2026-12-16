@@ -105,7 +105,7 @@ function items(mounted: Mounted, caption: { visible: boolean } | null = null): r
 function submenu(entries: readonly BlockMenuEntry[], id: string): readonly BlockMenuChoice[] {
   const found = entries.find((entry) => entry.id === id);
   if (!found || found.kind !== 'submenu') throw new Error(`no submenu ${id}`);
-  return found.items;
+  return found.items.filter((item) => item.kind !== 'separator');
 }
 
 function action(entries: readonly BlockMenuChoice[], id: string): BlockMenuAction {

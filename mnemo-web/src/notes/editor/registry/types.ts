@@ -194,6 +194,8 @@ export interface SlashContribution {
   readonly icon: IconName;
   readonly hint?: string;
   readonly keywords?: readonly string[];
+  /** Translation keys of other names for the block. A search in the UI language finds the block by these too. */
+  readonly aliasKeys?: readonly string[];
   readonly group: SlashGroup;
   /** Whether the row is offered. Asked each time a menu builds its rows. Absent means always. */
   available?(services: EditorServices | undefined): boolean;

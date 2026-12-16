@@ -23,7 +23,7 @@ public sealed class SettingsSyncAdapter : ISyncPartialScanAdapter
         "User.DisplayName", "User.ProfileColour",
         "App.Language", "Appearance.Theme", "Appearance.Accent", "Appearance.Logo",
         "App.OpenTo", "App.ConfirmExit", "App.EnableToasts", "App.EnableGamification", "App.ReduceMotion",
-        "Editor.AutoSave", "Editor.Width",
+        "Editor.AutoSave", "Editor.Width", "Editor.SlashPreviews",
         "Proofing.Enabled", "Proofing.Language", "Proofing.Languages", "Proofing.NoteLanguages",
         "Proofing.NoteIgnores", "Proofing.PersonalWords",
         "Editor.SpellCheckLanguages", "Editor.SpellCheckCustomWordsByLanguage",

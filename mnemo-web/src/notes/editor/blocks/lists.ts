@@ -107,9 +107,11 @@ export function checklistItemBlock(deps: BlockDeps): AnyBlockModule {
         `- [${node.attrs.checked === true ? 'x' : ' '}] ${inline}\n${nestedMarkdown(node, ctx, '  ')}`,
       slash: [
         {
-          // Both vocabularies are kept so neither misses in search.
-          label: 'Todo',
+          label: 'Checklist',
           description: 'ChecklistDescription',
+          // The other names people search for, in English and in the UI language.
+          keywords: ['task', 'todo', 'to-do'],
+          aliasKeys: ['Todo'],
           icon: 'notes/todo',
           hint: '[]',
           group: 'text',

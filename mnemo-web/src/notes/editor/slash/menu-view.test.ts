@@ -2,7 +2,9 @@
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { createMenuView, type MenuRow } from './menu-view';
+import { useSettingsStore } from '@/settings/store';
+
+import { createMenuView, PREVIEW_SETTING, type MenuRow } from './menu-view';
 
 const rows: MenuRow[] = [
   { key: 'Quote', group: 'Basic', tile: { icon: 'notes/quote' }, label: 'Quote', aside: '>' },
@@ -11,6 +13,7 @@ const rows: MenuRow[] = [
 
 afterEach(() => {
   document.body.replaceChildren();
+  useSettingsStore.setState({ values: {} });
 });
 
 function draw(options?: Parameters<typeof createMenuView>[2]): HTMLElement {
@@ -30,6 +33,23 @@ describe('the menu view', () => {
     view.render([], 0, () => undefined, () => undefined);
     expect(view.root.hasAttribute('data-preview')).toBe(false);
     expect(draw({ variant: 'symbols' }).querySelector('.notes-slash-menu-preview')).toBeNull();
+  });
+
+  it('draws the preview without a title, and hides it while the setting is off', () => {
+    const view = createMenuView((key) => key, 'List');
+    const blocks = rows.map((row) => ({ ...row, description: row.label }));
+    view.render(blocks, 0, () => undefined, () => undefined);
+    expect(view.root.hasAttribute('data-preview')).toBe(true);
+    expect(view.root.querySelector('.notes-slash-menu-preview')?.textContent).toBe('Quote');
+
+    useSettingsStore.setState({ values: { [PREVIEW_SETTING]: false } });
+    view.select(1);
+    expect(view.root.hasAttribute('data-preview')).toBe(false);
+
+    useSettingsStore.setState({ values: { [PREVIEW_SETTING]: true } });
+    view.select(1);
+    expect(view.root.hasAttribute('data-preview')).toBe(true);
+    expect(view.root.querySelector('[data-block="Text"]')).toBeTruthy();
   });
 
   it('draws the aside only on the row that has one', () => {

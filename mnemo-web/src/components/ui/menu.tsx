@@ -140,14 +140,26 @@ export function MenuRadioGroup({
   )
 }
 
-export function MenuRadioItem({ value, icon, children }: { value: string; icon?: IconName; children: ReactNode }) {
+export function MenuRadioItem({
+  value,
+  icon,
+  disabled,
+  onSelect,
+  children,
+}: {
+  value: string
+  icon?: IconName
+  disabled?: boolean
+  onSelect?: () => void
+  children: ReactNode
+}) {
   const check = (
     <DropdownMenu.ItemIndicator className="flex">
       <AppIcon name="common/check" size={13} className="text-ink-2" />
     </DropdownMenu.ItemIndicator>
   )
   return (
-    <DropdownMenu.RadioItem value={value} className={itemClass()}>
+    <DropdownMenu.RadioItem value={value} disabled={disabled} onSelect={onSelect} className={itemClass()}>
       {icon ? (
         <MenuItemBody icon={icon} trailing={<span className="grid size-[14px] shrink-0 place-items-center">{check}</span>}>
           {children}

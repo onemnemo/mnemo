@@ -124,6 +124,13 @@ export const SETTINGS_SCHEMA: SettingsCategory[] = [
             defaultValue: true,
           },
           {
+            kind: "toggle",
+            key: "Editor.SlashPreviews",
+            title: "SlashPreviews",
+            description: "SlashPreviewsDescription",
+            defaultValue: true,
+          },
+          {
             kind: "dropdown",
             key: "Editor.Width",
             title: "EditorWidth",

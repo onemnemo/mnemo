@@ -43,6 +43,7 @@ export function buildRows(entries: readonly SlashEntry[], translate: (key: strin
         entry.label,
         entry.nodeName,
         ...(entry.keywords ?? []),
+        ...(entry.aliasKeys ?? []).map(translate),
       ]),
     };
   });

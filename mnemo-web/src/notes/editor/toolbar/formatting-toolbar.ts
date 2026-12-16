@@ -22,7 +22,7 @@ import { openTransientFocus, type TransientFocusScope } from '../focus';
 import { createLinkPopover } from './link-popover';
 import { linkPopoverFor, registerLinkPopover, unregisterLinkPopover } from './link-popover-registry';
 import { liveChordMatches } from '../commands/live-chord';
-import { BLOCK_ICONS, ROOT, buildBlockPopover, buildToolbarDom, type BlockItem, type ToolbarDom } from './toolbar-dom';
+import { ROOT, buildBlockPopover, buildToolbarDom, type BlockItem, type ToolbarDom } from './toolbar-dom';
 import { editorText } from '../editor-text';
 
 // Alt keeps it off the browser's own F10 meaning.
@@ -93,7 +93,7 @@ function readBlock(state: EditorState, translate: (key: string) => string): Bloc
   const context = blockContext(state);
   const option = context ? (TURN_INTO_OPTIONS.find((o) => isCurrentType(context.block, o)) ?? null) : null;
   if (option) {
-    return { label: translate(option.labelKey), icon: BLOCK_ICONS[option.id] ?? 'notes/text', option, enabled: true };
+    return { label: translate(option.labelKey), icon: option.icon, option, enabled: true };
   }
   return {
     label: translate('Block'),

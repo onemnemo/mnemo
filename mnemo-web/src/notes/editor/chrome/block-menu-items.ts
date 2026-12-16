@@ -87,7 +87,11 @@ export interface BlockMenuVerb {
   readonly label: string;
   readonly icon?: IconName;
   readonly danger?: boolean;
-  readonly emphasis?: boolean;
+  /**
+   * For submenu rows that are one choice of several. The gutter and right-click menus draw them as a radio
+   * group with a check on the current choice.
+   */
+  readonly checked?: boolean;
   readonly disabled?: boolean;
   /** Null when another live region already speaks. */
   readonly announce: string | null;
@@ -117,6 +121,17 @@ export interface BlockMenuAction {
 
 export type BlockMenuChoice = BlockMenuVerb | BlockMenuAction;
 
+/** The id of the checked row when the rows are one radio group. Null otherwise. */
+export function radioValue(items: readonly (BlockMenuChoice | BlockMenuSeparator)[]): string | null {
+  if (!items.some((item) => item.kind === 'verb' && item.checked !== undefined)) return null;
+  return items.find((item) => item.kind === 'verb' && item.checked === true)?.id ?? '';
+}
+
+export interface BlockMenuSeparator {
+  readonly kind: 'separator';
+  readonly id: string;
+}
+
 export type BlockMenuEntry =
   | BlockMenuVerb
   | BlockMenuAction
@@ -126,9 +141,9 @@ export type BlockMenuEntry =
       readonly id: string;
       readonly label: string;
       readonly icon?: IconName;
-      readonly items: readonly BlockMenuChoice[];
+      readonly items: readonly (BlockMenuChoice | BlockMenuSeparator)[];
     }
-  | { readonly kind: 'separator'; readonly id: string };
+  | BlockMenuSeparator;
 
 /**
  * A null location disables the sibling rows. Each verb re-locates its block when run.
@@ -219,23 +234,23 @@ export function blockMenuItems({
   }
 
   if (canTurnInto(node)) {
-    entries.push({
-      kind: 'submenu',
-      id: 'turn-into',
-      label: ne('TurnInto'),
-      icon: 'common/file-text',
-      items: TURN_INTO_OPTIONS.map((option) => {
-        const label = ne(option.labelKey);
-        return {
-          kind: 'verb' as const,
-          id: `turn-into.${option.id}`,
-          label,
-          emphasis: isCurrentType(node, option),
-          announce: ne('TurnedIntoFormat', { 0: label }),
-          build: (s: EditorState, loc: BlockLocation) => turnInto(s, loc, option),
-        };
-      }),
+    const items: (BlockMenuVerb | BlockMenuSeparator)[] = [];
+    TURN_INTO_OPTIONS.forEach((option, index) => {
+      if (index > 0 && TURN_INTO_OPTIONS[index - 1].group !== option.group) {
+        items.push({ kind: 'separator', id: `turn-into.sep.${String(index)}` });
+      }
+      const label = ne(option.labelKey);
+      items.push({
+        kind: 'verb',
+        id: `turn-into.${option.id}`,
+        label,
+        icon: option.icon,
+        checked: isCurrentType(node, option),
+        announce: ne('TurnedIntoFormat', { 0: label }),
+        build: (s, loc) => turnInto(s, loc, option),
+      });
     });
+    entries.push({ kind: 'submenu', id: 'turn-into', label: ne('TurnInto'), icon: 'common/file-text', items });
   }
 
   entries.push({ kind: 'separator', id: 'sep.delete' });
