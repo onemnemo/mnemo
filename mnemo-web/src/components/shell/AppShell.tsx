@@ -41,13 +41,17 @@ export function AppShell() {
   const activeRoute = activeNavRoute(categories, resolved.key)
   const activeItem = navItemForRoute(categories, activeRoute)
 
+  // A note, deck or map publishes its own trail once its page loads, so show nothing until then.
+  const awaitsTrail = isModuleHome(resolved.key, []) && resolved.params.length > 0
   const crumbs: Crumb[] =
     published ??
-    (activeItem
-      ? [{ label: t(activeItem.namespace, activeItem.labelKey), icon: navIcon(activeItem) }]
-      : activeRoute === "trash"
-        ? [{ label: t("Sidebar", "Trash"), icon: "trash-2" }]
-        : [{ label: activeRoute }])
+    (awaitsTrail
+      ? []
+      : activeItem
+        ? [{ label: t(activeItem.namespace, activeItem.labelKey), icon: navIcon(activeItem) }]
+        : activeRoute === "trash"
+          ? [{ label: t("Sidebar", "Trash"), icon: "trash-2" }]
+          : [{ label: activeRoute }])
 
   return (
     <div className="relative flex h-screen overflow-hidden bg-canvas">

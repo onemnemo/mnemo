@@ -18,8 +18,10 @@ export function notesTrailCrumbs({
   rootLabel: string;
   untitled: string;
 }): Crumb[] {
-  const note = noteId ? notes.find((n) => n.id === noteId) : undefined;
-  if (!note) return [{ label: rootLabel, icon: NOTES_ICON }];
+  if (!noteId) return [{ label: rootLabel, icon: NOTES_ICON }];
+  // Empty until the list has the note, so the bar does not flash the root crumb while it loads.
+  const note = notes.find((n) => n.id === noteId);
+  if (!note) return [];
 
   return buildBreadcrumb({ note, notes, folders, untitled }).map<Crumb>((seg) =>
     seg.kind === 'note' && !seg.current ? { label: seg.title, href: `#/notes/${seg.id}` } : { label: seg.title },
