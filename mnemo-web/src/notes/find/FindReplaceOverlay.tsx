@@ -1,45 +1,87 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import type { EditorView } from 'prosemirror-view';
 import { AppIcon } from '@/components/icon/AppIcon';
+import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
+import { FOCUS } from '@/components/ui/interaction';
 import { useT } from '@/i18n/useT';
+import { cn } from '@/lib/utils';
 import type { BlockRegistry } from '../editor/registry/build';
 import { useNoteFind } from './useNoteFind';
 
-const PANEL_WIDTH = 332;
+const PANEL_WIDTH = 540;
+// Below this the panel runs past the editor's left edge instead of squeezing the field.
+const PANEL_MIN_WIDTH = 440;
+// Below this the replace toggle shows only its chevron.
+const COMPACT_BELOW = 500;
 
-function useAnchor(view: EditorView): { top: number; left: number } {
-  const [anchor, setAnchor] = useState({ top: 72, left: 0 });
+function useAnchor(view: EditorView): { top: number; left: number; width: number } {
+  const [anchor, setAnchor] = useState({ top: 72, left: 0, width: PANEL_WIDTH });
 
   useLayoutEffect(() => {
     const compute = () => {
       const host = view.dom.closest('main') ?? document.documentElement;
       const rect = host.getBoundingClientRect();
-      setAnchor({ top: rect.top + 8, left: Math.max(8, rect.right - PANEL_WIDTH - 8) });
+      const width = Math.max(PANEL_MIN_WIDTH, Math.min(PANEL_WIDTH, rect.width - 16));
+      setAnchor({ top: rect.top + 8, left: Math.max(8, rect.right - width - 8), width });
     };
     compute();
+    // The editor column also changes width when the sidebar or a side peek opens.
+    const host = view.dom.closest('main');
+    const observer = host && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(compute) : null;
+    if (host) observer?.observe(host);
     window.addEventListener('resize', compute);
-    return () => window.removeEventListener('resize', compute);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', compute);
+    };
   }, [view]);
 
   return anchor;
 }
 
+function Field({ icon, invalid, children }: { icon: string; invalid?: boolean; children: ReactNode }) {
+  return (
+    <label
+      className={cn(
+        'notes-find-field flex h-8 min-w-0 flex-1 items-center gap-2.5 rounded-md px-2.5 text-ink-3',
+        'transition-shadow duration-[var(--duration-fast)]',
+        invalid
+          ? 'shadow-[inset_0_0_0_1.5px_var(--danger)] focus-within:shadow-[inset_0_0_0_1.5px_var(--danger),0_0_0_3px_var(--danger-wash)]'
+          : 'shadow-[inset_0_0_0_1px_var(--line)] focus-within:shadow-[inset_0_0_0_1.5px_var(--accent),0_0_0_3px_var(--accent-wash)]',
+      )}
+    >
+      <AppIcon name={icon} size={15} strokeWidth={1.75} className="shrink-0" />
+      {children}
+    </label>
+  );
+}
+
+const INPUT = 'notes-find-input min-w-0 flex-1 bg-transparent text-[14px] text-ink outline-none placeholder:text-ink-3';
+
 interface ToggleChipProps {
   readonly active: boolean;
   readonly label: string;
   readonly title: string;
+  readonly underline?: boolean;
   readonly onClick: () => void;
 }
 
-function ToggleChip({ active, label, title, onClick }: ToggleChipProps) {
+function ToggleChip({ active, label, title, underline, onClick }: ToggleChipProps) {
   return (
     <button
       type="button"
       title={title}
+      aria-label={title}
       aria-pressed={active}
       onClick={onClick}
-      className={`notes-find-chip${active ? ' notes-find-chip-active' : ''}`}
+      className={cn(
+        'notes-find-chip inline-grid size-7 shrink-0 place-items-center rounded-md text-[14px] font-semibold text-ink-3',
+        'transition-colors duration-[var(--duration-fast)] hover:bg-frame-hover hover:text-ink',
+        'aria-pressed:bg-frame-active aria-pressed:text-ink',
+        underline && 'underline decoration-[1.5px] underline-offset-[3px]',
+        FOCUS,
+      )}
     >
       {label}
     </button>
@@ -51,6 +93,8 @@ export function FindReplaceOverlay({ view, registry }: { view: EditorView; regis
   const find = useNoteFind(view, registry);
   const anchor = useAnchor(view);
   const findInputRef = useRef<HTMLInputElement>(null);
+  const replaceRowId = useId();
+  const compact = anchor.width < COMPACT_BELOW;
 
   useEffect(() => {
     if (find.open) {
@@ -62,12 +106,13 @@ export function FindReplaceOverlay({ view, registry }: { view: EditorView; regis
 
   if (!find.open) return null;
 
+  const noResults = find.query.length > 0 && find.count === 0;
   const countText =
     find.query.length === 0
-      ? '0/0'
-      : find.count === 0
-        ? '0'
-        : `${Math.max(find.activeIndex, 0) + 1}/${find.count}`;
+      ? ''
+      : noResults
+        ? t('NotesEditor', 'FindNoResults')
+        : t('NotesEditor', 'FindCountFormat', { 0: Math.max(find.activeIndex, 0) + 1, 1: find.count });
 
   const onFindKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     event.stopPropagation();
@@ -97,35 +142,35 @@ export function FindReplaceOverlay({ view, registry }: { view: EditorView; regis
 
   return (
     <div
-      className="notes-find-replace"
-      style={{ top: anchor.top, left: anchor.left, width: PANEL_WIDTH }}
+      className="notes-find-replace fixed z-[41] flex flex-col rounded-pop bg-surface-float font-sans text-ink shadow-pop"
+      style={{ top: anchor.top, left: anchor.left, width: anchor.width }}
       role="dialog"
       aria-label={t('NotesEditor', 'FindAndReplaceLabel')}
     >
-      <div className="notes-find-row">
-        <div className="notes-find-field">
-          <AppIcon name="common/search" size={15} className="notes-find-field-icon" />
+      <div className="flex items-center gap-0.5 p-2.5">
+        <Field icon="common/search" invalid={noResults}>
           <input
             ref={findInputRef}
-            className="notes-find-input"
+            className={INPUT}
             type="text"
             placeholder={t('NotesEditor', 'FindTextPlaceholder')}
+            aria-label={t('NotesEditor', 'FindTextPlaceholder')}
             value={find.query}
             onChange={(event) => find.setQuery(event.target.value)}
             onKeyDown={onFindKeyDown}
           />
-        </div>
-        <IconButton icon="common/x" iconSize={16} label={t('NotesEditor', 'FindClose')} onClick={find.close} />
-      </div>
-
-      <div className="notes-find-band">
-        <span className="notes-find-count" aria-live="polite">
-          {countText}
-        </span>
-        <div className="notes-find-nav">
+          <span
+            className={cn('notes-find-count shrink-0 text-[13px] tabular-nums', noResults ? 'text-danger' : 'text-ink-3')}
+            aria-live="polite"
+          >
+            {countText}
+          </span>
+        </Field>
+        <div className="ml-1.5 flex gap-0.5">
           <IconButton
             icon="common/chevron-up"
             iconSize={16}
+            className="size-7 p-0"
             label={t('NotesEditor', 'FindPreviousMatch')}
             disabled={find.count === 0}
             onClick={find.previous}
@@ -133,79 +178,71 @@ export function FindReplaceOverlay({ view, registry }: { view: EditorView; regis
           <IconButton
             icon="common/chevron-down"
             iconSize={16}
+            className="size-7 p-0"
             label={t('NotesEditor', 'FindNextMatch')}
             disabled={find.count === 0}
             onClick={find.next}
           />
         </div>
-        <div className="notes-find-spacer" />
-        <button
-          type="button"
-          className={`notes-find-toggle${find.replaceOpen ? ' notes-find-toggle-active' : ''}`}
-          aria-pressed={find.replaceOpen}
+        <span className="mx-2 h-5 w-px shrink-0 bg-line" aria-hidden />
+        <ToggleChip
+          active={find.caseSensitive}
+          label={t('NotesEditor', 'FindMatchCaseLabel')}
+          title={t('NotesEditor', 'FindMatchCaseTitle')}
+          onClick={find.toggleCaseSensitive}
+        />
+        <ToggleChip
+          active={find.wholeWord}
+          underline
+          label={t('NotesEditor', 'FindWholeWordLabel')}
+          title={t('NotesEditor', 'FindWholeWordTitle')}
+          onClick={find.toggleWholeWord}
+        />
+        <Button
+          variant="ghost"
+          size="sm"
+          className={cn('notes-find-toggle ml-1.5 gap-1.5 text-[14px] text-ink', compact ? 'px-1.5' : 'px-2')}
+          aria-expanded={find.replaceOpen}
+          aria-controls={find.replaceOpen ? replaceRowId : undefined}
           onClick={find.toggleReplaceOpen}
+          trailing={<AppIcon name={find.replaceOpen ? 'common/chevron-up' : 'common/chevron-down'} size={14} />}
         >
-          <AppIcon name="common/repeat" size={14} />
-          <span>{t('NotesEditor', find.replaceOpen ? 'FindReplaceToggleOn' : 'FindReplaceToggleOff')}</span>
-        </button>
+          <span className={compact ? 'sr-only' : undefined}>{t('NotesEditor', 'FindReplaceToggle')}</span>
+        </Button>
+        <span className="mx-2 h-5 w-px shrink-0 bg-line" aria-hidden />
+        <IconButton icon="common/x" iconSize={16} className="size-7 p-0" label={t('NotesEditor', 'FindClose')} onClick={find.close} />
       </div>
 
-      {!find.replaceOpen ? (
-        <div className="notes-find-options">
-          <ToggleChip
-            active={find.caseSensitive}
-            label={t('NotesEditor', 'FindMatchCaseLabel')}
-            title={t('NotesEditor', 'FindMatchCaseTitle')}
-            onClick={find.toggleCaseSensitive}
-          />
-          <ToggleChip
-            active={find.wholeWord}
-            label={t('NotesEditor', 'FindWholeWordLabel')}
-            title={t('NotesEditor', 'FindWholeWordTitle')}
-            onClick={find.toggleWholeWord}
-          />
-        </div>
-      ) : (
-        <div className="notes-find-replace-section">
-          <input
-            className="notes-find-input notes-find-replace-input"
-            type="text"
-            placeholder={t('NotesEditor', 'ReplaceWithPlaceholder')}
-            value={find.replaceText}
-            onChange={(event) => find.setReplaceText(event.target.value)}
-            onKeyDown={onReplaceKeyDown}
-          />
-          <div className="notes-find-replace-actions">
-            <ToggleChip
-              active={find.caseSensitive}
-              label={t('NotesEditor', 'FindMatchCaseLabel')}
-              title={t('NotesEditor', 'FindMatchCaseTitle')}
-              onClick={find.toggleCaseSensitive}
+      {find.replaceOpen && (
+        <div id={replaceRowId} className="flex items-center gap-2 border-t border-line p-2.5">
+          <Field icon="corner-down-right">
+            <input
+              className={cn(INPUT, 'notes-find-replace-input')}
+              type="text"
+              placeholder={t('NotesEditor', 'ReplaceWithPlaceholder')}
+              aria-label={t('NotesEditor', 'ReplaceWithPlaceholder')}
+              value={find.replaceText}
+              onChange={(event) => find.setReplaceText(event.target.value)}
+              onKeyDown={onReplaceKeyDown}
             />
-            <ToggleChip
-              active={find.wholeWord}
-              label={t('NotesEditor', 'FindWholeWordLabel')}
-              title={t('NotesEditor', 'FindWholeWordTitle')}
-              onClick={find.toggleWholeWord}
-            />
-            <div className="notes-find-spacer" />
-            <button
-              type="button"
-              className="notes-find-action"
-              disabled={find.count === 0}
-              onClick={find.replaceAll}
-            >
-              {t('NotesEditor', 'FindReplaceAll')}
-            </button>
-            <button
-              type="button"
-              className="notes-find-action notes-find-action-primary"
-              disabled={find.count === 0}
-              onClick={find.replaceCurrent}
-            >
-              {t('NotesEditor', 'FindReplaceCurrent')}
-            </button>
-          </div>
+          </Field>
+          <Button
+            size="sm"
+            className="notes-find-action px-3 text-[14px]"
+            disabled={find.count === 0}
+            onClick={find.replaceCurrent}
+          >
+            {t('NotesEditor', 'FindReplaceCurrent')}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            className="notes-find-action px-3 text-[14px]"
+            disabled={find.count === 0}
+            onClick={find.replaceAll}
+          >
+            {t('NotesEditor', 'FindReplaceAll')}
+          </Button>
         </div>
       )}
     </div>
