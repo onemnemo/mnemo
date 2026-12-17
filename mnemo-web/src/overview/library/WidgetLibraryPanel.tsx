@@ -63,7 +63,7 @@ export function WidgetLibraryPanel() {
       className="[--frame:var(--well)]"
     >
       <div className="flex w-[240px] shrink-0 flex-col bg-frame px-2 py-3">
-        <label className="mx-1 mb-2.5 mt-0.5 flex h-8 items-center gap-2 rounded-lg bg-frame-hover px-2.5 text-ink-3 focus-within:shadow-[inset_0_0_0_1.5px_var(--accent)]">
+        <label className="mx-1 mb-2.5 mt-0.5 flex h-8 items-center gap-2 rounded-md bg-frame-hover px-2.5 text-ink-3 focus-within:shadow-[inset_0_0_0_1.5px_var(--accent)]">
           <AppIcon name="search" size={15} strokeWidth={1.7} className="shrink-0" />
           <input
             value={query}

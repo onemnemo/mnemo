@@ -42,7 +42,7 @@ export function StarterCard({ templates, currentId, onPick, onClose, at, pane }:
         onClose()
       }}
       style={{ left, top, width: WIDTH }}
-      className="pointer-events-auto absolute z-40 -translate-x-1/2 animate-pop-in rounded-[14px] bg-surface-float p-3.5 pb-3 shadow-float"
+      className="pointer-events-auto absolute z-40 -translate-x-1/2 animate-pop-in rounded-pop bg-surface-float p-3.5 pb-3 shadow-float"
     >
       <div className="mb-2.5 flex items-baseline gap-2 px-1">
         <h2 className="text-[13.5px] font-semibold text-ink">{t("Mindmap", "StarterTitle")}</h2>
@@ -58,7 +58,7 @@ export function StarterCard({ templates, currentId, onPick, onClose, at, pane }:
               {...keepCanvasFocus}
               onClick={() => onPick(template.id)}
               className={cn(
-                "grid justify-items-center gap-[5px] rounded-[9px] px-[3px] pb-[7px] pt-1.5 transition-colors",
+                "grid justify-items-center gap-[5px] rounded-lg px-[3px] pb-[7px] pt-1.5 transition-colors",
                 current ? "bg-frame-active shadow-[inset_0_0_0_1.5px_var(--ink-3)]" : "bg-canvas-sunken hover:bg-frame-hover",
               )}
             >

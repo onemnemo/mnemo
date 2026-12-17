@@ -269,7 +269,7 @@ export function TabStrip({
                 title={tab.parents?.length ? [...tab.parents, tab.title].join(" / ") : undefined}
                 style={{ opacity: drag.sourceKey === tab.id ? 0.35 : undefined }}
                 className={cn(
-                  "no-drag group/tab relative flex h-[34px] w-[190px] min-w-[120px] flex-[0_1_auto] cursor-pointer items-center gap-2 rounded-t-lg pl-3 pr-[7px] text-[13px] transition-colors duration-[var(--duration-fast)]",
+                  "no-drag group/tab relative flex h-[34px] w-[190px] min-w-[120px] flex-[0_1_auto] cursor-pointer items-center gap-2 rounded-t-md pl-3 pr-[7px] text-[13px] transition-colors duration-[var(--duration-fast)]",
                   FOCUS_INSET,
                   active
                     ? "bg-canvas font-medium text-ink"
@@ -290,7 +290,7 @@ export function TabStrip({
                       onClose(tab.id)
                     }}
                     className={cn(
-                      "grid size-5 shrink-0 place-items-center rounded-[5px] text-ink-3 transition duration-[var(--duration-fast)] hover:bg-frame-active hover:text-ink",
+                      "grid size-5 shrink-0 place-items-center rounded-md text-ink-3 transition duration-[var(--duration-fast)] hover:bg-frame-active hover:text-ink",
                       // Without pointer events a tap on the hidden button selects the tab.
                       !active &&
                         "pointer-events-none opacity-0 group-hover/tab:pointer-events-auto group-hover/tab:opacity-100 group-focus-visible/tab:pointer-events-auto group-focus-visible/tab:opacity-100",

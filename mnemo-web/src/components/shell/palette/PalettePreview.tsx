@@ -58,7 +58,7 @@ export function PalettePreview({ hit, command, tokens, decks, canPeek, onPeek, o
 function CommandBody({ entry }: { entry: CommandEntry }) {
   return (
     <div className="flex flex-col items-start">
-      <span className="mb-4 mt-1.5 grid size-11 place-items-center rounded-[11px] bg-canvas text-ink-2 shadow-[0_0_0_1px_var(--line)]">
+      <span className="mb-4 mt-1.5 grid size-11 place-items-center rounded-lg bg-canvas text-ink-2 shadow-[0_0_0_1px_var(--line)]">
         <AppIcon name={entry.command.icon} size={22} />
       </span>
       <h3 className="text-[20px] font-bold leading-[1.3] tracking-[-0.012em] text-ink">{entry.label}</h3>
@@ -131,7 +131,7 @@ function NoteBody({ hit, tokens, note }: { hit: Hit; tokens: readonly string[]; 
 function CardBody({ hit, tokens }: { hit: Hit; tokens: readonly string[] }) {
   return (
     <>
-      <div className="max-h-full overflow-hidden whitespace-pre-line rounded-xl bg-surface-float px-[18px] py-[18px] text-[14.5px] leading-[1.55] text-ink shadow-[0_0_0_1px_var(--line)]">
+      <div className="max-h-full overflow-hidden whitespace-pre-line rounded-lg bg-surface-float px-[18px] py-[18px] text-[14.5px] leading-[1.55] text-ink shadow-[0_0_0_1px_var(--line)]">
         <Marked mark text={hit.front ?? hit.title} tokens={tokens} />
         {hit.back ? (
           <div className="mt-3.5 border-t border-line pt-3.5 text-ink-2">

@@ -31,7 +31,7 @@ function Formula({ value, display }: { value: string; display: boolean }) {
     return (
       <span
         title={t("Flashcards", "StudyMathUnreadable")}
-        className="rounded bg-danger-wash px-1 font-mono text-[0.85em] text-danger"
+        className="rounded-sm bg-danger-wash px-1 font-mono text-[0.85em] text-danger"
       >
         {display ? `$$${value}$$` : `$${value}$`}
       </span>

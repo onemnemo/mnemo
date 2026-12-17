@@ -137,7 +137,7 @@ export function DatePicker({ gridId, cellDomId, row, property, locale, seed, bes
       cover={false}
       keepPlace={beside}
       label={t("NotesEditor", "DatabaseDateCalendar")}
-      className="w-[260px] rounded-[6px] p-0 data-[state=open]:animate-none"
+      className="w-[260px] rounded-pop p-0 data-[state=open]:animate-none"
     >
       <div className="flex flex-col gap-1 border-b border-line-soft p-2">
         <DateField

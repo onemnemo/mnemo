@@ -94,7 +94,7 @@ export function OverviewTable({
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) setHeld(null);
       }}
-      className="overflow-hidden rounded-xl bg-canvas shadow-[0_0_0_1px_var(--line-soft)]"
+      className="overflow-hidden rounded-lg bg-canvas shadow-[0_0_0_1px_var(--line-soft)]"
     >
       <div role="row" className="grid h-9 items-center text-[12.5px] text-ink-3" style={{ gridTemplateColumns: COLUMNS }}>
         {HEADERS.map((header) => (

@@ -46,7 +46,7 @@ export function Dots({ step }: { step: OnboardingStep }) {
 
 // The forward button carries the step's weight, so it is outlined until the last step.
 export const FORWARD =
-  "h-10 gap-2 rounded-[10px] pl-[18px] pr-4 text-[14.5px] font-semibold shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--ink)_55%,transparent)]"
+  "h-10 gap-2 rounded-md pl-[18px] pr-4 text-[14.5px] font-semibold shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--ink)_55%,transparent)]"
 
 export function StepNav({
   onBack,
@@ -71,7 +71,7 @@ export function StepNav({
         size="lg"
         disabled={disabled}
         icon={<AppIcon name="arrow-left" size={15} />}
-        className="gap-1.5 rounded-[10px] px-3 font-medium text-ink-3"
+        className="gap-1.5 rounded-md px-3 font-medium text-ink-3"
         onClick={onBack}
       >
         {t("Common", "Back")}

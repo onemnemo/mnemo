@@ -39,7 +39,7 @@ export function SelectControl({
       <Select.Trigger
         aria-label={label}
         className={cn(
-          "group flex h-8 items-center gap-1.5 rounded-lg text-ink data-[placeholder]:text-ink-3",
+          "group flex h-8 items-center gap-1.5 rounded-md text-ink data-[placeholder]:text-ink-3",
           row ? "text-[14px]" : "text-[13px]",
           ghost
             ? "-mr-1.5 pl-2.5 pr-1.5 text-ink-2 transition-colors duration-[var(--duration-fast)] hover:bg-frame-hover hover:text-ink data-[state=open]:bg-frame-hover data-[state=open]:text-ink"

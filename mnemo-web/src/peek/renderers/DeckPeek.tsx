@@ -96,7 +96,7 @@ export function DeckPeek({ deckId }: { deckId: string }) {
     return (
       <div className="flex flex-col gap-2 px-7 pt-8">
         {Array.from({ length: 5 }, (_, i) => (
-          <Skeleton key={i} className="h-12 w-full rounded-lg" />
+          <Skeleton key={i} className="h-12 w-full rounded-md" />
         ))}
       </div>
     )

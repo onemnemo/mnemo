@@ -51,6 +51,6 @@ describe("Button", () => {
     const link = container.querySelector("a")
     expect(link?.textContent).toBe("Study")
     expect(container.querySelector("button")).toBeNull()
-    expect(link?.className).toContain("rounded-lg")
+    expect(link?.className).toContain("rounded-md")
   })
 })

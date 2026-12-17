@@ -23,7 +23,7 @@ export function ModuleHomeViewSwitch<V extends string>({ view }: { view: ModuleH
       role="radiogroup"
       aria-label={view.label}
       onKeyDown={onKeyDown}
-      className="flex h-8 shrink-0 items-center gap-0.5 rounded-lg bg-canvas-sunken p-0.5"
+      className="flex h-8 shrink-0 items-center gap-0.5 rounded-md bg-canvas-sunken p-0.5"
     >
       {view.options.map((option) => {
         const checked = view.value === option.id
@@ -42,7 +42,7 @@ export function ModuleHomeViewSwitch<V extends string>({ view }: { view: ModuleH
             tabIndex={checked ? 0 : -1}
             onClick={() => view.onChange(option.id)}
             className={cn(
-              "grid size-7 place-items-center rounded-md transition-colors",
+              "grid size-7 place-items-center rounded-sm transition-colors",
               checked ? "bg-canvas text-ink shadow-[0_1px_2px_oklch(0_0_0/0.07)]" : "text-ink-3 hover:text-ink-2",
             )}
           >

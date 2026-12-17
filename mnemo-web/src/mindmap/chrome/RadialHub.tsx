@@ -11,7 +11,7 @@ export const SHOW_RING_HINT = true
 export const HINT_BOTTOM = 84
 export const HINT_CLEARANCE = HINT_BOTTOM + 32
 
-const CHIP = "grid place-items-center rounded-[5px] bg-canvas-sunken font-semibold text-ink-2 shadow-[inset_0_0_0_1px_var(--line)]"
+const CHIP = "grid place-items-center rounded-sm bg-canvas-sunken font-semibold text-ink-2 shadow-[inset_0_0_0_1px_var(--line)]"
 
 export function RadialHub({
   sectors,
@@ -71,14 +71,14 @@ function itemName(t: ReturnType<typeof useT>, item: RingItem): string {
 export function RadialHint({ holdKey }: { holdKey: string }) {
   const t = useT()
   return (
-    <div style={{ bottom: HINT_BOTTOM }} className="pointer-events-none absolute left-1/2 flex h-8 -translate-x-1/2 items-center gap-2.5 rounded-[10px] bg-surface-float pr-3 pl-2 text-[12.5px] whitespace-nowrap text-ink-2 shadow-float">
+    <div style={{ bottom: HINT_BOTTOM }} className="pointer-events-none absolute left-1/2 flex h-8 -translate-x-1/2 items-center gap-2.5 rounded-pop bg-surface-float pr-3 pl-2 text-[12.5px] whitespace-nowrap text-ink-2 shadow-float">
       <span className="inline-flex items-center gap-1.5">
-        <kbd className={cn(CHIP, "h-5 min-w-5 rounded-[6px] px-[5px] font-sans text-[11px]")}>{formatChord(holdKey)}</kbd>
+        <kbd className={cn(CHIP, "h-5 min-w-5 rounded-sm px-[5px] font-sans text-[11px]")}>{formatChord(holdKey)}</kbd>
         {t("Mindmap", "RadialReleaseToPick")}
       </span>
       <span aria-hidden className="size-[3px] rounded-full" style={{ background: "var(--line)" }} />
       <span className="inline-flex items-center gap-1.5">
-        <kbd className={cn(CHIP, "h-5 rounded-[6px] px-1.5 font-sans text-[11px]")}>{formatChord("Escape")}</kbd>
+        <kbd className={cn(CHIP, "h-5 rounded-sm px-1.5 font-sans text-[11px]")}>{formatChord("Escape")}</kbd>
         {t("Mindmap", "Cancel")}
       </span>
     </div>

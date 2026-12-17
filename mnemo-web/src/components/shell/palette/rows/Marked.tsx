@@ -4,7 +4,7 @@ export function Marked({ text, tokens, mark }: { text: string; tokens: readonly 
   return segmentsOf(text, tokens).map((segment, i) =>
     segment.hit ? (
       mark ? (
-        <mark key={i} className="rounded-[3px] bg-tone-amber-wash px-px text-ink">
+        <mark key={i} className="rounded-sm bg-tone-amber-wash px-px text-ink">
           {segment.text}
         </mark>
       ) : (

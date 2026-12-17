@@ -24,7 +24,7 @@ export const FrameButton = forwardRef<HTMLButtonElement, FrameButtonProps>(funct
         aria-label={label}
         aria-pressed={pressed}
         className={cn(
-          "grid size-8 shrink-0 place-items-center self-center rounded-lg transition-colors",
+          "grid size-8 shrink-0 place-items-center self-center rounded-md transition-colors",
           pressed ? "bg-frame-active text-ink" : "text-ink-2 hover:bg-frame-hover hover:text-ink",
           className,
         )}

@@ -91,7 +91,7 @@ function IconBtn({
       disabled={disabled}
       onClick={onClick}
       className={cn(
-        "grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg text-ink-2 transition-colors",
+        "grid size-8 shrink-0 cursor-pointer place-items-center rounded-md text-ink-2 transition-colors",
         "hover:bg-frame-hover hover:text-ink disabled:pointer-events-none disabled:opacity-35",
       )}
     >

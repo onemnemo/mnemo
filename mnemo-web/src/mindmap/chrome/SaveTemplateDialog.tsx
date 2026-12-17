@@ -82,7 +82,7 @@ export function SaveTemplateDialog({ mapId, rootId, onClose }: SaveTemplateDialo
         <p className="min-w-0 flex-1 px-5 pb-4 pt-1 text-[13px] text-ink-2">{mm("NothingToCapture")}</p>
       ) : (
         <div className="min-w-0 flex-1 px-5 pb-4 pt-1">
-          <div className="flex h-9 items-center rounded-lg bg-frame-hover px-3 focus-within:shadow-[inset_0_0_0_1.5px_var(--accent)]">
+          <div className="flex h-9 items-center rounded-md bg-frame-hover px-3 focus-within:shadow-[inset_0_0_0_1.5px_var(--accent)]">
             <input
               autoFocus
               value={name}
@@ -112,7 +112,7 @@ export function SaveTemplateDialog({ mapId, rootId, onClose }: SaveTemplateDialo
                     aria-pressed={level === levels}
                     onClick={() => setLevels(level)}
                     className={cn(
-                      "h-8 min-w-[42px] rounded-lg px-2 text-[13px] tabular-nums outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent",
+                      "h-8 min-w-[42px] rounded-md px-2 text-[13px] tabular-nums outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent",
                       level === levels
                         ? "bg-solid text-solid-fg"
                         : "bg-frame-hover text-ink-2 hover:bg-frame-active hover:text-ink",

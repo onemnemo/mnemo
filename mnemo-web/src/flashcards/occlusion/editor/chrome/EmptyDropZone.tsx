@@ -34,12 +34,12 @@ export function EmptyDropZone({
         onDrop(event)
       }}
       className={cn(
-        "absolute inset-3 grid place-items-center rounded-[10px] border border-dashed transition-colors duration-[var(--duration-fast)]",
+        "absolute inset-3 grid place-items-center rounded-lg border border-dashed transition-colors duration-[var(--duration-fast)]",
         over ? "border-accent bg-accent-wash" : "border-ink-4",
       )}
     >
       <div className="flex flex-col items-center gap-3">
-        <span className="grid size-12 place-items-center rounded-xl bg-surface-float text-ink-2 shadow-[0_0_0_1px_var(--line)]">
+        <span className="grid size-12 place-items-center rounded-lg bg-surface-float text-ink-2 shadow-[0_0_0_1px_var(--line)]">
           <AppIcon name="image-plus" size={22} strokeWidth={1.6} />
         </span>
         <p className="m-0 text-[15px] font-[650] text-ink">{t("Flashcards", "OcclusionEmptyTitle")}</p>

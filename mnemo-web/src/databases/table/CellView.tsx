@@ -29,7 +29,7 @@ const LINK = "truncate cursor-pointer text-accent-ink hover:underline"
 /** A tinted rectangle with the option's name, after the group glyph of a status. A colour with no hue draws as a neutral wash. */
 export function OptionPill({ name, color, glyph }: { name: string; color: string | undefined; glyph?: IconName }) {
   const hue = hueOf(color)
-  const shape = cn("max-w-full shrink-0 rounded-[4px] px-2 py-0.5 text-[12px] leading-4 font-medium whitespace-nowrap", glyph && "gap-1 pl-1.5")
+  const shape = cn("max-w-full shrink-0 rounded-sm px-2 py-0.5 text-[12px] leading-4 font-medium whitespace-nowrap", glyph && "gap-1 pl-1.5")
   const content = (
     <>
       {glyph ? <AppIcon name={glyph} size={12} strokeWidth={2.2} className="shrink-0" /> : null}

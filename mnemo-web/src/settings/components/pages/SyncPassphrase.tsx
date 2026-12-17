@@ -37,7 +37,7 @@ function useSubmit(onSubmit: Submit) {
 /** Why the host or the form refused the passphrase, in the same box as the page's notices with the glyph in red. */
 function FormError({ id, children }: { id: string; children: string }) {
   return (
-    <p id={id} role="alert" className="mt-3 flex w-fit max-w-[520px] items-center gap-2.5 rounded-[10px] bg-frame-hover px-3.5 py-2.5 text-[13.5px] text-ink-2">
+    <p id={id} role="alert" className="mt-3 flex w-fit max-w-[520px] items-center gap-2.5 rounded-lg bg-frame-hover px-3.5 py-2.5 text-[13.5px] text-ink-2">
       <AppIcon name="circle-alert" size={17} className="flex-none text-danger" />
       {children}
     </p>
@@ -178,7 +178,7 @@ export function NewPassphraseForm({
         />
       </div>
       {error ? <FormError id={`${id}-error`}>{error}</FormError> : null}
-      <p id={`${id}-warning`} className="mt-4 max-w-[520px] rounded-[12px] bg-frame px-[18px] py-3.5 text-[13.5px] leading-snug text-ink-2">
+      <p id={`${id}-warning`} className="mt-4 max-w-[520px] rounded-lg bg-frame px-[18px] py-3.5 text-[13.5px] leading-snug text-ink-2">
         {t("Sync", "PassphraseWarning")}
       </p>
       {confirmSaved ? (

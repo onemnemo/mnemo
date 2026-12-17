@@ -286,7 +286,7 @@ export function NotePdfExport({ target, onClose }: { target: NotePdfTarget; onCl
       footer={
         <>
           <div className="flex min-w-0 flex-1 items-center gap-1.5">
-            <label className="flex h-9 w-[224px] shrink-0 items-center gap-1.5 rounded-lg px-2.5 shadow-[0_0_0_1px_var(--line)] focus-within:shadow-[0_0_0_1.5px_var(--solid)]">
+            <label className="flex h-9 w-[224px] shrink-0 items-center gap-1.5 rounded-md px-2.5 shadow-[0_0_0_1px_var(--line)] focus-within:shadow-[0_0_0_1.5px_var(--solid)]">
               <AppIcon name="notes/page" size={14} className="shrink-0 text-ink-icon" />
               <input
                 value={stem}
@@ -307,7 +307,7 @@ export function NotePdfExport({ target, onClose }: { target: NotePdfTarget; onCl
             {canChoose && (
               <>
                 <div
-                  className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-lg px-2.5 shadow-[0_0_0_1px_var(--line)]"
+                  className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-md px-2.5 shadow-[0_0_0_1px_var(--line)]"
                   title={destination}
                 >
                   <AppIcon name="common/folder" size={14} className="shrink-0 text-ink-icon" />

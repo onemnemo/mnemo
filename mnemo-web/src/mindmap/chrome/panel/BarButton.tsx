@@ -45,7 +45,7 @@ export function BarButton({
         disabled={disabled}
         onClick={onClick}
         className={cn(
-          "flex h-8 shrink-0 items-center rounded-[9px] outline-none",
+          "flex h-8 shrink-0 items-center rounded-md outline-none",
           "transition-colors duration-(--duration-press) ease-[ease]",
           "focus-visible:ring-2 focus-visible:ring-accent",
           disabled && "pointer-events-none",

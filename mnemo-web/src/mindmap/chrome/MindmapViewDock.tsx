@@ -163,7 +163,7 @@ export function MindmapViewDock({
         aria-hidden={!shown}
         inert={!shown}
         className={cn(
-          "absolute bottom-[46px] left-0 h-[132px] w-[212px] origin-bottom rounded-[13px] bg-surface-float p-1 shadow-float",
+          "absolute bottom-[46px] left-0 h-[132px] w-[212px] origin-bottom rounded-pop bg-surface-float p-1 shadow-float",
           shown ? "pointer-events-auto" : "pointer-events-none",
         )}
         style={{
@@ -173,7 +173,7 @@ export function MindmapViewDock({
         }}
         onPointerDown={(event) => event.stopPropagation()}
       >
-        <div className="relative size-full overflow-hidden rounded-[9px] bg-canvas-sunken">
+        <div className="relative size-full overflow-hidden rounded-sm bg-canvas-sunken">
           <MindmapMinimap
             scene={scene}
             runtime={runtime}
@@ -185,7 +185,7 @@ export function MindmapViewDock({
           />
           <span
             aria-hidden
-            className="pointer-events-none absolute inset-0 rounded-[9px] shadow-[inset_0_0_0_1px_var(--line-soft)]"
+            className="pointer-events-none absolute inset-0 rounded-sm shadow-[inset_0_0_0_1px_var(--line-soft)]"
           />
         </div>
       </div>
@@ -204,7 +204,7 @@ export function MindmapViewDock({
       <div
         role="group"
         aria-label={t("Mindmap", "ZoomBarLabel")}
-        className="pointer-events-auto absolute bottom-0 left-0 flex h-10 w-[212px] items-center gap-0.5 rounded-[13px] bg-surface-float p-1 shadow-float"
+        className="pointer-events-auto absolute bottom-0 left-0 flex h-10 w-[212px] items-center gap-0.5 rounded-pop bg-surface-float p-1 shadow-float"
         onPointerDown={(event) => event.stopPropagation()}
       >
         <MapButton mode={mode} next={next} onClick={() => setMode(next)} />
@@ -268,7 +268,7 @@ function MapButton({ mode, next, onClick }: { mode: MinimapMode; next: MinimapMo
       </span>
       <span
         aria-hidden
-        className="absolute right-0.5 bottom-0.5 grid size-3 place-items-center rounded-[4px] bg-solid text-[8.5px] font-bold text-solid-fg"
+        className="absolute right-0.5 bottom-0.5 grid size-3 place-items-center rounded-sm bg-solid text-[8.5px] font-bold text-solid-fg"
         style={{
           boxShadow: "0 0 0 1.5px var(--surface-float)",
           opacity: auto ? 1 : 0,

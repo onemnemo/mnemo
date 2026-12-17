@@ -42,7 +42,7 @@ export function EditorFooter({
         <Button className="h-[34px] gap-2 px-4" disabled={!canSave || saving} onClick={onSave}>
           {fc(isEditMode ? "Save" : "AddCard")}
           {!isEditMode ? (
-            <span className="rounded-[5px] bg-solid-fg/15 px-1 text-[11px] font-medium">{SHORTCUT_HINT}</span>
+            <span className="rounded-sm bg-solid-fg/15 px-1 text-[11px] font-medium">{SHORTCUT_HINT}</span>
           ) : null}
         </Button>
       </div>

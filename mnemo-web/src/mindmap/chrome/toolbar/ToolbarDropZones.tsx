@@ -27,7 +27,7 @@ export function ToolbarDropZones({ spots, target }: { spots: readonly DropSpot[]
           key={spot.edge}
           aria-hidden
           className={cn(
-            "pointer-events-none absolute rounded-2xl border-[1.5px] border-dashed transition-colors duration-[var(--duration-slow)]",
+            "pointer-events-none absolute rounded-lg border-[1.5px] border-dashed transition-colors duration-[var(--duration-slow)]",
             spot.edge === target ? "border-accent bg-accent/10" : "border-[var(--line)]",
           )}
           style={{ left: spot.at.x, top: spot.at.y, width: spot.size.width, height: spot.size.height }}

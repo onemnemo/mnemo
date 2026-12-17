@@ -395,7 +395,7 @@ function PaletteBody() {
         aria-label={t("Topbar", "SearchLabel")}
         onKeyDown={onKeyDown}
         className={cn(
-          "animate-dialog-in relative flex w-[880px] max-w-full flex-col overflow-hidden rounded-xl bg-surface-float text-[14px] text-ink shadow-pop",
+          "animate-dialog-in relative flex w-[880px] max-w-full flex-col overflow-hidden rounded-dialog bg-surface-float text-[14px] text-ink shadow-pop",
           view.kind === "choose" ? "h-max max-h-[calc(100vh-96px)]" : "h-[560px] max-h-[calc(100vh-96px)]",
         )}
       >
@@ -508,7 +508,7 @@ function PaletteBody() {
 function Hint({ keys, children }: { keys: string; children: ReactNode }) {
   return (
     <span className="inline-flex items-center gap-[7px]">
-      <kbd className={cn("rounded px-1 py-px font-sans text-[11px] text-ink-2", KEYCAP_HAIRLINE)}>{keys}</kbd>
+      <kbd className={cn("rounded-sm px-1 py-px font-sans text-[11px] text-ink-2", KEYCAP_HAIRLINE)}>{keys}</kbd>
       {children}
     </span>
   )

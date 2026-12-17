@@ -73,7 +73,7 @@ export function WidgetTile({
       aria-description={isEditMode ? t("Overview", "WidgetTileHint") : undefined}
       data-resizing={preview ? "" : undefined}
       className={cn(
-        "group relative rounded-xl",
+        "group relative rounded-lg",
         isEditMode && FOCUS,
         isEditMode && (isDragging ? "cursor-grabbing" : "cursor-grab"),
         !preview && "transition-[width,height,left] duration-[var(--duration-slow)] ease-[cubic-bezier(0.215,0.61,0.355,1)]",
@@ -84,7 +84,7 @@ export function WidgetTile({
     >
       <div
         className={cn(
-          "relative h-full w-full overflow-hidden rounded-xl transition-shadow",
+          "relative h-full w-full overflow-hidden rounded-lg transition-shadow",
           !frameless && "bg-frame",
           isDragging && "shadow-raised",
           "duration-[var(--duration-normal)]",
@@ -99,7 +99,7 @@ export function WidgetTile({
           <span
             aria-hidden="true"
             className={cn(
-              "pointer-events-none absolute inset-0 rounded-xl transition-shadow",
+              "pointer-events-none absolute inset-0 rounded-lg transition-shadow",
               resizing
                 ? "shadow-[inset_0_0_0_1.5px_var(--ink-3)]"
                 : "shadow-[inset_0_0_0_1px_var(--line)] group-hover:shadow-[inset_0_0_0_1.5px_var(--ink-4)]",
@@ -137,7 +137,7 @@ export function WidgetTile({
           aria-label={t("Overview", "ConfigureWidget")}
           title={t("Overview", "ConfigureWidget")}
           className={cn(
-            "absolute right-2 top-2 z-10 grid size-[26px] place-items-center rounded-[7px]",
+            "absolute right-2 top-2 z-10 grid size-[26px] place-items-center rounded-md",
             "bg-surface-float text-ink-3 shadow-[0_0_0_1px_var(--line)] transition-[opacity,color] hover:text-ink",
             FOCUS,
             REVEAL,
@@ -158,7 +158,7 @@ export function WidgetTile({
           title={t("Overview", "ResizeTooltipFormat", { 0: sizeList })}
           className={cn(
             "absolute -bottom-1 -right-1 z-10 size-[26px] cursor-nwse-resize touch-none transition-opacity",
-            "after:absolute after:bottom-px after:right-px after:size-[13px] after:rounded-br-[13px] after:border-b-[3px] after:border-r-[3px] after:border-ink-3 hover:after:border-ink",
+            "after:absolute after:bottom-px after:right-px after:size-[13px] after:rounded-br-lg after:border-b-[3px] after:border-r-[3px] after:border-ink-3 hover:after:border-ink",
             FOCUS,
             resizing ? "opacity-100" : REVEAL,
             isDragging && HIDE_WHILE_DRAGGING,
@@ -173,7 +173,7 @@ export function WidgetTile({
             <div
               key={`${guide.width}x${guide.height}`}
               className={cn(
-                "absolute rounded-xl border-[1.5px] border-dashed",
+                "absolute rounded-lg border-[1.5px] border-dashed",
                 guide.picked ? "border-accent bg-accent/10" : "border-ink-3/60",
               )}
               style={{ left: guide.x - preview.shiftX, top: 0, width: guide.width, height: guide.height }}

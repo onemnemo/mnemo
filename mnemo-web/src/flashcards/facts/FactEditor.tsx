@@ -367,7 +367,7 @@ export function FactEditor({ target, onClose }: { target: CardEditorTarget; onCl
                   void save()
                 }
               }}
-              className={`fixed left-1/2 top-1/2 z-50 flex h-[min(560px,86vh)] ${DIALOG_WIDTH_CLASS.lg} -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl border border-line-soft bg-canvas shadow-pop focus:outline-none`}
+              className={`fixed left-1/2 top-1/2 z-50 flex h-[min(560px,86vh)] ${DIALOG_WIDTH_CLASS.lg} -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-dialog border border-line-soft bg-canvas shadow-pop focus:outline-none`}
             >
               <div className="contents" inert={saving}>
                 <FactEditorHeader {...header} />

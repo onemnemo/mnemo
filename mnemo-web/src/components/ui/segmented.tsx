@@ -56,12 +56,12 @@ export function Segmented<T extends string>({
       ref={rail}
       role="radiogroup"
       aria-label={label}
-      className={cn("relative flex h-8 items-center rounded-[7px] bg-frame p-0.5", className)}
+      className={cn("relative flex h-8 items-center rounded-md bg-frame p-0.5", className)}
     >
       {chip ? (
         <span
           aria-hidden
-          className="pointer-events-none absolute top-0.5 bottom-0.5 rounded-[5px] bg-surface-float shadow-[0_1px_2px_oklch(0_0_0/0.1)] transition-[left,width] duration-[var(--duration-segment)] ease-[var(--ease-segment)]"
+          className="pointer-events-none absolute top-0.5 bottom-0.5 rounded-sm bg-surface-float shadow-[0_1px_2px_oklch(0_0_0/0.1)] transition-[left,width] duration-[var(--duration-segment)] ease-[var(--ease-segment)]"
           style={{ left: chip.left, width: chip.width }}
         />
       ) : null}
@@ -85,7 +85,7 @@ export function Segmented<T extends string>({
               }}
               onClick={() => onChange(option.value)}
               className={cn(
-                "relative z-[1] flex h-7 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[5px] px-3",
+                "relative z-[1] flex h-7 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-sm px-3",
                 "whitespace-nowrap transition-colors duration-[var(--duration-fast)]",
                 FOCUS,
                 DISABLED,

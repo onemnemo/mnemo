@@ -13,7 +13,7 @@ export function FloatBar({
     <div
       {...landmark}
       className={cn(
-        "pointer-events-auto flex h-10 items-center gap-0.5 rounded-[13px] bg-surface-float p-1 shadow-float animate-pop-in",
+        "pointer-events-auto flex h-10 items-center gap-0.5 rounded-pop bg-surface-float p-1 shadow-float animate-pop-in",
         className,
       )}
       onPointerDown={(event) => event.stopPropagation()}
@@ -55,7 +55,7 @@ export function Slot({
         disabled={disabled}
         onClick={onClick}
         className={cn(
-          "grid h-8 shrink-0 place-items-center rounded-[9px] outline-none transition-colors duration-(--duration-press) ease-[ease] focus-visible:ring-2 focus-visible:ring-accent",
+          "grid h-8 shrink-0 place-items-center rounded-md outline-none transition-colors duration-(--duration-press) ease-[ease] focus-visible:ring-2 focus-visible:ring-accent",
           wide ? "min-w-[46px] px-1.5 text-[11.5px] font-medium tabular-nums" : "w-8",
           menu && "relative",
           disabled && "pointer-events-none opacity-45",

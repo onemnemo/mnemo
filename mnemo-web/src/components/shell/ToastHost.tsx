@@ -101,7 +101,7 @@ function ToastRow({ toast, paused }: { toast: Toast; paused: boolean }) {
               <button
                 type="button"
                 onClick={() => runAction(toast.secondary!)}
-                className="h-7 rounded-lg px-2.5 text-[12.5px] font-medium text-ink-2 transition-colors hover:bg-frame-hover hover:text-ink"
+                className="h-7 rounded-md px-2.5 text-[12.5px] font-medium text-ink-2 transition-colors hover:bg-frame-hover hover:text-ink"
               >
                 {toast.secondary.label}
               </button>
@@ -110,7 +110,7 @@ function ToastRow({ toast, paused }: { toast: Toast; paused: boolean }) {
               <button
                 type="button"
                 onClick={() => runAction(toast.primary!)}
-                className="h-7 rounded-lg bg-frame-hover px-2.5 text-[12.5px] font-medium text-ink transition-colors hover:bg-frame-active"
+                className="h-7 rounded-md bg-frame-hover px-2.5 text-[12.5px] font-medium text-ink transition-colors hover:bg-frame-active"
               >
                 {toast.primary.label}
               </button>
@@ -120,7 +120,7 @@ function ToastRow({ toast, paused }: { toast: Toast; paused: boolean }) {
               onClick={close}
               aria-label={t("Common", "Close")}
               className={cn(
-                "grid size-7 place-items-center rounded-lg text-ink-3 transition-[opacity,color,background-color]",
+                "grid size-7 place-items-center rounded-md text-ink-3 transition-[opacity,color,background-color]",
                 "hover:bg-frame-hover hover:text-ink",
                 // Only sticky toasts keep a visible close button.
                 sticky ? "opacity-100" : "opacity-0 focus-visible:opacity-100 group-hover/toast:opacity-100",

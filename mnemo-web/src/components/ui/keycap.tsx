@@ -25,7 +25,7 @@ export function Keycap({
         <kbd
           key={`${part}:${i}`}
           className={cn(
-            "flex items-center justify-center rounded-[5px] px-1.5",
+            "flex items-center justify-center rounded-sm px-1.5",
             "font-sans text-[11.5px] font-medium",
             flat ? "h-5 min-w-5" : "h-[22px] min-w-[22px]",
             flat

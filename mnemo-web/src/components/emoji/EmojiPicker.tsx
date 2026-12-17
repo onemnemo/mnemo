@@ -91,7 +91,7 @@ export function EmojiPicker({
       </div>
 
       <div className="p-2">
-        <div className="flex h-8 items-center gap-1.5 rounded-lg bg-canvas-sunken px-2 shadow-[inset_0_0_0_1px_var(--line-soft)] transition-shadow focus-within:shadow-[inset_0_0_0_1.5px_var(--accent)]">
+        <div className="flex h-8 items-center gap-1.5 rounded-md bg-canvas-sunken px-2 shadow-[inset_0_0_0_1px_var(--line-soft)] transition-shadow focus-within:shadow-[inset_0_0_0_1.5px_var(--accent)]">
           <AppIcon name="common/search" size={14} strokeWidth={1.7} className="shrink-0 text-ink-icon" />
           <input
             autoFocus

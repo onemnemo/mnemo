@@ -46,7 +46,7 @@ export function SelectionBar({
 
   return (
     <div className="animate-rise pointer-events-none absolute inset-x-0 bottom-5 z-30 flex justify-center">
-      <div className="pointer-events-auto flex items-center gap-1.5 rounded-xl bg-canvas p-1.5 pl-3.5 shadow-pop">
+      <div className="pointer-events-auto flex items-center gap-1.5 rounded-pop bg-canvas p-1.5 pl-3.5 shadow-pop">
         <span className="text-[12.5px] font-medium text-ink">{fc("DeckSelectedFormat", { 0: count })}</span>
 
         <Divider />
@@ -63,7 +63,7 @@ export function SelectionBar({
             <Popover.Content
               side="top"
               sideOffset={6}
-              className="animate-pop-in z-50 flex items-center gap-1.5 rounded-lg bg-canvas p-1.5 shadow-pop"
+              className="animate-pop-in z-50 flex items-center gap-1.5 rounded-pop bg-canvas p-1.5 shadow-pop"
             >
               <input
                 value={tag}

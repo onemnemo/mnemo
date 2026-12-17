@@ -65,7 +65,7 @@ export function DeckRow({
           paddingLeft: 10 + row.depth * DEPTH_INDENT,
         }}
         className={cn(
-          "group/deck flex h-12 cursor-pointer items-center gap-3 rounded-lg pr-2 outline-none transition-colors",
+          "group/deck flex h-12 cursor-pointer items-center gap-3 rounded-md pr-2 outline-none transition-colors",
           "hover:bg-frame-hover focus-visible:bg-frame-hover",
         )}
       >

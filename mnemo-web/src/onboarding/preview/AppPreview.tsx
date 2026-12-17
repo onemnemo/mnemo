@@ -3,7 +3,7 @@ import { AppIcon } from "@/components/icon/AppIcon"
 import { useT } from "@/i18n/useT"
 import { cn } from "@/lib/utils"
 
-const ROW = "flex h-[19px] flex-none items-center gap-[5px] rounded-[4px] px-[5px] text-[9.5px] text-ink-2"
+const ROW = "flex h-[19px] flex-none items-center gap-[5px] rounded-sm px-[5px] text-[9.5px] text-ink-2"
 
 function Row({ icon, label, nested = false, active = false }: { icon: string; label: string; nested?: boolean; active?: boolean }) {
   return (
@@ -37,13 +37,13 @@ export function AppPreview() {
   return (
     <div
       aria-hidden
-      className="absolute left-1/2 top-1/2 h-[288px] w-[392px] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-[10px] bg-canvas text-ink shadow-pop"
+      className="absolute left-1/2 top-1/2 h-[288px] w-[392px] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-lg bg-canvas text-ink shadow-pop"
     >
       <div className="absolute inset-y-0 left-0 flex w-[118px] flex-col gap-0.5 bg-frame px-[7px] py-[9px] shadow-[inset_-1px_0_0_var(--line)]">
         <div className="flex h-4 items-center px-1">
           <BrandLogo width={14} height={11} />
         </div>
-        <div className="mb-1.5 mt-1 flex h-[19px] items-center gap-[5px] rounded-[4px] px-1.5 text-[9.5px] text-ink-3 shadow-[inset_0_0_0_1px_var(--line)]">
+        <div className="mb-1.5 mt-1 flex h-[19px] items-center gap-[5px] rounded-sm px-1.5 text-[9.5px] text-ink-3 shadow-[inset_0_0_0_1px_var(--line)]">
           <AppIcon name="search" size={10} strokeWidth={1.75} />
           {t("Topbar", "SearchLabel")}
         </div>

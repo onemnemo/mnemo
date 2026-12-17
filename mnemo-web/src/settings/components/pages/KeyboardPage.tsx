@@ -131,7 +131,7 @@ export function KeyboardPage() {
       </div>
 
       {conflicted > 0 ? (
-        <div role="status" className="mt-3 flex items-center gap-3 rounded-[10px] bg-danger-wash px-3.5 py-2.5">
+        <div role="status" className="mt-3 flex items-center gap-3 rounded-lg bg-danger-wash px-3.5 py-2.5">
           <AppIcon name="triangle-alert" size={17} strokeWidth={1.8} className="shrink-0 text-danger" />
           <p className="text-[14px] leading-snug text-ink-2">
             {tPlural(t, "Settings", { one: "KeyboardConflictsOne", many: "KeyboardConflictsMany" }, conflicted)}
@@ -222,7 +222,7 @@ function ActionRow({
           disabled={busy || !rebindable}
           title={rebindable ? t(NS, "keybindManager.editShortcut") : t(NS, "keybindManager.editorScopeLocked")}
           className={cn(
-            "flex h-7 items-center rounded-[7px] px-1.5 transition-colors disabled:opacity-45",
+            "flex h-7 items-center rounded-md px-1.5 transition-colors disabled:opacity-45",
             recording ? "bg-frame-active shadow-[inset_0_0_0_1.5px_var(--accent)]" : "hover:bg-frame-hover",
             !rebindable && "hover:bg-transparent",
           )}

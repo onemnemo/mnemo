@@ -31,7 +31,7 @@ export function GradeRow({
             disabled={disabled}
             onClick={() => onGrade(grade)}
             className={cn(
-              "flex h-11 cursor-pointer flex-col items-center justify-center rounded-xl transition-colors",
+              "flex h-11 cursor-pointer flex-col items-center justify-center rounded-md transition-colors",
               "disabled:pointer-events-none disabled:opacity-50",
               tone === "again" && "text-danger shadow-[0_0_0_1px_var(--danger)] hover:bg-danger-wash",
               good && "bg-canvas-sunken text-ink shadow-[0_0_0_1px_var(--ink-3)] hover:bg-frame-hover",

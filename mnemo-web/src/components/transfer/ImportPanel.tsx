@@ -57,9 +57,9 @@ export function ImportPanel<Q extends QueuedImport>({
             type="button"
             disabled={locked}
             onClick={onBrowse}
-            className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3.5 rounded-[10px] border-[1.5px] border-dashed border-line text-center transition-colors hover:bg-surface-subtle disabled:pointer-events-none disabled:opacity-60"
+            className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3.5 rounded-lg border-[1.5px] border-dashed border-line text-center transition-colors hover:bg-surface-subtle disabled:pointer-events-none disabled:opacity-60"
           >
-            <span className="grid size-11 place-items-center rounded-xl bg-surface-subtle text-text-secondary">
+            <span className="grid size-11 place-items-center rounded-lg bg-surface-subtle text-text-secondary">
               <AppIcon name="common/download" size={20} />
             </span>
             <span>
@@ -81,7 +81,7 @@ export function ImportPanel<Q extends QueuedImport>({
 
       {dropCount !== null ? (
         <div className="absolute inset-0 z-10 flex bg-[var(--overlay-background)] px-6 pt-1 pb-6">
-          <div className="flex flex-1 flex-col items-center justify-center gap-4 rounded-[10px] border-[1.5px] border-accent bg-accent-wash text-center shadow-[0_0_0_4px_color-mix(in_oklab,var(--accent)_12%,transparent)]">
+          <div className="flex flex-1 flex-col items-center justify-center gap-4 rounded-lg border-[1.5px] border-accent bg-accent-wash text-center shadow-[0_0_0_4px_color-mix(in_oklab,var(--accent)_12%,transparent)]">
             <DropIllustration count={dropCount} />
             <div>
               <p className="text-[13px] font-medium text-accent-ink">
@@ -107,7 +107,7 @@ function Notes({ reading, messages, className }: { reading: boolean; messages: u
 }
 
 function DropIllustration({ count }: { count: number }) {
-  const page = "absolute h-12 w-10 rounded-lg border bg-surface"
+  const page = "absolute h-12 w-10 rounded-md border bg-surface"
   return (
     <div aria-hidden className="relative h-14 w-16">
       <div className={cn(page, "top-1.5 left-1.5 -rotate-[9deg] border-accent/30")} />
@@ -213,7 +213,7 @@ function FileRow<Q extends QueuedImport>({
   return (
     <li
       className={cn(
-        "flex h-12 shrink-0 items-center gap-3 rounded-lg pr-1.5 pl-3",
+        "flex h-12 shrink-0 items-center gap-3 rounded-md pr-1.5 pl-3",
         skipped && "bg-[color-mix(in_oklab,var(--danger-wash)_50%,var(--surface))]",
       )}
     >

@@ -254,7 +254,7 @@ export function TooltipHost() {
       {keys.map((key, index) => (
         <kbd
           key={`${key}:${index}`}
-          className="grid h-[18px] min-w-[18px] place-items-center rounded-[5px] bg-tooltip-key px-1 font-sans text-[11px] font-semibold text-tooltip-key-ink"
+          className="grid h-[18px] min-w-[18px] place-items-center rounded-sm bg-tooltip-key px-1 font-sans text-[11px] font-semibold text-tooltip-key-ink"
         >
           {key}
         </kbd>

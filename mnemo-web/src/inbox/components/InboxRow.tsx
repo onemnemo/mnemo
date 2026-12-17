@@ -52,7 +52,7 @@ export function InboxRow({
       onClick={(event) => {
         if (!(event.target as HTMLElement).closest("button")) activate()
       }}
-      className="group grid cursor-pointer grid-cols-[16px_minmax(0,1fr)_auto] items-baseline gap-x-2.5 gap-y-px rounded-[7px] px-2 py-[7px] transition-colors hover:bg-frame-hover focus-within:bg-frame-hover"
+      className="group grid cursor-pointer grid-cols-[16px_minmax(0,1fr)_auto] items-baseline gap-x-2.5 gap-y-px rounded-md px-2 py-[7px] transition-colors hover:bg-frame-hover focus-within:bg-frame-hover"
       style={{ transitionDuration: "var(--duration-instant)" }}
     >
       <span className="self-start pt-0.5 text-ink-3">

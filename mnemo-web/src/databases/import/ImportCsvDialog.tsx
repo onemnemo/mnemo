@@ -207,7 +207,7 @@ function ImportCsvDialog({ target, onClose }: { target: CsvImportTarget; onClose
           <div className="flex flex-col gap-4">
             <label className="flex flex-col gap-1.5">
               <span className="text-[12.5px] font-medium text-ink-2">{e("DatabaseCsvNameLabel")}</span>
-              <span className="flex h-9 items-center rounded-lg bg-frame-hover px-3 focus-within:shadow-[inset_0_0_0_1.5px_var(--accent)]">
+              <span className="flex h-9 items-center rounded-md bg-frame-hover px-3 focus-within:shadow-[inset_0_0_0_1.5px_var(--accent)]">
                 <input
                   autoFocus
                   value={title}

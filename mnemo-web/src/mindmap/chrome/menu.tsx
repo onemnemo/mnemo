@@ -74,7 +74,7 @@ export function Cell({
       aria-pressed={active}
       onClick={onClick}
       className={cn(
-        "grid h-8 flex-1 place-items-center rounded-[9px] outline-none transition-colors duration-(--duration-press) ease-[ease] focus-visible:ring-2 focus-visible:ring-accent",
+        "grid h-8 flex-1 place-items-center rounded-md outline-none transition-colors duration-(--duration-press) ease-[ease] focus-visible:ring-2 focus-visible:ring-accent",
         active ? "bg-frame-active text-ink" : "text-ink-2 hover:bg-frame-hover hover:text-ink",
       )}
     >

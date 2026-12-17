@@ -16,7 +16,6 @@
     --radius-sm: var(--radius-sm);
     --radius-md: var(--radius-md);
     --radius-lg: var(--radius-lg);
-    --radius-xl: var(--radius-xl);
     --radius-pill: var(--radius-pill);
     --radius-pop: var(--radius-pop);
     --radius-dialog: var(--radius-dialog);
@@ -224,7 +223,7 @@
     }
     ::-webkit-scrollbar-thumb {
         background-color: var(--line);
-        border-radius: 999px;
+        border-radius: var(--radius-pill);
         border: 3px solid transparent;
         background-clip: content-box;
     }
@@ -271,7 +270,7 @@
     :focus-visible {
         outline: 2px solid var(--accent);
         outline-offset: 1px;
-        border-radius: 4px;
+        border-radius: var(--radius-sm);
     }
 
     /* role="button" uses aria-disabled for its disabled state. */
@@ -326,7 +325,7 @@
     }
     .scroll-thin::-webkit-scrollbar-thumb {
         background-color: var(--line);
-        border-radius: 999px;
+        border-radius: var(--radius-pill);
         border: 3px solid transparent;
         background-clip: content-box;
     }
@@ -354,7 +353,7 @@
         appearance: none;
         width: 14px;
         height: 14px;
-        border-radius: 999px;
+        border-radius: var(--radius-pill);
         background: var(--canvas);
         box-shadow:
             0 0 0 1.5px var(--solid),

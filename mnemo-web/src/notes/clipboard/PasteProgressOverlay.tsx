@@ -43,7 +43,7 @@ export function PasteProgressOverlay() {
       role="status"
       aria-live="polite"
     >
-      <div className="flex min-w-[240px] flex-col gap-3 rounded-lg border border-line-soft bg-canvas px-5 py-4 shadow-pop">
+      <div className="flex min-w-[240px] flex-col gap-3 rounded-dialog border border-line-soft bg-canvas px-5 py-4 shadow-pop">
         <div className="flex items-center gap-2.5 text-body-medium text-ink">
           <span
             className="size-4 shrink-0 animate-spin rounded-full border-2 border-ink-icon border-t-transparent"

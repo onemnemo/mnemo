@@ -35,7 +35,7 @@ export function ConflictRow({
             <button
               type="button"
               data-transfer-conflict
-              className="inline-flex h-[30px] items-center gap-2 rounded-lg bg-surface px-2 text-[13px] text-text-primary shadow-[0_0_0_1px_var(--line)] hover:bg-frame-hover disabled:opacity-50"
+              className="inline-flex h-[30px] items-center gap-2 rounded-md bg-surface px-2 text-[13px] text-text-primary shadow-[0_0_0_1px_var(--line)] hover:bg-frame-hover disabled:opacity-50"
             >
               {common(current.label)}
               <AppIcon name="chevron-down" size={13} />

@@ -29,7 +29,7 @@ export function FoldTab({
       onClick={onShow}
       data-peek-fold
       style={{ top: barInset + TAB_DROP, zIndex: Z_LAYERS.peek }}
-      className="peek-lift absolute right-0 flex w-[34px] flex-col items-center gap-2 rounded-l-[10px] bg-surface-float pt-2.5 pb-3 transition-colors hover:bg-frame-hover"
+      className="peek-lift absolute right-0 flex w-[34px] flex-col items-center gap-2 rounded-l-pop bg-surface-float pt-2.5 pb-3 transition-colors hover:bg-frame-hover"
     >
       <PageGlyph emoji={emoji} kind={kind} size={15} />
       <span className="max-h-48 overflow-hidden text-[13px] leading-none font-[550] text-ink-2 [writing-mode:vertical-rl]">

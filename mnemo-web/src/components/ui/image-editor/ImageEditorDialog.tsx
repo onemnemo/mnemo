@@ -257,7 +257,7 @@ export function ImageEditorDialog({
             </div>
           </>
         ) : (
-          <div className="flex h-[240px] flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-line bg-canvas-sunken">
+          <div className="flex h-[240px] flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-line bg-canvas-sunken">
             {src && problem == null ? (
               <p className="text-[13px] text-ink-3">{notes("ImageEditorReading")}</p>
             ) : (
@@ -294,7 +294,7 @@ export function ImageEditorDialog({
 
       {over > 0 && (
         <div className="animate-fade-in pointer-events-none absolute inset-0 z-20 p-2.5">
-          <div className="flex h-full w-full flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-accent bg-accent-wash/85">
+          <div className="flex h-full w-full flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-accent bg-accent-wash/85">
             <AppIcon name="image-plus" size={24} strokeWidth={1.7} className="text-accent-ink" />
             <p className="text-[14px] font-medium text-ink">
               {notes(src ? "ImageEditorDropToReplace" : "ImageEditorDropToAdd")}

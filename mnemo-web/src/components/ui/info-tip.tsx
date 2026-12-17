@@ -93,14 +93,14 @@ export function InfoTip({
           className={cn(
             // Spelled out in full so Tailwind can read the class names.
             inDialog ? MODAL_MENU_CLASS : "z-[95]",
-            "w-[240px] origin-[var(--radix-popper-transform-origin)] rounded-[10px] bg-tip p-3 text-tip-ink outline-none",
+            "w-[240px] origin-[var(--radix-popper-transform-origin)] rounded-pop bg-tip p-3 text-tip-ink outline-none",
             "shadow-[0_0_0_1px_var(--tip-ring),var(--e-pop)]",
             "data-[state=open]:animate-menu-in data-[state=closed]:pointer-events-none",
           )}
         >
           {title ? <b className="mb-2.5 block text-[13.5px] font-semibold leading-[1.3]">{title}</b> : null}
           {art ? (
-            <div aria-hidden className="mb-2.5 grid h-[88px] place-items-center overflow-hidden rounded-[8px] bg-tip-art">
+            <div aria-hidden className="mb-2.5 grid h-[88px] place-items-center overflow-hidden rounded-lg bg-tip-art">
               {art}
             </div>
           ) : null}

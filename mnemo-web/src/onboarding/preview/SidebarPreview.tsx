@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils"
 import { ProfileMark } from "@/profile/ProfileMark"
 import { useProfileIdentity } from "@/profile/useProfileIdentity"
 
-const ROW = "flex h-[30px] flex-none items-center gap-[9px] rounded-[7px] px-[9px] text-[13.5px] text-ink-2"
+const ROW = "flex h-[30px] flex-none items-center gap-[9px] rounded-md px-[9px] text-[13.5px] text-ink-2"
 
 function Row({ icon, label, nested = false }: { icon: string; label: string; nested?: boolean }) {
   return (
@@ -24,7 +24,7 @@ export function SidebarPreview({ name }: { name: string }) {
   return (
     <div
       aria-hidden
-      className="absolute -top-3 bottom-16 left-1/2 w-[300px] -translate-x-1/2 overflow-hidden rounded-[10px] bg-frame shadow-pop"
+      className="absolute -top-3 bottom-16 left-1/2 w-[300px] -translate-x-1/2 overflow-hidden rounded-lg bg-frame shadow-pop"
     >
       <div className="absolute bottom-2.5 left-2 right-2 flex flex-col gap-px">
         <div className="px-[9px] pb-1 pt-1.5 text-[12px] font-medium text-ink-3">{t("Sidebar", "SectionPages")}</div>

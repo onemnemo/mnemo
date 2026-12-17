@@ -138,7 +138,7 @@ export function ImageChrome({ view, registry, services, node, getPos, onAlign }:
       contentEditable={false}
       suppressContentEditableWarning
       className={cn(
-        'flex items-center gap-0.5 rounded-lg p-0.5',
+        'flex items-center gap-0.5 rounded-pop p-0.5',
         'bg-canvas/85 shadow-pop backdrop-blur-sm',
       )}
       // Keeps the caret where it was and stops ProseMirror reading the press as a click.

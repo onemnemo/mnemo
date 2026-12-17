@@ -264,7 +264,7 @@ export function CardTypeManager({
             event.preventDefault()
             content.current?.focus()
           }}
-          className={`fixed left-1/2 top-1/2 z-50 flex ${DIALOG_WIDTH_CLASS.xl} ${DIALOG_XL_HEIGHT_CLASS} -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl border border-line-soft bg-canvas shadow-pop focus:outline-none`}
+          className={`fixed left-1/2 top-1/2 z-50 flex ${DIALOG_WIDTH_CLASS.xl} ${DIALOG_XL_HEIGHT_CLASS} -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-dialog border border-line-soft bg-canvas shadow-pop focus:outline-none`}
         >
           <div className="flex items-center gap-3.5 border-b border-line-soft px-5 py-3.5">
             <Dialog.Title className="min-w-0 flex-1 text-[14px] font-semibold text-ink">{fc("CardTypesTitle")}</Dialog.Title>

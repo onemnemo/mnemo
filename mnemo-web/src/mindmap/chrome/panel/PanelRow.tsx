@@ -28,7 +28,7 @@ export function PanelRow({
       aria-pressed={pressed}
       onClick={onClick}
       className={cn(
-        "flex h-[34px] w-full items-center gap-2.5 rounded-[9px] px-2 text-left text-[13px] outline-none",
+        "flex h-[34px] w-full items-center gap-2.5 rounded-md px-2 text-left text-[13px] outline-none",
         "transition-colors duration-(--duration-press) ease-[ease] focus-visible:ring-2 focus-visible:ring-accent",
         danger ? "text-danger hover:bg-danger-wash" : "text-ink hover:bg-frame-hover",
         pressed && "bg-frame-hover",

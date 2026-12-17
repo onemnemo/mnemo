@@ -79,7 +79,7 @@ export function OcclusionToolbar({
         ref={row}
         role="toolbar"
         aria-label={t("Flashcards", "OcclusionToolsLabel")}
-        className="pointer-events-auto relative flex rounded-xl bg-surface-float p-1.5 shadow-pop"
+        className="pointer-events-auto relative flex rounded-pop bg-surface-float p-1.5 shadow-pop"
         style={{ width: LAYOUT.length, height: BAR_THICKNESS }}
         onPointerDown={(event) => event.stopPropagation()}
         onKeyDown={(event) => {

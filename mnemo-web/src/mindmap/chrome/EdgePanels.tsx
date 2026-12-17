@@ -144,7 +144,7 @@ export function EdgeEndsPanel({
                 aria-pressed={on}
                 onClick={() => style(row.key === "start" ? { startCap: cap.value } : { endCap: cap.value })}
                 className={cn(
-                  "grid h-[34px] grow place-items-center rounded-[9px] outline-none",
+                  "grid h-[34px] grow place-items-center rounded-md outline-none",
                   "transition-colors duration-(--duration-press) ease-[ease] focus-visible:ring-2 focus-visible:ring-accent",
                   on ? "bg-frame-active text-ink" : "text-ink-2 hover:bg-frame-hover hover:text-ink",
                 )}

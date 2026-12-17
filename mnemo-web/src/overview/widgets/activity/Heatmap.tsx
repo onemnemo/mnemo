@@ -50,7 +50,7 @@ export function Heatmap({ days, rowSpan }: { days: readonly ActivityDay[]; rowSp
               <span
                 key={dayIndex}
                 title={day ? tPlural(t, "WidgetActivity", { one: "ReviewsOnDayOne", many: "ReviewsOnDayMany" }, day.reviews, { 1: day.day }) : undefined}
-                className={cn(cell >= 10 ? "rounded-[3px]" : "rounded-[2px]", day ? LEVELS[levelFor(day.reviews, peak)] : "bg-transparent")}
+                className={cn(cell >= 10 ? "rounded-sm" : "rounded-[2px]", day ? LEVELS[levelFor(day.reviews, peak)] : "bg-transparent")}
                 style={{ width: cell, height: cell }}
               />
             ))}

@@ -30,7 +30,7 @@ export function ExportFormatList({
       {formats.length === 0 ? (
         <p className="px-3 text-[12px] text-danger">{unavailable}</p>
       ) : formats.length === 1 ? (
-        <div className="flex h-[52px] items-center gap-3 rounded-lg bg-surface-subtle px-3">
+        <div className="flex h-[52px] items-center gap-3 rounded-md bg-surface-subtle px-3">
           <FormatText format={formats[0]} />
         </div>
       ) : (
@@ -41,7 +41,7 @@ export function ExportFormatList({
               <label
                 key={format.formatId}
                 className={cn(
-                  "relative flex h-[52px] cursor-pointer items-center gap-3 rounded-lg px-3 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent",
+                  "relative flex h-[52px] cursor-pointer items-center gap-3 rounded-md px-3 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent",
                   checked ? "bg-surface-subtle" : "hover:bg-surface-subtle/60",
                   busy && "pointer-events-none opacity-60",
                 )}

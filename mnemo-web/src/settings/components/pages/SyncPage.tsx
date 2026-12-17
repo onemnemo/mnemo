@@ -70,7 +70,7 @@ function SyncStep({ view, pauseKey }: { view: SyncView; pauseKey: string }) {
       return (
         <>
           {header}
-          <div className="mt-1 grid place-items-center rounded-[14px] bg-frame px-5 pb-[22px] pt-7">
+          <div className="mt-1 grid place-items-center rounded-lg bg-frame px-5 pb-[22px] pt-7">
             <DevicesArt />
           </div>
           {view.notices.map((copy) => (
@@ -153,7 +153,7 @@ function report(t: ReturnType<typeof useT>, error: unknown) {
 /** A line about why the page looks the way it does: sync went off after a restore, a sign-in failed. */
 function Notice({ children }: { children: string }) {
   return (
-    <div className="mt-3 flex items-center gap-2.5 rounded-[10px] bg-frame-hover px-3.5 py-2.5 text-[13.5px] text-ink-2">
+    <div className="mt-3 flex items-center gap-2.5 rounded-lg bg-frame-hover px-3.5 py-2.5 text-[13.5px] text-ink-2">
       <AppIcon name="circle-alert" size={17} className="flex-none text-ink-3" />
       {children}
     </div>

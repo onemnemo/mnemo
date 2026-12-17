@@ -5,7 +5,7 @@ export function DeckMark({ icon, size, className }: { icon: string | null; size:
   return (
     <span
       aria-hidden
-      className={cn("grid shrink-0 place-items-center rounded-[10px] bg-canvas-sunken leading-none", className)}
+      className={cn("grid shrink-0 place-items-center rounded-lg bg-canvas-sunken leading-none", className)}
       style={{ width: size, height: size }}
     >
       {icon ? (

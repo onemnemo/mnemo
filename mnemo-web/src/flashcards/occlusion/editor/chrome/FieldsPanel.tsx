@@ -134,7 +134,7 @@ function Notice({ children, danger, testId }: { children: ReactNode; danger?: bo
       role="status"
       data-testid={testId}
       className={cn(
-        "m-0 flex items-start gap-2 rounded-lg px-2.5 py-2 text-[12.5px] leading-[1.4]",
+        "m-0 flex items-start gap-2 rounded-md px-2.5 py-2 text-[12.5px] leading-[1.4]",
         danger ? "bg-danger-wash text-danger" : "bg-frame text-ink-2",
       )}
     >

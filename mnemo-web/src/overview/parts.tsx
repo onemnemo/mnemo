@@ -226,7 +226,7 @@ export function ItemCard({
       to={href}
       title={title}
       className={cn(
-        "flex min-w-0 flex-col gap-2.5 rounded-xl bg-frame px-4 py-3.5 text-left transition-colors hover:bg-frame-hover",
+        "flex min-w-0 flex-col gap-2.5 rounded-lg bg-frame px-4 py-3.5 text-left transition-colors hover:bg-frame-hover",
         PRESS,
         FOCUS,
         "duration-[var(--duration-fast)]",

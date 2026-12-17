@@ -27,7 +27,7 @@ export function TidyButton({ onArrange, canArrange, moves, arranged }: TidyButto
             <AppIcon name="wand-sparkles" size={13} />
             {t("Mindmap", "RadialTidyUp")}
             {!off && moves !== null && moves > 0 ? (
-              <span className="inline-grid h-4 min-w-[18px] place-items-center rounded-[5px] bg-frame-hover px-1 text-[11px] tabular-nums text-ink-3">
+              <span className="inline-grid h-4 min-w-[18px] place-items-center rounded-sm bg-frame-hover px-1 text-[11px] tabular-nums text-ink-3">
                 {moves}
               </span>
             ) : null}

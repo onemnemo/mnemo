@@ -23,13 +23,13 @@ export function RevealBar({
       type="button"
       onClick={onClick}
       className={cn(
-        "flex h-11 w-full cursor-pointer items-center justify-center rounded-lg text-[14px] font-medium transition-colors",
+        "flex h-11 w-full cursor-pointer items-center justify-center rounded-md text-[14px] font-medium transition-colors",
         TONES[tone].bar,
         className,
       )}
     >
       <span className="min-w-0 truncate">{label}</span>
-      <span aria-hidden={tone === "solid" || undefined} className={cn("shrink-0 rounded-[5px] px-1.5 py-0.5 text-[11px] font-medium", TONES[tone].key)}>
+      <span aria-hidden={tone === "solid" || undefined} className={cn("shrink-0 rounded-sm px-1.5 py-0.5 text-[11px] font-medium", TONES[tone].key)}>
         {keyLabel}
       </span>
     </button>

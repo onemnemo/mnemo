@@ -114,7 +114,7 @@ export function OverviewRoute() {
           <p className="py-16 text-center text-[13px] text-ink-3">{t("Overview", "Loading")}</p>
         ) : boardState === "error" ? (
           <div className="mx-auto flex max-w-[360px] flex-col items-center gap-3 py-16 text-center">
-            <div className="grid size-14 place-items-center rounded-xl bg-frame text-ink-icon">
+            <div className="grid size-14 place-items-center rounded-lg bg-frame text-ink-icon">
               <AppIcon name="triangle-alert" size={22} strokeWidth={1.5} />
             </div>
             <div>
@@ -127,7 +127,7 @@ export function OverviewRoute() {
           </div>
         ) : widgets.length === 0 && !isEditMode ? (
           // Shown only when every tile is removed outside edit mode. Edit mode keeps the drop grid.
-          <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-line py-20">
+          <div className="flex flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-line py-20">
             <AppIcon name="layout-grid" size={24} strokeWidth={1.4} className="text-ink-icon" />
             <div className="text-center">
               <p className="text-[14px] font-medium text-ink">{t("Overview", "DashboardEmpty")}</p>

@@ -36,17 +36,17 @@ function DelayedShell() {
 function FactEditorShell({ showFrame }: { showFrame: boolean }) {
   return createPortal(
     <div className="fixed inset-0 z-50 bg-black/50">
-      {showFrame && <div className={`fixed left-1/2 top-1/2 z-50 flex h-[min(560px,86vh)] ${DIALOG_WIDTH_CLASS.lg} -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl border border-line-soft bg-canvas shadow-pop`}>
+      {showFrame && <div className={`fixed left-1/2 top-1/2 z-50 flex h-[min(560px,86vh)] ${DIALOG_WIDTH_CLASS.lg} -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-dialog border border-line-soft bg-canvas shadow-pop`}>
         <div className="flex items-center gap-1.5 py-3 pr-3 pl-5">
           <Skeleton className="h-4 w-20" />
-          <Skeleton className="h-8 w-[130px] rounded-lg" />
+          <Skeleton className="h-8 w-[130px] rounded-md" />
           <div className="flex-1" />
-          <Skeleton className="h-8 w-[110px] rounded-lg" />
+          <Skeleton className="h-8 w-[110px] rounded-md" />
           <Skeleton className="size-7 shrink-0 rounded-md" />
         </div>
         <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-hidden px-5 pt-1 pb-3">
-          <Skeleton className="h-[132px] w-full rounded-[10px]" />
-          <Skeleton className="h-[104px] w-full rounded-[10px]" />
+          <Skeleton className="h-[132px] w-full rounded-lg" />
+          <Skeleton className="h-[104px] w-full rounded-lg" />
           <Skeleton className="h-6 w-40 rounded-full" />
         </div>
         <div className="flex shrink-0 items-center justify-between border-t border-line py-3 pr-3 pl-5">

@@ -110,7 +110,7 @@ export function FavouritesSection({ kinds }: { kinds: readonly LibraryKind[] }) 
                 aria-label={nt("Unfavourite")}
                 title={nt("Unfavourite")}
                 onClick={entry.unfavourite}
-                className="invisible grid size-5 shrink-0 place-items-center rounded text-ink-2 hover:bg-frame-active group-focus-within:visible group-hover:visible"
+                className="invisible grid size-5 shrink-0 place-items-center rounded-md text-ink-2 hover:bg-frame-active group-focus-within:visible group-hover:visible"
               >
                 <AppIcon name="common/star-filled" size={13} preserveColors={false} />
               </button>

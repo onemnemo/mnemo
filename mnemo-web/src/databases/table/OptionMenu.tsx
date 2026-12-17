@@ -170,7 +170,7 @@ export function OptionMenu({ gridId, cellDomId, row, property, seed, beside, onC
       cover={!beside}
       keepPlace={beside}
       label={property.name ?? t("NotesEditor", "DatabaseCellEdit")}
-      className="w-[max(var(--radix-popper-anchor-width),280px)] max-w-[min(360px,calc(100vw-16px))] rounded-[6px] p-0 data-[state=open]:animate-none"
+      className="w-[max(var(--radix-popper-anchor-width),280px)] max-w-[min(360px,calc(100vw-16px))] rounded-pop p-0 data-[state=open]:animate-none"
     >
       <div className="flex min-h-[34px] flex-wrap items-center gap-1 border-b border-line-soft bg-frame-hover px-2 py-1">
         {chosenLive.map((option) => (
@@ -459,9 +459,9 @@ function OptionSettings({
 function ColorSwatch({ color }: { color: string }) {
   const hue = hueOf(color)
   return hue === null ? (
-    <span className="block size-[14px] shrink-0 rounded-[4px] bg-frame-active" />
+    <span className="block size-[14px] shrink-0 rounded-sm bg-frame-active" />
   ) : (
-    <span className="tag-pill block size-[14px] shrink-0 rounded-[4px]" style={{ "--tag-hue": hue } as React.CSSProperties} />
+    <span className="tag-pill block size-[14px] shrink-0 rounded-sm" style={{ "--tag-hue": hue } as React.CSSProperties} />
   )
 }
 

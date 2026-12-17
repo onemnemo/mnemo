@@ -195,7 +195,7 @@ export function DeckPage({ deckId }: { deckId?: string }) {
         <div className="mx-auto max-w-[1080px] px-8 pt-6 pb-20">
           {deck.isError ? (
             <div className="mx-auto flex max-w-[360px] flex-col items-center gap-3 py-16 text-center">
-              <div className="grid size-14 place-items-center rounded-xl bg-canvas text-ink-icon shadow-[0_0_0_1px_var(--line)]">
+              <div className="grid size-14 place-items-center rounded-lg bg-canvas text-ink-icon shadow-[0_0_0_1px_var(--line)]">
                 <AppIcon name="triangle-alert" size={22} strokeWidth={1.5} />
               </div>
               <div>

@@ -28,7 +28,7 @@ export function RouteCrashPanel({ error }: RouteCrashPanelProps) {
   return (
     <div className="grid h-full place-items-center px-6">
       <div className="flex w-full max-w-[420px] flex-col items-center gap-3 text-center">
-        <div className="grid size-14 place-items-center rounded-xl bg-canvas-sunken text-ink-icon shadow-[0_0_0_1px_var(--line)]">
+        <div className="grid size-14 place-items-center rounded-lg bg-canvas-sunken text-ink-icon shadow-[0_0_0_1px_var(--line)]">
           <AppIcon name="triangle-alert" size={22} strokeWidth={1.5} />
         </div>
         <div>

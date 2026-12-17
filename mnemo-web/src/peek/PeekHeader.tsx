@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils"
 import { PageGlyph, type PeekKind } from "./PageGlyph"
 import { usePeekStore } from "./store"
 
-const BUTTON_CLASS = "size-7 rounded-[7px] text-ink-3"
+const BUTTON_CLASS = "size-7 rounded-md text-ink-3"
 
 /** It stays focusable at the first and last row, so a held key does not lose the focus. */
 function StepButton({ icon, label, chord, to }: { icon: string; label: string; chord: string; to: string | null }) {

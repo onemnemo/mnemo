@@ -31,7 +31,7 @@ export function SettingsPageShell({
 export function ModuleHead({ icon, title, description }: { icon: string; title: string; description?: string }) {
   return (
     <header className="mb-[22px] flex items-start gap-4">
-      <span data-module-icon className="grid size-14 flex-none place-items-center rounded-[14px] text-ink shadow-[inset_0_0_0_1px_var(--line)]">
+      <span data-module-icon className="grid size-14 flex-none place-items-center rounded-lg text-ink shadow-[inset_0_0_0_1px_var(--line)]">
         <AppIcon name={icon} size={28} strokeWidth={1.5} />
       </span>
       <div className="min-w-0 flex-1 pt-0.5">

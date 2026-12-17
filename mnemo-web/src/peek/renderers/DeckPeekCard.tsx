@@ -24,7 +24,7 @@ export function DeckPeekCard({ view, onEdit }: { view: CardViewDto; onEdit: (car
       data-card-id={card.id}
       onDoubleClick={() => onEdit(card.id)}
       className={cn(
-        "group/card relative -mx-3 rounded-lg px-3 py-3.5 transition-colors hover:bg-frame-hover",
+        "group/card relative -mx-3 rounded-md px-3 py-3.5 transition-colors hover:bg-frame-hover",
         card.state === "suspended" && "opacity-55",
       )}
     >
@@ -57,7 +57,7 @@ export function DeckPeekCard({ view, onEdit }: { view: CardViewDto; onEdit: (car
 function Question({ card }: { card: CardViewDto["card"] }) {
   return (
     <div className="chat-prose whitespace-pre-wrap" style={QUESTION_SIZE}>
-      <CardText blank={<span className="mx-0.5 rounded-md bg-canvas-sunken px-2.5 py-0.5 text-ink-3">{"…"}</span>}>
+      <CardText blank={<span className="mx-0.5 rounded-sm bg-canvas-sunken px-2.5 py-0.5 text-ink-3">{"…"}</span>}>
         {promptText(card)}
       </CardText>
     </div>

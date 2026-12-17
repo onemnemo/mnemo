@@ -75,7 +75,7 @@ export function IdentityStep({
         onChange={(e) => onNameChange(e.target.value)}
         onKeyDown={(e) => e.key === "Enter" && onSubmit()}
         placeholder={t("Onboarding", "YouPlaceholder")}
-        className="h-11 w-[340px] max-w-full rounded-[10px] bg-transparent px-3.5 text-[15px] font-medium text-ink shadow-[inset_0_0_0_1px_var(--line)] outline-none transition-shadow duration-[var(--duration-fast)] placeholder:font-normal placeholder:text-ink-3 focus:shadow-[inset_0_0_0_1.5px_var(--ink)]"
+        className="h-11 w-[340px] max-w-full rounded-md bg-transparent px-3.5 text-[15px] font-medium text-ink shadow-[inset_0_0_0_1px_var(--line)] outline-none transition-shadow duration-[var(--duration-fast)] placeholder:font-normal placeholder:text-ink-3 focus:shadow-[inset_0_0_0_1.5px_var(--ink)]"
       />
 
       {upload.problem ? <p className="mb-0 mt-2.5 text-[12.5px] text-danger">{t("Settings", upload.problem)}</p> : null}

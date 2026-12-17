@@ -38,14 +38,14 @@ function ThemeRow({
       aria-pressed={selected}
       onClick={onSelect}
       className={cn(
-        "flex h-[50px] w-full items-center gap-3 rounded-[10px] px-3.5 text-left text-[14.5px] font-[550] text-ink transition-shadow duration-[var(--duration-fast)]",
+        "flex h-[50px] w-full items-center gap-3 rounded-md px-3.5 text-left text-[14.5px] font-[550] text-ink transition-shadow duration-[var(--duration-fast)]",
         "shadow-[inset_0_0_0_1px_var(--line)] hover:shadow-[inset_0_0_0_1px_var(--ink-4)] aria-pressed:shadow-[inset_0_0_0_1.5px_var(--ink)]",
         FOCUS,
       )}
     >
-      <span className="relative h-5 w-[26px] flex-none overflow-hidden rounded-[5px]">
+      <span className="relative h-5 w-[26px] flex-none overflow-hidden rounded-sm">
         {children}
-        <span className="absolute inset-0 rounded-[5px] shadow-[inset_0_0_0_1px_var(--line)]" />
+        <span className="absolute inset-0 rounded-sm shadow-[inset_0_0_0_1px_var(--line)]" />
       </span>
       <span className="flex-1">{label}</span>
       {selected ? <AppIcon name="check" size={16} strokeWidth={2} /> : null}

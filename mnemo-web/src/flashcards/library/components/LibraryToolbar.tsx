@@ -48,7 +48,7 @@ export function LibraryToolbar({ onToggleAll }: { onToggleAll: () => void }) {
             onClick={onToggleAll}
             title={fc("ExpandCollapseAll")}
             aria-label={fc("ExpandCollapseAll")}
-            className="grid size-8 place-items-center rounded-lg text-ink-2 transition-colors hover:bg-frame-hover hover:text-ink"
+            className="grid size-8 place-items-center rounded-md text-ink-2 transition-colors hover:bg-frame-hover hover:text-ink"
           >
             <AppIcon name="common/chevrons-up-down" size={14} />
           </button>

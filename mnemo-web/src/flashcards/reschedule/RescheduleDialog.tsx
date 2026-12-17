@@ -248,7 +248,7 @@ function Pill({ on, onClick, children }: { on: boolean; onClick: () => void; chi
       onClick={onClick}
       aria-pressed={on}
       className={cn(
-        "h-8 rounded-lg px-2.5 text-[12.5px] font-medium transition-colors",
+        "h-8 rounded-md px-2.5 text-[12.5px] font-medium transition-colors",
         on ? "bg-frame-active text-ink" : "text-ink-2 hover:bg-frame-hover hover:text-ink",
       )}
     >

@@ -66,7 +66,7 @@ export function Choice({
       disabled={disabled}
       onClick={onClick}
       className={cn(
-        "flex min-h-[156px] flex-col items-start gap-0.5 rounded-[14px] px-[18px] pb-4 pt-[18px] text-left shadow-[inset_0_0_0_1px_var(--line)] transition-colors hover:bg-frame-hover disabled:pointer-events-none disabled:opacity-45",
+        "flex min-h-[156px] flex-col items-start gap-0.5 rounded-lg px-[18px] pb-4 pt-[18px] text-left shadow-[inset_0_0_0_1px_var(--line)] transition-colors hover:bg-frame-hover disabled:pointer-events-none disabled:opacity-45",
         PRESS,
         FOCUS,
       )}
@@ -172,7 +172,7 @@ export function StatusCard({
   const look = TONES[tone]
   if (PROBLEM.has(tone)) {
     return (
-      <div className="mt-1 flex items-center gap-3 rounded-[12px] bg-frame py-3.5 pl-4 pr-3.5">
+      <div className="mt-1 flex items-center gap-3 rounded-lg bg-frame py-3.5 pl-4 pr-3.5">
         <div role="status" aria-live="polite" className="flex min-w-0 flex-1 items-start gap-3">
           <AppIcon name={look.icon} size={18} className={cn("mt-px flex-none", look.className)} />
           <div className="min-w-0">
@@ -185,7 +185,7 @@ export function StatusCard({
     )
   }
   return (
-    <div className="mt-1 flex items-center gap-4 rounded-[14px] bg-frame py-5 pl-[22px] pr-5">
+    <div className="mt-1 flex items-center gap-4 rounded-lg bg-frame py-5 pl-[22px] pr-5">
       <div role="status" aria-live="polite" className="flex min-w-0 flex-1 items-center gap-4">
         <span className={cn("grid size-[46px] flex-none place-items-center rounded-full bg-canvas shadow-[0_0_0_1px_var(--line)]", look.className)}>
           <AppIcon name={look.icon} size={22} />
@@ -205,7 +205,7 @@ export function TextField({ className, ...props }: InputHTMLAttributes<HTMLInput
   return (
     <input
       className={cn(
-        "h-8 rounded-lg bg-canvas px-3 text-[14px] text-ink shadow-[inset_0_0_0_1px_var(--line)] outline-none transition-shadow duration-[var(--duration-fast)]",
+        "h-8 rounded-md bg-canvas px-3 text-[14px] text-ink shadow-[inset_0_0_0_1px_var(--line)] outline-none transition-shadow duration-[var(--duration-fast)]",
         "placeholder:text-ink-4 hover:shadow-[inset_0_0_0_1px_var(--ink-4)] focus:shadow-[inset_0_0_0_1.5px_var(--accent)]",
         "disabled:pointer-events-none disabled:opacity-70",
         className,

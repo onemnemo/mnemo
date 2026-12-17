@@ -143,7 +143,7 @@ export function OnboardingWizard() {
         >
           {split ? (
             <>
-              <div className="relative mb-3.5 ml-3.5 mt-1 min-w-0 flex-1 overflow-hidden rounded-[14px] bg-canvas-sunken max-[820px]:hidden">
+              <div className="relative mb-3.5 ml-3.5 mt-1 min-w-0 flex-1 overflow-hidden rounded-lg bg-canvas-sunken max-[820px]:hidden">
                 {/* The preview is a picture, so it grows a little with the panel. Text elsewhere keeps its size. */}
                 <Stage width={452} height={566} min={0.8} max={1.25}>
                   {step === "you" ? <SidebarPreview name={name} /> : <AppPreview />}

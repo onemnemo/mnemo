@@ -60,7 +60,7 @@ const PROBE_INSET = 8;
 const CORRIDOR_MARGIN = 4;
 
 const CHROME_BUTTON =
-  'grid h-6 w-[22px] place-items-center rounded-[5px] text-ink-4 transition-colors hover:bg-frame-hover hover:text-ink-2 aria-expanded:bg-frame-active aria-expanded:text-ink-2 active:bg-frame-active';
+  'grid h-6 w-[22px] place-items-center rounded-md text-ink-4 transition-colors hover:bg-frame-hover hover:text-ink-2 aria-expanded:bg-frame-active aria-expanded:text-ink-2 active:bg-frame-active';
 
 /**
  * Whether an element is the body of a database table, below its title and tab band. The table draws

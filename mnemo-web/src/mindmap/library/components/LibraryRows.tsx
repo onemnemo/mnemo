@@ -15,7 +15,7 @@ import { DueBadge } from "./MapCard"
 import { useFolderMenuEntries, useMapMenuEntries } from "./useLibraryMenuEntries"
 
 const ROW_CLASS =
-  "flex w-full items-center gap-3 rounded-xl bg-canvas px-3 py-2.5 text-left transition-shadow shadow-[0_0_0_1px_var(--line-soft)] hover:shadow-[0_0_0_1px_var(--line)]"
+  "flex w-full items-center gap-3 rounded-lg bg-canvas px-3 py-2.5 text-left transition-shadow shadow-[0_0_0_1px_var(--line-soft)] hover:shadow-[0_0_0_1px_var(--line)]"
 
 export function FolderRow({
   folder,

@@ -25,7 +25,7 @@ export function ChoiceCard({
       onClick={onSelect}
       aria-pressed={selected}
       className={cn(
-        "rounded-xl p-1.5 text-left shadow-[0_0_0_1px_var(--line)] transition-shadow duration-[var(--duration-fast)]",
+        "rounded-lg p-1.5 text-left shadow-[0_0_0_1px_var(--line)] transition-shadow duration-[var(--duration-fast)]",
         "hover:shadow-[0_0_0_1px_var(--ink-4)] aria-pressed:shadow-[0_0_0_1.5px_var(--ink)]",
         FOCUS,
         className,

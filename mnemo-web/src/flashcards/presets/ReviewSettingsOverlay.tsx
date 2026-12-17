@@ -25,7 +25,7 @@ function ReviewSettingsShell() {
     <div className={cn("fixed inset-0 bg-black/50", NESTED_MODAL_CLASS)}>
       <div
         style={DIALOG_XL_STYLE}
-        className="fixed left-1/2 top-1/2 flex max-w-[calc(100vw-32px)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl border border-line-soft bg-canvas shadow-pop"
+        className="fixed left-1/2 top-1/2 flex max-w-[calc(100vw-32px)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-dialog border border-line-soft bg-canvas shadow-pop"
       >
         <div className="flex items-start gap-3.5 border-b border-line-soft px-5 py-3.5">
           <div className="min-w-0 flex-1 space-y-2">

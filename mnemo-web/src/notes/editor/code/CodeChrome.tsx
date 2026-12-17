@@ -11,7 +11,7 @@ import { codeLanguages, codeLanguageLabel } from './languages'
 // Mounted through the NodeView portal bridge.
 
 const BUTTON =
-  'inline-flex h-6 items-center gap-1.5 rounded-[5px] px-2 text-[12px] font-medium text-ink-3 transition-colors duration-[var(--duration-fast)] hover:bg-frame-hover hover:text-ink-2 aria-expanded:bg-frame-active aria-expanded:text-ink-2'
+  'inline-flex h-6 items-center gap-1.5 rounded-md px-2 text-[12px] font-medium text-ink-3 transition-colors duration-[var(--duration-fast)] hover:bg-frame-hover hover:text-ink-2 aria-expanded:bg-frame-active aria-expanded:text-ink-2'
 
 const COPIED_MS = 1600
 
@@ -141,7 +141,7 @@ function LanguagePicker({ value, onChange }: { value: string; onChange: (next: s
           tabIndex={-1}
           aria-label={t('NotesEditor', 'CodeLanguage')}
           onMouseDown={(event) => event.preventDefault()}
-          className="notes-code-language inline-flex h-6 items-center gap-1 rounded-[5px] px-2 text-[12px] font-medium text-ink-3 transition-colors duration-[var(--duration-fast)] aria-expanded:bg-frame-active aria-expanded:text-ink-2"
+          className="notes-code-language inline-flex h-6 items-center gap-1 rounded-md px-2 text-[12px] font-medium text-ink-3 transition-colors duration-[var(--duration-fast)] aria-expanded:bg-frame-active aria-expanded:text-ink-2"
         >
           <span className="max-w-[10rem] truncate">{codeLanguageLabel(value)}</span>
           <span data-reveal className="grid">

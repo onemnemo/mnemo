@@ -238,7 +238,7 @@ function RowAction({
         event.stopPropagation()
       }}
       onDoubleClick={(event) => event.stopPropagation()}
-      className="grid size-[22px] place-items-center rounded-[5px] text-ink-3 hover:bg-frame-active hover:text-ink data-[state=open]:bg-frame-active data-[state=open]:text-ink"
+      className="grid size-[22px] place-items-center rounded-md text-ink-3 hover:bg-frame-active hover:text-ink data-[state=open]:bg-frame-active data-[state=open]:text-ink"
     >
       {children}
     </button>

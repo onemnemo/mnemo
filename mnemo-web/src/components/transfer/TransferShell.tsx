@@ -69,7 +69,7 @@ export function TransferShell({
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50" />
         <Dialog.Content
           aria-describedby={undefined}
-          className={`fixed left-1/2 top-1/2 z-50 flex ${DIALOG_WIDTH_CLASS.md} -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl border border-line bg-[var(--overlay-background)] shadow-pop focus:outline-none`}
+          className={`fixed left-1/2 top-1/2 z-50 flex ${DIALOG_WIDTH_CLASS.md} -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-dialog border border-line bg-[var(--overlay-background)] shadow-pop focus:outline-none`}
         >
           {both ? (
             <header className="flex items-center border-b border-divider-subtle pr-4 pl-3.5">
@@ -128,7 +128,7 @@ export function TransferShell({
             >
               {busy ? <AppIcon name="loader-circle" size={13} className="animate-spin" /> : null}
               {confirmLabel}
-              <kbd className="flex h-5 items-center rounded-[5px] bg-solid-fg/15 px-1.5 font-sans text-[11px] font-normal text-solid-fg/70">
+              <kbd className="flex h-5 items-center rounded-sm bg-solid-fg/15 px-1.5 font-sans text-[11px] font-normal text-solid-fg/70">
                 {SHORTCUT_HINT}
               </kbd>
             </Button>
