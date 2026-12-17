@@ -170,7 +170,7 @@ afterEach(() => {
 describe('EditorContextMenu', () => {
   it('offers the picture rows on a picture, in place of the generic block ones', () => {
     const text = rightClick(mount(1).surface);
-    expect(text).toContain('ImageCropReposition');
+    expect(text).toContain('ImageCrop');
     expect(text).toContain('ImageFlyoutReplace');
     expect(text).toContain('ImageAlign');
     expect(text).toContain('ImageSize');
@@ -183,7 +183,7 @@ describe('EditorContextMenu', () => {
     const text = rightClick(mount(0).surface);
     expect(text).toContain('MoveUp');
     expect(text).toContain('TurnInto');
-    expect(text).not.toContain('ImageCropReposition');
+    expect(text).not.toContain('ImageCrop');
   });
 
   it('draws turn-into as one radio group in four parts and converts the block on a pick', () => {
@@ -217,7 +217,7 @@ describe('EditorContextMenu', () => {
     const mounted = mount(null, null);
     recordImagePress({ pos: mounted.posOf(1), sid: mounted.sidOf(1) });
     const text = rightClick(mounted.surface);
-    expect(text).toContain('ImageCropReposition');
+    expect(text).toContain('ImageCrop');
     expect(text).not.toContain('MoveUp');
   });
 
@@ -272,7 +272,7 @@ describe('EditorContextMenu', () => {
     const mounted = mount(null, null);
     recordImagePress({ pos: mounted.posOf(1), sid: mounted.sidOf(1) });
     rightClick(mounted.surface);
-    expect(labels()).toContain('ImageCropReposition');
+    expect(labels()).toContain('ImageCrop');
     expect(labels()).not.toContain('Paste');
   });
 
@@ -507,7 +507,7 @@ describe('EditorContextMenu', () => {
   it('reads the live selection when the keyboard asks, not the last press', () => {
     const mounted = mount(null, null);
     recordImagePress({ pos: mounted.posOf(1), sid: mounted.sidOf(1) });
-    expect(rightClick(mounted.surface)).toContain('ImageCropReposition');
+    expect(rightClick(mounted.surface)).toContain('ImageCrop');
 
     act(() => {
       setBlockSelection(mounted.view, { selected: new Set([mounted.sidOf(0)]), anchorSid: mounted.sidOf(0) });
@@ -515,14 +515,14 @@ describe('EditorContextMenu', () => {
     contextMenu(mounted.surface);
 
     expect(labels().some((label) => label.startsWith('MoveUp'))).toBe(true);
-    expect(labels()).not.toContain('ImageCropReposition');
+    expect(labels()).not.toContain('ImageCrop');
   });
 
   it('takes the picture from the press when the coordinate resolves to nothing', () => {
     const mounted = mount(1, null);
     recordImagePress({ pos: mounted.posOf(1), sid: mounted.sidOf(1) });
     const text = rightClick(mounted.surface);
-    expect(text).toContain('ImageCropReposition');
+    expect(text).toContain('ImageCrop');
     expect(text).not.toContain('MoveUp');
   });
 
@@ -531,16 +531,16 @@ describe('EditorContextMenu', () => {
     recordImagePress({ pos: mounted.posOf(1), sid: 'gone42' });
     const text = rightClick(mounted.surface);
     expect(text).toContain('MoveUp');
-    expect(text).not.toContain('ImageCropReposition');
+    expect(text).not.toContain('ImageCrop');
   });
 
   it('spends the press on one snapshot, so a second right-click reads the coordinate', () => {
     const mounted = mount(1, 0);
     recordImagePress({ pos: mounted.posOf(1), sid: mounted.sidOf(1) });
-    expect(rightClick(mounted.surface)).toContain('ImageCropReposition');
+    expect(rightClick(mounted.surface)).toContain('ImageCrop');
     const text = rightClick(mounted.surface);
     expect(text).toContain('MoveUp');
-    expect(text).not.toContain('ImageCropReposition');
+    expect(text).not.toContain('ImageCrop');
   });
 
   it('drops a press that opened no menu, so it cannot decide a later one', () => {
@@ -549,6 +549,6 @@ describe('EditorContextMenu', () => {
     press(mounted.surface, 0);
     const text = rightClick(mounted.surface);
     expect(text).toContain('MoveUp');
-    expect(text).not.toContain('ImageCropReposition');
+    expect(text).not.toContain('ImageCrop');
   });
 });

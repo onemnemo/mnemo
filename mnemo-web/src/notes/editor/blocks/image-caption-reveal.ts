@@ -3,6 +3,8 @@ import type { EditorView } from 'prosemirror-view';
 export interface CaptionReveal {
   visible(): boolean;
   toggle(): void;
+  /** Shows the caption if it is hidden and puts the caret in it. Never removes it. */
+  open(): void;
 }
 
 const byView = new WeakMap<EditorView, Map<string, CaptionReveal>>();

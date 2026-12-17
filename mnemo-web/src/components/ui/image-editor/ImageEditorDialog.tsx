@@ -1,30 +1,44 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type ClipboardEvent } from "react"
+import { useCallback, useEffect, useRef, useState, type DragEvent, type ClipboardEvent } from "react"
 
 import { AppIcon } from "@/components/icon/AppIcon"
+import type { IconName } from "@/components/icon/icon-registry"
 import { Button } from "@/components/ui/button"
+import { Menu, MenuContent, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "@/components/ui/menu"
 import { Modal } from "@/components/ui/modal"
-import { Segmented } from "@/components/ui/segmented"
+import { MODAL_MENU_CLASS } from "@/components/ui/modal-menu"
 import { useT } from "@/i18n/useT"
+import { cn } from "@/lib/utils"
 
-import { CropStage } from "./CropStage"
-import { FIT, ZOOM_MAX, fromCrop, toCrop, zoomAt, type Frame, type View } from "./geometry"
+import { CropFrame } from "./CropFrame"
+import { isWholeCrop } from "./geometry"
+import { fitRect, fromImageCrop, reshape, sameRect, toImageCrop, type Rect } from "./frame"
 import { ACCEPTED_IMAGE_TYPES, firstImageFile, imageFileProblem } from "./source"
 import { ownSourceUrl, type ImageEditRequest, type ImageEditResult } from "./store"
 
 interface AspectPreset {
   id: string
   labelKey: string
-  ratio: number | null
+  icon: IconName
+  /** Null is a free frame. Original takes the picture's own shape. */
+  ratio: number | "original" | null
 }
 
 const ASPECT_PRESETS: readonly AspectPreset[] = [
-  { id: "original", labelKey: "ImageEditorAspectOriginal", ratio: null },
-  { id: "square", labelKey: "ImageEditorAspectSquare", ratio: 1 },
-  { id: "four-three", labelKey: "ImageEditorAspect43", ratio: 4 / 3 },
-  { id: "sixteen-nine", labelKey: "ImageEditorAspect169", ratio: 16 / 9 },
+  { id: "free", labelKey: "ImageEditorAspectFree", icon: "square-dashed", ratio: null },
+  { id: "original", labelKey: "ImageEditorAspectOriginal", icon: "image", ratio: "original" },
+  { id: "square", labelKey: "ImageEditorAspectSquare", icon: "square", ratio: 1 },
+  { id: "four-three", labelKey: "ImageEditorAspect43", icon: "rectangle-horizontal", ratio: 4 / 3 },
+  { id: "three-two", labelKey: "ImageEditorAspect32", icon: "rectangle-horizontal", ratio: 3 / 2 },
+  { id: "sixteen-nine", labelKey: "ImageEditorAspect169", icon: "rectangle-horizontal", ratio: 16 / 9 },
 ]
 
 const ASPECT_EPSILON = 1e-6
+
+interface Source {
+  ratio: number
+  width: number
+  height: number
+}
 
 export function ImageEditorDialog({
   request,
@@ -36,23 +50,26 @@ export function ImageEditorDialog({
   const t = useT()
   const notes = useCallback((key: string) => t("NotesEditor", key), [t])
 
+  // An invalid aspect from a caller gives the free frame.
+  const locked = typeof request.aspect === "number" && Number.isFinite(request.aspect) && request.aspect > 0
+  const baseShape = locked ? (request.aspect as number) : null
+
   const [src, setSrc] = useState<string | undefined>(request.src)
   const [file, setFile] = useState<File | null>(null)
-  const [ratio, setRatio] = useState<number | null>(null)
-  const [aspect, setAspect] = useState<number | null>(request.aspect ?? request.crop?.aspect ?? null)
-  const [view, setView] = useState<View>(request.crop ? fromCrop(request.crop) : FIT)
+  const [source, setSource] = useState<Source | null>(null)
+  const [shape, setShape] = useState<number | null>(baseShape)
+  const [rect, setRect] = useState<Rect | null>(null)
   const [over, setOver] = useState(0)
   const [problem, setProblem] = useState<string | null>(null)
 
   const picker = useRef<HTMLInputElement>(null)
   const body = useRef<HTMLDivElement>(null)
-
-  // A bad aspect from a caller falls through to the preset row so the dialog never wedges.
-  const locked = typeof request.aspect === "number" && Number.isFinite(request.aspect) && request.aspect > 0
+  // A stored crop applies only to the picture it was made on. A file dropped in its place starts without one.
+  const storedCrop = useRef(request.crop ?? null)
 
   useEffect(() => {
     if (!src) {
-      setRatio(null)
+      setSource(null)
       return
     }
     let live = true
@@ -65,9 +82,21 @@ export function ImageEditorDialog({
         setProblem("ImageEditorLoadFailed")
         return
       }
-      const decoded = width / height
-      setRatio(decoded)
-      setAspect((current) => current ?? decoded)
+      const ratio = width / height
+      setSource({ ratio, width, height })
+      const stored = storedCrop.current
+      // A crop saved at one of the fixed shapes reopens in that shape rather than as a free frame.
+      const presetShape = (preset: AspectPreset) => (preset.ratio === "original" ? ratio : preset.ratio)
+      const match =
+        stored && !isWholeCrop(stored)
+          ? ASPECT_PRESETS.find((preset) => {
+              const value = presetShape(preset)
+              return value != null && Math.abs(value - stored.aspect) < ASPECT_EPSILON
+            })
+          : undefined
+      const reopened = baseShape ?? (match ? presetShape(match) : null)
+      setShape(reopened)
+      setRect(stored ? reshape(fromImageCrop(stored), ratio, reopened) : fitRect(ratio, baseShape))
       setProblem(null)
     }
     probe.onerror = () => {
@@ -77,27 +106,32 @@ export function ImageEditorDialog({
     return () => {
       live = false
     }
-  }, [src])
+  }, [src, baseShape])
 
   // Focus moves in on open or the editor underneath claims the paste and inserts a stray block.
   useEffect(() => {
     body.current?.focus()
   }, [])
 
-  const take = useCallback((files: FileList | null | undefined) => {
-    const picked = firstImageFile(files)
-    if (!picked) return
-    const trouble = imageFileProblem(picked)
-    if (trouble) {
-      setProblem(trouble)
-      return
-    }
-    setProblem(null)
-    setSrc(ownSourceUrl(picked))
-    setFile(picked)
-    setRatio(null)
-    setView(FIT)
-  }, [])
+  const take = useCallback(
+    (files: FileList | null | undefined) => {
+      const picked = firstImageFile(files)
+      if (!picked) return
+      const trouble = imageFileProblem(picked)
+      if (trouble) {
+        setProblem(trouble)
+        return
+      }
+      setProblem(null)
+      storedCrop.current = null
+      setShape(baseShape)
+      setRect(null)
+      setSource(null)
+      setSrc(ownSourceUrl(picked))
+      setFile(picked)
+    },
+    [baseShape],
+  )
 
   // Capture phase so this runs before the notes editor paste handler. The dialog has no text input to steal from.
   useEffect(() => {
@@ -114,27 +148,30 @@ export function ImageEditorDialog({
     }
   }, [take])
 
-  // Frame is in ratio units so the crop matches any dialog width. Null for a bad ratio or aspect so ready never fires on a bad frame.
-  const frame: Frame | null = useMemo(() => {
-    if (ratio == null || aspect == null) return null
-    if (!Number.isFinite(ratio) || ratio <= 0) return null
-    if (!Number.isFinite(aspect) || aspect <= 0) return null
-    return { fw: aspect, fh: 1, ratio }
-  }, [ratio, aspect])
+  const ready = src != null && source != null && rect != null
+  const dirty = ready && !(shape === baseShape && sameRect(rect, fitRect(source.ratio, baseShape)))
 
-  const ready = src != null && frame != null
-  const dirty = view.zoom !== 1 || view.ox !== 0.5 || view.oy !== 0.5
+  const shapeOfPreset = (preset: AspectPreset): number | null =>
+    preset.ratio === "original" ? (source?.ratio ?? null) : preset.ratio
 
   const activePreset =
-    ASPECT_PRESETS.find(
-      (preset) => aspect != null && Math.abs((preset.ratio ?? ratio ?? 0) - aspect) < ASPECT_EPSILON,
-    )?.id ?? ""
+    shape == null
+      ? ASPECT_PRESETS[0]
+      : ASPECT_PRESETS.find((preset) => {
+          const value = shapeOfPreset(preset)
+          return value != null && Math.abs(value - shape) < ASPECT_EPSILON
+        })
 
-  const zoomPercent = ((view.zoom - 1) / (ZOOM_MAX - 1)) * 100
+  function choosePreset(preset: AspectPreset) {
+    if (!source || !rect) return
+    const next = shapeOfPreset(preset)
+    setShape(next)
+    setRect(reshape(rect, source.ratio, next))
+  }
 
   function confirm() {
-    if (!frame) return
-    onSettle({ file, crop: toCrop(view, frame) })
+    if (!ready) return
+    onSettle({ file, crop: toImageCrop(rect, source.ratio) })
   }
 
   // A count rather than a boolean because leave then enter fires between stage and footer. A boolean would flicker.
@@ -163,9 +200,22 @@ export function ImageEditorDialog({
     },
   }
 
+  const cancel = (
+    <Button
+      variant="ghost"
+      size="sm"
+      onClick={() => {
+        onSettle(null)
+      }}
+    >
+      {t("Common", "Cancel")}
+    </Button>
+  )
+
   return (
     <Modal
       open
+      size="xl"
       onClose={() => {
         onSettle(null)
       }}
@@ -173,109 +223,113 @@ export function ImageEditorDialog({
       closeLabel={t("Common", "Close")}
       surface={surface}
       footer={
-        <>
-          <Button
-            variant="ghost"
-            size="sm"
-            icon={<AppIcon name="rotate-ccw" size={14} strokeWidth={1.8} />}
-            disabled={!ready || !dirty}
-            onClick={() => {
-              setView(FIT)
-            }}
-          >
-            {notes("ImageEditorReset")}
-          </Button>
-          <div className="flex items-center gap-2">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                onSettle(null)
-              }}
-            >
-              {t("Common", "Cancel")}
-            </Button>
-            <Button size="sm" disabled={!ready} onClick={confirm}>
-              {request.confirm ?? t("Common", "Save")}
-            </Button>
-          </div>
-        </>
-      }
-    >
-      <div
-        ref={body}
-        tabIndex={-1}
-        className="flex min-w-0 flex-1 flex-col gap-3 px-5 pb-4 pt-1 outline-none"
-      >
-        {src != null && frame != null ? (
+        src == null ? (
+          <div className="ml-auto">{cancel}</div>
+        ) : (
           <>
-            <CropStage
-              src={src}
-              ratio={frame.ratio}
-              aspect={frame.fw / frame.fh}
-              view={view}
-              onView={setView}
-              label={notes("ImageEditorStageLabel")}
-            />
-
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex items-center gap-2">
               {!locked && (
-                <Segmented
-                  className="w-[248px] shrink-0"
-                  label={notes("ImageEditorAspect")}
-                  value={activePreset}
-                  onChange={(id) => {
-                    const preset = ASPECT_PRESETS.find((candidate) => candidate.id === id)
-                    if (preset) setAspect(preset.ratio ?? ratio ?? 1)
-                  }}
-                  options={ASPECT_PRESETS.map((preset) => ({
-                    value: preset.id,
-                    label: notes(preset.labelKey),
-                  }))}
-                />
+                <Menu>
+                  <MenuTrigger asChild>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={!ready}
+                      aria-label={`${notes("ImageEditorAspect")}: ${activePreset ? notes(activePreset.labelKey) : ""}`}
+                      icon={<AppIcon name={activePreset?.icon ?? "crop"} size={14} strokeWidth={1.8} />}
+                      trailing={<AppIcon name="common/chevron-down" size={12} className="text-ink-3" />}
+                    >
+                      {activePreset ? notes(activePreset.labelKey) : notes("ImageEditorAspect")}
+                    </Button>
+                  </MenuTrigger>
+                  <MenuContent className={MODAL_MENU_CLASS} side="top">
+                    <MenuRadioGroup value={activePreset?.id ?? ""} onValueChange={() => undefined}>
+                      {ASPECT_PRESETS.map((preset) => (
+                        <MenuRadioItem
+                          key={preset.id}
+                          value={preset.id}
+                          icon={preset.icon}
+                          onSelect={() => {
+                            choosePreset(preset)
+                          }}
+                        >
+                          {notes(preset.labelKey)}
+                        </MenuRadioItem>
+                      ))}
+                    </MenuRadioGroup>
+                  </MenuContent>
+                </Menu>
               )}
-
-              <div className="flex min-w-[150px] flex-1 items-center gap-2.5">
-                <span className="text-[11.5px] text-ink-3">{notes("ImageEditorZoom")}</span>
-                <input
-                  type="range"
-                  aria-label={notes("ImageEditorZoom")}
-                  value={view.zoom}
-                  min={1}
-                  max={ZOOM_MAX}
-                  step={0.01}
-                  onChange={(event) => {
-                    const next = Number(event.target.value)
-                    setView((current) => zoomAt(current, next, frame.fw / 2, frame.fh / 2, frame))
-                  }}
-                  className="slider h-1.5 w-full cursor-pointer appearance-none rounded-full"
-                  style={{
-                    background: `linear-gradient(to right, var(--solid) ${String(zoomPercent)}%, var(--canvas-sunken) ${String(zoomPercent)}%)`,
-                  }}
-                />
-              </div>
+              <Button
+                variant="ghost"
+                size="sm"
+                icon={<AppIcon name="rotate-ccw" size={14} strokeWidth={1.8} />}
+                disabled={!dirty}
+                onClick={() => {
+                  if (!source) return
+                  setShape(baseShape)
+                  setRect(fitRect(source.ratio, baseShape))
+                }}
+              >
+                {notes("ImageEditorReset")}
+              </Button>
+            </div>
+            <div className="flex items-center gap-2">
+              {cancel}
+              <Button size="sm" disabled={!ready} onClick={confirm}>
+                {request.confirm ?? t("Common", "Save")}
+              </Button>
             </div>
           </>
-        ) : (
-          <div className="flex h-[240px] flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-line bg-canvas-sunken">
-            {src && problem == null ? (
-              <p className="text-[13px] text-ink-3">{notes("ImageEditorReading")}</p>
-            ) : (
-              <>
-                <AppIcon name="image-plus" size={24} strokeWidth={1.6} className="text-ink-icon" />
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    picker.current?.click()
-                  }}
-                >
-                  {notes("ImageEditorChoose")}
-                </Button>
-                <p className="text-[11.5px] text-ink-3">{notes("ImageEditorDropHint")}</p>
-              </>
-            )}
-          </div>
-        )}
+        )
+      }
+    >
+      <div ref={body} tabIndex={-1} className="flex min-w-0 flex-1 flex-col gap-3 px-5 pb-4 pt-1 outline-none">
+        <div className="relative flex min-h-0 flex-1 flex-col">
+          {ready ? (
+            <CropFrame
+              src={src}
+              ratio={source.ratio}
+              natural={source}
+              rect={rect}
+              shape={shape}
+              onRect={setRect}
+              label={notes("ImageEditorStageLabel")}
+            />
+          ) : (
+            <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 rounded-lg bg-crop-empty">
+              {over > 0 ? null : src && problem == null ? (
+                <p className="text-[13px] text-ink-3">{notes("ImageEditorReading")}</p>
+              ) : (
+                <>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    icon={<AppIcon name="image-plus" size={14} strokeWidth={1.8} />}
+                    onClick={() => {
+                      picker.current?.click()
+                    }}
+                  >
+                    {notes("ImageEditorChoose")}
+                  </Button>
+                  <p className="text-[11.5px] text-ink-3">{notes("ImageEditorDropHint")}</p>
+                </>
+              )}
+            </div>
+          )}
+
+          {over > 0 && (
+            <div
+              className={cn(
+                "animate-fade-in pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center gap-2",
+                "rounded-lg bg-[color-mix(in_srgb,var(--accent)_12%,var(--crop-empty))] shadow-[inset_0_0_0_1px_var(--accent)]",
+              )}
+            >
+              <AppIcon name="image-plus" size={20} strokeWidth={1.7} className="text-accent-ink" />
+              <p className="text-[13px] font-medium text-ink">{notes("ImageEditorDropToUse")}</p>
+            </div>
+          )}
+        </div>
 
         {problem && <p className="text-[11.5px] text-danger">{notes(problem)}</p>}
 
@@ -291,17 +345,6 @@ export function ImageEditorDialog({
           }}
         />
       </div>
-
-      {over > 0 && (
-        <div className="animate-fade-in pointer-events-none absolute inset-0 z-20 p-2.5">
-          <div className="flex h-full w-full flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-accent bg-accent-wash/85">
-            <AppIcon name="image-plus" size={24} strokeWidth={1.7} className="text-accent-ink" />
-            <p className="text-[14px] font-medium text-ink">
-              {notes(src ? "ImageEditorDropToReplace" : "ImageEditorDropToAdd")}
-            </p>
-          </div>
-        </div>
-      )}
     </Modal>
   )
 }

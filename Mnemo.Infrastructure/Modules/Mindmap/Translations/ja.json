@@ -100,7 +100,7 @@
     "ImageDropFromPage": "そのページから画像を取り込めませんでした。画像をコンピューターに保存してから、ファイルをここにドロップしてください。",
     "ImageOptions": "画像のオプション",
     "ImageReplace": "画像を置き換える",
-    "ImageCrop": "トリミングと位置調整",
+    "ImageCrop": "画像をトリミング",
     "ImageCopy": "画像をコピー",
     "ImageDownload": "ダウンロード",
     "ImageRemove": "画像を取り除く",

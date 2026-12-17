@@ -496,8 +496,7 @@ describe('image NodeView', () => {
     expect(currentState().doc.firstChild!.attrs.width).toBe(315);
   });
 
-  it('shows the width as a share of the column and ticks it on a preset', async () => {
-    useI18nStore.setState({ bundle: { NotesEditor: { ImageSizeFormat: '{0}%' } } });
+  it('shows the size in pixels while resizing and lights the handle in use', async () => {
     const { realized } = mountImage({ path: 'aaaa.png', width: 240 });
     await flush();
     const column = document.createElement('div');
@@ -511,14 +510,13 @@ describe('image NodeView', () => {
 
     pill.dispatchEvent(new MouseEvent('pointerdown', { clientX: 100, bubbles: true }));
     window.dispatchEvent(new MouseEvent('pointermove', { clientX: 305 }));
-    expect(readout.textContent).toBe('75%');
-    expect(readout.classList.contains('is-snapped')).toBe(true);
+    expect(readout.textContent).toBe('450 × 188');
+    expect((pill as HTMLElement).dataset.active).toBe('');
     window.dispatchEvent(new MouseEvent('pointermove', { clientX: 260 }));
-    expect(readout.textContent).toBe('67%');
-    expect(readout.classList.contains('is-snapped')).toBe(false);
+    expect(readout.textContent).toBe('400 × 167');
     window.dispatchEvent(new MouseEvent('pointercancel', {}));
+    expect((pill as HTMLElement).dataset.active).toBeUndefined();
     column.remove();
-    useI18nStore.setState({ bundle: {} });
   });
 
   it('only starts a resize from the primary button', async () => {

@@ -147,7 +147,7 @@ export function imageMenuItems({
   const reframe: BlockMenuChoice = {
     kind: 'action',
     id: 'image.crop',
-    label: ne('ImageCropReposition'),
+    label: ne('ImageCrop'),
     icon: 'crop',
     disabled: path.length === 0,
     run: async (target, loc) => {
@@ -162,7 +162,7 @@ export function imageMenuItems({
       const picked = await editImage({
         src: url,
         crop: readCrop(loc.node.attrs.crop),
-        title: ne('ImageCropReposition'),
+        title: ne('ImageCrop'),
         confirm: ne('ImageEditorApply'),
       });
       if (!picked) return;
@@ -284,7 +284,7 @@ export function imageMenuItems({
           label: selected.size > 1 ? ne('DeleteBlocksFormat', { 0: selected.size }) : ne('ImageFlyoutDelete'),
           icon: 'common/trash',
           danger: true,
-          // The selection announcer speaks the clear so this stays quiet.
+          // The selection announcer already announces the clear.
           announce: null,
           build: (state: EditorState) => buildDeleteSelected(state, registry, selected),
         }

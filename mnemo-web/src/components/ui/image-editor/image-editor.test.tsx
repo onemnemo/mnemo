@@ -59,6 +59,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.restoreAllMocks()
   act(() => {
     root.unmount()
   })
@@ -89,7 +90,11 @@ function stage(): HTMLElement | null {
 }
 
 function presets(): HTMLElement | null {
-  return document.querySelector('[role="radiogroup"]')
+  return document.querySelector('button[aria-label^="ImageEditorAspect: "]')
+}
+
+function handles(): string[] {
+  return [...document.querySelectorAll<HTMLElement>("[data-handle]")].map((element) => element.dataset.handle ?? "")
 }
 
 // Translations resolve to their own key in the test bundle.
@@ -187,19 +192,104 @@ describe("the image editor dialog", () => {
     expect(presets()).toBeNull()
   })
 
-  it.each([NaN, 0])("never enables Save for a degenerate aspect of %s, and never settles at all", async (aspect) => {
+  it.each([NaN, 0])("falls back to a free frame for a degenerate aspect of %s", async (aspect) => {
     const request = open({ title: "Edit", src: "/api/notes/assets/a.png", aspect })
     decode(800, 400)
 
-    expect(button("Save").disabled, `aspect ${String(aspect)} enabled Save`).toBe(true)
-
+    expect(presets()).not.toBeNull()
     click(button("Save"))
     await flush()
 
-    expect(request.answer(), `aspect ${String(aspect)} settled anyway`).toBeUndefined()
+    expect(request.answer()?.crop).toEqual({ x: 0, y: 0, w: 1, h: 1, aspect: 2 })
   })
 
-  it("leaves the view alone when a nudge has no overhang to move into", () => {
+  it("draws edge handles on a free frame, and only corners once it gets small", () => {
+    // jsdom lays nothing out. Give the stage the size it has in the dialog.
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(980)
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(530)
+    open({ title: "Edit", src: "/api/notes/assets/a.png" })
+    decode(800, 400)
+    expect(handles().sort()).toEqual(["e", "n", "ne", "nw", "s", "se", "sw", "w"])
+
+    for (let i = 0; i < 9; i++) {
+      act(() => {
+        stage()?.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", altKey: true, shiftKey: true, bubbles: true }))
+      })
+    }
+    expect(handles().sort()).toEqual(["ne", "nw", "se", "sw"])
+  })
+
+  it("keeps the edge handle being dragged once the frame gets small", () => {
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(980)
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(530)
+    HTMLElement.prototype.setPointerCapture ??= () => undefined
+    const capture = vi.spyOn(HTMLElement.prototype, "setPointerCapture").mockImplementation(() => undefined)
+    open({ title: "Edit", src: "/api/notes/assets/a.png" })
+    decode(800, 400)
+    const edge = document.querySelector("[data-handle='e']")!
+    const send = (type: string, clientX: number) =>
+      act(() => void edge.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, buttons: 1, pointerId: 1, clientX })))
+    send("pointerdown", 900)
+    send("pointermove", 20)
+    expect(capture).toHaveBeenCalled()
+    expect(edge.isConnected).toBe(true)
+    expect(handles().sort()).toEqual(["e", "ne", "nw", "se", "sw"])
+
+    // The browser may end the capture without a pointerup.
+    send("lostpointercapture", 20)
+    expect(document.querySelector("[data-crop-size]")).toBeNull()
+    expect(handles().sort()).toEqual(["ne", "nw", "se", "sw"])
+  })
+
+  it("draws only the corners when the caller fixes the shape", () => {
+    open({ title: "Edit", src: "/api/notes/assets/a.png", aspect: 1 })
+    decode(800, 400)
+    expect(handles().sort()).toEqual(["ne", "nw", "se", "sw"])
+  })
+
+  it("moves the frame with the arrow keys, and Reset centres it again", async () => {
+    const request = open({ title: "Edit", src: "/api/notes/assets/a.png", aspect: 1 })
+    decode(800, 400)
+    expect(button("ImageEditorReset").disabled).toBe(true)
+
+    press("ArrowLeft")
+    expect(button("ImageEditorReset").disabled).toBe(false)
+    click(button("ImageEditorReset"))
+    expect(button("ImageEditorReset").disabled).toBe(true)
+
+    press("ArrowRight")
+    click(button("Save"))
+    await flush()
+    expect(request.answer()?.crop.x).toBeCloseTo(0.26, 12)
+  })
+
+  it("resizes the frame from the keyboard with Alt and an arrow key", async () => {
+    const request = open({ title: "Edit", src: "/api/notes/assets/a.png" })
+    decode(800, 400)
+
+    act(() => {
+      stage()?.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", altKey: true, bubbles: true }))
+    })
+    click(button("Save"))
+    await flush()
+    expect(request.answer()?.crop.w).toBeCloseTo(0.99, 12)
+    expect(request.answer()?.crop.h).toBe(1)
+  })
+
+  it("reopens a crop saved at a fixed shape in that shape, Original included", () => {
+    open({ title: "Edit", src: "/api/notes/assets/a.png", crop: { x: 0.1, y: 0, w: 0.5, h: 0.5, aspect: 2 } })
+    decode(800, 400)
+    expect(presets()?.getAttribute("aria-label")).toBe("ImageEditorAspect: ImageEditorAspectOriginal")
+    expect(handles()).toHaveLength(4)
+  })
+
+  it("reopens a crop near a fixed shape as a free frame", () => {
+    open({ title: "Edit", src: "/api/notes/assets/a.png", crop: { x: 0, y: 0, w: 0.5, h: 1, aspect: 1.0005 } })
+    decode(800, 400)
+    expect(presets()?.getAttribute("aria-label")).toBe("ImageEditorAspect: ImageEditorAspectFree")
+  })
+
+  it("leaves the frame alone when a nudge has no room to move into", () => {
     open({ title: "Edit", src: "/api/notes/assets/a.png" })
     decode(800, 400)
 
