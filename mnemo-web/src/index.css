@@ -144,6 +144,11 @@
     --color-tooltip-ink: var(--tooltip-ink);
     --color-tooltip-key: var(--tooltip-key);
     --color-tooltip-key-ink: var(--tooltip-key-ink);
+    --color-crop-stage: var(--crop-stage);
+    --color-crop-empty: var(--crop-empty);
+    --color-crop-dim: var(--crop-dim);
+    --color-crop-line: var(--crop-line);
+    --color-crop-grid: var(--crop-grid);
     --color-diff-add-bg: var(--diff-add-bg);
     --color-diff-add-fg: var(--diff-add-fg);
     --color-diff-del-bg: var(--diff-del-bg);

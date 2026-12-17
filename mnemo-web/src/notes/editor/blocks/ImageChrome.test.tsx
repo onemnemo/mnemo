@@ -97,7 +97,7 @@ describe('ImageChrome', () => {
       kebab.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     });
     const text = document.body.textContent ?? '';
-    expect(text).toContain('ImageCropReposition');
+    expect(text).toContain('ImageCrop');
     expect(text).toContain('ImageFlyoutCopyImage');
     expect(text).toContain('ImageFlyoutDelete');
     expect(text).not.toContain('TurnInto');
