@@ -3,9 +3,9 @@
 # The hash covers every namespace, key and value, so a changed string moves it too.
 
 culture en
-sha256 3f561a275545d99644014f7aa281bef3cce319a225e4ba9d03fc25d86da2d4cc
+sha256 be73e7c4b24db867683fe5cc2e5dee8276d9c3c84878461affa16e444253a4aa
 namespaces 38
-keys 3441
+keys 3440
   App 80
   Common 107
   EmojiPicker 16
@@ -31,7 +31,7 @@ keys 3441
   Sync 114
   Topbar 22
   TransferWarnings 121
-  Trash 83
+  Trash 82
   UsageSummary 22
   WidgetActivity 8
   WidgetConfig 6
@@ -46,9 +46,9 @@ keys 3441
   WidgetToday 13
 
 culture de
-sha256 50c93e28e64f96685c86476d56d34fa589142a971e56db093d2686036b47671b
+sha256 23a050e71017c8f045d351b7c276ef542ed776e6ebf96d964a379e2c01ceed88
 namespaces 38
-keys 3441
+keys 3440
   App 80
   Common 107
   EmojiPicker 16
@@ -74,7 +74,7 @@ keys 3441
   Sync 114
   Topbar 22
   TransferWarnings 121
-  Trash 83
+  Trash 82
   UsageSummary 22
   WidgetActivity 8
   WidgetConfig 6
@@ -89,9 +89,9 @@ keys 3441
   WidgetToday 13
 
 culture es
-sha256 9d6406633225ddcfbc445207b4738607ec3cfc6b0a6bcbddffe48d7bbe5db008
+sha256 99f458b0d41abc6ac9960651a786c24ba35d54539e05b74950ba26c4cf00c511
 namespaces 38
-keys 3441
+keys 3440
   App 80
   Common 107
   EmojiPicker 16
@@ -117,7 +117,7 @@ keys 3441
   Sync 114
   Topbar 22
   TransferWarnings 121
-  Trash 83
+  Trash 82
   UsageSummary 22
   WidgetActivity 8
   WidgetConfig 6
@@ -132,9 +132,9 @@ keys 3441
   WidgetToday 13
 
 culture fr
-sha256 a597e0d60302c5108c9228144fc98086a51fe2855cf0c7f7cf09059c420e8a83
+sha256 ba9ade6b040ae7ec014a523a7795cc65acffbea553ac9032461a7eb7e5ab36e6
 namespaces 38
-keys 3441
+keys 3440
   App 80
   Common 107
   EmojiPicker 16
@@ -160,7 +160,7 @@ keys 3441
   Sync 114
   Topbar 22
   TransferWarnings 121
-  Trash 83
+  Trash 82
   UsageSummary 22
   WidgetActivity 8
   WidgetConfig 6
@@ -175,9 +175,9 @@ keys 3441
   WidgetToday 13
 
 culture ja
-sha256 439f1dc62f1ff0641bf4ad27fa9591e3379fd2c13a3c9d9f481e9146c3811754
+sha256 e24aad8f5069c1c311dd9142eb3a0ce727bc0f80121b5f8406dfcd51afd6af3e
 namespaces 38
-keys 3441
+keys 3440
   App 80
   Common 107
   EmojiPicker 16
@@ -203,7 +203,7 @@ keys 3441
   Sync 114
   Topbar 22
   TransferWarnings 121
-  Trash 83
+  Trash 82
   UsageSummary 22
   WidgetActivity 8
   WidgetConfig 6
@@ -218,9 +218,9 @@ keys 3441
   WidgetToday 13
 
 culture nb
-sha256 16e0573e37144a218458125ee8cba604e60d0f7f5a6286935c661f3125fd36c4
+sha256 d782db120e264a0cb03647a4d23cbdac49105ea62b0cbb4dca737cb00417889d
 namespaces 38
-keys 3441
+keys 3440
   App 80
   Common 107
   EmojiPicker 16
@@ -246,7 +246,7 @@ keys 3441
   Sync 114
   Topbar 22
   TransferWarnings 121
-  Trash 83
+  Trash 82
   UsageSummary 22
   WidgetActivity 8
   WidgetConfig 6

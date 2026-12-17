@@ -7,19 +7,7 @@ import { cn } from "@/lib/utils"
 import { FOCUS } from "./interaction"
 import { MODAL_MENU_CLASS } from "./modal-menu"
 
-export function InfoTip({
-  label,
-  title,
-  art,
-  children,
-  className,
-}: {
-  label: string
-  title?: string
-  art?: ReactNode
-  children: ReactNode
-  className?: string
-}) {
+export function InfoTip({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
   const [open, setOpen] = useState(false)
   const [inDialog, setInDialog] = useState(false)
   const triggerRef = useRef<HTMLButtonElement>(null)
@@ -67,18 +55,17 @@ export function InfoTip({
             setOpen(false)
           }}
           className={cn(
-            "inline-grid size-4 shrink-0 place-items-center rounded-full text-ink-4 opacity-70",
-            "transition-[color,opacity] hover:text-ink-3 hover:opacity-100",
-            "data-[state=open]:text-ink-3 data-[state=open]:opacity-100",
+            "inline-grid size-[22px] shrink-0 place-items-center rounded-md text-ink-3",
+            "transition-colors duration-[var(--duration-fast)] hover:bg-frame-hover hover:text-ink-2",
+            "data-[state=open]:bg-frame-hover data-[state=open]:text-ink-2",
             FOCUS,
             className,
           )}
         >
-          <AppIcon name="circle-help" size={14} strokeWidth={1.75} />
+          <AppIcon name="info" size={14} strokeWidth={1.75} />
         </button>
       </RadixPopover.Trigger>
       <span id={describedBy} className="sr-only">
-        {title ? `${title}. ` : null}
         {children}
       </span>
       <RadixPopover.Portal>
@@ -93,19 +80,12 @@ export function InfoTip({
           className={cn(
             // Spelled out in full so Tailwind can read the class names.
             inDialog ? MODAL_MENU_CLASS : "z-[95]",
-            "w-[240px] origin-[var(--radix-popper-transform-origin)] rounded-pop bg-tip p-3 text-tip-ink outline-none",
-            "shadow-[0_0_0_1px_var(--tip-ring),var(--e-pop)]",
+            "w-max max-w-[300px] origin-[var(--radix-popper-transform-origin)] rounded-pop bg-surface-float px-3.5 py-3 outline-none shadow-pop",
+            "text-[13px] leading-[1.5] text-ink-2",
             "data-[state=open]:animate-menu-in data-[state=closed]:pointer-events-none",
           )}
         >
-          {title ? <b className="mb-2.5 block text-[13.5px] font-semibold leading-[1.3]">{title}</b> : null}
-          {art ? (
-            <div aria-hidden className="mb-2.5 grid h-[88px] place-items-center overflow-hidden rounded-lg bg-tip-art">
-              {art}
-            </div>
-          ) : null}
-          <p className="m-0 text-[12.5px] leading-[1.45] text-tip-ink-2">{children}</p>
-          <RadixPopover.Arrow width={12} height={6} className="fill-tip" />
+          {children}
         </RadixPopover.Content>
       </RadixPopover.Portal>
     </RadixPopover.Root>

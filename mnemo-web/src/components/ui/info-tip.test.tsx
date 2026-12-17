@@ -27,8 +27,9 @@ afterEach(() => {
 function openTip(): HTMLElement {
   const trigger = container.querySelector<HTMLButtonElement>("button[aria-label='Next day starts at']")!
   act(() => trigger.click())
-  const text = [...document.querySelectorAll("p")].find((p) => p.textContent === "The hour a new study day begins.")!
-  return text.parentElement!
+  return [...document.querySelectorAll<HTMLElement>("[data-radix-popper-content-wrapper] > *")].find(
+    (content) => content.textContent === "The hour a new study day begins.",
+  )!
 }
 
 describe("InfoTip", () => {

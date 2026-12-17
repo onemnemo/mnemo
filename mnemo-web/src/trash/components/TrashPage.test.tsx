@@ -269,8 +269,7 @@ describe("TrashPage", () => {
 
     await act(async () => mark.focus())
 
-    expect(document.body.textContent).toContain("TipTitle_other 30")
-    expect(document.body.textContent).toContain("TipBody")
+    expect(document.body.textContent).toContain("TipBody_other 30")
     expect(document.body.textContent).not.toContain("Storage")
   })
 
@@ -281,9 +280,9 @@ describe("TrashPage", () => {
     await click(mark)
     await click(mark)
 
-    expect(document.body.textContent).toContain("TipBody")
+    expect(document.body.textContent).toContain("TipBody_other")
     expect(document.querySelector('[role="dialog"]')).not.toBeNull()
-    expect(document.getElementById(mark.getAttribute("aria-describedby") ?? "")?.textContent).toContain("TipBody")
+    expect(document.getElementById(mark.getAttribute("aria-describedby") ?? "")?.textContent).toContain("TipBody_other")
   })
 
   it("falls back to thirty days in the tip when there is no entry to read it from", async () => {
@@ -292,7 +291,7 @@ describe("TrashPage", () => {
 
     await act(async () => button("TipLabel").focus())
 
-    expect(document.body.textContent).toContain("TipTitle_other 30")
+    expect(document.body.textContent).toContain("TipBody_other 30")
   })
 
   it("leaves Empty trash, the chips and the table out when the trash holds nothing", async () => {

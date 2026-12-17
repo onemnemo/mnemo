@@ -61,9 +61,8 @@ const OUTCOME_KEYS = [
 
 const TABLE_KEYS = [
   "TipLabel",
-  "TipTitle_one",
-  "TipTitle_other",
-  "TipBody",
+  "TipBody_one",
+  "TipBody_other",
   "ColName",
   "ColFrom",
   "ColDeleted",

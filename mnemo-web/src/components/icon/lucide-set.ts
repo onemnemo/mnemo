@@ -33,7 +33,6 @@ import {
   CircleAlert,
   CircleChevronDown,
   CircleCheck,
-  CircleHelp,
   Camera,
   Captions,
   ClipboardPaste,
@@ -303,7 +302,6 @@ export const LUCIDE_SET: Readonly<Record<string, LucideIcon>> = {
   info: Info,
   "circle-alert": CircleAlert,
   "circle-check": CircleCheck,
-  "circle-help": CircleHelp,
   "triangle-alert": TriangleAlert,
   "loader-circle": LoaderCircle,
 

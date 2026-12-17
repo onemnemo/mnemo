@@ -218,13 +218,6 @@
   --on-media-dim: oklch(1 0 0 / 0.85);
   --on-media-track: oklch(1 0 0 / 0.25);
 
-  --tip: oklch(0.19 0 0);
-  --tip-ring: oklch(0 0 0 / 0);
-  --tip-ink: oklch(0.985 0 0);
-  --tip-ink-2: oklch(0.985 0 0 / 0.64);
-  --tip-art: oklch(0.83 0.075 268);
-  --tip-art-ink: oklch(0.62 0.15 268);
-
   /* The alpha lets highlights and code keep their own fill. */
   --sel-text: color-mix(in srgb, var(--accent) 20%, transparent);
   --sel-block: color-mix(in srgb, var(--accent) 10%, transparent);
@@ -428,13 +421,6 @@
   --avatar-fg: oklch(0.95 0.03 60);
 
   --scrim: oklch(0 0 0 / 0.5);
-
-  --tip: oklch(0.17 0 0);
-  --tip-ring: oklch(1 0 0 / 0.09);
-  --tip-ink: oklch(0.985 0 0);
-  --tip-ink-2: oklch(0.985 0 0 / 0.62);
-  --tip-art: oklch(0.8 0.08 268);
-  --tip-art-ink: oklch(0.6 0.15 268);
 
   --sel-text: color-mix(in srgb, var(--accent) 28%, transparent);
   --sel-block: color-mix(in srgb, var(--accent) 17%, transparent);

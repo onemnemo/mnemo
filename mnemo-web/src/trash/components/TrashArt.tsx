@@ -1,17 +1,3 @@
-export function KeepArt({ days }: { days: number }) {
-  return (
-    <svg viewBox="0 0 96 76" width="96" aria-hidden>
-      <rect x="24" y="12" width="48" height="54" rx="8" className="fill-tip-art-ink" fillOpacity="0.4" />
-      <path d="M24 20 a8 8 0 0 1 8 -8 h32 a8 8 0 0 1 8 8 v6 h-48 Z" className="fill-tip" />
-      <rect x="35" y="7" width="4" height="10" rx="2" className="fill-tip" />
-      <rect x="57" y="7" width="4" height="10" rx="2" className="fill-tip" />
-      <text x="48" y="54" textAnchor="middle" className="fill-tip" fontSize="19" fontWeight="700">
-        {days}
-      </text>
-    </svg>
-  )
-}
-
 export function TrashArt() {
   return (
     <svg viewBox="0 0 132 116" width="132" fill="none" aria-hidden>

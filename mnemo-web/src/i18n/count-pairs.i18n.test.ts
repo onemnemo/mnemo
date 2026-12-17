@@ -54,7 +54,7 @@ const SUFFIXED = [
   ["Trash", "EmptyBlocked"],
   ["Trash", "Contained"],
   ["Trash", "KeptForDays"],
-  ["Trash", "TipTitle"],
+  ["Trash", "TipBody"],
   ["Trash", "Selected"],
   ["Trash", "PurgeBlocked"],
   ["Trash", "DeleteSelectedConfirm"],

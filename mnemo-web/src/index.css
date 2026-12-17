@@ -113,11 +113,6 @@
     --color-tone-amber: var(--tone-amber);
     --color-tone-amber-wash: var(--tone-amber-wash);
 
-    --color-tip: var(--tip);
-    --color-tip-ink: var(--tip-ink);
-    --color-tip-ink-2: var(--tip-ink-2);
-    --color-tip-art: var(--tip-art);
-    --color-tip-art-ink: var(--tip-art-ink);
     --color-accent-hover: var(--accent-hover);
     --color-accent-ink: var(--accent-ink);
     --color-accent-wash: var(--accent-wash);

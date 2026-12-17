@@ -5,8 +5,6 @@ import { SearchField } from "@/components/ui/search-field"
 import { tPlural } from "@/i18n/plural"
 import { useT } from "@/i18n/useT"
 
-import { KeepArt } from "./TrashArt"
-
 export function TrashHeader({
   keepDays,
   query,
@@ -29,13 +27,8 @@ export function TrashHeader({
       <h1 className="m-0 mb-1 text-[40px] font-bold leading-[1.2] tracking-[-0.022em] text-ink">
         {t("Trash", "Title")}
       </h1>
-      <InfoTip
-        label={t("Trash", "TipLabel")}
-        title={tPlural(t, "Trash", "TipTitle", keepDays)}
-        art={<KeepArt days={keepDays} />}
-        className="mb-[16px]"
-      >
-        {t("Trash", "TipBody")}
+      <InfoTip label={t("Trash", "TipLabel")} className="mb-[13px]">
+        {tPlural(t, "Trash", "TipBody", keepDays)}
       </InfoTip>
       <span className="flex-1" />
       {hasEntries ? (
