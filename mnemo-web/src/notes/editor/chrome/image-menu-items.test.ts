@@ -98,7 +98,7 @@ function items(mounted: Mounted, caption: { visible: boolean } | null = null): r
     location: locateBlock(mounted.state, mounted.registry, at.pos, at.sid),
     services,
     t,
-    caption: caption === null ? null : { visible: () => caption.visible, toggle: () => undefined },
+    caption: caption === null ? null : { visible: () => caption.visible, toggle: () => undefined, open: () => undefined },
   });
 }
 

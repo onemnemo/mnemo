@@ -1073,7 +1073,6 @@
     "ImageSize": "Taille",
     "ImageSizeFormat": "{0} %",
     "ImageDownload": "Télécharger",
-    "ImageOptions": "Options de l'image",
     "ImageCopyFailed": "Impossible de copier l'image",
     "ImageBakeDecodeFailed": "Impossible de traiter cette image. Essayez un autre fichier.",
     "ImageBakeNoCanvas": "Impossible de traiter cette image. Essayez un autre fichier.",

@@ -1065,7 +1065,6 @@
     "ImageSize": "サイズ",
     "ImageSizeFormat": "{0}%",
     "ImageDownload": "ダウンロード",
-    "ImageOptions": "画像のオプション",
     "ImageCopyFailed": "画像をコピーできませんでした",
     "ImageBakeDecodeFailed": "この画像を処理できませんでした。別のファイルをお試しください。",
     "ImageBakeNoCanvas": "この画像を処理できませんでした。別のファイルをお試しください。",

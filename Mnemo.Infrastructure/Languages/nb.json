@@ -1073,7 +1073,6 @@
     "ImageSize": "Størrelse",
     "ImageSizeFormat": "{0}%",
     "ImageDownload": "Last ned",
-    "ImageOptions": "Bildealternativer",
     "ImageCopyFailed": "Kunne ikke kopiere bildet",
     "ImageBakeDecodeFailed": "Kunne ikke behandle dette bildet. Prøv en annen fil.",
     "ImageBakeNoCanvas": "Kunne ikke behandle dette bildet. Prøv en annen fil.",

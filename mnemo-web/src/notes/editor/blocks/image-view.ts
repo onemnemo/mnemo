@@ -31,11 +31,6 @@ const ROOT = 'notes-image';
 
 const ACCEPTED_TYPES = 'image/png,image/jpeg,image/gif,image/webp,image/bmp';
 
-function percent(width: number, column: number): string {
-  if (column <= 0) return `${String(Math.round(width))}px`;
-  return editorText('ImageSizeFormat').replace('{0}', String(Math.round((width / column) * 100)));
-}
-
 function cropOf(node: PMNode): ImageCrop | null {
   return readCrop(node.attrs.crop);
 }
@@ -93,10 +88,6 @@ function dropIcon(): SVGSVGElement {
   return svgIcon(['M9 2.5v8.5', 'M5.5 7.75 9 11.25l3.5-3.5', 'M3 14.5h12'], '0 0 18 18');
 }
 
-function tickIcon(): SVGSVGElement {
-  return svgIcon(['M3.5 9.5 7.25 13 14.5 5'], '0 0 18 18');
-}
-
 export function imageView(args: RealizedBlockViewArgs<Record<string, unknown>>): RealizedBlockView {
   const { view, services } = args;
 
@@ -118,7 +109,6 @@ export function imageView(args: RealizedBlockViewArgs<Record<string, unknown>>):
   let shownCrop = cropOf(args.node);
   let frameEl: HTMLElement | null = null;
   let readoutEl: HTMLElement | null = null;
-  let readoutText: HTMLElement | null = null;
   let captionAddEl: HTMLButtonElement | null = null;
   let imgEl: HTMLImageElement | null = null;
   let url: string | null = null;
@@ -320,7 +310,7 @@ export function imageView(args: RealizedBlockViewArgs<Record<string, unknown>>):
     });
   }
 
-  /** Rendered with React so anchored menus can flip near the window edge. */
+  /** Rendered with React so the toolbar can use the app's tooltips and icons. */
   function renderChrome(node: PMNode): void {
     const registry = services.registry;
     if (!view.editable || !services.portals || !registry || frameEl === null) return;
@@ -351,8 +341,6 @@ export function imageView(args: RealizedBlockViewArgs<Record<string, unknown>>):
     const readout = document.createElement('div');
     readout.className = `${ROOT}-readout`;
     readout.setAttribute('aria-hidden', 'true');
-    readoutText = document.createElement('span');
-    readout.append(readoutText, tickIcon());
     frame.appendChild(readout);
     readoutEl = readout;
     const add = document.createElement('button');
@@ -443,8 +431,13 @@ export function imageView(args: RealizedBlockViewArgs<Record<string, unknown>>):
     if (!target || !view.editable) return;
     event.preventDefault();
 
-    const startWidth = target.getBoundingClientRect().width;
+    const startBox = target.getBoundingClientRect();
+    const startWidth = startBox.width;
+    // The picture keeps its shape while it is resized, so the height follows the width.
+    const shape = startBox.width > 0 ? startBox.height / startBox.width : 0;
+    const size = (width: number) => `${String(Math.round(width))} × ${String(Math.round(width * shape))}`;
     const startX = event.clientX;
+    const handle = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
     // The figure is only as wide as the picture so the column is needed as the drag limit.
     const column = imageColumnWidth(dom);
     const centred = imageAlignOf(currentNode) === 'center';
@@ -452,20 +445,20 @@ export function imageView(args: RealizedBlockViewArgs<Record<string, unknown>>):
     const widthAt = (clientX: number, free: boolean) =>
       resizeImageWidth({ startWidth, dx: clientX - startX, side, centred, column, free });
 
-    const show = (width: number, snapped: boolean): void => {
+    const show = (width: number): void => {
       // The model is left alone until release so the drag stays smooth.
       target.style.width = `${width}px`;
-      if (readoutText) readoutText.textContent = percent(width, column);
-      readoutEl?.classList.toggle('is-snapped', snapped);
+      if (readoutEl) readoutEl.textContent = size(width);
     };
 
     const onMove = (move: PointerEvent) => {
       const next = widthAt(move.clientX, move.shiftKey);
-      show(next.width, next.snapped);
+      show(next.width);
     };
     const finishResize = () => {
       stopResize = null;
       media.classList.remove('is-resizing');
+      delete handle?.dataset.active;
       syncPin();
     };
     const stopDrag = trackDrag({
@@ -491,9 +484,9 @@ export function imageView(args: RealizedBlockViewArgs<Record<string, unknown>>):
       finishResize();
     };
     media.classList.add('is-resizing');
+    if (handle) handle.dataset.active = '';
     syncPin();
-    if (readoutText) readoutText.textContent = percent(startWidth, column);
-    readoutEl?.classList.remove('is-snapped');
+    if (readoutEl) readoutEl.textContent = size(startWidth);
   }
 
   function applyDimensions(node: PMNode): void {
@@ -631,6 +624,10 @@ export function imageView(args: RealizedBlockViewArgs<Record<string, unknown>>):
     releaseCaption = registerCaptionReveal(view, sid, {
       visible: captionVisible,
       toggle: toggleCaption,
+      open: () => {
+        if (captionVisible()) focusCaption();
+        else toggleCaption();
+      },
     });
   }
 

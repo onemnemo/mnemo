@@ -96,6 +96,7 @@
   --media-glass: oklch(0.18 0 0 / 0.62);
   --media-glass-ring: oklch(1 0 0 / 0.55);
   --media-glass-fg: oklch(1 0 0 / 0.92);
+  --media-handle-edge: 0 0 0 1px oklch(0 0 0 / 0.3), 0 1px 4px oklch(0 0 0 / 0.25);
 }
 
 /* Reduced motion changes --motion-scale rather than every transition. */
