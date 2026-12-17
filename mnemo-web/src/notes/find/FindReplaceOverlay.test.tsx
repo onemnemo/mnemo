@@ -44,12 +44,13 @@ const BUNDLE = {
     FindNextMatch: 'Next match',
     FindMatchCaseLabel: 'Aa',
     FindMatchCaseTitle: 'Match case',
-    FindWholeWordLabel: 'Word',
+    FindWholeWordLabel: 'ab',
     FindWholeWordTitle: 'Match whole word',
-    FindReplaceToggleOn: 'Replace on',
-    FindReplaceToggleOff: 'Replace off',
+    FindReplaceToggle: 'Replace',
+    FindCountFormat: '{0} of {1}',
+    FindNoResults: 'No results',
     ReplaceWithPlaceholder: 'Replace with',
-    FindReplaceAll: 'All',
+    FindReplaceAll: 'Replace all',
     FindReplaceCurrent: 'Replace',
   },
 };
@@ -59,8 +60,7 @@ const OTHER_BUNDLE = {
     ...BUNDLE.NotesEditor,
     FindAndReplaceLabel: 'Suchen und ersetzen',
     FindTextPlaceholder: 'Text suchen',
-    FindReplaceToggleOff: 'Ersetzen aus',
-    FindReplaceToggleOn: 'Ersetzen ein',
+    FindReplaceToggle: 'Ersetzen',
   },
 };
 
@@ -71,6 +71,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   findState.open = true;
   findState.replaceOpen = false;
+  findState.query = '';
   findState.count = 0;
   findState.activeIndex = -1;
   useI18nStore.setState({ bundle: BUNDLE });
@@ -108,19 +109,46 @@ describe('the find/replace overlay', () => {
     expect(container.querySelector('[aria-label="Previous match"]')).not.toBeNull();
     expect(container.querySelector('[aria-label="Next match"]')).not.toBeNull();
     expect(container.querySelector('.notes-find-chip[title="Match case"]')?.textContent).toBe('Aa');
-    expect(container.querySelector('.notes-find-chip[title="Match whole word"]')?.textContent).toBe('Word');
-    expect(container.querySelector('.notes-find-toggle')?.textContent).toContain('Replace off');
+    expect(container.querySelector('.notes-find-chip[title="Match whole word"]')?.textContent).toBe('ab');
+    const toggle = container.querySelector('.notes-find-toggle');
+    expect(toggle?.textContent).toBe('Replace');
+    expect(toggle?.getAttribute('aria-expanded')).toBe('false');
+    expect(container.querySelector('.notes-find-replace-input')).toBeNull();
   });
 
-  it('flips the replace toggle label with replaceOpen, not a static word', () => {
+  it('shows the replace row with replaceOpen', () => {
     findState.replaceOpen = true;
     mount(<FindReplaceOverlay view={fakeView()} registry={registry} />);
 
-    expect(container.querySelector('.notes-find-toggle')?.textContent).toContain('Replace on');
+    expect(container.querySelector('.notes-find-toggle')?.getAttribute('aria-expanded')).toBe('true');
     expect(container.querySelector('.notes-find-replace-input')?.getAttribute('placeholder')).toBe('Replace with');
     const actions = container.querySelectorAll('.notes-find-action');
-    expect(actions[0]?.textContent).toBe('All');
-    expect(actions[1]?.textContent).toBe('Replace');
+    expect(actions[0]?.textContent).toBe('Replace');
+    expect(actions[1]?.textContent).toBe('Replace all');
+  });
+
+  it('moves the caret to the replacement when the replace row opens', () => {
+    const view = fakeView();
+    mount(<FindReplaceOverlay view={view} registry={registry} />);
+    expect(document.activeElement).toBe(container.querySelector('.notes-find-input'));
+    findState.replaceOpen = true;
+    mount(<FindReplaceOverlay view={view} registry={registry} />);
+    expect(document.activeElement).toBe(container.querySelector('.notes-find-replace-input'));
+  });
+
+  it('counts the current match and marks a query with no matches', () => {
+    findState.query = 'enzyme';
+    findState.count = 3;
+    findState.activeIndex = 1;
+    mount(<FindReplaceOverlay view={fakeView()} registry={registry} />);
+    expect(container.querySelector('.notes-find-count')?.textContent).toBe('2 of 3');
+    expect(container.querySelector('[aria-label="Next match"]')?.hasAttribute('disabled')).toBe(false);
+
+    findState.count = 0;
+    findState.activeIndex = -1;
+    mount(<FindReplaceOverlay view={fakeView()} registry={registry} />);
+    expect(container.querySelector('.notes-find-count')?.textContent).toBe('No results');
+    expect(container.querySelector('[aria-label="Next match"]')?.hasAttribute('disabled')).toBe(true);
   });
 
   it('follows a language switch without a remount', () => {

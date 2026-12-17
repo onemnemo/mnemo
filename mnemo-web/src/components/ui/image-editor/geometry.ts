@@ -27,10 +27,6 @@ export function clamp(value: number, low: number, high: number): number {
   return Math.min(high, Math.max(low, value))
 }
 
-export function wholeCrop(ratio: number): ImageCrop {
-  return { x: 0, y: 0, w: 1, h: 1, aspect: ratio }
-}
-
 // Exact equality is safe because a free frame over the whole picture is exactly 1 on both axes.
 export function isWholeCrop(crop: ImageCrop): boolean {
   return crop.w === 1 && crop.h === 1
