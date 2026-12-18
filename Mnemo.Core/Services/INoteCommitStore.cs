@@ -6,6 +6,9 @@ using Mnemo.Core.Models;
 
 namespace Mnemo.Core.Services;
 
+/// <summary>A tag as one note had it, with its spelling and its position in the list.</summary>
+public sealed record NoteTagPlace(string NoteId, int Index, string Tag);
+
 public enum NoteCommitOutcome
 {
     Applied,
@@ -112,6 +115,24 @@ public interface INoteCommitStore
 
     /// <summary>If the new name already exists the old tag is dropped. The existing one keeps its place.</summary>
     Task<NoteCommitResult> RenameTagAsync(string noteId, string from, string to, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Renames a tag on every note that has it in one transaction. The edit times stay because the notes themselves
+    /// did not change. Notes the trash holds are skipped. Returns the ids it changed.
+    /// </summary>
+    Task<IReadOnlyList<string>> RenameTagEverywhereAsync(string from, string to, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Removes a tag from every note that has it in one transaction and keeps the edit times. Returns where the tag
+    /// was on each note so <see cref="RestoreTagAsync"/> can put it back.
+    /// </summary>
+    Task<IReadOnlyList<NoteTagPlace>> RemoveTagEverywhereAsync(string tag, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Puts each tag back at its place in one transaction and keeps the edit times. A note that is gone, held or
+    /// already has the tag is skipped. Returns the ids it changed.
+    /// </summary>
+    Task<IReadOnlyList<string>> RestoreTagAsync(IReadOnlyList<NoteTagPlace> places, CancellationToken cancellationToken = default);
 
     /// <summary>Unlike CommitAsync this does not check the version.</summary>
     Task<NoteCommitResult> PutAsync(Note note, CancellationToken cancellationToken = default);

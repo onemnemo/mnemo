@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { hasTag, normalizeTag, sameTag, tagCounts } from './tag-model';
+import { hasTag, normalizeTag, replaceTag, sameTag, tagCounts } from './tag-model';
 
 describe('tagCounts', () => {
   it('counts pages per tag ignoring case, most used first', () => {
@@ -10,6 +10,15 @@ describe('tagCounts', () => {
       { tag: 'Math', count: 2 },
       { tag: 'art', count: 1 },
     ]);
+  });
+});
+
+describe('replaceTag', () => {
+  it('renames in place, drops a removed tag and does not repeat a tag it merges into', () => {
+    expect(replaceTag(['math', 'art'], 'Math', 'maths')).toEqual(['maths', 'art']);
+    expect(replaceTag(['math', 'art'], 'math', 'MATH')).toEqual(['MATH', 'art']);
+    expect(replaceTag(['math', 'art'], 'math', null)).toEqual(['art']);
+    expect(replaceTag(['math', 'art'], 'math', 'art')).toEqual(['art']);
   });
 });
 

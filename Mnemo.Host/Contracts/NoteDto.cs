@@ -105,6 +105,14 @@ public sealed record EditNoteTagsDto(IReadOnlyList<string>? Add, IReadOnlyList<s
 
 public sealed record RenameNoteTagDto(string From, string To);
 
+public sealed record RemoveTagDto(string Tag);
+
+public sealed record NoteTagPlaceDto(string NoteId, int Index, string Tag);
+
+public sealed record NoteTagPlacesDto(IReadOnlyList<NoteTagPlaceDto> Places);
+
+public sealed record NoteIdsDto(IReadOnlyList<string> NoteIds);
+
 /// <summary>
 /// The write applies only while the note is still on BaseVer.
 /// A replayed RequestId is the write that already went through.

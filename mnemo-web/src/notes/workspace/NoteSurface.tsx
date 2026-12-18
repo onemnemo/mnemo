@@ -23,7 +23,7 @@ import { RowProperties } from '@/databases/row/RowProperties';
 import { rowHintStyle } from '@/databases/row/row-hint';
 import { useRowTitle } from '@/databases/use-row-title';
 
-import { useEditNoteTags, useRenameNoteTag, useNoteChangeCommitter, useNoteContentCommitter, useUpdateNoteMetadata } from '../api';
+import { useEditNoteTags, useNoteChangeCommitter, useNoteContentCommitter, useUpdateNoteMetadata } from '../api';
 import { metadataUpdateOf } from '../note-metadata';
 import { hasCover } from './covers';
 import { AddHeaderChrome } from './AddHeaderChrome';
@@ -101,7 +101,6 @@ export function NoteSurface({
   const commitChange = useNoteChangeCommitter();
   const updateNote = useUpdateNoteMetadata();
   const editTags = useEditNoteTags();
-  const renameTag = useRenameNoteTag();
   const paneRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const coverHeadRef = useRef<HTMLDivElement>(null);
@@ -312,7 +311,6 @@ export function NoteSurface({
             tags={note.tags}
             onAdd={(tag) => void editTags.mutateAsync({ id: noteId, add: [tag] })}
             onRemove={(tag) => void editTags.mutateAsync({ id: noteId, remove: [tag] })}
-            onRename={(from, to) => void renameTag.mutateAsync({ id: noteId, from, to })}
           />
           <div className="mb-4" />
           {/* Always rendered because ProseMirror mounts into this element. */}

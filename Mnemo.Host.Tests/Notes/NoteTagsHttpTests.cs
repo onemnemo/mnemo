@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Text;
@@ -179,6 +180,72 @@ public sealed class NoteTagsHttpTests
         var response = await h.Client.PostAsync("/api/notes/ghost/tags", JsonBody(new { add = new[] { "x" } }));
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task ATagIsRemovedFromEveryPageAndRestoredInItsPlaceWithoutANewEditTime()
+    {
+        await using var h = new NoteContentHttpHarness();
+        await h.StartAsync();
+        var a = await CreateNoteAsync(h, "A", "exam", "Maths");
+        var b = await CreateNoteAsync(h, "B", "maths");
+        var before = await ReadNoteAsync(h, a.Id);
+
+        var removed = await h.Client.PostAsync("/api/notes/tags/remove", JsonBody(new { tag = " maths " }));
+        Assert.Equal(HttpStatusCode.OK, removed.StatusCode);
+        var body = await removed.Content.ReadAsStringAsync();
+        using (var doc = JsonDocument.Parse(body))
+        {
+            var places = doc.RootElement.GetProperty("places");
+            Assert.Equal(2, places.GetArrayLength());
+            var first = places.EnumerateArray().First(p => p.GetProperty("noteId").GetString() == a.Id);
+            Assert.Equal(1, first.GetProperty("index").GetInt32());
+            Assert.Equal("Maths", first.GetProperty("tag").GetString());
+        }
+        Assert.Equal(["exam"], (await ReadNoteAsync(h, a.Id)).Tags);
+        Assert.Empty((await ReadNoteAsync(h, b.Id)).Tags ?? []);
+
+        var restored = await h.Client.PostAsync("/api/notes/tags/restore", new StringContent(body, Encoding.UTF8, "application/json"));
+        Assert.Equal(HttpStatusCode.OK, restored.StatusCode);
+        var after = await ReadNoteAsync(h, a.Id);
+        Assert.Equal(["exam", "Maths"], after.Tags);
+        Assert.Equal(["maths"], (await ReadNoteAsync(h, b.Id)).Tags);
+        Assert.Equal(before.ModifiedAt, after.ModifiedAt);
+    }
+
+    [Fact]
+    public async Task ATagIsRenamedOnEveryPageAndTheChangedIdsComeBack()
+    {
+        await using var h = new NoteContentHttpHarness();
+        await h.StartAsync();
+        var a = await CreateNoteAsync(h, "A", "math");
+        var b = await CreateNoteAsync(h, "B", "bio");
+
+        var response = await h.Client.PostAsync("/api/notes/tags/rename", JsonBody(new { from = "math", to = " maths " }));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var ids = Parse<NoteIdsDto>(await response.Content.ReadAsStringAsync()).NoteIds;
+        Assert.Equal([a.Id], ids);
+        Assert.Equal(["maths"], (await ReadNoteAsync(h, a.Id)).Tags);
+        Assert.Equal(["bio"], (await ReadNoteAsync(h, b.Id)).Tags);
+    }
+
+    [Fact]
+    public async Task BlankNamesAreRefusedAndBlankPlacesAreSkipped()
+    {
+        await using var h = new NoteContentHttpHarness();
+        await h.StartAsync();
+        var a = await CreateNoteAsync(h, "A", "bio");
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await h.Client.PostAsync("/api/notes/tags/remove", JsonBody(new { tag = "  " }))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await h.Client.PostAsync("/api/notes/tags/rename", JsonBody(new { from = "bio", to = " " }))).StatusCode);
+
+        var restored = await h.Client.PostAsync("/api/notes/tags/restore", JsonBody(new
+        {
+            places = new object[] { new { noteId = a.Id, index = -3, tag = " " }, new { noteId = "", index = 0, tag = "x" }, new { noteId = a.Id, index = -3, tag = "exam" } },
+        }));
+        Assert.Equal(HttpStatusCode.OK, restored.StatusCode);
+        Assert.Equal(["exam", "bio"], (await ReadNoteAsync(h, a.Id)).Tags);
     }
 
     private static async Task Rename(NoteContentHttpHarness h, string id, string from, string to)

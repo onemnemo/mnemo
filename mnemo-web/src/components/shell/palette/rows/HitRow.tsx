@@ -36,16 +36,22 @@ interface HitRowProps {
   index: number
   active: boolean
   showTags?: boolean
+  /** A tag every row has. It is left out of the row's tags. */
+  hideTag?: string
+  /** Shows where the item is under its title instead of at the end. */
+  placeBelow?: boolean
   onMenuOpenChange?: (open: boolean) => void
   onMenuClosed?: () => void
   onHover: (index: number) => void
   onPick: (index: number, how: OpenHow) => void
 }
 
-export function HitRow({ hit, tokens, id, index, active, showTags, onMenuOpenChange, onMenuClosed, onHover, onPick }: HitRowProps) {
+export function HitRow({ hit, tokens, id, index, active, showTags, hideTag, placeBelow, onMenuOpenChange, onMenuClosed, onHover, onPick }: HitRowProps) {
   const t = useT()
   const colours = useTagColours()
-  const snippet = hit.kind === "card" ? undefined : hit.snippet
+  const place = hit.place ?? hit.context
+  const snippet = placeBelow ? place : hit.kind === "card" ? undefined : hit.snippet
+  const tags = (hit.tags ?? []).filter((tag) => !hideTag || tag.toLowerCase() !== hideTag.toLowerCase())
   return (
     <RowShell
       id={id}
@@ -59,16 +65,16 @@ export function HitRow({ hit, tokens, id, index, active, showTags, onMenuOpenCha
       onMenuClosed={onMenuClosed}
       menu={canOpenInTab(hit) ? <HitMenu hit={hit} index={index} onPick={onPick} /> : undefined}
       trailing={
-        showTags && hit.tags?.length ? (
+        showTags && tags.length ? (
           <span className="flex gap-1">
-            {hit.tags.slice(0, 3).map((tag) => (
+            {tags.slice(0, 3).map((tag) => (
               <TagPill key={tag} hue={hueOfTag(tag, colours)}>
                 {tag}
               </TagPill>
             ))}
           </span>
-        ) : (
-          (hit.place ?? hit.context)
+        ) : placeBelow ? null : (
+          place
         )
       }
     >

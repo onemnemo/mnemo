@@ -170,6 +170,38 @@ public static class NoteEndpoints
                 : Results.NotFound(new ErrorDto("unknown_note", $"No note '{id}'."));
         }).RequireNotesMigrated();
 
+        // Each tag change on all notes is one transaction. A failing note cannot leave it half done.
+        endpoints.MapPost("/api/notes/tags/rename", async (RenameNoteTagDto body, INoteCommitStore commits, CancellationToken cancellationToken) =>
+        {
+            var from = body.From?.Trim() ?? string.Empty;
+            var to = body.To?.Trim() ?? string.Empty;
+            if (from.Length == 0 || to.Length == 0)
+                return Results.BadRequest(new ErrorDto("invalid_name", "A tag rename needs both names."));
+
+            var ids = await commits.RenameTagEverywhereAsync(from, to, cancellationToken).ConfigureAwait(false);
+            return Results.Ok(new NoteIdsDto(ids));
+        }).RequireNotesMigrated();
+
+        endpoints.MapPost("/api/notes/tags/remove", async (RemoveTagDto body, INoteCommitStore commits, CancellationToken cancellationToken) =>
+        {
+            var tag = body.Tag?.Trim() ?? string.Empty;
+            if (tag.Length == 0)
+                return Results.BadRequest(new ErrorDto("invalid_name", "A tag is required."));
+
+            var places = await commits.RemoveTagEverywhereAsync(tag, cancellationToken).ConfigureAwait(false);
+            return Results.Ok(new NoteTagPlacesDto([.. places.Select(p => new NoteTagPlaceDto(p.NoteId, p.Index, p.Tag))]));
+        }).RequireNotesMigrated();
+
+        endpoints.MapPost("/api/notes/tags/restore", async (NoteTagPlacesDto body, INoteCommitStore commits, CancellationToken cancellationToken) =>
+        {
+            var places = (body.Places ?? [])
+                .Where(p => p is not null && !string.IsNullOrWhiteSpace(p.NoteId) && !string.IsNullOrWhiteSpace(p.Tag))
+                .Select(p => new NoteTagPlace(p.NoteId, Math.Max(0, p.Index), p.Tag.Trim()))
+                .ToList();
+            var ids = await commits.RestoreTagAsync(places, cancellationToken).ConfigureAwait(false);
+            return Results.Ok(new NoteIdsDto(ids));
+        }).RequireNotesMigrated();
+
         // Images keep their reference while the note is in the trash so the sweep leaves them alone.
         endpoints.MapDelete("/api/notes/{id}", async (string id, ITrashService trash, CancellationToken cancellationToken) =>
         {

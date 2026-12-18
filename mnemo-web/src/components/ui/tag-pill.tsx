@@ -14,7 +14,8 @@ export function TagPill({
   return (
     <Comp
       {...rest}
-      className={cn("tag-pill inline-flex items-center rounded-full px-2 py-0.5 text-[12px] font-medium", className)}
+      data-grey={hue < 0 || undefined}
+      className={cn("tag-pill inline-flex h-5 items-center whitespace-nowrap rounded-[5px] px-1.5 text-[12px] font-medium", className)}
       style={{ ...style, "--tag-hue": hue } as CSSProperties}
     />
   )
