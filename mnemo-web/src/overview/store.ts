@@ -199,29 +199,17 @@ export const useOverviewStore = create<OverviewState>((set, get) => ({
 
   layoutMissing: () => {
     const state = get()
-    // Only a load still in flight may seed. Seeding over a failed read would lose data.
+    // Only a load still in flight may show the empty board. Over a failed read, Done would write an empty row over the stored one.
     if (state.boardState !== "loading") return
 
-    const seeded = seedDefaultLayout(state.manifest, state.newInstanceId)
-    // Nothing resolving means the lookup was not wired up. An empty board is never saved.
-    // A stored row of zero widgets would read back as a cleared board.
-    const nothingSeeded = seededNothing(seeded)
-
+    // A new profile starts with an empty board. Nothing is written until the user adds a widget.
     set({
       boardState: "ready",
-      schemaVersion: seeded.schemaVersion,
-      profileId: seeded.profileId,
-      draft: seeded.widgets.map(cloneInstance),
+      schemaVersion: OVERVIEW_SCHEMA_VERSION,
+      profileId: DEFAULT_PROFILE_ID,
+      draft: [],
       kept: [],
     })
-
-    if (nothingSeeded) {
-      console.error("[overview] not seeding a starter board: no template widget resolved against the manifest")
-      return
-    }
-
-    // The only load path that writes. A profile with no stored row gets the starter board on disk.
-    persist(get)
   },
 
   // A failed read leaves no draft, snapshot or write.

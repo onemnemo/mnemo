@@ -33,7 +33,7 @@ export function loadOverviewLayout(): Promise<OverviewLayoutDto | null> {
   return apiFetch<OverviewLayoutDto | null>("/overview/layout")
 }
 
-// Only empty means never saved. A falsy check on data would seed over an unreadable board.
+// Only empty means never saved. A falsy check on data would show an empty board over an unreadable one.
 export type OverviewBoard =
   | { kind: "loading" }
   | { kind: "loaded"; layout: OverviewLayoutDto }
@@ -62,7 +62,7 @@ export interface OverviewBoardResult {
   // A retry that fails the same way leaves status unchanged. Each settled fetch needs a value that moves.
   settledAt: number
   retry: () => void
-  // Without this a stale null could seed a second starter board on remount.
+  // Without this a stale null would show an empty board over a saved one on remount.
   publish: (layout: OverviewLayoutDto) => void
 }
 

@@ -92,47 +92,35 @@ afterEach(() => {
 })
 
 describe("OverviewRoute", () => {
-  it("seeds the starter board and saves it exactly once when the profile never saved one", async () => {
+  it("shows the empty dashboard and saves nothing when the profile never saved a board", async () => {
     serve(200, "null")
     await render()
 
-    expect(saves()).toHaveLength(1)
-    const layout = saves()[0].body as OverviewLayoutDto
-    expect(layout.widgets.map((widget) => widget.widgetId)).toEqual([
-      "mnemo.recent",
-      "mnemo.today",
-      "mnemo.streak",
-      "mnemo.flashcard-memory",
-      "mnemo.forecast",
-      "mnemo.activity",
-      "mnemo.recent-notes",
-    ])
-    expect(layout.widgets.map((widget) => [widget.column, widget.row])).toEqual([
-      [0, 0],
-      [0, 1],
-      [0, 2],
-      [1, 2],
-      [2, 2],
-      [0, 3],
-      [2, 3],
-    ])
-    expect(container.querySelectorAll("[data-slot=skeleton]").length).toBeGreaterThan(0)
+    expect(saves()).toHaveLength(0)
+    expect(container.textContent).toContain("DashboardEmpty")
+    expect(container.textContent).toContain("AddFirstWidget")
   })
 
-  it("seeds once across a visit that leaves Overview and comes back", async () => {
+  it("keeps the first saved board across a visit that leaves Overview and comes back", async () => {
+    Element.prototype.scrollIntoView = vi.fn()
     serve(200, "null", true)
     const client = newClient()
 
     await render(client, false)
-    expect(saves()).toHaveLength(1)
-
+    act(() => {
+      const store = useOverviewStore.getState()
+      store.enterEdit()
+      store.addWidget(lookupManifest("mnemo.today")!)
+      useOverviewStore.getState().done()
+    })
+    await settle()
     act(() => root.unmount())
     act(() => useOverviewStore.getState().leaveOverview())
     root = createRoot(container)
     await render(client, false)
 
     expect(saves()).toHaveLength(1)
-    expect(useOverviewStore.getState().draft).toHaveLength(7)
+    expect(useOverviewStore.getState().draft.map((widget) => widget.widgetId)).toEqual(["mnemo.today"])
   })
 
   it("renders the error state, not the empty state, and saves nothing when the board cannot be read", async () => {
