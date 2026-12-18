@@ -2,6 +2,8 @@ import { BrandLogo } from "@/components/brand/BrandLogo"
 import { AppIcon } from "@/components/icon/AppIcon"
 import { useT } from "@/i18n/useT"
 import { cn } from "@/lib/utils"
+import { ProfileMark } from "@/profile/ProfileMark"
+import { useProfileIdentity } from "@/profile/useProfileIdentity"
 
 const ROW = "flex h-[19px] flex-none items-center gap-[5px] rounded-sm px-[5px] text-[9.5px] text-ink-2"
 
@@ -29,9 +31,11 @@ function Task({ label, done = false }: { label: string; done?: boolean }) {
   )
 }
 
-// A still picture of a page that follows the theme and accent as they are picked.
-export function AppPreview() {
+// A still picture of a page that follows the name, theme and accent as they are picked.
+export function AppPreview({ name }: { name: string }) {
   const t = useT()
+  const { colour, pictureUrl } = useProfileIdentity()
+  const shown = name.trim()
   const [before, after = ""] = t("Onboarding", "SampleBody").split("{0}")
 
   return (
@@ -51,6 +55,13 @@ export function AppPreview() {
         <Row icon="file-text" label={t("Onboarding", "SamplePhotosynthesis")} nested active />
         <Row icon="file-text" label={t("Onboarding", "SampleEigen")} nested />
         <Row icon="folder" label={t("Onboarding", "SampleReading")} />
+        <div className="mt-auto flex h-6 flex-none items-center gap-1.5 px-[5px] text-[9.5px] font-semibold">
+          <ProfileMark name={shown} colour={colour} pictureUrl={pictureUrl} size={14} />
+          <span className={cn("min-w-0 flex-1 truncate", !shown && "font-normal text-ink-3")}>
+            {shown || t("Onboarding", "YouPlaceholder")}
+          </span>
+          <AppIcon name="chevrons-up-down" size={8} strokeWidth={2} className="text-ink-3" />
+        </div>
       </div>
 
       <div className="absolute inset-y-0 left-[118px] right-0 px-7 py-[30px]">

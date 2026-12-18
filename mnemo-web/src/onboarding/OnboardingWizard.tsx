@@ -12,13 +12,12 @@ import { useDialogStore } from "@/stores/dialog"
 
 import { completeOnboarding, useNeedsFirstRun } from "./first-run"
 import { AppPreview } from "./preview/AppPreview"
-import { SidebarPreview } from "./preview/SidebarPreview"
 import { Stage } from "./preview/Stage"
 import { nextStep, previousStep, type OnboardingStep } from "./steps"
 import { AppearanceStep } from "./steps/AppearanceStep"
 import { DoneStep } from "./steps/DoneStep"
 import { IdentityStep } from "./steps/IdentityStep"
-import { Dots, StepNav } from "./steps/kit"
+import { StepNav } from "./steps/kit"
 import { WelcomeStep } from "./steps/WelcomeStep"
 
 export function OnboardingWizard() {
@@ -126,67 +125,67 @@ export function OnboardingWizard() {
       </div>
 
       <main className="relative flex min-h-0 flex-1">
-        {/* Outside the keyed box so the dots slide between steps. */}
-        <div
-          className={cn(
-            "pointer-events-none absolute top-[18px] z-[1] translate-x-1/2 transition-[right] duration-[var(--duration-panel)] ease-[var(--ease-out)]",
-            split ? "right-[25.75%] max-[820px]:right-1/2" : "right-1/2",
-          )}
-        >
-          <Dots step={step} />
-        </div>
-        {/* Keyed on the step so each screen animates in. */}
-        <div
-          key={step}
-          ref={stepBox}
-          className="flex min-h-0 flex-1 animate-[fade-in_var(--duration-fast)_var(--ease-out)]"
-        >
-          {split ? (
-            <>
-              <div className="relative mb-3.5 ml-3.5 mt-1 min-w-0 flex-1 overflow-hidden rounded-lg bg-canvas-sunken max-[820px]:hidden">
-                {/* The preview is a picture, so it grows a little with the panel. Text elsewhere keeps its size. */}
-                <Stage width={452} height={566} min={0.8} max={1.25}>
-                  {step === "you" ? <SidebarPreview name={name} /> : <AppPreview />}
-                </Stage>
-              </div>
-              <div className="scroll-thin flex w-[51.5%] min-w-0 flex-col items-center overflow-y-auto px-8 pt-6 max-[820px]:flex-1">
-                <div className="flex flex-1 flex-col items-center justify-center py-10">
-                  {step === "you" ? (
-                    <IdentityStep name={name} onNameChange={setTyped} onSubmit={() => void go("look")} />
-                  ) : (
-                    <AppearanceStep />
-                  )}
-                  <StepNav
-                    className="mt-[34px]"
-                    nextLabel={t("Common", "Continue")}
-                    onBack={() => void go(previousStep(step))}
-                    onNext={() => void go(nextStep(step))}
-                  />
-                </div>
-              </div>
-            </>
-          ) : (
-            <div className="scroll-thin relative flex flex-1 flex-col items-center overflow-y-auto">
-              <div
-                className={cn(
-                  "flex w-full flex-1 flex-col items-center justify-center px-8 pt-6",
-                  step === "welcome" ? "pb-10" : "pb-[30px]",
-                )}
-              >
-                {step === "welcome" ? (
-                  <WelcomeStep
-                    leaving={leaving}
-                    menuContainer={menuLayer}
-                    onSetUp={() => void go("you")}
-                    onSkip={() => void exit()}
-                  />
+        {split ? (
+          // The preview stays mounted between the two steps that show it, so only the form side fades.
+          <div key="split" className="flex min-h-0 flex-1 animate-[fade-in_var(--duration-fast)_var(--ease-out)]">
+            <div className="relative mb-3.5 ml-3.5 mt-1 min-w-0 flex-1 overflow-hidden rounded-lg bg-canvas-sunken max-[820px]:hidden">
+              {/* The preview is a picture, so it grows a little with the panel. Text elsewhere keeps its size. */}
+              <Stage width={452} height={566} min={0.8} max={1.25}>
+                <AppPreview name={name} />
+              </Stage>
+            </div>
+            <div
+              key={step}
+              ref={stepBox}
+              className={cn(
+                "scroll-thin flex w-[51.5%] min-w-0 flex-col items-center overflow-y-auto px-8 max-[820px]:flex-1",
+                // Coming from a full-width step the whole split already fades in.
+                (shownStep.current === "you" || shownStep.current === "look") &&
+                  "animate-[fade-in_var(--duration-fast)_var(--ease-out)]",
+              )}
+            >
+              <div className="flex w-[360px] max-w-full flex-col items-start pb-10 pt-[110px] [@media(max-height:600px)]:pt-10">
+                {step === "you" ? (
+                  <IdentityStep name={name} onNameChange={setTyped} onSubmit={() => void go("look")} />
                 ) : (
-                  <DoneStep leaving={leaving} onBack={() => void go(previousStep(step))} onStart={() => void exit()} />
+                  <AppearanceStep />
                 )}
+                <StepNav
+                  className="mt-[34px]"
+                  forwardFirst
+                  nextLabel={t("Common", "Continue")}
+                  onBack={() => void go(previousStep(step))}
+                  onNext={() => void go(nextStep(step))}
+                />
               </div>
             </div>
-          )}
-        </div>
+          </div>
+        ) : (
+          // Keyed on the step so each screen animates in.
+          <div
+            key={step}
+            ref={stepBox}
+            className="scroll-thin relative flex min-h-0 flex-1 animate-[fade-in_var(--duration-fast)_var(--ease-out)] flex-col items-center overflow-y-auto"
+          >
+            <div
+              className={cn(
+                "flex w-full flex-1 flex-col items-center justify-center px-8 pt-6",
+                step === "welcome" ? "pb-10" : "pb-[30px]",
+              )}
+            >
+              {step === "welcome" ? (
+                <WelcomeStep
+                  leaving={leaving}
+                  menuContainer={menuLayer}
+                  onSetUp={() => void go("you")}
+                  onSkip={() => void exit()}
+                />
+              ) : (
+                <DoneStep leaving={leaving} onBack={() => void go(previousStep(step))} onStart={() => void exit()} />
+              )}
+            </div>
+          </div>
+        )}
       </main>
 
       <div ref={setMenuLayer} />

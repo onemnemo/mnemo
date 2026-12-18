@@ -71,7 +71,7 @@ export function AppearanceStep() {
       swatch: (
         <>
           <Swatch surfaces={dark.surfaces} />
-          <span className="absolute inset-0" style={{ clipPath: "polygon(100% 0, 100% 100%, 0 100%)" }}>
+          <span className="absolute inset-0" style={{ clipPath: "inset(0 0 0 50%)" }}>
             <Swatch surfaces={light.surfaces} />
           </span>
         </>
@@ -80,10 +80,10 @@ export function AppearanceStep() {
   ]
 
   return (
-    <div className="flex w-full flex-col items-center">
+    <div className="flex w-full flex-col items-start">
       <Head title={t("Onboarding", "LookTitle")} className="mb-7" />
 
-      <div className="flex w-[340px] max-w-full flex-col gap-1.5" role="group" aria-label={t("Onboarding", "Theme")}>
+      <div className="flex w-full flex-col gap-1.5" role="group" aria-label={t("Onboarding", "Theme")}>
         {choices.map((choice) => (
           <ThemeRow
             key={choice.id}
@@ -97,7 +97,7 @@ export function AppearanceStep() {
       </div>
 
       <div className="mb-2.5 mt-[26px] text-[13px] font-medium text-ink-3">{t("Onboarding", "AccentLabel")}</div>
-      <div className="flex flex-wrap items-center justify-center gap-2.5" role="group" aria-label={t("Onboarding", "AccentLabel")}>
+      <div className="flex flex-wrap items-center gap-2.5" role="group" aria-label={t("Onboarding", "AccentLabel")}>
         {ACCENTS.map((each) => {
           const selected = each.id === accent
           return (

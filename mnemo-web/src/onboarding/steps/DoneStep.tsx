@@ -1,6 +1,6 @@
-import { BrandLogo } from "@/components/brand/BrandLogo"
 import { useT } from "@/i18n/useT"
 
+import { Eyes } from "./Eyes"
 import { StepNav } from "./kit"
 
 export function DoneStep({ leaving, onBack, onStart }: { leaving: boolean; onBack: () => void; onStart: () => void }) {
@@ -8,7 +8,7 @@ export function DoneStep({ leaving, onBack, onStart }: { leaving: boolean; onBac
 
   return (
     <div className="flex flex-col items-center text-center">
-      <BrandLogo width={52} height={40} className="mb-[26px]" />
+      <Eyes height={30} className="mb-[26px]" />
       <h1
         tabIndex={-1}
         className="m-0 text-balance text-[40px] font-[750] leading-[1.1] tracking-[-0.03em] text-ink outline-none"
@@ -17,7 +17,6 @@ export function DoneStep({ leaving, onBack, onStart }: { leaving: boolean; onBac
       </h1>
       <StepNav
         className="mt-9"
-        last
         disabled={leaving}
         nextLabel={t("Onboarding", "DoneStart")}
         onBack={onBack}

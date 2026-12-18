@@ -183,6 +183,16 @@ describe("leaving", () => {
 })
 
 describe("step changes", () => {
+  it("keeps the same preview from the name step to the look step and back", async () => {
+    await toStep("you")
+    const preview = container.querySelector("main [aria-hidden]")
+    expect(preview).not.toBeNull()
+    await click(button("Continue"))
+    expect(container.querySelector("main [aria-hidden]")).toBe(preview)
+    await click(button("Back"))
+    expect(container.querySelector("main [aria-hidden]")).toBe(preview)
+  })
+
   it("leaves focus alone on first mount", () => {
     expect(document.activeElement).toBe(document.body)
     expect(container.querySelector('[role="status"]')?.textContent).toBe("")
@@ -211,26 +221,24 @@ describe("the title bar", () => {
   })
 })
 
-describe("progress bar", () => {
-  it("has one segment per step and follows the current one", async () => {
-    const bar = () => container.querySelector('[role="progressbar"]')!
-    expect(bar().children).toHaveLength(4)
-    expect(bar().getAttribute("aria-valuenow")).toBe("1")
-    expect(bar().getAttribute("aria-valuemax")).toBe("4")
-    expect(bar().getAttribute("aria-label")).toBe("Progress")
+describe("progress", () => {
+  it("shows no progress bar on any step", async () => {
+    expect(container.querySelector('[role="progressbar"]')).toBeNull()
     await toStep("look")
-    expect(bar().getAttribute("aria-valuenow")).toBe("3")
-    await click(button("Continue"))
-    expect(bar().getAttribute("aria-valuenow")).toBe("4")
-  })
-
-  it("is not clickable", async () => {
-    await toStep("look")
-    expect(container.querySelectorAll('[role="progressbar"] button')).toHaveLength(0)
+    expect(container.querySelector('[role="progressbar"]')).toBeNull()
   })
 })
 
 describe("question pages", () => {
+  it("put Continue before Back, and the last page puts Back first", async () => {
+    const labels = () => [...container.querySelectorAll("main button")].map((b) => b.textContent).filter((l) => l === "Continue" || l === "Back" || l === "DoneStart")
+    await toStep("you")
+    expect(labels()).toEqual(["Continue", "Back"])
+    await click(button("Continue"))
+    await click(button("Continue"))
+    expect(labels()).toEqual(["Back", "DoneStart"])
+  })
+
   it("have Back and Continue under the content and no footer or header Skip", async () => {
     await toStep("you")
     expect(container.querySelector("footer")).toBeNull()
@@ -291,7 +299,7 @@ describe("the name", () => {
     const label = container.querySelector<HTMLLabelElement>('label[for="onboarding-name"]')!
     expect(label.textContent).toBe("NameLabel")
     expect(label.className).toContain("sr-only")
-    expect(container.querySelector("main p")).toBeNull()
+    expect(container.querySelector("h1")!.parentElement!.querySelector("p")).toBeNull()
   })
 
   it("offers a picture from the button on the avatar", async () => {
@@ -300,10 +308,12 @@ describe("the name", () => {
     expect(container.querySelector('input[type="file"]')).not.toBeNull()
   })
 
-  it("shows the typed name in the sidebar preview", async () => {
+  it("shows the typed name in the page preview on both question steps", async () => {
     await toStep("you")
     expect(container.textContent).toContain("YouPlaceholder")
     await type("Ada")
+    expect(container.querySelector('main [aria-hidden="true"]')?.textContent).toContain("Ada")
+    await click(button("Continue"))
     expect(container.querySelector('main [aria-hidden="true"]')?.textContent).toContain("Ada")
   })
 

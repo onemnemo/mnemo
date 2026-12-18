@@ -193,6 +193,23 @@
         from { opacity: 0; transform: translateY(var(--travel-toast)) scale(0.96); }
     }
 
+    /* The onboarding eyes. Reduced motion takes the duration to zero, which leaves them still. */
+    --animate-eyes-look: eyes-look calc(6400ms * var(--motion-scale)) ease-in-out infinite;
+    --animate-eyes-blink: eyes-blink calc(6400ms * var(--motion-scale)) linear infinite;
+    @keyframes eyes-blink {
+        0%, 10% { transform: rotate(-8deg) scaleY(1); }
+        11.4% { transform: rotate(-4deg) scaleY(0.12); }
+        12.8%, 58% { transform: rotate(-8deg) scaleY(1); }
+        59.4% { transform: rotate(-4deg) scaleY(0.12); }
+        60.8%, 100% { transform: rotate(-8deg) scaleY(1); }
+    }
+    @keyframes eyes-look {
+        0%, 20% { transform: translate(0, 0); }
+        26%, 44% { transform: translate(calc(var(--eye-h) * -0.12), calc(var(--eye-h) * 0.04)); }
+        64%, 80% { transform: translate(calc(var(--eye-h) * 0.12), calc(var(--eye-h) * -0.06)); }
+        88%, 100% { transform: translate(0, 0); }
+    }
+
     /* The toast clock sits outside the motion scale so reduced motion cannot end a countdown at once. */
     --animate-drain: drain linear forwards;
     @keyframes drain {

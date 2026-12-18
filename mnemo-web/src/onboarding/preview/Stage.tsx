@@ -19,11 +19,16 @@ export function Stage({
 
   useLayoutEffect(() => {
     const el = box.current
-    if (!el || typeof ResizeObserver === "undefined") return
-    const observer = new ResizeObserver(([entry]) => {
-      if (!entry) return
-      const { width: w, height: h } = entry.contentRect
+    if (!el) return
+    const fit = (w: number, h: number) => {
       if (w > 0 && h > 0) setScale(Math.min(max, Math.max(min, Math.min(w / width, h / height))))
+    }
+    // Measured before the first paint, so the picture never shows at the wrong size.
+    const rect = el.getBoundingClientRect()
+    fit(rect.width, rect.height)
+    if (typeof ResizeObserver === "undefined") return
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry) fit(entry.contentRect.width, entry.contentRect.height)
     })
     observer.observe(el)
     return () => observer.disconnect()

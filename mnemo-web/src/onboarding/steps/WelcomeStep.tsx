@@ -1,9 +1,7 @@
-import { BrandLogo } from "@/components/brand/BrandLogo"
-import { AppIcon } from "@/components/icon/AppIcon"
 import { Button } from "@/components/ui/button"
 import { useT } from "@/i18n/useT"
 
-import { FORWARD } from "./kit"
+import { Eyes } from "./Eyes"
 import { LanguageMenu } from "./LanguageMenu"
 
 export function WelcomeStep({
@@ -21,19 +19,18 @@ export function WelcomeStep({
 
   return (
     <div className="flex flex-col items-center text-center">
-      <BrandLogo width={92} height={71} className="mb-[34px]" />
+      <Eyes height={40} className="mb-[22px]" />
       <h1
         tabIndex={-1}
-        className="m-0 mb-9 text-balance text-[48px] font-[750] leading-[1.1] tracking-[-0.03em] text-ink outline-none"
+        className="m-0 mb-8 text-balance text-[36px] font-[680] leading-[1.1] tracking-[-0.022em] text-ink outline-none"
       >
         {t("Onboarding", "WelcomeTitle")}
       </h1>
       <Button
-        variant="outline"
-        size="lg"
-        className={FORWARD}
+        variant="solid"
+        size="md"
+        className="h-9 px-5 text-[13.5px] font-semibold"
         disabled={leaving}
-        trailing={<AppIcon name="arrow-right" size={16} strokeWidth={1.75} />}
         onClick={onSetUp}
       >
         {t("Onboarding", "GetStarted")}
