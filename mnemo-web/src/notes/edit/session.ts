@@ -76,6 +76,7 @@ export function createNoteSession(options: NoteSessionOptions): NoteSession {
     services: options.services,
     editable: true,
     reserveHeights: true,
+    inNoteScroller: true,
   });
 
   const authority = createNoteAuthority({

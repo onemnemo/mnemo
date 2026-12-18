@@ -12,6 +12,7 @@ import { wrapForWindowing } from '../windowing/shell-views';
 import { resolveServices, toNodeViews } from './nodeviews';
 import { hideFromReactSelection } from './react-selection';
 import { installTopLevelUpdate } from './top-level-update';
+import { createScrollToSelection } from './scroll-to-selection';
 
 const DEFAULT_CHUNK_THRESHOLD = 2000;
 const DEFAULT_FIRST_CHUNK_SIZE = 40;
@@ -39,6 +40,8 @@ export interface MountEditorOptions {
   readonly chunkSize?: number;
   readonly schedule?: (run: () => void, first: boolean) => void;
   readonly reserveHeights?: boolean;
+  /** Skips ProseMirror's ancestor walk while the caret is in view. Only for an editor inside the note scroller. */
+  readonly inNoteScroller?: boolean;
 }
 
 function stateWithAppended(view: EditorView, nodes: readonly PMNode[]): EditorState {
@@ -88,6 +91,7 @@ export function mountEditor(options: MountEditorOptions): MountedEditor {
     state: initialState,
     nodeViews,
     editable: () => editable,
+    handleScrollToSelection: options.inNoteScroller ? createScrollToSelection() : undefined,
     // Editable notes leave spellcheck unset so the user setting applies without a remount.
     attributes: editable ? {} : { spellcheck: 'false' },
   });
