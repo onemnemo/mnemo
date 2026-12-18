@@ -37,6 +37,7 @@ using Mnemo.Host.Settings;
 using Mnemo.Host.Startup;
 using Mnemo.Host.Statistics;
 using Mnemo.Host.Sync;
+using Mnemo.Host.Transfer;
 using Mnemo.Host.Trash;
 using Mnemo.Host.Updates;
 using Mnemo.Host.Web;
@@ -367,6 +368,7 @@ public static class Program
         app.MapMindmaps();
         app.MapMindmapAssets();
         app.MapMindmapTransfer();
+        app.MapPackageTransfer();
         app.MapOverview();
         app.MapStatistics();
         app.MapTrash();

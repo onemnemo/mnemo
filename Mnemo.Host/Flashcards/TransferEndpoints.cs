@@ -94,33 +94,7 @@ public static class TransferEndpoints
                 await using (var stream = File.Create(path))
                     await file.CopyToAsync(stream, cancellationToken).ConfigureAwait(false);
 
-                var preview = await transfer.PreviewImportAsync(
-                        new ImportExportRequest
-                        {
-                            ContentType = FlashcardsContentType,
-                            // Named explicitly so the coordinator does not guess an adapter.
-                            FormatId = format.FormatId,
-                            FilePath = path,
-                        },
-                        cancellationToken)
-                    .ConfigureAwait(false);
-
-                if (!preview.IsSuccess || preview.Value is null)
-                {
-                    return Results.Ok(Described(uploadId, path, file.Length, format, canImport: false, cardCount: null,
-                        warnings: [TransferWarningDto.UploadPreviewFailed(preview.ErrorMessage)]));
-                }
-
-                int? cardCount = null;
-                if (FormatsWithTrustedPreview.Contains(format.FormatId) &&
-                    preview.Value.DiscoveredCounts.TryGetValue(FlashcardsContentType, out var counted))
-                {
-                    cardCount = counted;
-                }
-
-                return Results.Ok(Described(uploadId, path, file.Length, format,
-                    preview.Value.CanImport, cardCount, preview.Value.Warnings.Select(TransferWarningDto.FromModel).ToList(),
-                    preview.Value.Evidence is { } evidence ? PackageEvidenceDto.FromModel(evidence) : null));
+                return await DescribeStagedAsync(transfer, uploadId, path, file.Length, format, cancellationToken).ConfigureAwait(false);
             }
             catch (Exception)
             {
@@ -129,9 +103,11 @@ public static class TransferEndpoints
             }
         });
 
+        endpoints.MapDescribeStaged("/api/flashcards/transfer/uploads/{uploadId}/describe", FlashcardsContentType, ResolveImportFormat, DescribeStagedAsync);
+
         endpoints.MapDelete("/api/flashcards/transfer/uploads/{uploadId}", (string uploadId) =>
         {
-            TransferStagingStore.DeleteUpload(uploadId);
+            TransferStagingStore.Consume(uploadId, FlashcardsContentType);
             return Results.NoContent();
         });
     }
@@ -198,7 +174,7 @@ public static class TransferEndpoints
                     if (format is null)
                     {
                         pending.Remove(uploadId);
-                        TransferStagingStore.DeleteUpload(uploadId);
+                        TransferStagingStore.Consume(uploadId, FlashcardsContentType);
                         errors.Add("ImportFileTypeUnsupported", name, "Not a supported file type.");
                         continue;
                     }
@@ -250,14 +226,14 @@ public static class TransferEndpoints
                     {
                         // Consumed either way since a retry of the same bytes would fail again.
                         pending.Remove(uploadId);
-                        TransferStagingStore.DeleteUpload(uploadId);
+                        TransferStagingStore.Consume(uploadId, FlashcardsContentType);
                     }
                 }
             }
             finally
             {
                 foreach (var leftover in pending)
-                    TransferStagingStore.DeleteUpload(leftover);
+                    TransferStagingStore.Consume(leftover, FlashcardsContentType);
             }
 
             if (measure)
@@ -381,6 +357,44 @@ public static class TransferEndpoints
         IReadOnlyList<TransferWarningDto> warnings,
         PackageEvidenceDto? evidence = null) =>
         new(uploadId, Path.GetFileName(path), sizeBytes, format.FormatId, format.DisplayName, canImport, cardCount, warnings, evidence);
+
+    // Shared by the upload route and the describe route so both return the same upload.
+    private static async Task<IResult> DescribeStagedAsync(
+        IImportExportCoordinator transfer,
+        string uploadId,
+        string path,
+        long sizeBytes,
+        ImportExportCapability format,
+        CancellationToken cancellationToken)
+    {
+        var preview = await transfer.PreviewImportAsync(
+                new ImportExportRequest
+                {
+                    ContentType = FlashcardsContentType,
+                    // Named explicitly so the coordinator does not guess an adapter.
+                    FormatId = format.FormatId,
+                    FilePath = path,
+                },
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        if (!preview.IsSuccess || preview.Value is null)
+        {
+            return Results.Ok(Described(uploadId, path, sizeBytes, format, canImport: false, cardCount: null,
+                warnings: [TransferWarningDto.UploadPreviewFailed(preview.ErrorMessage)]));
+        }
+
+        int? cardCount = null;
+        if (FormatsWithTrustedPreview.Contains(format.FormatId) &&
+            preview.Value.DiscoveredCounts.TryGetValue(FlashcardsContentType, out var counted))
+        {
+            cardCount = counted;
+        }
+
+        return Results.Ok(Described(uploadId, path, sizeBytes, format,
+            preview.Value.CanImport, cardCount, preview.Value.Warnings.Select(TransferWarningDto.FromModel).ToList(),
+            preview.Value.Evidence is { } evidence ? PackageEvidenceDto.FromModel(evidence) : null));
+    }
 
     private static ImportExportCapability? ResolveImportFormat(IImportExportCoordinator transfer, string? extension)
     {

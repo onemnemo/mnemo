@@ -19,6 +19,7 @@ import { transferWarningText } from "@/lib/transfer-warnings"
 import { discardMindmapUpload, runMindmapImport, uploadMindmapTransferFile } from "@/mindmap/transfer/api"
 import { discardNoteUpload, uploadNoteTransferFile } from "@/notes/transfer/api"
 
+import { describeCardsUpload, describeMapUpload, describeNoteUpload, stagePackage, type PackageUploadDto } from "./api"
 import { canSwitch, isPackage, PAYLOAD_OF, sinksFor, switchedSink, type ImportContext, type Sink } from "./route"
 
 export interface SinkRow extends QueuedImport {
@@ -149,11 +150,48 @@ export function useLibraryImport({
       ? t("NotesEditor", "DatabaseSyncOnToast")
       : (describeError(t, error, csvErrorCopy(t)) ?? t("Common", "TransferUnreadableFile", { 0: name }))
 
+  // A file several modules read is staged once. Each module then describes its own part of it,
+  // and the Host deletes the file once every module that described it is done.
+  const shared = useRef(new Map<string, Promise<PackageUploadDto> | null>())
+  const staged = (group: string, file: File) => {
+    let pending = shared.current.get(group)
+    if (!pending) {
+      pending = stagePackage(file)
+      shared.current.set(group, pending)
+    }
+    return pending
+  }
+  const viaShared =
+    <U,>(upload: (file: File) => Promise<U>, describe: (uploadId: string) => Promise<U>) =>
+    (file: File, group?: string) =>
+      group !== undefined && shared.current.has(group) ? staged(group, file).then(({ uploadId }) => describe(uploadId)) : upload(file)
+
   const accepts = () => true
   const queues = {
-    notes: useImportQueue({ upload: uploadNoteTransferFile, discard: discardNoteUpload, toRow: fromNote, accepts, failureNote, onEdit }),
-    cards: useImportQueue({ upload: uploadTransferFile, discard: discardUpload, toRow: fromCards, accepts, failureNote, onEdit }),
-    maps: useImportQueue({ upload: uploadMindmapTransferFile, discard: discardMindmapUpload, toRow: fromMap, accepts, failureNote, onEdit }),
+    notes: useImportQueue({
+      upload: viaShared(uploadNoteTransferFile, describeNoteUpload),
+      discard: discardNoteUpload,
+      toRow: fromNote,
+      accepts,
+      failureNote,
+      onEdit,
+    }),
+    cards: useImportQueue({
+      upload: viaShared(uploadTransferFile, describeCardsUpload),
+      discard: discardUpload,
+      toRow: fromCards,
+      accepts,
+      failureNote,
+      onEdit,
+    }),
+    maps: useImportQueue({
+      upload: viaShared(uploadMindmapTransferFile, describeMapUpload),
+      discard: discardMindmapUpload,
+      toRow: fromMap,
+      accepts,
+      failureNote,
+      onEdit,
+    }),
     database: useImportQueue({ upload: uploadCsv, discard: cancelCsvImport, toRow: fromCsv, accepts, failureNote: databaseNote, onEdit }),
   } satisfies Record<Sink, unknown>
 
@@ -181,6 +219,7 @@ export function useLibraryImport({
       }
       const group = crypto.randomUUID()
       groups.current.set(group, { ...entry, group })
+      if (sinks.length > 1) shared.current.set(group, null)
       added.push(group)
       for (const sink of sinks) bySink[sink].push({ ...entry, group })
     }
@@ -194,6 +233,7 @@ export function useLibraryImport({
       for (const row of queues[sink].queue) if (row.group === group) queues[sink].remove(row.key)
     }
     groups.current.delete(group)
+    shared.current.delete(group)
     setOrder((current) => current.filter((key) => key !== group))
   }
 

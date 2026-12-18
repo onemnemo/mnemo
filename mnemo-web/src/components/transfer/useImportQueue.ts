@@ -11,7 +11,8 @@ import { importResultNotice, mergeResults, type ImportResultLike } from "./impor
 const UPLOAD_POOL = 4
 
 export interface ImportQueueOptions<U, Q extends QueuedImport> {
-  upload: (file: File) => Promise<U>
+  /** The group is passed so files that share one upload can find it. */
+  upload: (file: File, group?: string) => Promise<U>
   discard: (uploadId: string) => unknown
   toRow: (key: string, upload: U) => Q
   accepts: (fileName: string) => boolean
@@ -39,7 +40,7 @@ export function useImportQueue<U, Q extends QueuedImport>(options: ImportQueueOp
   latest.current = options
   // Uploads are never aborted so a removed row's bytes still get an id to discard.
   const running = useRef(new Set<string>())
-  const waiting = useRef<{ key: string; file: File }[]>([])
+  const waiting = useRef<{ key: string; file: File; group?: string }[]>([])
   const alive = useRef(true)
   // Rows in a running request are consumed by the host so closing must not discard them.
   const sending = useRef(new Set<string>())
@@ -54,10 +55,10 @@ export function useImportQueue<U, Q extends QueuedImport>(options: ImportQueueOp
 
   const pump = () => {
     while (running.current.size < UPLOAD_POOL && waiting.current.length > 0) {
-      const { key, file } = waiting.current.shift()!
+      const { key, file, group } = waiting.current.shift()!
       running.current.add(key)
       latest.current
-        .upload(file)
+        .upload(file, group)
         .then((upload) => {
           const row = latest.current.toRow(key, upload)
           if (alive.current && queueRef.current.some((queued) => queued.key === key)) patch(key, row)
@@ -108,7 +109,7 @@ export function useImportQueue<U, Q extends QueuedImport>(options: ImportQueueOp
       seen.add(id)
       const key = crypto.randomUUID()
       fresh.push({ key, name: file.name, path: path || undefined, sizeBytes: file.size, status: "uploading", group } as Q)
-      waiting.current.push({ key, file })
+      waiting.current.push({ key, file, group })
     }
     setRefused(turnedAway)
     setOverflow(full)

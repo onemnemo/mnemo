@@ -84,31 +84,7 @@ public static class MindmapTransferEndpoints
                 await using (var stream = File.Create(path))
                     await file.CopyToAsync(stream, cancellationToken).ConfigureAwait(false);
 
-                var preview = await transfer.PreviewImportAsync(
-                        new ImportExportRequest
-                        {
-                            ContentType = MindmapsContentType,
-                            // Named so the coordinator does not guess the adapter from the extension since a .mnemo package can hold notes or cards.
-                            FormatId = format.FormatId,
-                            FilePath = path,
-                        },
-                        cancellationToken)
-                    .ConfigureAwait(false);
-
-                // Reported rather than rejected so the dialog can list the file with its reason.
-                if (!preview.IsSuccess || preview.Value is null)
-                {
-                    return Results.Ok(Described(uploadId, path, file.Length, format, canImport: false, mapCount: null,
-                        warnings: [TransferWarningDto.UploadPreviewFailed(preview.ErrorMessage)]));
-                }
-
-                int? mapCount = preview.Value.DiscoveredCounts.TryGetValue(MindmapsContentType, out var counted)
-                    ? counted
-                    : null;
-
-                return Results.Ok(Described(uploadId, path, file.Length, format,
-                    preview.Value.CanImport, mapCount, preview.Value.Warnings.Select(TransferWarningDto.FromModel).ToList(),
-                    preview.Value.Evidence is { } evidence ? PackageEvidenceDto.FromModel(evidence) : null));
+                return await DescribeStagedAsync(transfer, uploadId, path, file.Length, format, cancellationToken).ConfigureAwait(false);
             }
             catch (Exception)
             {
@@ -118,10 +94,12 @@ public static class MindmapTransferEndpoints
             }
         });
 
+        endpoints.MapDescribeStaged("/api/mindmaps/transfer/uploads/{uploadId}/describe", MindmapsContentType, ResolveImportFormat, DescribeStagedAsync);
+
         // Frees the staged bytes now rather than at the next sweep.
         endpoints.MapDelete("/api/mindmaps/transfer/uploads/{uploadId}", (string uploadId) =>
         {
-            TransferStagingStore.DeleteUpload(uploadId);
+            TransferStagingStore.Consume(uploadId, MindmapsContentType);
             return Results.NoContent();
         });
     }
@@ -188,7 +166,7 @@ public static class MindmapTransferEndpoints
                     if (format is null)
                     {
                         pending.Remove(uploadId);
-                        TransferStagingStore.DeleteUpload(uploadId);
+                        TransferStagingStore.Consume(uploadId, MindmapsContentType);
                         errors.Add("ImportFileTypeUnsupported", name, "Not a supported file type.");
                         continue;
                     }
@@ -230,14 +208,14 @@ public static class MindmapTransferEndpoints
                     {
                         // Consumed either way since a failed file fails the same way on retry.
                         pending.Remove(uploadId);
-                        TransferStagingStore.DeleteUpload(uploadId);
+                        TransferStagingStore.Consume(uploadId, MindmapsContentType);
                     }
                 }
             }
             finally
             {
                 foreach (var leftover in pending)
-                    TransferStagingStore.DeleteUpload(leftover);
+                    TransferStagingStore.Consume(leftover, MindmapsContentType);
             }
 
             // The notification groups repeats while the app log keeps the full list.
@@ -358,6 +336,42 @@ public static class MindmapTransferEndpoints
         IReadOnlyList<TransferWarningDto> warnings,
         PackageEvidenceDto? evidence = null) =>
         new(uploadId, Path.GetFileName(path), sizeBytes, format.FormatId, format.DisplayName, canImport, mapCount, warnings, evidence);
+
+    // Shared by the upload route and the describe route so both return the same upload.
+    private static async Task<IResult> DescribeStagedAsync(
+        IImportExportCoordinator transfer,
+        string uploadId,
+        string path,
+        long sizeBytes,
+        ImportExportCapability format,
+        CancellationToken cancellationToken)
+    {
+        var preview = await transfer.PreviewImportAsync(
+                new ImportExportRequest
+                {
+                    ContentType = MindmapsContentType,
+                    // Named so the coordinator does not guess the adapter from the extension since a .mnemo package can hold notes or cards.
+                    FormatId = format.FormatId,
+                    FilePath = path,
+                },
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        // Reported rather than rejected so the dialog can list the file with its reason.
+        if (!preview.IsSuccess || preview.Value is null)
+        {
+            return Results.Ok(Described(uploadId, path, sizeBytes, format, canImport: false, mapCount: null,
+                warnings: [TransferWarningDto.UploadPreviewFailed(preview.ErrorMessage)]));
+        }
+
+        int? mapCount = preview.Value.DiscoveredCounts.TryGetValue(MindmapsContentType, out var counted)
+            ? counted
+            : null;
+
+        return Results.Ok(Described(uploadId, path, sizeBytes, format,
+            preview.Value.CanImport, mapCount, preview.Value.Warnings.Select(TransferWarningDto.FromModel).ToList(),
+            preview.Value.Evidence is { } evidence ? PackageEvidenceDto.FromModel(evidence) : null));
+    }
 
     private static ImportExportCapability? ResolveImportFormat(IImportExportCoordinator transfer, string? extension)
     {

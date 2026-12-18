@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { act } from "react"
+import { act, StrictMode } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -12,6 +12,7 @@ import { discardMindmapUpload, runMindmapImport, uploadMindmapTransferFile } fro
 import { discardNoteUpload, uploadNoteTransferFile } from "@/notes/transfer/api"
 
 import { importConflicts } from "./conflicts"
+import { describeCardsUpload, describeMapUpload, describeNoteUpload, stagePackage } from "./api"
 import { describeImport } from "./describe"
 import { announceLibraryImport } from "./finish"
 import { acceptedExtensions, canSwitch, sinksFor } from "./route"
@@ -23,6 +24,12 @@ vi.mock("@/mindmap/transfer/api", () => ({
   uploadMindmapTransferFile: vi.fn(),
   discardMindmapUpload: vi.fn(),
   runMindmapImport: vi.fn(),
+}))
+vi.mock("./api", () => ({
+  stagePackage: vi.fn(),
+  describeNoteUpload: vi.fn(),
+  describeCardsUpload: vi.fn(),
+  describeMapUpload: vi.fn(),
 }))
 vi.mock("@/stores/toast", () => ({ toast: { success: vi.fn(), warning: vi.fn(), info: vi.fn() } }))
 vi.mock("@/databases/import/api", () => ({
@@ -93,6 +100,7 @@ function mount(context: "all" | "notes" | "decks" = "all") {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  vi.mocked(stagePackage).mockResolvedValue({ uploadId: "p1", fileName: "b.mnemo", sizeBytes: 1 })
   host = document.createElement("div")
   root = createRoot(host)
 })
@@ -124,11 +132,11 @@ describe("routing", () => {
 describe("the import queue for all", () => {
   it("keeps the parts of a package that a module can read and says what it holds", async () => {
     const pack = evidence(["flashcards", 3])
-    vi.mocked(uploadNoteTransferFile).mockResolvedValue({
+    vi.mocked(describeNoteUpload).mockResolvedValue({
       ...upload("n1", "b.mnemo", { canImport: false, noteCount: null, warnings: [{ key: "PackageMissingNotesPayload", params: {} }] }),
     } as never)
-    vi.mocked(uploadTransferFile).mockResolvedValue(upload("c1", "b.mnemo", { cardCount: null, evidence: pack }) as never)
-    vi.mocked(uploadMindmapTransferFile).mockResolvedValue(upload("m1", "b.mnemo", { mapCount: null, evidence: pack }) as never)
+    vi.mocked(describeCardsUpload).mockResolvedValue(upload("c1", "b.mnemo", { cardCount: null, evidence: pack }) as never)
+    vi.mocked(describeMapUpload).mockResolvedValue(upload("m1", "b.mnemo", { mapCount: null, evidence: pack }) as never)
     mount()
 
     act(() => current.add([{ file: file("b.mnemo"), path: "" }]))
@@ -248,9 +256,9 @@ describe("packages and the run", () => {
   it("runs notes, then cards, then maps, and drops the parts a package cannot fill without a word to the policy", async () => {
     const pack = evidence(["notes", 2], ["flashcards", 1])
     const edits = vi.fn()
-    vi.mocked(uploadNoteTransferFile).mockResolvedValue(upload("n1", "b.mnemo", { noteCount: 2, evidence: pack }) as never)
-    vi.mocked(uploadTransferFile).mockResolvedValue(upload("c1", "b.mnemo", { cardCount: null, evidence: pack }) as never)
-    vi.mocked(uploadMindmapTransferFile).mockResolvedValue(upload("m1", "b.mnemo", { mapCount: null, evidence: pack }) as never)
+    vi.mocked(describeNoteUpload).mockResolvedValue(upload("n1", "b.mnemo", { noteCount: 2, evidence: pack }) as never)
+    vi.mocked(describeCardsUpload).mockResolvedValue(upload("c1", "b.mnemo", { cardCount: null, evidence: pack }) as never)
+    vi.mocked(describeMapUpload).mockResolvedValue(upload("m1", "b.mnemo", { mapCount: null, evidence: pack }) as never)
     const order: string[] = []
     const runNotes = vi.fn(async () => {
       order.push("notes")
@@ -277,6 +285,65 @@ describe("packages and the run", () => {
     expect(runMindmapImport).not.toHaveBeenCalled()
     expect(discardMindmapUpload).toHaveBeenCalledWith("m1")
     expect(edits).not.toHaveBeenCalled()
+  })
+})
+
+describe("a package for every module", () => {
+  it("uploads once and lets each module read its own part", async () => {
+    const pack = evidence(["notes", 2], ["flashcards", 1], ["mindmaps", 1])
+    vi.mocked(describeNoteUpload).mockResolvedValue(upload("p1", "b.mnemo", { noteCount: 2, evidence: pack }) as never)
+    vi.mocked(describeCardsUpload).mockResolvedValue(upload("p1", "b.mnemo", { cardCount: null, evidence: pack }) as never)
+    vi.mocked(describeMapUpload).mockResolvedValue(upload("p1", "b.mnemo", { mapCount: null, evidence: pack }) as never)
+    mount()
+
+    act(() => current.add([{ file: file("b.mnemo"), path: "" }]))
+    await flush()
+
+    expect(stagePackage).toHaveBeenCalledTimes(1)
+    expect(uploadNoteTransferFile).not.toHaveBeenCalled()
+    expect(uploadTransferFile).not.toHaveBeenCalled()
+    expect(uploadMindmapTransferFile).not.toHaveBeenCalled()
+    for (const read of [describeNoteUpload, describeCardsUpload, describeMapUpload]) expect(read).toHaveBeenCalledWith("p1")
+    expect(describeImport(t as never, current.rows[0])).toBe("2 ImportPages · 1 ImportDecks · 1 ImportMaps")
+
+    act(() => current.remove(current.rows[0].key))
+    expect(discardNoteUpload).toHaveBeenCalledWith("p1")
+    expect(discardUpload).toHaveBeenCalledWith("p1")
+    expect(discardMindmapUpload).toHaveBeenCalledWith("p1")
+  })
+
+  it("rejects every part when the package could not be staged", async () => {
+    vi.mocked(stagePackage).mockRejectedValue(new ApiError("Down.", 500))
+    mount()
+
+    act(() => current.add([{ file: file("b.mnemo"), path: "" }]))
+    await flush()
+
+    expect(stagePackage).toHaveBeenCalledTimes(1)
+    expect(current.rows[0].status).toBe("rejected")
+    expect(current.rows[0].parts.map((part) => part.row.status)).toEqual(["rejected", "rejected", "rejected"])
+  })
+
+  it("uploads once under StrictMode and keeps the staged file", async () => {
+    const pack = evidence(["notes", 1], ["flashcards", 1])
+    vi.mocked(describeNoteUpload).mockResolvedValue(upload("p1", "b.mnemo", { noteCount: 1, evidence: pack }) as never)
+    vi.mocked(describeCardsUpload).mockResolvedValue(upload("p1", "b.mnemo", { cardCount: null, evidence: pack }) as never)
+    vi.mocked(describeMapUpload).mockResolvedValue(upload("p1", "b.mnemo", { mapCount: null, evidence: pack }) as never)
+    act(() =>
+      root.render(
+        <StrictMode>
+          <Harness context="all" />
+        </StrictMode>,
+      ),
+    )
+
+    act(() => current.add([{ file: file("b.mnemo"), path: "" }]))
+    await flush()
+
+    expect(stagePackage).toHaveBeenCalledTimes(1)
+    expect(current.rows[0].status).toBe("ready")
+    expect(discardNoteUpload).not.toHaveBeenCalled()
+    expect(discardUpload).not.toHaveBeenCalled()
   })
 })
 
@@ -314,9 +381,9 @@ describe("conflicts", () => {
     const pack = evidence(["notes", 2], ["flashcards", 1])
     pack.payloads[0].alreadyHere = 2
     pack.payloads[1].alreadyHere = 1
-    vi.mocked(uploadNoteTransferFile).mockResolvedValue(upload("n1", "b.mnemo", { noteCount: 2, evidence: pack }) as never)
-    vi.mocked(uploadTransferFile).mockResolvedValue(upload("c1", "b.mnemo", { cardCount: null, evidence: pack }) as never)
-    vi.mocked(uploadMindmapTransferFile).mockResolvedValue(upload("m1", "b.mnemo", { mapCount: null, evidence: pack }) as never)
+    vi.mocked(describeNoteUpload).mockResolvedValue(upload("n1", "b.mnemo", { noteCount: 2, evidence: pack }) as never)
+    vi.mocked(describeCardsUpload).mockResolvedValue(upload("c1", "b.mnemo", { cardCount: null, evidence: pack }) as never)
+    vi.mocked(describeMapUpload).mockResolvedValue(upload("m1", "b.mnemo", { mapCount: null, evidence: pack }) as never)
     mount()
 
     act(() => current.add([{ file: file("b.mnemo"), path: "" }]))
