@@ -7,6 +7,8 @@ import { cn } from "@/lib/utils"
 export interface SelectChoice {
   value: string
   label: string
+  /** Shown muted after the label, in the list and on the closed control. */
+  detail?: string
 }
 
 /** A custom popup because a native select would show the host OS list in a themed app. */
@@ -55,7 +57,9 @@ export function SelectControl({
           className,
         )}
       >
-        <Select.Value placeholder={placeholder} />
+        <span className="min-w-0 truncate">
+          <Select.Value placeholder={placeholder} />
+        </span>
         <Select.Icon className="text-ink-3 transition-transform duration-[var(--duration-turn)] group-data-[state=open]:rotate-180">
           <AppIcon name="chevron-down" size={14} strokeWidth={1.8} />
         </Select.Icon>
@@ -79,7 +83,10 @@ export function SelectControl({
                   row ? "text-[14px]" : "text-[13px]",
                 )}
               >
-                <Select.ItemText>{choice.label}</Select.ItemText>
+                <Select.ItemText>
+                  {choice.label}
+                  {choice.detail ? <span className="ml-2 text-ink-3">{choice.detail}</span> : null}
+                </Select.ItemText>
                 <Select.ItemIndicator className="ml-auto text-ink-2">
                   <AppIcon name="check" size={14} strokeWidth={2} />
                 </Select.ItemIndicator>

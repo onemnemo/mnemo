@@ -20,7 +20,7 @@ import { discardMindmapUpload, runMindmapImport, uploadMindmapTransferFile } fro
 import { discardNoteUpload, uploadNoteTransferFile } from "@/notes/transfer/api"
 
 import { describeCardsUpload, describeMapUpload, describeNoteUpload, stagePackage, type PackageUploadDto } from "./api"
-import { canSwitch, isPackage, PAYLOAD_OF, sinksFor, switchedSink, type ImportContext, type Sink } from "./route"
+import { canSwitch, isPackage, PAYLOAD_OF, SINKS, sinksFor, switchedSink, type ImportContext, type Sink } from "./route"
 
 export interface SinkRow extends QueuedImport {
   formatName?: string
@@ -313,7 +313,7 @@ export function useLibraryImport({
     }
     const outcomes: { sink: Sink; outcome: ImportOutcome<SinkResult> }[] = []
     try {
-      for (const sink of ["notes", "cards", "maps", "database"] as const) {
+      for (const sink of SINKS) {
         if (ready(sink) === 0) continue
         const outcome = await queues[sink].importReady((batch) => runners[sink](batch as SinkRow[]), failedReason)
         outcomes.push({ sink, outcome })

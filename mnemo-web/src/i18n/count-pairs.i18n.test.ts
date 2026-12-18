@@ -45,7 +45,6 @@ const SUFFIXED = [
   ["Notes", "WordCount"],
   ["Notes", "OverviewCount"],
   ["Notes", "OverviewFolderCount"],
-  ["Notes", "PdfPageCount"],
   ["NotesEditor", "BlockCount"],
   ["Settings", "ProofingPersonalCount"],
   ["Settings", "SearchResultsSubtitle"],

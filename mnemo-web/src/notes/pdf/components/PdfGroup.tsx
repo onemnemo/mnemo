@@ -5,7 +5,7 @@ export function PdfGroup({ label, className, children }: { label: string; classN
   return (
     <section className={className}>
       <h3 className="text-[12.5px] font-medium text-ink-3">{label}</h3>
-      <div className="mt-0.5 [&>*+*]:border-t [&>*+*]:border-line-soft">{children}</div>
+      <div className="mt-0.5">{children}</div>
     </section>
   )
 }

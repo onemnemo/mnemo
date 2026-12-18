@@ -15,6 +15,8 @@ interface ModalBaseProps {
   eyebrow?: ReactNode
   headerExtra?: ReactNode
   headerRight?: ReactNode
+  /** A rule under a one-line header, for a dialog whose body has panes of its own. */
+  divided?: boolean
   footer?: ReactNode
   dismissOnBackdrop?: boolean
   onBackdropClick?: () => void
@@ -51,6 +53,7 @@ export function Modal({
   eyebrow,
   headerExtra,
   headerRight,
+  divided = false,
   footer,
   closeButton = true,
   closeLabel,
@@ -168,8 +171,9 @@ export function Modal({
         {!bare && (
           <header
             className={cn(
-              "flex shrink-0 gap-3 px-5 pb-3 pt-4",
-              headerExtra || headerRight ? "items-center" : "items-start justify-between",
+              "flex shrink-0 gap-3",
+              divided ? "h-[52px] items-center justify-between border-b border-line-soft pl-5 pr-3" : "px-5 pb-3 pt-4",
+              !divided && (headerExtra || headerRight ? "items-center" : "items-start justify-between"),
             )}
           >
             <div className={cn("min-w-0", headerExtra && "shrink-0")}>
