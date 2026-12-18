@@ -1,4 +1,4 @@
-import { useEffect, useRef, type InputHTMLAttributes, type ReactNode, type Ref } from "react"
+import { useEffect, useRef, type ReactNode } from "react"
 
 import { AppIcon } from "@/components/icon/AppIcon"
 import { FOCUS, FOCUS_INSET, PRESS } from "@/components/ui/interaction"
@@ -201,16 +201,3 @@ export function StatusCard({
   )
 }
 
-export function TextField({ className, ...props }: InputHTMLAttributes<HTMLInputElement> & { ref?: Ref<HTMLInputElement> }) {
-  return (
-    <input
-      className={cn(
-        "h-8 rounded-md bg-canvas px-3 text-[14px] text-ink shadow-[inset_0_0_0_1px_var(--line)] outline-none transition-shadow duration-[var(--duration-fast)]",
-        "placeholder:text-ink-4 hover:shadow-[inset_0_0_0_1px_var(--ink-4)] focus:shadow-[inset_0_0_0_1.5px_var(--accent)]",
-        "disabled:pointer-events-none disabled:opacity-70",
-        className,
-      )}
-      {...props}
-    />
-  )
-}

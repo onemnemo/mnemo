@@ -3,10 +3,11 @@ import { useEffect, useId, useRef, useState, type FormEvent } from "react"
 import { AppIcon } from "@/components/icon/AppIcon"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
+import { TextField } from "@/components/ui/text-field"
 import { useT } from "@/i18n/useT"
 import { NOT_SENT, passphraseProblem } from "@/sync/presentation"
 
-import { StepForm, TextField } from "./SyncKit"
+import { StepForm } from "./SyncKit"
 
 /**
  * The typed text lives in the form's state only, goes to `onSubmit`, and is cleared once a request

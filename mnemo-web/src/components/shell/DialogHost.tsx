@@ -3,6 +3,7 @@ import { useEffect, useState } from "react"
 
 import { Button } from "@/components/ui/button"
 import { DIALOG_WIDTH_CLASS } from "@/components/ui/dialog-size"
+import { TextField } from "@/components/ui/text-field"
 import { useModalOpen } from "@/lib/modal-open"
 import { useDialogStore } from "@/stores/dialog"
 
@@ -45,15 +46,15 @@ export function DialogHost() {
         >
           {request && (
             <>
-              <Dialog.Title className="text-heading-6 font-semibold text-foreground">{request.title}</Dialog.Title>
+              <Dialog.Title className="text-[15px] font-semibold tracking-[-0.01em] text-ink">{request.title}</Dialog.Title>
               {request.message && (
-                <Dialog.Description className="mt-1 text-body-small text-muted-foreground">
+                <Dialog.Description className="mt-1.5 text-[13.5px] leading-normal text-ink-2">
                   {request.message}
                 </Dialog.Description>
               )}
 
               {request.kind === "input" && (
-                <input
+                <TextField
                   autoFocus
                   value={value}
                   onChange={(e) => setValue(e.target.value)}
@@ -61,7 +62,7 @@ export function DialogHost() {
                   onKeyDown={(e) => {
                     if (e.key === "Enter") accept()
                   }}
-                  className="mt-3 w-full rounded-md border bg-[var(--text-control-background)] px-3 py-2 text-body-small text-foreground placeholder:text-[var(--text-control-placeholder-foreground)] focus:border-[var(--line)] focus:outline-none"
+                  className="mt-3.5 w-full"
                 />
               )}
 
