@@ -66,13 +66,13 @@ export function TransferShell({
   return (
     <Dialog.Root open onOpenChange={(next) => !next && !busy && onClose()}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50" />
+        <Dialog.Overlay className="animate-scrim-in fixed inset-0 z-50 bg-scrim" />
         <Dialog.Content
           aria-describedby={undefined}
-          className={`fixed left-1/2 top-1/2 z-50 flex ${DIALOG_WIDTH_CLASS.md} -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-dialog border border-line bg-[var(--overlay-background)] shadow-pop focus:outline-none`}
+          className={`animate-dialog-in fixed left-1/2 top-1/2 z-50 flex ${DIALOG_WIDTH_CLASS.md} -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-dialog bg-canvas shadow-pop focus:outline-none`}
         >
           {both ? (
-            <header className="flex items-center border-b border-divider-subtle pr-4 pl-3.5">
+            <header className="flex items-center border-b border-line-soft pr-4 pl-3.5">
               <Dialog.Title className="sr-only">{title}</Dialog.Title>
               <div role="tablist" aria-label={common("TransferDirectionLabel")} className="flex flex-1 gap-1 self-stretch">
                 {(["import", "export"] as const).map((value) => (
@@ -94,10 +94,10 @@ export function TransferShell({
           ) : (
             <header className="flex items-start gap-3 py-4 pr-4 pl-6">
               <div className="min-w-0 flex-1">
-                <Dialog.Title className="text-[15px] font-semibold tracking-[-0.01em] text-text-primary">
+                <Dialog.Title className="text-[15px] font-semibold tracking-[-0.01em] text-ink">
                   {title}
                 </Dialog.Title>
-                {subtitle ? <p className="mt-0.5 truncate text-[12px] text-text-secondary">{subtitle}</p> : null}
+                {subtitle ? <p className="mt-0.5 truncate text-[12.5px] text-ink-3">{subtitle}</p> : null}
               </div>
               <CloseButton busy={busy} className="-mt-1" />
             </header>
@@ -107,12 +107,12 @@ export function TransferShell({
             id={panelId}
             role={both ? "tabpanel" : undefined}
             aria-labelledby={both ? `${panelId}-${direction}` : undefined}
-            className={cn("flex h-[280px] flex-col", !both && "border-t border-divider-subtle")}
+            className={cn("flex h-[280px] flex-col", !both && "border-t border-line-soft")}
           >
             {children}
           </div>
 
-          <footer className="flex h-[58px] items-center gap-2 border-t border-divider-subtle bg-surface-subtle px-4">
+          <footer className="flex h-[58px] items-center gap-2 border-t border-line-soft bg-canvas-sunken px-4">
             <span aria-live="polite" className="sr-only">
               {busy ? confirmLabel : ""}
             </span>
@@ -148,7 +148,7 @@ function CloseButton({ busy, className }: { busy: boolean; className?: string })
         iconSize={16}
         label={t("Common", "Close")}
         disabled={busy}
-        className={cn("size-8 text-text-tertiary", className)}
+        className={cn("size-8 text-ink-3", className)}
       />
     </Dialog.Close>
   )
@@ -191,8 +191,8 @@ function DirectionTab({
       className={cn(
         "h-12 px-2.5 text-[14px] transition-colors disabled:opacity-50",
         selected
-          ? "font-semibold text-text-primary shadow-[inset_0_-2px_0_var(--solid)]"
-          : "text-text-secondary hover:text-text-primary",
+          ? "font-semibold text-ink shadow-[inset_0_-2px_0_var(--solid)]"
+          : "text-ink-2 hover:text-ink",
       )}
     >
       {children}

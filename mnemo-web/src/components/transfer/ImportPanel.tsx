@@ -60,16 +60,16 @@ export function ImportPanel<Q extends QueuedImport>({
             type="button"
             disabled={locked}
             onClick={onBrowse}
-            className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3.5 rounded-lg border-[1.5px] border-dashed border-line text-center transition-colors hover:bg-surface-subtle disabled:pointer-events-none disabled:opacity-60"
+            className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3.5 rounded-lg border-[1.5px] border-dashed border-line text-center transition-colors hover:bg-canvas-sunken disabled:pointer-events-none disabled:opacity-60"
           >
-            <span className="grid size-11 place-items-center rounded-lg bg-surface-subtle text-text-secondary">
+            <span className="grid size-11 place-items-center rounded-lg bg-canvas-sunken text-ink-2">
               <AppIcon name="common/download" size={20} />
             </span>
             <span>
-              <span className="block text-[13px] font-medium text-text-primary">
+              <span className="block text-[13px] font-medium text-ink">
                 {common(folders ? "TransferDropFilesOrFolder" : "TransferDropFileHere")}
               </span>
-              <span className="mt-1 block text-[12px] text-text-secondary">{common("TransferClickToBrowse")}</span>
+              <span className="mt-1 block text-[12px] text-ink-2">{common("TransferClickToBrowse")}</span>
             </span>
           </button>
           {reading || messages.length > 0 ? <Notes reading={reading} messages={messages} className="pt-2" /> : null}
@@ -83,7 +83,7 @@ export function ImportPanel<Q extends QueuedImport>({
       )}
 
       {dropCount !== null ? (
-        <div className="absolute inset-0 z-10 flex bg-[var(--overlay-background)] px-6 pt-1 pb-6">
+        <div className="absolute inset-0 z-10 flex bg-canvas px-6 pt-1 pb-6">
           <div className="flex flex-1 flex-col items-center justify-center gap-4 rounded-lg border-[1.5px] border-accent bg-accent-wash text-center shadow-[0_0_0_4px_color-mix(in_oklab,var(--accent)_12%,transparent)]">
             <DropIllustration count={dropCount} />
             <div>
@@ -103,14 +103,14 @@ function Notes({ reading, messages, className }: { reading: boolean; messages: u
   const t = useT()
   return (
     <div className={cn("shrink-0 px-6 text-[12px]", className)}>
-      {reading ? <p className="text-text-secondary">{t("Common", "TransferReadingFolder")}</p> : null}
+      {reading ? <p className="text-ink-2">{t("Common", "TransferReadingFolder")}</p> : null}
       {messages.length > 0 ? <p className="text-danger">{messages.join(" ")}</p> : null}
     </div>
   )
 }
 
 function DropIllustration({ count }: { count: number }) {
-  const page = "absolute h-12 w-10 rounded-md border bg-surface"
+  const page = "absolute h-12 w-10 rounded-md border bg-surface-float"
   return (
     <div aria-hidden className="relative h-14 w-16">
       <div className={cn(page, "top-1.5 left-1.5 -rotate-[9deg] border-accent/30")} />
@@ -184,7 +184,7 @@ function Queue<Q extends QueuedImport>({
       <div
         aria-hidden
         className={cn(
-          "pointer-events-none absolute inset-x-0 bottom-0 h-7 bg-gradient-to-b from-transparent to-[var(--overlay-background)] transition-opacity",
+          "pointer-events-none absolute inset-x-0 bottom-0 h-7 bg-gradient-to-b from-transparent to-[var(--canvas)] transition-opacity",
           moreBelow ? "opacity-100" : "opacity-0",
         )}
       />
@@ -222,14 +222,14 @@ function FileRow<Q extends QueuedImport>({
     <li
       className={cn(
         "flex h-12 shrink-0 items-center gap-3 rounded-md pr-1.5 pl-3",
-        skipped && "bg-[color-mix(in_oklab,var(--danger-wash)_50%,var(--surface))]",
+        skipped && "bg-[color-mix(in_oklab,var(--danger-wash)_50%,var(--canvas))]",
       )}
     >
       <div className="min-w-0 flex-1">
-        <div className={cn("truncate text-[13px]", skipped ? "text-text-secondary" : "text-text-primary")} title={file.name}>
+        <div className={cn("truncate text-[13px]", skipped ? "text-ink-2" : "text-ink")} title={file.name}>
           {file.name}
         </div>
-        <div className="mt-px flex items-center gap-[5px] text-[12px] text-text-secondary">
+        <div className="mt-px flex items-center gap-[5px] text-[12px] text-ink-2">
           {skipped ? <AppIcon name="common/triangle-alert" size={13} className="shrink-0 text-danger" /> : null}
           {lead && !uploading ? (
             <>
@@ -251,7 +251,7 @@ function FileRow<Q extends QueuedImport>({
           title={remove}
           disabled={locked}
           onClick={onRemove}
-          className="grid size-7 shrink-0 place-items-center rounded-md text-text-tertiary hover:bg-frame-hover hover:text-text-primary disabled:pointer-events-none disabled:opacity-40"
+          className="grid size-7 shrink-0 place-items-center rounded-md text-ink-3 hover:bg-frame-hover hover:text-ink disabled:pointer-events-none disabled:opacity-40"
         >
           <AppIcon name="common/x" size={14} />
         </button>
