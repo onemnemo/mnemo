@@ -121,6 +121,8 @@ public static class Program
         }
 
         using var primary = claim.Primary;
+        // Overlaps loading the SQLite engine with building the server, which does not need it yet.
+        StartupWarmUp.LoadSqliteInBackground(startupLogger);
         var activation = new WindowActivation(startupLogger);
         primary.Listen(activation.Activate, startupLogger);
         using var instanceLock = HostInstanceLock.Acquire();
@@ -286,7 +288,8 @@ public static class Program
         using var reservation = options.DevMode ? null : LoopbackPort.Reserve();
         var apiPort = reservation?.Port ?? options.DevApiPort;
 
-        var builder = WebApplication.CreateBuilder();
+        // The slim builder leaves out HTTPS, QUIC and most log providers. This server is plain HTTP on loopback.
+        var builder = WebApplication.CreateSlimBuilder();
         builder.WebHost.ConfigureKestrel(kestrel =>
         {
             // Dev keeps a fixed port so the Vite proxy has a stable target.
