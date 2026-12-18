@@ -3,11 +3,11 @@
 # The hash covers every namespace, key and value, so a changed string moves it too.
 
 culture en
-sha256 e1993f50d4929bbbbe074ea02dd8c63a064cee3bfdcad7b9a2fec3971419416a
+sha256 8c742fce575d7c40a46a31f260c9068dddc40d6ce10585bbd8a91a7eaeb0827c
 namespaces 38
-keys 3455
+keys 3473
   App 80
-  Common 107
+  Common 127
   EmojiPicker 16
   Errors 77
   FlashcardMemory 8
@@ -19,7 +19,7 @@ keys 3455
   Library 43
   Mindmap 428
   Notes 278
-  NotesEditor 573
+  NotesEditor 571
   Onboarding 43
   Overview 43
   Permissions 6
@@ -46,11 +46,11 @@ keys 3455
   WidgetToday 13
 
 culture de
-sha256 d3452306c079def4e56ee11009681bb8c29549dfc90e891af219dba16038227d
+sha256 ffbce5af203a633cbab1163141521e7c50f1165d38e57bc9b11c4e5ea2522ba3
 namespaces 38
-keys 3455
+keys 3473
   App 80
-  Common 107
+  Common 127
   EmojiPicker 16
   Errors 77
   FlashcardMemory 8
@@ -62,7 +62,7 @@ keys 3455
   Library 43
   Mindmap 428
   Notes 278
-  NotesEditor 573
+  NotesEditor 571
   Onboarding 43
   Overview 43
   Permissions 6
@@ -89,11 +89,11 @@ keys 3455
   WidgetToday 13
 
 culture es
-sha256 ef7441b4e2063aa2cd6f20fb986f3236bbd4acd6a3dde3a7a4224a62e5fce0a3
+sha256 740eee6a2015ce75d6f6c0da64234358255465b1c785c896cdd19ee8a54f9e16
 namespaces 38
-keys 3455
+keys 3473
   App 80
-  Common 107
+  Common 127
   EmojiPicker 16
   Errors 77
   FlashcardMemory 8
@@ -105,7 +105,7 @@ keys 3455
   Library 43
   Mindmap 428
   Notes 278
-  NotesEditor 573
+  NotesEditor 571
   Onboarding 43
   Overview 43
   Permissions 6
@@ -132,11 +132,11 @@ keys 3455
   WidgetToday 13
 
 culture fr
-sha256 40f8a36d3859a49056453b19d3c8b026c9b0c4f7bfbbd7ab33e3c24c10171d98
+sha256 2de84e5052c20292a252c2d89c74decdd5920e28a4aa84ccfafd3f947a790071
 namespaces 38
-keys 3455
+keys 3473
   App 80
-  Common 107
+  Common 127
   EmojiPicker 16
   Errors 77
   FlashcardMemory 8
@@ -148,7 +148,7 @@ keys 3455
   Library 43
   Mindmap 428
   Notes 278
-  NotesEditor 573
+  NotesEditor 571
   Onboarding 43
   Overview 43
   Permissions 6
@@ -175,11 +175,11 @@ keys 3455
   WidgetToday 13
 
 culture ja
-sha256 7ac6f03cd1c21b4e490d2f1978fd4e8ee0c04e5730ccbed1f02a71cf198a2ef9
+sha256 cdb2e20a2dc4e142340f279817798bf0d0dac29aaeda276b8d1fe05c3b3bfff5
 namespaces 38
-keys 3455
+keys 3473
   App 80
-  Common 107
+  Common 127
   EmojiPicker 16
   Errors 77
   FlashcardMemory 8
@@ -191,7 +191,7 @@ keys 3455
   Library 43
   Mindmap 428
   Notes 278
-  NotesEditor 573
+  NotesEditor 571
   Onboarding 43
   Overview 43
   Permissions 6
@@ -218,11 +218,11 @@ keys 3455
   WidgetToday 13
 
 culture nb
-sha256 c61b63cda17ab84d066860e2ce0a8358d1b94499ff793001abbc8e193a59eabf
+sha256 27aa1aef2a3e0c85a5a7881a15d5c3def8406952e2c14a5ea9f290da1b0e28be
 namespaces 38
-keys 3455
+keys 3473
   App 80
-  Common 107
+  Common 127
   EmojiPicker 16
   Errors 77
   FlashcardMemory 8
@@ -234,7 +234,7 @@ keys 3455
   Library 43
   Mindmap 428
   Notes 278
-  NotesEditor 573
+  NotesEditor 571
   Onboarding 43
   Overview 43
   Permissions 6

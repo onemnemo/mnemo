@@ -8,7 +8,6 @@ import { AppIcon } from "@/components/icon/AppIcon"
 import { Button } from "@/components/ui/button"
 import { Modal } from "@/components/ui/modal"
 import { Progress } from "@/components/ui/progress"
-import { onAppEvent } from "@/events/subscribers"
 import { formatCount, tPlural } from "@/i18n/plural"
 import { useT } from "@/i18n/useT"
 import { invalidateLibrary } from "@/library/keys"
@@ -16,19 +15,12 @@ import { refreshNotesAfterImport } from "@/notes/api"
 import { toast } from "@/stores/toast"
 
 import { databaseListKey } from "../api"
-import { cancelCsvImport, CSV_IMPORT_PROGRESS_EVENT, importCsv, uploadCsv, type CsvImportProgress, type CsvUpload } from "./api"
+import { specOf } from "../model/registry"
+import { cancelCsvImport, importCsv, uploadCsv, type CsvUpload } from "./api"
+import { csvErrorCopy, onCsvRowsWritten, titleOfFile } from "./csv"
 import { useCsvImport, type CsvImportTarget } from "./store"
 
 const EXTENSIONS = [".csv", ".tsv", ".txt"]
-
-/** The type names the dialog shows, the same words the property menu uses. */
-const TYPE_KEYS: Record<string, string> = {
-  title: "DatabasePropertyTypeTitle",
-  text: "DatabasePropertyTypeText",
-  number: "DatabasePropertyTypeNumber",
-  check: "DatabasePropertyTypeCheck",
-  date: "DatabasePropertyTypeDate",
-}
 
 type Step =
   | { kind: "pick" }
@@ -43,11 +35,6 @@ export function ImportCsvOverlay() {
   return <ImportCsvDialog target={target} onClose={close} />
 }
 
-function titleOf(fileName: string): string {
-  const dot = fileName.lastIndexOf(".")
-  return dot > 0 ? fileName.slice(0, dot) : fileName
-}
-
 function ImportCsvDialog({ target, onClose }: { target: CsvImportTarget; onClose: () => void }) {
   const t = useT()
   const e = (key: string, params?: Record<string, string | number>) => t("NotesEditor", key, params)
@@ -60,16 +47,12 @@ function ImportCsvDialog({ target, onClose }: { target: CsvImportTarget; onClose
   // Set while the dialog is shown, so an upload that finishes after it closed is dropped too.
   const open = useRef(false)
 
-  const errorCopy = {
-    csv_empty: e("DatabaseCsvErrorEmpty"),
-    csv_too_wide: e("DatabaseCsvErrorTooWide"),
-    csv_too_large: e("DatabaseCsvErrorTooLarge"),
-  }
+  const typeName = (type: string) => e(specOf(type)?.labelKey ?? "DatabasePropertyTypeText")
 
   /** A refusal while sync is on is not the file's fault, so it is the toast's title rather than a reason under one. */
   function warn(title: string, error: unknown) {
     if (error instanceof ApiError && error.code === "databases_sync_on") toast.warning(e("DatabaseSyncOnToast"))
-    else toast.warning(title, { description: describeError(t, error, errorCopy) })
+    else toast.warning(title, { description: describeError(t, error, csvErrorCopy(t)) })
   }
 
   useEffect(() => {
@@ -83,15 +66,11 @@ function ImportCsvDialog({ target, onClose }: { target: CsvImportTarget; onClose
   const importing = step.kind === "importing" ? step.upload.uploadId : null
   useEffect(() => {
     if (!importing) return undefined
-    return onAppEvent(CSV_IMPORT_PROGRESS_EVENT, (event) => {
-      const progress = event.data as CsvImportProgress
-      if (progress.importId !== importing || progress.phase !== "writing") return
+    return onCsvRowsWritten(importing, ({ done, total }) =>
       setStep((current) =>
-        current.kind === "importing" && current.upload.uploadId === importing
-          ? { ...current, done: Math.max(current.done, progress.done), total: progress.total }
-          : current,
-      )
-    })
+        current.kind === "importing" && current.upload.uploadId === importing ? { ...current, done: Math.max(current.done, done), total } : current,
+      ),
+    )
   }, [importing])
 
   async function choose(file: File) {
@@ -103,7 +82,7 @@ function ImportCsvDialog({ target, onClose }: { target: CsvImportTarget; onClose
         return
       }
       owned.current = upload.uploadId
-      setTitle(titleOf(upload.fileName))
+      setTitle(titleOfFile(upload.fileName))
       setStep({ kind: "preview", upload })
     } catch (error) {
       if (!open.current) return
@@ -113,7 +92,7 @@ function ImportCsvDialog({ target, onClose }: { target: CsvImportTarget; onClose
   }
 
   async function run(upload: CsvUpload) {
-    setStep({ kind: "importing", upload, done: 0, total: upload.rowCount + 1, cancelling: false })
+    setStep({ kind: "importing", upload, done: 0, total: upload.rowCount, cancelling: false })
     try {
       const imported = await importCsv({ uploadId: upload.uploadId, folderId: target.folderId, title: title.trim() })
       owned.current = null
@@ -146,7 +125,6 @@ function ImportCsvDialog({ target, onClose }: { target: CsvImportTarget; onClose
   }
 
   const busy = step.kind === "reading" || step.kind === "importing"
-  const rows = step.kind === "importing" ? Math.max(0, Math.min(step.done, step.total) - 1) : 0
 
   return (
     <Modal
@@ -230,8 +208,8 @@ function ImportCsvDialog({ target, onClose }: { target: CsvImportTarget; onClose
               <ul className="mt-2 max-h-56 overflow-y-auto rounded-lg shadow-[inset_0_0_0_1px_var(--line)]">
                 {step.upload.columns.map((column, index) => (
                   <li key={index} className="flex h-8 items-center gap-3 px-3 text-[13px]">
-                    <span className="min-w-0 flex-1 truncate text-ink">{column.name || e(TYPE_KEYS[column.type] ?? "DatabasePropertyTypeText")}</span>
-                    <span className="shrink-0 text-ink-3">{e(TYPE_KEYS[column.type] ?? "DatabasePropertyTypeText")}</span>
+                    <span className="min-w-0 flex-1 truncate text-ink">{column.name || typeName(column.type)}</span>
+                    <span className="shrink-0 text-ink-3">{typeName(column.type)}</span>
                   </li>
                 ))}
               </ul>
@@ -249,13 +227,13 @@ function ImportCsvDialog({ target, onClose }: { target: CsvImportTarget; onClose
         {step.kind === "importing" ? (
           <div className="py-6">
             <Progress
-              value={step.total > 1 ? (rows / (step.total - 1)) * 100 : undefined}
+              value={step.total > 0 ? (step.done / step.total) * 100 : undefined}
               label={e("DatabaseCsvImportingLabel")}
             />
             <p className="mt-3 text-[13px] tabular-nums text-ink-2">
               {step.cancelling
                 ? e("DatabaseCsvCancelling")
-                : e("DatabaseCsvImporting", { done: formatCount(rows), total: formatCount(step.upload.rowCount) })}
+                : e("DatabaseCsvImporting", { done: formatCount(step.done), total: formatCount(step.upload.rowCount) })}
             </p>
           </div>
         ) : null}

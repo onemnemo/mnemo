@@ -23,11 +23,14 @@ export interface QueuedImport {
   formatId?: string
   notes?: FileNote[]
   evidence?: PackageEvidenceDto
+  /** Shared by the rows one picked file makes in several queues. */
+  group?: string
 }
 
 export interface PickedFile {
   file: File
   path: string
+  group?: string
 }
 
 export function dedupeKey(path: string, name: string, sizeBytes: number): string {

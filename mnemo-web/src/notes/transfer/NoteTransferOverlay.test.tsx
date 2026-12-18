@@ -381,10 +381,10 @@ describe("the note transfer overlay after an import", () => {
   })
 })
 
-describe("the note transfer overlay's CSV hint", () => {
-  it("offers to make a database from a CSV file without developer mode", () => {
+describe("the import dialog", () => {
+  it("has no CSV hint or CSV button", () => {
     openImportDialog()
 
-    expect(document.body.textContent).toContain("DatabaseCsvHint")
+    expect(document.body.textContent).not.toContain("DatabaseCsv")
   })
 })

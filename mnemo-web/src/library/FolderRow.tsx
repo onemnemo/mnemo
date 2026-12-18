@@ -5,7 +5,6 @@ import {
   ContextMenuSubMenu,
 } from "@/components/ui/context-menu"
 import { useInlineEditor } from "@/components/ui/useInlineEditor"
-import { openCsvImport } from "@/databases/import/store"
 import { useT } from "@/i18n/useT"
 import { cn } from "@/lib/utils"
 import { RenameInput } from "@/library/tree/RenameInput"
@@ -94,11 +93,11 @@ export function FolderRow({
           <NewMenuContent
             align="end"
             kinds={kinds}
-            importKinds={kinds}
+            importKinds={kinds.slice(0, 1)}
             inFolder={folder.name}
             create={(kind) => actions.create(kind, folder.id)}
             newFolder={() => onNewFolder(folder.id)}
-            importKind={(kind) => actions.importInto(kind, folder)}
+            importKind={(kind) => (several ? actions.importAll(folder) : actions.importInto(kind, folder))}
           />
         ),
       }}
@@ -116,13 +115,9 @@ export function FolderRow({
           <ContextMenuSeparator />
           {several ? (
             <>
-              <ContextMenuSubMenu icon="common/download" label={lt("ImportHere")}>
-                {kinds.map((kind) => (
-                  <ContextMenuItem key={kind} onSelect={() => actions.importInto(kind, folder)}>
-                    {lt(KIND_KEY[kind])}
-                  </ContextMenuItem>
-                ))}
-              </ContextMenuSubMenu>
+              <ContextMenuItem icon="common/download" onSelect={() => actions.importAll(folder)}>
+                {lt("ImportHere")}
+              </ContextMenuItem>
               <ContextMenuSubMenu icon="common/upload" label={lt("Export")}>
                 {kinds.map((kind) => (
                   <ContextMenuItem
@@ -149,11 +144,6 @@ export function FolderRow({
               </ContextMenuItem>
             </>
           )}
-          {kinds.includes("note") ? (
-            <ContextMenuItem icon="notes/database" onSelect={() => openCsvImport(folder.id)}>
-              {t("NotesEditor", "DatabaseCsvImportHere")}
-            </ContextMenuItem>
-          ) : null}
           <ContextMenuItem icon="flyout/rename" onSelect={rename.openFromMenu}>
             {lt("Rename")}
           </ContextMenuItem>

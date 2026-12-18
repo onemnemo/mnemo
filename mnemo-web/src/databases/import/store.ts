@@ -13,7 +13,7 @@ interface CsvImportState {
   close: () => void
 }
 
-/** A store because the entry points (a menu, a toast, the import dialog) cannot own a dialog that outlives them. */
+/** A store because the toast that opens the dialog is gone before the dialog closes. */
 export const useCsvImport = create<CsvImportState>((set) => ({
   target: null,
   open: (target) => set({ target }),

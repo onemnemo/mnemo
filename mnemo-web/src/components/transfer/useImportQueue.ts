@@ -94,7 +94,7 @@ export function useImportQueue<U, Q extends QueuedImport>(options: ImportQueueOp
     const turnedAway: string[] = []
     const fresh: Q[] = []
     let full = false
-    for (const { file, path } of picked) {
+    for (const { file, path, group } of picked) {
       if (!latest.current.accepts(file.name)) {
         turnedAway.push(file.name)
         continue
@@ -107,7 +107,7 @@ export function useImportQueue<U, Q extends QueuedImport>(options: ImportQueueOp
       }
       seen.add(id)
       const key = crypto.randomUUID()
-      fresh.push({ key, name: file.name, path: path || undefined, sizeBytes: file.size, status: "uploading" } as Q)
+      fresh.push({ key, name: file.name, path: path || undefined, sizeBytes: file.size, status: "uploading", group } as Q)
       waiting.current.push({ key, file })
     }
     setRefused(turnedAway)
@@ -119,15 +119,26 @@ export function useImportQueue<U, Q extends QueuedImport>(options: ImportQueueOp
     pump()
   }
 
-  const remove = (key: string) => {
+  // Quiet for a row the dialog drops itself, so the user's choices stay as they were.
+  const remove = (key: string, quiet = false) => {
     const row = queueRef.current.find((queued) => queued.key === key)
     waiting.current = waiting.current.filter((entry) => entry.key !== key)
     if (row?.uploadId) latest.current.discard(row.uploadId)
     drop(new Set([key]))
-    latest.current.onEdit?.()
+    if (!quiet) latest.current.onEdit?.()
   }
 
-  const importReady = async <R>(run: (rows: Q[]) => Promise<R>): Promise<ImportOutcome<R>> => {
+  // The host has taken the upload, so the row keeps no upload id to send or hand back.
+  const fail = (rows: Q[], note: (row: Q) => string) =>
+    setQueue((current) =>
+      current.map((row) => (rows.some((failed) => failed.key === row.key) ? { ...row, status: "rejected", uploadId: undefined, notes: [{ text: note(row) }] } : row)),
+    )
+
+  /** `failed` gives each file its reason when a chunk came back with nothing imported, so the files stay listed with it. */
+  const importReady = async <R>(
+    run: (rows: Q[]) => Promise<R>,
+    failed?: (result: R) => ((name: string) => string) | null,
+  ): Promise<ImportOutcome<R>> => {
     const ready = queueRef.current.filter((row) => row.status === "ready" && row.uploadId)
     const results: R[] = []
     let sent = 0
@@ -136,16 +147,20 @@ export function useImportQueue<U, Q extends QueuedImport>(options: ImportQueueOp
       for (const chunk of chunked(ready)) {
         if (!alive.current) break
         sending.current = new Set(chunk.map((row) => row.key))
+        let result: R
         try {
-          results.push(await run(chunk))
+          result = await run(chunk)
         } catch (error) {
           // A 400 is refused before the host opens a file so those uploads stay staged.
-          if (!(error instanceof ApiError && error.status === 400)) drop(new Set(chunk.map((row) => row.key)))
+          if (!(error instanceof ApiError && error.status === 400)) fail(chunk, (row) => latest.current.failureNote(error, row.name))
           return { results, error, unsent: ready.length - sent, closed: !alive.current }
         }
+        results.push(result)
         sent += chunk.length
         setProgress({ done: sent, total: ready.length })
-        drop(new Set(chunk.map((row) => row.key)))
+        const reason = failed?.(result) ?? null
+        if (reason === null) drop(new Set(chunk.map((row) => row.key)))
+        else fail(chunk, (row) => reason(row.name))
       }
       return { results, error: null, unsent: ready.length - sent, closed: !alive.current }
     } finally {

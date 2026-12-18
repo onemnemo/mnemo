@@ -5,7 +5,7 @@ import { tPlural } from "@/i18n/plural"
 import { useT } from "@/i18n/useT"
 import { cn } from "@/lib/utils"
 
-import { fileNoteText, formatFileSize, MAX_QUEUED, type QueuedImport } from "./import-queue"
+import { fileNoteText, MAX_QUEUED, type QueuedImport } from "./import-queue"
 
 const QUEUE_FULL = { one: "TransferQueueFullOne", many: "TransferQueueFullMany" }
 const DROP_TO_ADD = { one: "TransferDropToAddOne", many: "TransferDropToAddMany" }
@@ -13,6 +13,7 @@ const DROP_TO_ADD = { one: "TransferDropToAddOne", many: "TransferDropToAddMany"
 export function ImportPanel<Q extends QueuedImport>({
   queue,
   describe,
+  lead,
   warning,
   refused,
   overflow,
@@ -27,6 +28,8 @@ export function ImportPanel<Q extends QueuedImport>({
 }: {
   queue: readonly Q[]
   describe: (file: Q) => string | null
+  /** Shown first on the second line, also beside a refusal. A choice the file still needs goes here. */
+  lead?: (file: Q) => ReactNode
   warning?: (file: Q) => string | null
   refused: readonly string[]
   overflow: boolean
@@ -73,7 +76,7 @@ export function ImportPanel<Q extends QueuedImport>({
         </div>
       ) : (
         <>
-          <Queue queue={queue} describe={describe} warning={warning} locked={locked} onRemove={onRemove} />
+          <Queue queue={queue} describe={describe} lead={lead} warning={warning} locked={locked} onRemove={onRemove} />
           {reading || messages.length > 0 ? <Notes reading={reading} messages={messages} className="pb-1" /> : null}
           {conflict}
         </>
@@ -135,12 +138,14 @@ function DropIllustration({ count }: { count: number }) {
 function Queue<Q extends QueuedImport>({
   queue,
   describe,
+  lead,
   warning,
   locked,
   onRemove,
 }: {
   queue: readonly Q[]
   describe: (file: Q) => string | null
+  lead?: (file: Q) => ReactNode
   warning?: (file: Q) => string | null
   locked: boolean
   onRemove: (key: string) => void
@@ -169,6 +174,7 @@ function Queue<Q extends QueuedImport>({
             key={file.key}
             file={file}
             detail={describe(file)}
+            lead={lead?.(file) ?? null}
             warning={warning?.(file) ?? null}
             locked={locked}
             onRemove={() => onRemove(file.key)}
@@ -189,12 +195,14 @@ function Queue<Q extends QueuedImport>({
 function FileRow<Q extends QueuedImport>({
   file,
   detail,
+  lead,
   warning,
   locked,
   onRemove,
 }: {
   file: Q
   detail: string | null
+  lead: ReactNode
   warning: string | null
   locked: boolean
   onRemove: () => void
@@ -202,12 +210,12 @@ function FileRow<Q extends QueuedImport>({
   const t = useT()
   const uploading = file.status === "uploading"
   const skipped = file.status === "rejected" || warning !== null
-  const reason = file.status === "rejected" ? file.notes?.map((note) => fileNoteText(t, note)).join(" ") : warning
+  const reason = file.status === "rejected" && file.notes ? file.notes.map((note) => fileNoteText(t, note)).join(" ") : warning
   const second = skipped
     ? reason
     : uploading
       ? t("Common", "TransferPreparing")
-      : [file.path, formatFileSize(file.sizeBytes), detail].filter(Boolean).join(" · ")
+      : [file.path, detail].filter(Boolean).join(" · ")
   const remove = t("Common", "Delete")
 
   return (
@@ -223,6 +231,12 @@ function FileRow<Q extends QueuedImport>({
         </div>
         <div className="mt-px flex items-center gap-[5px] text-[12px] text-text-secondary">
           {skipped ? <AppIcon name="common/triangle-alert" size={13} className="shrink-0 text-danger" /> : null}
+          {lead && !uploading ? (
+            <>
+              {lead}
+              {second ? <span aria-hidden>·</span> : null}
+            </>
+          ) : null}
           <span className="truncate">{second}</span>
         </div>
       </div>
