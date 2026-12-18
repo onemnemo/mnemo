@@ -79,9 +79,9 @@ export function MixBar({ counts, className }: { counts: WorkCounts; className?: 
   if (total === 0) return null
 
   const segments = [
-    { value: counts.due, fill: "bg-state-due" },
-    { value: counts.learning, fill: "bg-state-learn" },
     { value: counts.new, fill: "bg-state-new" },
+    { value: counts.learning, fill: "bg-state-learn" },
+    { value: counts.due, fill: "bg-state-due" },
   ]
   return (
     <span className={cn("flex h-1.5 overflow-hidden rounded-full bg-canvas-sunken", className)}>

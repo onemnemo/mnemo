@@ -2,13 +2,14 @@ import { navigate } from "@/app/router"
 import { AppIcon } from "@/components/icon/AppIcon"
 import { useCommandRunner } from "@/components/shell/palette/useCommandRunner"
 import { Button } from "@/components/ui/button"
+import { estimatedMinutes } from "@/flashcards/library/tree"
 import { useT } from "@/i18n/useT"
 import { openImport } from "@/library/transfer"
 
 import { Body, Head, ItemRow, Legend, MixBar, Stat, useWidgetTitle } from "../../parts"
 import type { WidgetProps } from "../registry"
 import { WidgetError, WidgetLoading } from "../states"
-import { estimateMinutes, useToday } from "./useToday"
+import { useToday } from "./useToday"
 
 const NS = "WidgetToday"
 
@@ -95,7 +96,7 @@ export function TodayWidget({ instance, manifest, renderColumns }: WidgetProps) 
     { label: t(NS, "CountLearning", { 0: today.counts.learning }), dot: "bg-state-learn" },
     { label: t(NS, "CountReview", { 0: today.counts.due }), dot: "bg-state-due" },
   ]
-  const minutes = t(NS, "AboutMinutes", { 0: estimateMinutes(total) })
+  const minutes = t(NS, "AboutMinutes", { 0: estimatedMinutes(total) })
 
   const decks = tall && (
     <div className="mt-4 min-h-0 flex-1 overflow-hidden border-t border-line-soft pt-3">

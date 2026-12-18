@@ -242,33 +242,30 @@ describe("transition table", () => {
     store().layoutMissing()
 
     expect(store().boardState).toBe("ready")
-    expect(dto().widgets.map((w) => [w.widgetId, w.column, w.row, w.order])).toEqual([
-      ["mnemo.recent", 0, 0, 0],
-      ["mnemo.today", 0, 1, 1],
-      ["mnemo.streak", 0, 2, 2],
-      ["mnemo.flashcard-memory", 1, 2, 3],
-      ["mnemo.forecast", 2, 2, 4],
-      ["mnemo.activity", 0, 3, 5],
-      ["mnemo.recent-notes", 2, 3, 6],
-    ])
-    expect(saves).toHaveLength(1)
-    expect(saves[0].layout).toEqual(dto())
-
-    const seeded = dto()
-    store().layoutMissing()
-    expect(dto()).toEqual(seeded)
-    expect(saves).toHaveLength(1)
-  })
-
-  it("layout GET resolves null with nothing registered to seed from", () => {
-    const reported = vi.spyOn(console, "error").mockImplementation(() => {})
-    store().configure({ manifest: () => undefined })
-
-    store().layoutMissing()
-
-    expect(store().boardState).toBe("ready")
     expect(dto().widgets).toEqual([])
     expect(saves).toEqual([])
+  })
+
+  it("saves the first board once a widget is added to an empty one", () => {
+    store().layoutMissing()
+    store().enterEdit()
+    store().addWidget(lookup("mnemo.today")!)
+    store().done()
+
+    expect(saves).toHaveLength(1)
+    expect(saves[0].layout.widgets.map((widget) => widget.widgetId)).toEqual(["mnemo.today"])
+  })
+
+  it("does not reset to an empty board when no template widget resolves", () => {
+    const reported = vi.spyOn(console, "error").mockImplementation(() => {})
+    store().layoutMissing()
+    store().enterEdit()
+    store().addWidget(lookup("mnemo.today")!)
+    store().configure({ manifest: () => undefined })
+
+    store().resetLayout()
+
+    expect(store().draft.map((widget) => widget.widgetId)).toEqual(["mnemo.today"])
     expect(reported).toHaveBeenCalled()
     reported.mockRestore()
   })
@@ -786,13 +783,13 @@ describe("an unreadable board", () => {
     expect(saves).toEqual([])
   })
 
-  it("seeds only once a retry has put the load back in flight", () => {
+  it("shows the empty board only once a retry has put the load back in flight", () => {
     store().retryLoad()
     store().layoutMissing()
 
     expect(store().boardState).toBe("ready")
-    expect(dto().widgets).toHaveLength(7)
-    expect(saves).toHaveLength(1)
+    expect(dto().widgets).toEqual([])
+    expect(saves).toEqual([])
   })
 })
 
@@ -804,6 +801,8 @@ describe("a store with no save sink", () => {
     const reported = vi.spyOn(console, "error").mockImplementation(() => {})
 
     unconfigured.getState().layoutMissing()
+    unconfigured.getState().enterEdit()
+    unconfigured.getState().done()
 
     expect(unconfigured.getState().boardState).toBe("ready")
     expect(reported).toHaveBeenCalled()

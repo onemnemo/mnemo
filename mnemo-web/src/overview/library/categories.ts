@@ -12,7 +12,7 @@ export interface LibraryCategory {
   icon: IconName
 }
 
-// Community is empty until the extension store opens.
+// A category with no widgets is not listed. Community has none until the extension store opens.
 export const LIBRARY_CATEGORIES: readonly LibraryCategory[] = [
   { id: "all", labelKey: "CategoryAll", icon: "layout-grid" },
   { id: "study", labelKey: "CategoryStudy", icon: "graduation-cap" },

@@ -40,7 +40,7 @@ export interface BoardSlice {
 }
 
 interface OverviewState extends OverviewDeps, BoardSlice {
-  // A load never trusts the empty default lookup.
+  // True once a manifest lookup is set. The default lookup is empty and a load does not use it.
   configured: boolean
   boardState: BoardState
   isEditMode: boolean
@@ -175,7 +175,7 @@ export const useOverviewStore = create<OverviewState>((set, get) => ({
 
   configured: false,
   manifest: () => undefined,
-  // A write before configure() supplies a sink is a mount-order bug. It is logged.
+  // A write before configure() has no sink. This is a mount order bug and is logged.
   save: () => console.error("[overview] a board write was dropped: no save sink is configured"),
   newInstanceId: () => crypto.randomUUID(),
 
@@ -199,29 +199,18 @@ export const useOverviewStore = create<OverviewState>((set, get) => ({
 
   layoutMissing: () => {
     const state = get()
-    // Only a load still in flight may seed. Seeding over a failed read would lose data.
+    // Only a load still in flight may show the empty board. After a failed read Done would overwrite the stored row
+    // with an empty one.
     if (state.boardState !== "loading") return
 
-    const seeded = seedDefaultLayout(state.manifest, state.newInstanceId)
-    // Nothing resolving means the lookup was not wired up. An empty board is never saved.
-    // A stored row of zero widgets would read back as a cleared board.
-    const nothingSeeded = seededNothing(seeded)
-
+    // A new profile starts with an empty board. Nothing is written until the user adds a widget.
     set({
       boardState: "ready",
-      schemaVersion: seeded.schemaVersion,
-      profileId: seeded.profileId,
-      draft: seeded.widgets.map(cloneInstance),
+      schemaVersion: OVERVIEW_SCHEMA_VERSION,
+      profileId: DEFAULT_PROFILE_ID,
+      draft: [],
       kept: [],
     })
-
-    if (nothingSeeded) {
-      console.error("[overview] not seeding a starter board: no template widget resolved against the manifest")
-      return
-    }
-
-    // The only load path that writes. A profile with no stored row gets the starter board on disk.
-    persist(get)
   },
 
   // A failed read leaves no draft, snapshot or write.

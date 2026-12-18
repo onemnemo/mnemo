@@ -136,9 +136,9 @@ describe("buildRecentNoteRows", () => {
     expect(rows[0].meta.startsWith(" ")).toBe(false)
   })
 
-  it("writes the folder path ahead of the date, separated by a middle dot", () => {
+  it("writes the folder path ahead of the date, separated by a comma", () => {
     const rows = buildRecentNoteRows([note({ id: "n", folderId: "child" })], folders, options())
-    expect(rows[0].meta).toBe(`Study / Biology · ${new Date(NOW).toISOString()}`)
+    expect(rows[0].meta).toBe(`Study / Biology, ${new Date(NOW).toISOString()}`)
   })
 
   it("falls back to the localized untitled label for a blank title", () => {
@@ -157,10 +157,11 @@ describe("buildRecentNoteRows", () => {
     expect(notes.map((n) => n.id)).toEqual(["a", "b"])
   })
 
-  it("names the database of a row in place of its folder and leaves out rows without a name or a live database", () => {
+  it("names the database of a row in place of its folder and leaves out rows without a name, an edit or a live database", () => {
     const rows = buildRecentNoteRows(
       [
-        note({ id: "a", title: "Dune", databaseId: "books", folderId: "child" }),
+        note({ id: "a", title: "Dune", databaseId: "books", folderId: "child", createdAt: new Date(NOW - DAY).toISOString() }),
+        note({ id: "d", title: "Imported", databaseId: "books" }),
         note({ id: "b", title: "", databaseId: "books" }),
         note({ id: "c", title: "Lost", databaseId: "gone" }),
       ],

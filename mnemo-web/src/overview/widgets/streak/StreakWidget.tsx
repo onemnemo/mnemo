@@ -67,7 +67,7 @@ export function StreakWidget({ manifest, renderColumns }: WidgetProps) {
     return (
       <Body>
         <Head title={title} icon="flame" />
-        <Stat value={streak.current} unit={t(NS, "Days")} />
+        <Stat value={streak.current} unit={tPlural(t, NS, "Days", streak.current)} />
         <div className="mt-auto">{dots}</div>
       </Body>
     )
@@ -78,7 +78,7 @@ export function StreakWidget({ manifest, renderColumns }: WidgetProps) {
       <Head title={title} icon="flame" />
       <div className="flex flex-1 items-center gap-5">
         <div className="shrink-0">
-          <Stat value={streak.current} unit={t(NS, "Days")} scale={34 / 28} />
+          <Stat value={streak.current} unit={tPlural(t, NS, "Days", streak.current)} scale={34 / 28} />
           {streak.best > streak.current && (
             <p className="mt-1.5 text-[12.5px] text-ink-3">{t(NS, "BestFormat", { 0: streak.best })}</p>
           )}

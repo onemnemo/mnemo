@@ -1,7 +1,7 @@
 import { useCallback } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
-import { apiFetch, apiSend, ApiError } from "@/api/client"
+import { apiFetch, apiSend, ApiError, jsonBody } from "@/api/client"
 import type { OverviewLayoutDto, StatRecordDto, StudyDayDto } from "@/api/types"
 
 export const overviewKey = ["overview"] as const
@@ -20,20 +20,12 @@ export const deckFanOutRoot = (name: string) => [...overviewKey, "decks", name] 
 export const deckFanOutKey = (name: string, deckIds: readonly string[]) =>
   [...deckFanOutRoot(name), deckIds.join(",")] as const
 
-function json(body: unknown): RequestInit {
-  return {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  }
-}
-
 // Null goes in a 200 body because an empty 204 would fail the parser. A throw never means no board.
 export function loadOverviewLayout(): Promise<OverviewLayoutDto | null> {
   return apiFetch<OverviewLayoutDto | null>("/overview/layout")
 }
 
-// Only empty means never saved. A falsy check on data would seed over an unreadable board.
+// Only empty means never saved. A falsy check on data would show an empty board over an unreadable one.
 export type OverviewBoard =
   | { kind: "loading" }
   | { kind: "loaded"; layout: OverviewLayoutDto }
@@ -62,7 +54,7 @@ export interface OverviewBoardResult {
   // A retry that fails the same way leaves status unchanged. Each settled fetch needs a value that moves.
   settledAt: number
   retry: () => void
-  // Without this a stale null could seed a second starter board on remount.
+  // Without this a stale null would show an empty board over a saved one on remount.
   publish: (layout: OverviewLayoutDto) => void
 }
 
@@ -134,7 +126,7 @@ export function useStudyDay() {
 export function useSaveOverviewLayout() {
   const client = useQueryClient()
   return useMutation<void, ApiError, OverviewLayoutDto>({
-    mutationFn: (layout) => apiSend("/overview/layout", { ...json(layout), method: "PUT" }),
+    mutationFn: (layout) => apiSend("/overview/layout", jsonBody(layout, "PUT")),
     onSuccess: () => client.invalidateQueries({ queryKey: layoutKey }),
     // Autosave reports its own failure in board wording.
     meta: { silentError: true },

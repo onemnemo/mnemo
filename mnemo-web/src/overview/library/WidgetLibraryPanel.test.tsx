@@ -189,3 +189,11 @@ describe("WidgetLibraryPanel", () => {
     confirm.mockRestore()
   })
 })
+
+describe("the categories", () => {
+  it("lists only those that hold a widget", async () => {
+    await open([])
+    const names = [...document.querySelectorAll('nav[aria-label="Categories"] button')].map((button) => button.textContent)
+    expect(names).toEqual(["CategoryAll2", "CategoryStudy1", "CategoryCards1"])
+  })
+})
