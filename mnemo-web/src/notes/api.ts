@@ -236,12 +236,6 @@ export function useEditNoteTags() {
   )
 }
 
-export function useRenameNoteTag() {
-  return useNoteMetadataMutation(({ id, ...body }: { id: string; from: string; to: string }) =>
-    apiSend(`/notes/${id}/tags/rename`, json(body)),
-  )
-}
-
 // A 409 returns the stored version to rebase on. Keep requestId stable across retries so a lost response is not a conflict.
 export function useCommitNoteContent() {
   return useNotesMutation(({ id, ...body }: CommitNoteContentDto & { id: string }) => commitNoteContent(id, body))

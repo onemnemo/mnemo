@@ -4,7 +4,11 @@ export const TAG_COLOURS_KEY = 'Notes.TagColours';
 
 export type TagColours = Readonly<Record<string, number>>;
 
+/** A hue below zero draws the tag in grey. */
+export const GREY_HUE = -1;
+
 export const TAG_SWATCHES = [
+  { hue: GREY_HUE, nameKey: 'TagColourGrey' },
   { hue: 25, nameKey: 'TagColourRed' },
   { hue: 70, nameKey: 'TagColourAmber' },
   { hue: 150, nameKey: 'TagColourGreen' },
@@ -34,8 +38,12 @@ function write(colours: Map<string, number>) {
   void useSettingsStore.getState().setValue(TAG_COLOURS_KEY, JSON.stringify(Object.fromEntries(colours)));
 }
 
+export function getTagColours(): TagColours {
+  return parseTagColours(getSettingValue(TAG_COLOURS_KEY, ''));
+}
+
 function current(): Map<string, number> {
-  return new Map(Object.entries(parseTagColours(getSettingValue(TAG_COLOURS_KEY, ''))));
+  return new Map(Object.entries(getTagColours()));
 }
 
 /** Own keys only so a tag named constructor is an ordinary name. */
@@ -57,4 +65,10 @@ export function hueOfTag(label: string, colours: TagColours): number {
   let hash = 0;
   for (let i = 0; i < label.length; i += 1) hash = (hash * 31 + label.charCodeAt(i)) % 360;
   return hash;
+}
+
+/** The colour a new tag gets, so tags made one after another do not share a colour. */
+export function nextTagHue(existingTags: number): number {
+  const colours = TAG_SWATCHES.filter((swatch) => swatch.hue !== GREY_HUE);
+  return colours[existingTags % colours.length].hue;
 }

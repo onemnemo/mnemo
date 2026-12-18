@@ -66,7 +66,7 @@ beforeEach(() => {
   container = document.createElement("div")
   document.body.appendChild(container)
   root = createRoot(container)
-  usePaletteStore.setState({ open: true, mode: "search" })
+  usePaletteStore.setState({ open: true, mode: "search", tag: null })
 })
 
 afterEach(() => {
@@ -266,5 +266,52 @@ describe("the actions mode", () => {
     await mount()
     expect(document.body.textContent).toContain("Actions")
     expect(input().placeholder).toBe("Run an action")
+  })
+})
+
+describe("the tag filter", () => {
+  const algebra: Hit = { ...note, id: "note:n2", entityId: "n2", title: "Algebra", tags: ["maths", "exam"], href: "#/notes/n2" }
+  const tagged = (): Hit[] => [algebra, { ...note, tags: ["biology"] }, { ...deck, tags: ["cards"] }]
+  const chip = () => document.querySelector<HTMLButtonElement>('button[aria-label="TagFilterRemoveFormat"]')
+  const titles = () => [...document.querySelectorAll<HTMLElement>('[role="option"]')].map((row) => row.textContent ?? "")
+
+  it("opens on the pages with the tag and shows their other tags", async () => {
+    mocks.hits = tagged()
+    usePaletteStore.setState({ open: true, mode: "search", tag: "maths" })
+    await mount()
+    expect(chip()).not.toBeNull()
+    expect(input().placeholder).toContain("SearchInPages")
+    const rows = titles()
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toContain("Algebra")
+    expect(rows[0]).toContain("exam")
+  })
+
+  it("is cleared by Backspace in an empty field", async () => {
+    mocks.hits = tagged()
+    usePaletteStore.setState({ open: true, mode: "search", tag: "maths" })
+    await mount()
+    await press("Backspace")
+    expect(chip()).toBeNull()
+  })
+
+  it("is set by choosing a tag in the tag list, and a tag only decks carry is searched as text", async () => {
+    mocks.hits = tagged()
+    await mount()
+    await type("#")
+    const cards = [...document.querySelectorAll<HTMLElement>('[role="option"]')].findIndex((row) => row.textContent?.includes("cards"))
+    const maths = [...document.querySelectorAll<HTMLElement>('[role="option"]')].findIndex((row) => row.textContent?.includes("maths"))
+    expect(cards).toBeGreaterThanOrEqual(0)
+    for (let i = 0; i < cards; i += 1) await press("ArrowDown")
+    await press("Enter")
+    expect(chip()).toBeNull()
+    expect(input().value).toBe("cards")
+
+    await type("")
+    await type("#")
+    for (let i = 0; i < maths; i += 1) await press("ArrowDown")
+    await press("Enter")
+    expect(chip()).not.toBeNull()
+    expect(input().value).toBe("")
   })
 })

@@ -168,6 +168,8 @@
   --tag-wash-a: 0.16;
   --tag-ink-l: 0.42;
   --tag-ink-c: 0.13;
+  --tag-swatch-l: 0.68;
+  --tag-swatch-c: 0.15;
 
   --frame: oklch(0.975 0 0);
   --frame-hover: oklch(0.25 0 0 / 0.055);
@@ -380,6 +382,8 @@
 
   --tag-ink-l: 0.78;
   --tag-ink-c: 0.12;
+  --tag-swatch-l: 0.66;
+  --tag-swatch-c: 0.14;
 
   --frame: oklch(0.2351 0 0);
   --frame-hover: oklch(1 0 0 / 0.055);

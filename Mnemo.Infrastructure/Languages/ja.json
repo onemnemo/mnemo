@@ -1509,6 +1509,8 @@
     "HintMove": "移動",
     "HintOpen": "開く",
     "ScopeTags": "タグ",
+    "SearchInPages_other": "{count} 件のページを検索",
+    "TagFilterRemoveFormat": "{0} の絞り込みを解除",
     "ActionToggleSidebar": "サイドバーの表示/非表示",
     "PlaceholderCommands": "アクションを実行",
     "PlaceholderChoose": "選択してください",

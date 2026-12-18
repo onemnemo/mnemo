@@ -3,9 +3,9 @@
 # The hash covers every namespace, key and value, so a changed string moves it too.
 
 culture en
-sha256 8125828ae4dd363f6a36659712a303102a665b7409dbd0aa937d14fb14e4c943
+sha256 e1993f50d4929bbbbe074ea02dd8c63a064cee3bfdcad7b9a2fec3971419416a
 namespaces 38
-keys 3441
+keys 3455
   App 80
   Common 107
   EmojiPicker 16
@@ -13,12 +13,12 @@ keys 3441
   FlashcardMemory 8
   FlashcardStats 8
   Flashcards 614
-  GlobalSearch 59
+  GlobalSearch 62
   Inbox 31
   Keybinds 186
   Library 43
   Mindmap 428
-  Notes 267
+  Notes 278
   NotesEditor 573
   Onboarding 43
   Overview 43
@@ -46,9 +46,9 @@ keys 3441
   WidgetToday 13
 
 culture de
-sha256 23661c161352c4d085942a481b5718359bd478448f40f4521389bd045fc80d1a
+sha256 d3452306c079def4e56ee11009681bb8c29549dfc90e891af219dba16038227d
 namespaces 38
-keys 3441
+keys 3455
   App 80
   Common 107
   EmojiPicker 16
@@ -56,12 +56,12 @@ keys 3441
   FlashcardMemory 8
   FlashcardStats 8
   Flashcards 614
-  GlobalSearch 59
+  GlobalSearch 62
   Inbox 31
   Keybinds 186
   Library 43
   Mindmap 428
-  Notes 267
+  Notes 278
   NotesEditor 573
   Onboarding 43
   Overview 43
@@ -89,9 +89,9 @@ keys 3441
   WidgetToday 13
 
 culture es
-sha256 f45cf279220a83e3815b33c84b1e7d200d78ab4d41a0ce00d007440f59eb63d5
+sha256 ef7441b4e2063aa2cd6f20fb986f3236bbd4acd6a3dde3a7a4224a62e5fce0a3
 namespaces 38
-keys 3441
+keys 3455
   App 80
   Common 107
   EmojiPicker 16
@@ -99,12 +99,12 @@ keys 3441
   FlashcardMemory 8
   FlashcardStats 8
   Flashcards 614
-  GlobalSearch 59
+  GlobalSearch 62
   Inbox 31
   Keybinds 186
   Library 43
   Mindmap 428
-  Notes 267
+  Notes 278
   NotesEditor 573
   Onboarding 43
   Overview 43
@@ -132,9 +132,9 @@ keys 3441
   WidgetToday 13
 
 culture fr
-sha256 ea2c7e3d505f6ff9be99492b552766e281492166c840606f9b8aefcd638b45d2
+sha256 40f8a36d3859a49056453b19d3c8b026c9b0c4f7bfbbd7ab33e3c24c10171d98
 namespaces 38
-keys 3441
+keys 3455
   App 80
   Common 107
   EmojiPicker 16
@@ -142,12 +142,12 @@ keys 3441
   FlashcardMemory 8
   FlashcardStats 8
   Flashcards 614
-  GlobalSearch 59
+  GlobalSearch 62
   Inbox 31
   Keybinds 186
   Library 43
   Mindmap 428
-  Notes 267
+  Notes 278
   NotesEditor 573
   Onboarding 43
   Overview 43
@@ -175,9 +175,9 @@ keys 3441
   WidgetToday 13
 
 culture ja
-sha256 7a8b0f01fecb83a4bf3187c04f0d004cd1532ca04df9eda9122d83176942c7d4
+sha256 7ac6f03cd1c21b4e490d2f1978fd4e8ee0c04e5730ccbed1f02a71cf198a2ef9
 namespaces 38
-keys 3441
+keys 3455
   App 80
   Common 107
   EmojiPicker 16
@@ -185,12 +185,12 @@ keys 3441
   FlashcardMemory 8
   FlashcardStats 8
   Flashcards 614
-  GlobalSearch 59
+  GlobalSearch 62
   Inbox 31
   Keybinds 186
   Library 43
   Mindmap 428
-  Notes 267
+  Notes 278
   NotesEditor 573
   Onboarding 43
   Overview 43
@@ -218,9 +218,9 @@ keys 3441
   WidgetToday 13
 
 culture nb
-sha256 024ba9f8220499548e0c74b8b1056c038e6b0f6cee0b38350991ff115c70c522
+sha256 c61b63cda17ab84d066860e2ce0a8358d1b94499ff793001abbc8e193a59eabf
 namespaces 38
-keys 3441
+keys 3455
   App 80
   Common 107
   EmojiPicker 16
@@ -228,12 +228,12 @@ keys 3441
   FlashcardMemory 8
   FlashcardStats 8
   Flashcards 614
-  GlobalSearch 59
+  GlobalSearch 62
   Inbox 31
   Keybinds 186
   Library 43
   Mindmap 428
-  Notes 267
+  Notes 278
   NotesEditor 573
   Onboarding 43
   Overview 43

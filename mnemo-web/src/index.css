@@ -289,6 +289,17 @@
         background-color: oklch(var(--tag-wash-l) var(--tag-wash-c) var(--tag-hue) / var(--tag-wash-a));
         color: oklch(var(--tag-ink-l) var(--tag-ink-c) var(--tag-hue));
     }
+    .tag-pill[data-grey] {
+        --tag-wash-c: 0;
+        --tag-ink-c: 0;
+    }
+    /* A solid dot of a tag colour, for choosing one. */
+    .tag-swatch {
+        background-color: oklch(var(--tag-swatch-l) var(--tag-swatch-c) var(--tag-hue));
+    }
+    .tag-swatch[data-grey] {
+        --tag-swatch-c: 0;
+    }
 
     /* A drag region takes every pointer event so controls in it must opt out with .no-drag. */
     .drag-region {

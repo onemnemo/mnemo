@@ -247,6 +247,19 @@ export function tagView(pool: readonly Hit[], query: string): Group[] {
   return groups
 }
 
+/** The pages with this tag, most recently edited first, narrowed to titles that hold every typed word. */
+export function taggedPages(pool: readonly Hit[], tag: string, query: string): Hit[] {
+  const wanted = tag.toLowerCase()
+  const words = tokensOf(query)
+  return pool
+    .filter((hit) => hit.kind === "note" && hit.tags?.some((each) => each.toLowerCase() === wanted))
+    .filter((hit) => {
+      const title = hit.title.toLowerCase()
+      return words.every((word) => title.includes(word))
+    })
+    .sort((a, b) => (b.touchedAt ?? 0) - (a.touchedAt ?? 0))
+}
+
 export function tagList(pool: readonly Hit[]): TagCount[] {
   return tagCounts(pool.filter((hit) => hit.kind === "note" || hit.kind === "deck").map((hit) => ({ tags: hit.tags ?? [] })))
 }

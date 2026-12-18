@@ -26,6 +26,7 @@ import type { NoteSummaryDto } from '@/api/types';
 import { useUpdateNoteMetadata } from '../api';
 import { metadataUpdateOf } from '../note-metadata';
 import { useNoteVerbs } from '../useNoteVerbs';
+import { requestTagPicker } from '../tags/tag-picker-request';
 import { useNotePdf } from '../pdf/store';
 import { hasCover } from './covers';
 import { NoteLanguageMenu } from './NoteLanguageMenu';
@@ -60,7 +61,7 @@ export function PaneActions({
   // The intent is state so StrictMode's first effect pass cannot spend it.
   const [menuOpen, setMenuOpen] = useState(false);
   const [picker, setPicker] = useState<'icon' | 'cover' | null>(null);
-  const [pending, setPending] = useState<'icon' | 'cover' | 'ignores' | null>(null);
+  const [pending, setPending] = useState<'icon' | 'cover' | 'ignores' | 'tag' | null>(null);
   const [ignores, setIgnores] = useState(false);
 
   // A timer rather than an animation frame because frames stop while the window is not compositing.
@@ -68,12 +69,15 @@ export function PaneActions({
     if (menuOpen || !pending) return;
     const timer = setTimeout(() => {
       if (pending === 'ignores') setIgnores(true);
+      else if (pending === 'tag') requestTagPicker();
       else setPicker(pending);
       setPending(null);
     }, 0);
     return () => clearTimeout(timer);
   }, [menuOpen, pending]);
 
+  // The + beside the tags shows on hover, so a touch screen adds tags from here.
+  const touch = typeof window !== 'undefined' && window.matchMedia?.('(any-pointer: coarse)').matches === true;
   const title = note.title.trim() || nt('Untitled');
   const editedAt = formatDateTime(note.modifiedAt);
   const overCover = hasCover(note.cover);
@@ -149,6 +153,11 @@ export function PaneActions({
           <MenuItem icon="common/image" onSelect={() => setPending('cover')}>
             {overCover ? nt('ChangeCover') : nt('AddCover')}
           </MenuItem>
+          {touch ? (
+            <MenuItem icon="tag" onSelect={() => setPending('tag')}>
+              {nt('AddTag')}
+            </MenuItem>
+          ) : null}
           <MenuItem icon={verbs.duplicate.icon} onSelect={verbs.duplicate.run}>
             {verbs.duplicate.label}
           </MenuItem>

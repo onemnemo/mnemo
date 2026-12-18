@@ -10,7 +10,7 @@ import type { NoteDto, NoteSummaryDto } from "@/api/types"
 const api = vi.hoisted(() => ({ apiFetch: vi.fn(), apiSend: vi.fn() }))
 vi.mock("@/api/client", async (importOriginal) => ({ ...(await importOriginal<object>()), ...api }))
 
-const { noteKey, noteListKey, useEditNoteTags, useNoteQuery, useNotesQuery, useRenameNoteTag, useUpdateNoteMetadata } = await import("./api")
+const { noteKey, noteListKey, useEditNoteTags, useNoteQuery, useNotesQuery, useUpdateNoteMetadata } = await import("./api")
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -88,15 +88,6 @@ describe("note metadata writes", () => {
 
     expect(calls).not.toContain("/notes/n1")
     expect(client.getQueryData<NoteDto>(noteKey("n1"))?.tags).toEqual(["a"])
-  })
-
-  it("a tag rename updates the open tags without fetching the body", async () => {
-    const client = setup(summary({ tags: ["b"], modifiedAt: "m2" }))
-
-    await run(client, () => { const m = useRenameNoteTag(); return m.mutateAsync as never }, { id: "n1", from: "a", to: "b" })
-
-    expect(calls).not.toContain("/notes/n1")
-    expect(client.getQueryData<NoteDto>(noteKey("n1"))?.tags).toEqual(["b"])
   })
 
   it("with nothing watching the list, the body is left for a fresh read rather than patched from old rows", async () => {

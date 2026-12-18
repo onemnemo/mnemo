@@ -12,6 +12,7 @@ import {
   searchView,
   settledActive,
   tagList,
+  taggedPages,
   tagView,
   titleHas,
   type Filters,
@@ -375,5 +376,23 @@ describe("helpers", () => {
   it("does not find a row by the name of its database", () => {
     const pool = [hit({ kind: "note", title: "Dune", entityId: "r1", place: "Reading list" })]
     expect(searchView(input({ pool, query: "reading" })).flat).toEqual([])
+  })
+})
+
+describe("taggedPages", () => {
+  const pool = [
+    hit({ kind: "note", title: "Eigenvalues", tags: ["Maths"], touchedAt: 1 }),
+    hit({ kind: "note", title: "Matrix rank", tags: ["maths", "exam"], touchedAt: 3 }),
+    hit({ kind: "note", title: "Photosynthesis", tags: ["biology"], touchedAt: 2 }),
+    hit({ kind: "deck", title: "Maths deck", tags: ["maths"], touchedAt: 4 }),
+  ]
+
+  it("keeps pages with the tag in any case, latest first, and leaves out decks", () => {
+    expect(taggedPages(pool, "maths", "").map((each) => each.title)).toEqual(["Matrix rank", "Eigenvalues"])
+  })
+
+  it("narrows by every word of the query in the title", () => {
+    expect(taggedPages(pool, "maths", "eigen").map((each) => each.title)).toEqual(["Eigenvalues"])
+    expect(taggedPages(pool, "maths", "matrix eigen")).toEqual([])
   })
 })
