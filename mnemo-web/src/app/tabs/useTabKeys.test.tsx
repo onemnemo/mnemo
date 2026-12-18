@@ -99,6 +99,19 @@ describe("tab shortcuts", () => {
     expect(activeRoute()).toBe("notes/a")
   })
 
+  it("stand down while a dialog is open and leave the key to it", () => {
+    const dialog = document.createElement("div")
+    dialog.setAttribute("role", "dialog")
+    dialog.setAttribute("data-state", "open")
+    document.body.append(dialog)
+
+    const event = press({ key: "w", code: "KeyW", ctrlKey: true })
+    dialog.remove()
+
+    expect(event.defaultPrevented).toBe(false)
+    expect(useTabs.getState().tabs).toHaveLength(3)
+  })
+
   it("leave a lone Home tab open on Ctrl+W", () => {
     useTabs.setState({ ...modelOf(["overview"], 0), ready: true })
     const key = useTabs.getState().activeKey

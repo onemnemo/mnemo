@@ -18,8 +18,6 @@ export function KeybindProvider({ children }: { children: ReactNode }) {
 
     function onKeyDown(event: KeyboardEvent): void {
       if (event.defaultPrevented || event.repeat) return
-      // A dialog owns the keyboard so navigating away would unmount what it is editing.
-      if (isModalOpen()) return
       const inTextCapture = isEditableTarget(event.target)
 
       for (const keybind of useKeybindStore.getState().keybinds) {
@@ -31,6 +29,9 @@ export function KeybindProvider({ children }: { children: ReactNode }) {
         for (const binding of keybind.bindings) {
           if (binding.kind !== "Chord" || !binding.chord) continue
           if (matchesEvent(parseChord(binding.chord), event)) {
+            // A dialog owns the keyboard so navigating away would unmount what it is editing.
+            // Checked only on a match since the query searches the whole document.
+            if (isModalOpen()) return
             event.preventDefault()
             handler()
             return
