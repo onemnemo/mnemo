@@ -1,9 +1,9 @@
 {
   "UsageSummary": {
     "Title": "Nutzung",
-    "Description": "Starts, erstellte Notizen und Bildschirmzeit",
-    "Launches": "App-Starts (gesamt)",
-    "NotesCreated": "Erstellte Notizen (gesamt)",
+    "Description": "App-Starts, erstellte Seiten, Wiederholungen und in Mnemo verbrachte Zeit.",
+    "Launches": "App-Starts (insgesamt)",
+    "NotesCreated": "Erstellte Seiten (insgesamt)",
     "CardsReviewedMetric": "Wiederholte Karten",
     "TimeSpentMetric": "Verbrachte Zeit",
     "Practice": "Lernzeit",
@@ -19,7 +19,7 @@
     "SettingPeriod14": "Letzte 14 Tage",
     "SettingPeriod30": "Letzte 30 Tage",
     "SettingPeriod90": "Letzte 90 Tage",
-    "SettingMetric": "Hauptkennzahl",
+    "SettingMetric": "Hauptstatistik",
     "SettingMetricReviews": "Wiederholte Karten",
     "SettingMetricTime": "Verbrachte Zeit"
   }

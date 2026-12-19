@@ -1,12 +1,12 @@
 {
   "RecentDecks": {
     "Title": "Recent decks",
-    "Description": "Decks you studied most recently",
-    "EmptyWindow": "No decks practiced in this period",
+    "Description": "Recently studied decks.",
+    "EmptyWindow": "No decks studied in this period.",
     "SettingDaysToShow": "Days to show",
     "SettingSortBy": "Sort by",
-    "SettingSortByDate": "Last practiced",
-    "SettingSortByStudyCount": "Most practiced",
+    "SettingSortByDate": "Last studied",
+    "SettingSortByStudyCount": "Most studied",
     "SettingLimit": "Number of decks"
   }
 }

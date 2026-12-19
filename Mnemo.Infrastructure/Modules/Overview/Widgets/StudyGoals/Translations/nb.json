@@ -1,14 +1,14 @@
 {
   "StudyGoals": {
     "Title": "Studiemål",
-    "Description": "Fremdrift mot de daglige eller ukentlige studiemålene dine",
+    "Description": "Daglig eller ukentlig fremdrift mot studiemål.",
     "CardsReviewed": "Kort gjennomgått",
     "SessionsCompleted": "Fullførte økter",
     "MinutesStudied": "Studieminutter",
-    "SettingGoalType": "Målperiode",
+    "SettingGoalType": "Periode",
     "SettingGoalTypeDaily": "Daglig",
     "SettingGoalTypeWeekly": "Ukentlig",
-    "SettingMetric": "Primært måltall",
+    "SettingMetric": "Vis først",
     "SettingMetricCards": "Kort",
     "SettingMetricMinutes": "Minutter",
     "SettingTargetCards": "Kort per dag",

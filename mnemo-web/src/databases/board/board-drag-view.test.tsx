@@ -220,7 +220,7 @@ describe("dragging a card", () => {
     dragTo("r1", columnX(2), 300)
     drop()
     await settle()
-    const shown = useToastStore.getState().toasts.find((toast) => toast.title === "Moved to Done. The card is hidden by a filter.")
+    const shown = useToastStore.getState().toasts.find((toast) => toast.title === "Moved to Done. This card is hidden by a filter.")
     expect(shown).toBeDefined()
     expect(entriesForTests("db").undo).toHaveLength(1)
     await act(async () => {

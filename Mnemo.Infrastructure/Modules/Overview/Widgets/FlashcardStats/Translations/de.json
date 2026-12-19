@@ -1,8 +1,8 @@
 {
   "FlashcardStats": {
     "Title": "Aktivität",
-    "Description": "Geübte Karten, Lernminuten und Serie über alle Lernmodi hinweg",
-    "GalleryDescription": "Karten, Minuten und Serie",
+    "Description": "Gelernte Karten, Lernzeit und Serie über alle Modi hinweg",
+    "GalleryDescription": "Karten, Lernzeit und Serie",
     "Subtitle": "Alle Lernmodi",
     "MinutesToday": "Minuten heute",
     "SessionsToday": "Sitzungen heute",

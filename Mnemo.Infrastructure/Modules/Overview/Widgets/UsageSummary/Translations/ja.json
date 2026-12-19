@@ -1,9 +1,9 @@
 {
   "UsageSummary": {
     "Title": "利用状況",
-    "Description": "起動回数、作成ノート数、画面時間",
+    "Description": "起動回数、作成したページ数、復習、Mnemo での利用時間。",
     "Launches": "アプリ起動（累計）",
-    "NotesCreated": "作成ノート（累計）",
+    "NotesCreated": "作成ページ（累計）",
     "CardsReviewedMetric": "復習したカード",
     "TimeSpentMetric": "利用時間",
     "Practice": "学習時間",
@@ -19,7 +19,7 @@
     "SettingPeriod14": "過去14日間",
     "SettingPeriod30": "過去30日間",
     "SettingPeriod90": "過去90日間",
-    "SettingMetric": "主要指標",
+    "SettingMetric": "主な統計",
     "SettingMetricReviews": "復習したカード",
     "SettingMetricTime": "利用時間"
   }

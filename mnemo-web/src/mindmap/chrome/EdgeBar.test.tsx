@@ -58,7 +58,7 @@ describe("styling an edge", () => {
     const onStyle = vi.fn()
     render({ onStyle })
 
-    press(tile("line", "Dashed line"))
+    press(tile("line", "Dashed"))
     expect(onStyle).toHaveBeenLastCalledWith({ line: "dashed" }, false)
 
     press(reach("line"))
@@ -66,7 +66,7 @@ describe("styling an edge", () => {
     expect(onStyle).toHaveBeenLastCalledWith({ thickness: 2.5 }, true)
     press(tile("route", "Straight"))
     expect(onStyle).toHaveBeenLastCalledWith({ routing: "straight" }, true)
-    press(button("Color 4"))
+    press(button("Colour 4"))
     expect(onStyle).toHaveBeenLastCalledWith({ color: "palette.4" }, true)
   })
 
@@ -74,7 +74,7 @@ describe("styling an edge", () => {
     const onStyle = vi.fn()
     render({ onStyle, edge: edge({ kind: "link" }) })
     expect(reach("line").disabled).toBe(true)
-    press(tile("route", "Right-angle"))
+    press(tile("route", "Right-angled"))
     expect(onStyle).toHaveBeenLastCalledWith({ routing: "orthogonal" }, false)
   })
 
@@ -106,18 +106,18 @@ describe("styling an edge", () => {
   it("lights Auto while the edge inherits and clears its colour from it", () => {
     const onStyle = vi.fn()
     render({ onStyle, edge: edge({ color: "var(--branch-2)" }), inherit: { inherited: true, color: "var(--branch-2)" } })
-    expect(button("Match the branch").getAttribute("aria-pressed")).toBe("true")
-    expect(button("Color 2").getAttribute("aria-pressed")).toBe("false")
+    expect(button("Match branch").getAttribute("aria-pressed")).toBe("true")
+    expect(button("Colour 2").getAttribute("aria-pressed")).toBe("false")
 
     render({ onStyle, edge: edge({ color: "var(--branch-2)" }), inherit: { inherited: false, color: "var(--branch-5)" } })
-    expect(button("Color 2").getAttribute("aria-pressed")).toBe("true")
-    press(button("Match the branch"))
+    expect(button("Colour 2").getAttribute("aria-pressed")).toBe("true")
+    press(button("Match branch"))
     expect(onStyle).toHaveBeenLastCalledWith({ color: null }, false)
   })
 
   it("names Auto after the default colour on a cross-link", () => {
     render({ edge: edge({ kind: "link" }), inherit: { inherited: true, color: undefined } })
-    expect(button("Default color")).not.toBeNull()
+    expect(button("Default colour")).not.toBeNull()
   })
 
   it("shows no weight picked on a branch left at the renderer's own weight", () => {
@@ -132,7 +132,7 @@ describe("the label and the count", () => {
   it("starts a label on one edge and closes whatever panel was open", () => {
     const onLabel = vi.fn()
     render({ onLabel })
-    press(button("Edge color"))
+    press(button("Connector colour"))
     press(button("Add label"))
     expect(onLabel).toHaveBeenCalledTimes(1)
     expect(container.querySelector('[role="dialog"][aria-hidden="false"]')).toBeNull()

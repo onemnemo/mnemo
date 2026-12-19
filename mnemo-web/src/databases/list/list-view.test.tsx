@@ -176,7 +176,7 @@ describe("views", () => {
 
   it("adds a list view from the plus button", async () => {
     mountList()
-    const plus = button("Add a view")!
+    const plus = button("Add view")!
     pointer(plus, "pointerdown")
     pointer(plus, "pointerup")
     const list = menuItem("List")

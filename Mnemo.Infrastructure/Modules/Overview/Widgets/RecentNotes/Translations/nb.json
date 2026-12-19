@@ -1,12 +1,12 @@
 {
   "RecentNotes": {
-    "Title": "Nylige notater",
-    "Description": "Notatene du redigerte sist",
+    "Title": "Nylige sider",
+    "Description": "Nylig opprettede eller redigerte sider.",
     "Untitled": "Uten tittel",
     "SettingDaysToShow": "Dager som vises",
     "SettingSortBy": "Sorter etter",
     "SettingSortByDate": "Opprettelsesdato",
     "SettingSortByModified": "Sist redigert",
-    "SettingLimit": "Antall notater"
+    "SettingLimit": "Antall sider"
   }
 }

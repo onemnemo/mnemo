@@ -223,7 +223,7 @@ describe("the group a board needs", () => {
 
   it("offers to add a Status property, which adds it and groups by it as one entry", async () => {
     harness.mount([{ id: "v1", name: "Board", layout: "board", order: "a" }], { rows: [rowDto(1)], props: [properties[0], properties[1]] })
-    expect(harness.host.querySelector("[data-board-empty]")?.textContent).toContain("A board needs a Select, Status or Checkbox property.")
+    expect(harness.host.querySelector("[data-board-empty]")?.textContent).toContain("Boards require a Select, Status or Checkbox property for grouping.")
     // A second press while the first is running adds nothing.
     act(() => {
       button("Add a Status property")!.click()
@@ -239,7 +239,7 @@ describe("the group a board needs", () => {
 
   it("starts a new board with only the title shown and its empty columns kept", async () => {
     harness.mount([{ id: "v1", name: "All", layout: "table", order: "a" }], { rows, props: properties })
-    const plus = button("Add a view")!
+    const plus = button("Add view")!
     pointer(plus, "pointerdown")
     pointer(plus, "pointerup")
     act(() => menuItem("Board")!.click())

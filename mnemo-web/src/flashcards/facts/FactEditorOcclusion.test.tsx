@@ -250,7 +250,7 @@ describe("empty occlusion form", () => {
     await settle()
 
     expect(document.querySelector('[data-testid="occlusion-drop-zone"]')).not.toBeNull()
-    expect(document.body.textContent).not.toContain("Makes")
+    expect(document.body.textContent).not.toContain("Creates")
     expect(buttonNamed("Add card")?.disabled).toBe(true)
   })
 
@@ -266,7 +266,7 @@ describe("empty occlusion form", () => {
     await settle()
 
     expect(mocks.confirm).toHaveBeenCalledTimes(1)
-    expect(mocks.confirm.mock.calls[0][0].title).toBe("Replace the picture?")
+    expect(mocks.confirm.mock.calls[0][0].title).toBe("Replace image?")
     expect(mocks.upload).toHaveBeenCalledTimes(1)
     expect(urls()).toEqual(["blob:new1"])
     expect(document.querySelectorAll("[data-card-row]")).toHaveLength(0)
@@ -294,7 +294,7 @@ describe("empty occlusion form", () => {
     mocks.upload.mockRejectedValueOnce(new Error("too big"))
     pickFile(new File(["x"], "huge.png", { type: "image/png" }))
     await settle()
-    expect(toast.warning).toHaveBeenCalledWith("Could not add the image", expect.anything())
+    expect(toast.warning).toHaveBeenCalledWith("Couldn’t add image", expect.anything())
     expect(document.querySelector('[data-testid="occlusion-drop-zone"]')).not.toBeNull()
 
     let finish: (value: unknown) => void = () => {}
@@ -317,7 +317,7 @@ describe("empty occlusion form", () => {
     pickFile(new File(["<svg/>"], "cell.svg", { type: "image/svg+xml" }))
     await settle()
 
-    expect(toast.warning).toHaveBeenCalledWith("Could not add the image", { description: expect.any(String) })
+    expect(toast.warning).toHaveBeenCalledWith("Couldn’t add image", { description: expect.any(String) })
     expect(document.querySelector('[data-testid="occlusion-drop-zone"]')).not.toBeNull()
   })
 
@@ -329,7 +329,7 @@ describe("empty occlusion form", () => {
 
     pickFile(new File(["x"], "notes.txt", { type: "text/plain" }))
     await settle()
-    expect(toast.warning).toHaveBeenCalledWith("That file is not an image.")
+    expect(toast.warning).toHaveBeenCalledWith("Choose an image file.")
     expect(mocks.upload).not.toHaveBeenCalled()
   })
 
@@ -358,20 +358,20 @@ describe("saving an edit that removes cards", () => {
     openEdit(storedOcclusion(["Nucleus", "Ribosome", "Golgi"]))
     await settle()
     removeFirstCard()
-    expect(document.body.textContent).toContain("Makes 2 cards")
-    expect(document.querySelector('[data-testid="loss-note"]')?.textContent).toContain("Saving moves the card for Nucleus to the trash")
+    expect(document.body.textContent).toContain("Creates 2 cards")
+    expect(document.querySelector('[data-testid="loss-note"]')?.textContent).toContain("Saving moves the card for Nucleus to Trash")
 
     act(() => buttonNamed("Save")!.click())
     await settle()
 
     expect(mocks.confirm).toHaveBeenCalledTimes(1)
     const options = mocks.confirm.mock.calls[0][0]
-    expect(options.title).toBe("Move cards to the trash?")
+    expect(options.title).toBe("Move cards to Trash?")
     expect(options.message).toBe(
-      "Saving moves the card for Nucleus to the trash, with its review history. The other 2 keep theirs.",
+      "Saving moves the card for Nucleus to Trash with its review history. The other 2 cards keep their review history.",
     )
     expect(options.initialFocus).toBe("cancel")
-    expect(options.confirmLabel).toBe("Save anyway")
+    expect(options.confirmLabel).toBe("Move and save")
     expect(options.message).not.toMatch(/delet|undone/i)
     expect(mocks.saveFact).not.toHaveBeenCalled()
     expect(useCardEditor.getState().target).not.toBeNull()
@@ -398,7 +398,7 @@ describe("saving an edit that removes cards", () => {
     await settle()
 
     expect(mocks.confirm.mock.calls[0][0].message).toBe(
-      "Saving moves the cards for A, B, C, and 2 more to the trash, with their review history. The other card keeps its review history.",
+      "Saving moves the cards for A, B, C, and 2 more to Trash with their review history. The other card keeps its review history.",
     )
   })
 

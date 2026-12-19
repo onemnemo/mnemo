@@ -1,8 +1,8 @@
 {
   "FlashcardMemory": {
     "Title": "Memory",
-    "Description": "Share of cards you remembered in review sessions, across all decks",
-    "GalleryDescription": "Your 30-day retention and the 14-day trend of your most-reviewed deck",
+    "Description": "Percentage of cards recalled in scheduled reviews across all decks.",
+    "GalleryDescription": "30-day retention and the 14-day trend for the most reviewed deck.",
     "Subtitle": "Review sessions only",
     "RetentionLabel": "30-day retention",
     "EmptyState": "No reviews yet",

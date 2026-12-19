@@ -195,7 +195,7 @@ describe("the bar", () => {
 
     const bar = host.querySelector("[data-database-bar]")!
     expect([...bar.querySelectorAll("[data-pill]")].map((el) => el.textContent)).toEqual(["Name, Pages", "Pages greater than 4"])
-    expect(bar.lastElementChild?.textContent).toBe("Filter")
+    expect(bar.lastElementChild?.textContent).toBe("Add filter")
   })
 
   it("tints the sort pill with the accent and shows the direction of a single sort", () => {
@@ -232,11 +232,11 @@ describe("the bar", () => {
     ])
 
     expect(pill("f9")?.hasAttribute("data-inactive")).toBe(true)
-    expect(pillText("f9")).toBe("Property not available")
+    expect(pillText("f9")).toBe("Property unavailable")
     expect(pill("f8")?.hasAttribute("data-inactive")).toBe(true)
 
     click(pill("f9"))
-    click(button("Delete filter"))
+    click(button("Remove filter"))
     expect(pill("f9")).toBeNull()
     expect(pill("f8")).not.toBeNull()
     await settle()
@@ -345,7 +345,7 @@ describe("a filter popover", () => {
   it("takes a day typed as YYYY-MM-DD and ignores a half typed one", async () => {
     mount([{ ...plainView, filters: [{ id: "f5", propertyId: "when", condition: "before" }] }])
     click(pill("f5"))
-    const field = byLabel("Day") as HTMLInputElement
+    const field = byLabel("Date") as HTMLInputElement
 
     type(field, "2026-12")
     await wait(350)
@@ -361,8 +361,8 @@ describe("a filter popover", () => {
     mount([{ ...plainView, filters: [{ id: "f5", propertyId: "when", condition: "between" }] }])
     click(pill("f5"))
 
-    type(byLabel("Start day") as HTMLInputElement, "2026-12-01")
-    type(byLabel("End day") as HTMLInputElement, "2026-12-31")
+    type(byLabel("Start date") as HTMLInputElement, "2026-12-01")
+    type(byLabel("End date") as HTMLInputElement, "2026-12-31")
     await wait(350)
     expect(writes()).toHaveLength(1)
     expect(writes()[0]).toMatchObject({ body: { set: { value: { start: "2026-12-01", end: "2026-12-31" } } } })
@@ -372,10 +372,10 @@ describe("a filter popover", () => {
     mount([{ ...plainView, filters: [{ id: "f6", propertyId: "ok", condition: "is", value: true }] }])
     expect(pillText("f6")).toBe("Owned is Checked")
     click(pill("f6"))
-    click([...document.querySelectorAll<HTMLElement>("[role='radio']")].find((el) => el.textContent === "Not checked")!)
+    click([...document.querySelectorAll<HTMLElement>("[role='radio']")].find((el) => el.textContent === "Unchecked")!)
 
     await settle()
-    expect(pillText("f6")).toBe("Owned is Not checked")
+    expect(pillText("f6")).toBe("Owned is Unchecked")
     await settle()
     expect(writes()[0]).toMatchObject({ body: { set: { value: false } } })
   })
@@ -384,7 +384,7 @@ describe("a filter popover", () => {
     mount([barView])
     click(pill("f1"))
     type(byLabel("Value") as HTMLInputElement, "9")
-    click(byLabel("Delete filter"))
+    click(byLabel("Remove filter"))
     await wait(350)
 
     expect(pill("f1")).toBeNull()
@@ -399,7 +399,7 @@ describe("the sort popover", () => {
     click(pill("sort"))
 
     expect(sortRows()).toEqual(["s1", "s2"])
-    expect(allByLabel("Sort property").map((el) => el.textContent)).toEqual(["Name", "Pages"])
+    expect(allByLabel("Sort by").map((el) => el.textContent)).toEqual(["Name", "Pages"])
     expect(allByLabel("Sort direction").map((el) => el.textContent)).toEqual(["Ascending", "Descending"])
 
     click(allByLabel("Remove sort")[0])
@@ -480,7 +480,7 @@ describe("the sort popover", () => {
   it("deletes every sort in one call", async () => {
     mount([barView])
     click(pill("sort"))
-    click(button("Delete sort"))
+    click(button("Remove all sorts"))
 
     expect(pill("sort")).toBeNull()
     await settle()
@@ -493,7 +493,7 @@ describe("the sort popover", () => {
     mount([{ ...plainView, sorts: [{ id: "s7", propertyId: "old", direction: "asc" }] }])
     expect(pill("sort")?.hasAttribute("data-inactive")).toBe(true)
     click(pill("sort"))
-    expect(document.querySelector("[data-sort-id='s7']")?.textContent).toContain("Property not available")
+    expect(document.querySelector("[data-sort-id='s7']")?.textContent).toContain("Property unavailable")
     click(byLabel("Remove sort"))
 
     await settle()
@@ -518,7 +518,7 @@ describe("the toolbar", () => {
   it("searches the property picker", async () => {
     mount([plainView])
     openMenu(byLabel("Filter"))
-    const search = document.querySelector<HTMLInputElement>('input[aria-label="Search for a property"]')!
+    const search = document.querySelector<HTMLInputElement>('input[aria-label="Search properties"]')!
     expect(search).not.toBeNull()
     act(() => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(search, "sta")
@@ -588,7 +588,7 @@ describe("the empty state", () => {
   it("shows No results when filters hide every row, and Clear filters removes them in one call", async () => {
     mount([{ ...plainView, filters: [{ id: "f1", propertyId: "qty", condition: "gt", value: 100 }] }])
     expect(rowIds()).toEqual([])
-    expect(host.textContent).toContain("No results")
+    expect(host.textContent).toContain("No matching rows")
 
     click(button("Clear filters"))
     await settle()
@@ -602,12 +602,12 @@ describe("the empty state", () => {
     click(byLabel("Search"))
     type(byLabel("Search rows") as HTMLInputElement, "zzz")
     await wait(250)
-    expect(host.textContent).toContain("No results")
+    expect(host.textContent).toContain("No matching rows")
     expect(button("Clear filters")).toBeUndefined()
 
     click(button("Clear search"))
     await wait(0)
-    expect(host.textContent).not.toContain("No results")
+    expect(host.textContent).not.toContain("No matching rows")
     expect(rowIds()).toEqual(["r1", "r2", "r3"])
     expect(writes()).toHaveLength(0)
   })
@@ -643,7 +643,7 @@ describe("the empty state", () => {
 
   it("is not shown for a database with no rows", () => {
     mount([plainView], { rows: [] })
-    expect(host.textContent).not.toContain("No results")
+    expect(host.textContent).not.toContain("No matching rows")
   })
 })
 
@@ -737,7 +737,7 @@ describe("the settings list", () => {
     openSettings()
     click(row("Delete view"))
     expect(writes()).toHaveLength(0)
-    expect(document.body.textContent).toContain("Delete this view?")
+    expect(document.body.textContent).toContain("Delete view?")
 
     click(button("Delete view"))
     await settle()
@@ -754,7 +754,7 @@ describe("read only", () => {
     const bar = host.querySelector("[data-database-bar]")!
     expect([...bar.querySelectorAll("[data-pill]")].map((el) => el.textContent)).toEqual(["Name, Pages", "Pages greater than 4"])
     expect(bar.querySelectorAll("button")).toHaveLength(0)
-    expect(bar.textContent).not.toContain("Filter")
+    expect(bar.textContent).not.toContain("Add filter")
 
     click(pill("f1"))
     click(pill("sort"))
@@ -766,7 +766,7 @@ describe("read only", () => {
     click(byLabel("Search"))
     type(byLabel("Search rows") as HTMLInputElement, "zzz")
     await wait(250)
-    expect(host.textContent).toContain("No results")
+    expect(host.textContent).toContain("No matching rows")
     expect(button("Clear filters")).toBeUndefined()
 
     const before = fetchMock.mock.calls.length
@@ -779,7 +779,7 @@ describe("read only", () => {
 
   it("keeps the empty state's button off when only a stored filter hides the rows", () => {
     mount([{ ...plainView, filters: [{ id: "f1", propertyId: "qty", condition: "gt", value: 100 }] }], { editable: false })
-    expect(host.textContent).toContain("No results")
+    expect(host.textContent).toContain("No matching rows")
     expect(button("Clear filters")).toBeUndefined()
   })
 })
@@ -855,20 +855,20 @@ describe("day presets", () => {
       mount([{ ...plainView, filters: [{ id: "f5", propertyId: "when", condition: "before" }] }])
       click(pill("f5"))
 
-      openMenu(byLabel("Pick a day"))
+      openMenu(byLabel("Choose a date"))
       expect([...document.querySelectorAll("[role^='menuitem']")].map((el) => el.textContent?.trim())).toEqual([
         "Today",
         "Tomorrow",
         "Yesterday",
         "One week ago",
-        "One week from now",
+        "In one week",
       ])
       choose("Tomorrow")
       await wait(50)
-      expect((byLabel("Day") as HTMLInputElement).value).toBe("2027-01-01")
+      expect((byLabel("Date") as HTMLInputElement).value).toBe("2027-01-01")
       expect(writes()[0]).toMatchObject({ body: { set: { value: { start: "2027-01-01" } } } })
 
-      openMenu(byLabel("Pick a day"))
+      openMenu(byLabel("Choose a date"))
       choose("One week ago")
       await wait(50)
       expect(writes()[1]).toMatchObject({ body: { set: { value: { start: "2026-12-24" } } } })
@@ -883,7 +883,7 @@ describe("the sort handle", () => {
     mount([barView])
     click(pill("sort"))
     const grip = allByLabel("Reorder sort")[0]
-    expect(grip.getAttribute("aria-description")).toBe("Use the up and down arrow keys to move it")
+    expect(grip.getAttribute("aria-description")).toBe("Use the up and down arrow keys to reorder this sort.")
 
     act(() => grip.focus())
     key(grip, "ArrowDown")

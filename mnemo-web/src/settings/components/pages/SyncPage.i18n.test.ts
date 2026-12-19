@@ -74,7 +74,7 @@ describe("Sync translations", () => {
   })
 
   it("keeps the forgotten passphrase wording honest about what is lost", () => {
-    expect(bundle.Sync?.PassphraseWarning).toContain("Mnemo cannot recover this passphrase")
-    expect(bundle.Sync?.ReplaceLibrary).toBe("Delete the cloud copy")
+    expect(bundle.Sync?.PassphraseWarning).toContain("Mnemo can’t recover a forgotten passphrase")
+    expect(bundle.Sync?.ReplaceLibrary).toBe("Replace cloud library")
   })
 })

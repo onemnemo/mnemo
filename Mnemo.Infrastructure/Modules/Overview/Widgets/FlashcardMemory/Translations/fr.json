@@ -1,8 +1,8 @@
 {
   "FlashcardMemory": {
     "Title": "Mémoire",
-    "Description": "Part des cartes dont vous vous êtes souvenu pendant les sessions de révision, tous paquets confondus",
-    "GalleryDescription": "Votre rétention sur 30 jours et la tendance sur 14 jours de votre paquet le plus révisé",
+    "Description": "Pourcentage de cartes retenues lors des révisions planifiées, tous paquets confondus",
+    "GalleryDescription": "Rétention sur 30 jours et tendance sur 14 jours pour le paquet le plus révisé",
     "Subtitle": "Sessions de révision uniquement",
     "RetentionLabel": "Rétention sur 30 jours",
     "EmptyState": "Aucune révision pour l'instant",

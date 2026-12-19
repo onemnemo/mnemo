@@ -1,12 +1,12 @@
 {
   "RecentDecks": {
     "Title": "Mazos recientes",
-    "Description": "Los mazos que estudiaste más recientemente",
-    "EmptyWindow": "No se practicaron mazos en este período",
+    "Description": "Mazos estudiados recientemente.",
+    "EmptyWindow": "No se estudió ningún mazo en este período.",
     "SettingDaysToShow": "Días a mostrar",
     "SettingSortBy": "Ordenar por",
-    "SettingSortByDate": "Práctica más reciente",
-    "SettingSortByStudyCount": "Más practicados",
+    "SettingSortByDate": "Último estudio",
+    "SettingSortByStudyCount": "Más estudiados",
     "SettingLimit": "Número de mazos"
   }
 }
