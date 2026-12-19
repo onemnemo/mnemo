@@ -13,6 +13,8 @@ import { cn } from "@/lib/utils"
 
 import type { DatabaseRow } from "../api"
 import { read } from "../model/registry"
+import { columnWidthOf, reachOf, reachStyle } from "../reach"
+import { useScrollEdges } from "../scroll-edges"
 import type { DatabaseSchema, Property, View } from "../model/schema"
 import { GroupHeader } from "../layout/GroupHeader"
 import { groupPropertyOf, type ViewGroupResult } from "../view/engine"
@@ -211,6 +213,7 @@ export function TableGrid({
   schema,
   view,
   groups,
+  noMatches = false,
   label,
   columns,
   collapsed,
@@ -236,6 +239,8 @@ export function TableGrid({
   schema: DatabaseSchema
   view: View
   groups: readonly ViewGroupResult[]
+  /** A filter or a search left out every row, which a text under the table says. */
+  noMatches?: boolean
   /** The accessible name of the table. */
   label: string
   columns: readonly Property[]
@@ -286,10 +291,19 @@ export function TableGrid({
   )
   const total = useMemo(() => widths.reduce((sum, width) => sum + width, 0), [widths])
   const offsets = useMemo(() => columnOffsets(widths), [widths])
+  // The text column's width, and how far past it a table wider than the column may run.
   const [gridWidth, setGridWidth] = useState(0)
+  const [reach, setReach] = useState(0)
+  const [sidewaysEl, setSidewaysEl] = useState<HTMLDivElement | null>(null)
+  const setSideways = useCallback((el: HTMLDivElement | null) => {
+    sidewaysRef.current = el
+    setSidewaysEl(el)
+  }, [])
+  useScrollEdges(sidewaysEl, [headRef])
   const addWidth = headerEditing ? ADD_COLUMN_WIDTH : 0
-  // The add column and the space after it are part of the table's width, so the rules run to the block's edge.
+  // The add column and the space after it are part of the table's width, so the rules run to the text column's edge.
   const fill = Math.max(0, gridWidth - total - addWidth)
+  const wide = gridWidth > 0 && total + addWidth > gridWidth
   const tail = addWidth + fill
   const groupProperty = useMemo(() => groupPropertyOf(view, schema), [view, schema])
   const showIcon = view.showIcon !== false
@@ -466,7 +480,8 @@ export function TableGrid({
     const measure = () => {
       const grid = gridRef.current?.getBoundingClientRect()
       if (!grid || grid.width === 0) return
-      setGridWidth(grid.width)
+      setGridWidth(columnWidthOf(gridRef.current!))
+      setReach(reachOf(gridRef.current!))
       const edge = scrollerOf()?.getBoundingClientRect().left ?? 0
       setNarrow(grid.left - edge < GUTTER_WIDTH)
     }
@@ -1279,6 +1294,7 @@ export function TableGrid({
   return (
     <div
       ref={gridRef}
+      style={reachStyle(reach, wide)}
       role="grid"
       tabIndex={0}
       aria-label={label}
@@ -1300,7 +1316,7 @@ export function TableGrid({
         <div ref={headRef} role="rowgroup" onScroll={onHeadScroll} className="overflow-hidden">
           <HeaderStrip columns={columns} widths={widths} total={total} fill={fill} editing={headerEditing} onLiveWidth={setLiveWidth} tinted={tinted} onSelectColumn={selectColumn} />
         </div>
-        {floats && scrolledPast ? <div style={{ height: HEADER_HEIGHT }} className="absolute top-0 right-0 flex items-stretch border-b border-l border-line-grid bg-canvas">{floatingBar}</div> : null}
+        {floats && scrolledPast ? <div style={{ height: HEADER_HEIGHT, right: wide ? Math.max(0, gridWidth + reach - total - tail) : 0 }} className="absolute top-0 flex items-stretch border-b border-l border-line-grid bg-canvas">{floatingBar}</div> : null}
         {canEdit && allRowIds.length > 0 ? (
           <div
             role="presentation"
@@ -1325,7 +1341,12 @@ export function TableGrid({
           </div>
         ) : null}
         <ContextMenu>
-          <div ref={sidewaysRef} className="scroll-thin overflow-x-auto" onScroll={onSideways}>
+          {/* When nothing matches, the scrollbar would lie between the column names and the text that says so. */}
+          <div
+            ref={setSideways}
+            className={cn("overflow-x-auto", noMatches ? "[scrollbar-width:none]" : "db-scroll")}
+            onScroll={onSideways}
+          >
             <ContextMenuTrigger asChild disabled={ops === null}>
               <RowMenuBody ref={bodyRef} role="rowgroup" data-database-body style={{ width: total + tail }} className="relative" onRow={setMenuTarget}>
                 {nodes}

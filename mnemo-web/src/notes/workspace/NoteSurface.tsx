@@ -3,7 +3,7 @@ import '../editor/marks/inline-marks.css';
 import '../page/notes-editor.css';
 import '../proofing/proofing.css';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Selection, type EditorState } from 'prosemirror-state';
 
@@ -241,6 +241,7 @@ export function NoteSurface({
 
   const coverSet = hasCover(note.cover);
   const { maxWidth } = useEditorMeasure();
+  const overhang = useOverhang(scrollRef, maxWidth);
   // Takes the view because reading the session state drains a chunked mount.
   const proofing = useProofing({ view, registry, noteId });
   useProofingPausedToast(noteId, proofing.paused);
@@ -273,7 +274,7 @@ export function NoteSurface({
         <div ref={coverHeadRef} data-note-head>
           <CoverBanner token={note.cover} crop={note.coverCrop} onBandWidth={setBannerWidth} />
         </div>
-        <div className="mx-auto w-full px-14" style={{ maxWidth }}>
+        <div className="mx-auto w-full px-14" style={{ maxWidth, '--note-overhang': `${String(overhang)}px` } as CSSProperties}>
           <div ref={titleHeadRef} data-note-head className={coverSet ? 'pt-0' : 'pt-10'}>
             {note.emoji ? (
               <div className={cn('relative z-10', coverSet ? '-mt-[46px]' : 'mt-2')}>
@@ -350,4 +351,25 @@ export function NoteSurface({
       <PasteProgressOverlay />
     </div>
   );
+}
+
+const COLUMN_PADDING = 56;
+const EDGE_MARGIN = 32;
+
+/** Clear space between the text column's right edge and the pane's, kept off the scrollbar. A wide database grows into it. */
+function useOverhang(scrollRef: RefObject<HTMLDivElement | null>, maxWidth: number): number {
+  const [overhang, setOverhang] = useState(0);
+  useEffect(() => {
+    const scroller = scrollRef.current;
+    if (!scroller) return undefined;
+    const measure = () => {
+      const width = scroller.clientWidth;
+      setOverhang(Math.max(0, Math.round((width - Math.min(width, maxWidth)) / 2 + COLUMN_PADDING - EDGE_MARGIN)));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(scroller);
+    return () => observer.disconnect();
+  }, [scrollRef, maxWidth]);
+  return overhang;
 }

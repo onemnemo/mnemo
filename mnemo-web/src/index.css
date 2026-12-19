@@ -379,6 +379,26 @@
     .queue-scroll:focus-within {
         scrollbar-color: var(--line) transparent;
     }
+    /* A database's sideways scroller: the bar shows while the pointer is over it or it moves, and a
+     * fade marks an edge that hides columns. */
+    .db-scroll {
+        scrollbar-width: thin;
+        scrollbar-color: transparent transparent;
+        transition: scrollbar-color 0.2s;
+    }
+    .db-scroll:hover,
+    .db-scroll[data-scrolling] {
+        scrollbar-color: var(--line) transparent;
+    }
+    [data-db-fade='right'] {
+        mask-image: linear-gradient(to right, black calc(100% - 40px), transparent);
+    }
+    [data-db-fade='left'] {
+        mask-image: linear-gradient(to left, black calc(100% - 40px), transparent);
+    }
+    [data-db-fade='left right'] {
+        mask-image: linear-gradient(to right, transparent, black 40px, black calc(100% - 40px), transparent);
+    }
 
     /* The bare slider rule makes Tailwind emit the thumb rule below which it would otherwise skip. */
     .slider {

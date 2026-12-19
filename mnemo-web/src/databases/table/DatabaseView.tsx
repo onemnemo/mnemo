@@ -669,6 +669,7 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
               schema={schema}
               view={selected}
               groups={result.groups}
+              noMatches={result.total > 0 && result.shown === 0}
               label={selectedLabel}
               columns={columns}
               collapsed={collapsedHere}

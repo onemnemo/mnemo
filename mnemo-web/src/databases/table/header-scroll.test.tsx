@@ -96,3 +96,25 @@ describe("sideways scroll", () => {
     expect(header().scrollLeft).toBe(120)
   })
 })
+
+describe("sideways scrollbar", () => {
+  // The cache tells the view of a change on the next tick.
+  const setData = (key: readonly unknown[], data: unknown) =>
+    act(async () => {
+      client.setQueryData(key, data)
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+
+  it("stays in a table that has no rows yet", async () => {
+    await setData(databaseRowsKey("db"), [])
+    expect(host.textContent).not.toContain("Row 1")
+    expect(body().classList.contains("db-scroll")).toBe(true)
+  })
+
+  it("is hidden while the text for no matches is under the column names", async () => {
+    const filters = [{ id: "f1", propertyId: "qty", condition: "gt", value: 4 }]
+    await setData(databaseKey("db"), { ...databaseDto, views: [{ id: "v1", name: "All", layout: "table", order: "a", filters }] })
+    expect(host.textContent).not.toContain("Row 1")
+    expect(body().classList.contains("db-scroll")).toBe(false)
+  })
+})

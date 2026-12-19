@@ -13,6 +13,8 @@ import { cn } from "@/lib/utils"
 import type { DatabaseRow } from "../api"
 import { GroupLabel } from "../layout/GroupHeader"
 import { editableProperties } from "../layout/item-values"
+import { useContentReach } from "../reach"
+import { useScrollEdges } from "../scroll-edges"
 import { RowPropertyEditor } from "../layout/RowPropertyEditor"
 import { useItemView } from "../layout/use-item-view"
 import type { DatabaseSchema, Property, View } from "../model/schema"
@@ -85,6 +87,14 @@ export function BoardView({
   const cellEditing = useContext(CellEditingContext)
   const boardRef = useRef<HTMLDivElement>(null)
   const sideRef = useRef<HTMLDivElement>(null)
+  // State as well as a ref, since the scroller mounts late when the board first asks for a group property.
+  const [sideEl, setSideEl] = useState<HTMLDivElement | null>(null)
+  const setSide = useCallback((el: HTMLDivElement | null) => {
+    sideRef.current = el
+    setSideEl(el)
+  }, [])
+  useScrollEdges(sideEl)
+  const reachStyle = useContentReach(sideEl)
   const ghostRef = useRef<HTMLDivElement>(null)
   const provided = useContext(NoteScrollerContext)
   const groupProperty = useMemo(() => boardGroupProperty(view, schema), [view, schema])
@@ -224,7 +234,7 @@ export function BoardView({
       }}
       className="relative outline-none"
     >
-      <div ref={sideRef} className="overflow-x-auto pb-2">
+      <div ref={setSide} style={reachStyle} className="db-scroll overflow-x-auto pb-2">
         <div className="flex w-max items-start gap-4">
           {columns.map((column, at) => {
             const rows = column.group.rows
