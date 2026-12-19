@@ -90,7 +90,7 @@
     "ExportFormatUnavailableMessage": "No export formats available.",
     "Export": "Export",
     "ImportHere": "Import here",
-    "ExportFormatMnemo": "Mnemo archive (.mnemo)",
+    "ExportFormatMnemo": "Mnemo file (.mnemo)",
     "ExportFormatAnki": "Anki package (.apkg)",
     "ExportFormatCsv": "CSV (.csv)",
     "ChooseFormat": "Choose format",
