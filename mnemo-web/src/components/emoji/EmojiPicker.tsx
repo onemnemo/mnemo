@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 
-import { AppIcon } from "@/components/icon/AppIcon"
+import { SearchField } from "@/components/ui/search-field"
 import { EMOJI_CATEGORY_KEY, RECENT_CATEGORY, type EmojiCategoryId } from "@/emoji/categories"
 import { orderCategories } from "@/emoji/context"
 import { loadEmojiIndex } from "@/emoji/dataset"
 import { readRecentEmoji, rememberEmoji } from "@/emoji/recent"
 import { searchEmoji } from "@/emoji/search"
 import type { EmojiEntry, EmojiIndex } from "@/emoji/types"
+import { EMOJI_GLYPH_PX, warmEmojiGlyphs } from "@/emoji/warm"
 import { useT } from "@/i18n/useT"
 import { cn } from "@/lib/utils"
 
@@ -69,6 +70,11 @@ export function EmojiPicker({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [index, query, recent, context, t])
 
+  // Every emoji in the order shown, so the ones below the fold are cheap by the time they scroll in.
+  useEffect(() => {
+    if (query.trim() === "") warmEmojiGlyphs(sections.flatMap((section) => section.entries.map((entry) => entry.char)))
+  }, [sections, query])
+
   const pick = (char: string) => {
     setRecent(rememberEmoji(char))
     onSelect(char)
@@ -91,17 +97,7 @@ export function EmojiPicker({
       </div>
 
       <div className="p-2">
-        <div className="flex h-8 items-center gap-1.5 rounded-md bg-canvas-sunken px-2 shadow-[inset_0_0_0_1px_var(--line-soft)] transition-shadow focus-within:shadow-[inset_0_0_0_1.5px_var(--accent)]">
-          <AppIcon name="common/search" size={14} strokeWidth={1.7} className="shrink-0 text-ink-icon" />
-          <input
-            autoFocus
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder={tr("SearchPlaceholder")}
-            aria-label={tr("SearchPlaceholder")}
-            className="min-w-0 flex-1 bg-transparent text-[13px] text-ink placeholder:text-ink-3 focus:outline-none"
-          />
-        </div>
+        <SearchField autoFocus value={query} onChange={setQuery} placeholder={tr("SearchPlaceholder")} />
 
         <div data-emoji-scroll className="scroll-thin mt-2 max-h-[232px] overflow-y-auto">
           {index !== null && sections.length === 0 ? (
@@ -119,15 +115,42 @@ export function EmojiPicker({
 
 /** Height of one row in px. */
 const ROW_HEIGHT = 34
+const COLUMNS = 8
+/** Rows built together, so a scroll builds a few dozen new emoji at a time instead of a whole category. */
+const CHUNK_ROWS = 6
 
-// Grids build near the viewport only. Two thousand buttons up front is too slow.
-// The placeholder keeps the scrollbar accurate.
 function Section({
   section,
   value,
   onPick,
 }: {
   section: Section
+  value: string | null
+  onPick: (char: string) => void
+}) {
+  const size = COLUMNS * CHUNK_ROWS
+  const chunks: (readonly EmojiEntry[])[] = []
+  for (let start = 0; start < section.entries.length; start += size) chunks.push(section.entries.slice(start, start + size))
+
+  return (
+    <div className="mb-1">
+      <p className="px-1 pt-1 pb-1 text-[11.5px] text-ink-3">{section.label}</p>
+      <div className="flex flex-col gap-0.5">
+        {chunks.map((entries, index) => (
+          <Chunk key={index} entries={entries} value={value} onPick={onPick} />
+        ))}
+      </div>
+    </div>
+  )
+}
+
+// Grids build near the viewport only. The placeholder keeps the scrollbar accurate.
+function Chunk({
+  entries,
+  value,
+  onPick,
+}: {
+  entries: readonly EmojiEntry[]
   value: string | null
   onPick: (char: string) => void
 }) {
@@ -150,33 +173,30 @@ function Section({
     return () => observer.disconnect()
   }, [shown])
 
-  const rows = Math.ceil(section.entries.length / 8)
+  if (!shown) {
+    const rows = Math.ceil(entries.length / COLUMNS)
+    return <div ref={ref} style={{ height: rows * ROW_HEIGHT - 2 }} />
+  }
 
   return (
-    <div ref={ref} className="mb-1">
-      <p className="px-1 pt-1 pb-1 text-[11.5px] text-ink-3">{section.label}</p>
-      {shown ? (
-        <div className="grid grid-cols-8 gap-0.5">
-          {section.entries.map((entry) => (
-            <button
-              key={entry.char}
-              type="button"
-              title={entry.name}
-              aria-label={entry.name}
-              onClick={() => onPick(entry.char)}
-              // Full width because eight fixed cells and the scrollbar overflow the popover.
-              className={cn(
-                "flex h-8 w-full items-center justify-center rounded-md text-[17px] leading-none transition-colors",
-                entry.char === value ? "bg-frame-active shadow-[inset_0_0_0_1px_var(--line)]" : "hover:bg-frame-hover",
-              )}
-            >
-              {entry.char}
-            </button>
-          ))}
-        </div>
-      ) : (
-        <div style={{ height: rows * ROW_HEIGHT - 2 }} />
-      )}
+    <div ref={ref} className="grid grid-cols-8 gap-0.5">
+      {entries.map((entry) => (
+        <button
+          key={entry.char}
+          type="button"
+          data-tooltip={entry.name}
+          aria-label={entry.name}
+          onClick={() => onPick(entry.char)}
+          // Full width because eight fixed cells and the scrollbar overflow the popover.
+          className={cn(
+            "flex h-8 w-full items-center justify-center rounded-md leading-none transition-colors",
+            entry.char === value ? "bg-frame-active shadow-[inset_0_0_0_1px_var(--line)]" : "hover:bg-frame-hover",
+          )}
+          style={{ fontSize: EMOJI_GLYPH_PX }}
+        >
+          {entry.char}
+        </button>
+      ))}
     </div>
   )
 }
