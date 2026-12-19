@@ -1,4 +1,3 @@
-import { Popover } from 'radix-ui';
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 
@@ -7,6 +6,8 @@ import { AppIcon } from '@/components/icon/AppIcon';
 import { isWholeCrop, type ImageCrop } from '@/components/ui/image-editor/geometry';
 import { editImage } from '@/components/ui/image-editor/store';
 import { FOCUS, PRESS } from '@/components/ui/interaction';
+import { MODAL_MENU_CLASS } from '@/components/ui/modal-menu';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useT } from '@/i18n/useT';
 import { cn } from '@/lib/utils';
 import { toast } from '@/stores/toast';
@@ -170,77 +171,70 @@ export function CoverPicker({
   }
 
   return (
-    <Popover.Root open={open} onOpenChange={setOpen}>
-      <Popover.Trigger asChild>{children}</Popover.Trigger>
-      <Popover.Portal>
-        <Popover.Content
-          align="start"
-          sideOffset={6}
-          collisionPadding={8}
-          className="animate-pop-in z-[145] w-[256px] rounded-pop bg-surface-float p-2 shadow-pop focus:outline-none"
-        >
-          <div role="radiogroup" aria-label={nt('CoverPresets')} className="grid grid-cols-3 gap-1.5 p-0.5">
-            {NOTE_COVERS.map((cover, i) => {
-              const selected = cover.token === token;
-              return (
-                <button
-                  key={cover.token}
-                  type="button"
-                  role="radio"
-                  aria-checked={selected}
-                  aria-label={nt(cover.labelKey)}
-                  tabIndex={selected || (!NOTE_COVERS.some((c) => c.token === token) && i === 0) ? 0 : -1}
-                  onClick={() => pick({ cover: cover.token, coverCrop: null })}
-                  onKeyDown={(e) => moveSwatchFocus(e)}
-                  style={{ background: cover.css }}
-                  className={cn(
-                    'relative grid h-[46px] place-items-center rounded-lg text-[var(--swatch-check)] transition-[transform,box-shadow] duration-[var(--duration-fast)] ease-[var(--ease-out)] hover:scale-[1.03]',
-                    PRESS,
-                    FOCUS,
-                    selected ? '[box-shadow:var(--swatch-shadow-selected)]' : '[box-shadow:var(--swatch-shadow)]',
-                  )}
-                >
-                  {selected ? <AppIcon name="check" size={16} className="[filter:var(--swatch-check-shadow)]" /> : null}
-                </button>
-              );
-            })}
-          </div>
-          <div className="mt-2 border-t border-line-soft pt-1.5">
-            <button type="button" disabled={uploading} onClick={() => void openUpload()} className={COVER_ROW}>
-              <AppIcon
-                name={uploading ? 'loader-circle' : 'upload'}
-                size={15}
-                className={cn('text-ink-3', uploading && 'animate-spin')}
-              />
-              {nt('UploadCover')}
-            </button>
-            {isCustomCover(token) ? (
-              <button type="button" disabled={uploading} onClick={() => void openReposition()} className={COVER_ROW}>
-                <AppIcon name="crop" size={15} className="text-ink-3" />
-                {nt('RepositionCover')}
-              </button>
-            ) : null}
-            {token ? (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>{children}</PopoverTrigger>
+      <PopoverContent sideOffset={6} className={cn(MODAL_MENU_CLASS, 'w-[256px] overflow-y-auto p-2')}>
+        <div role="radiogroup" aria-label={nt('CoverPresets')} className="grid grid-cols-3 gap-1.5 p-0.5">
+          {NOTE_COVERS.map((cover, i) => {
+            const selected = cover.token === token;
+            return (
               <button
+                key={cover.token}
                 type="button"
-                disabled={uploading}
-                onClick={() => pick({ cover: null, coverCrop: null })}
-                className={cn(COVER_ROW, 'hover:bg-danger-wash hover:text-danger')}
+                role="radio"
+                aria-checked={selected}
+                aria-label={nt(cover.labelKey)}
+                tabIndex={selected || (!NOTE_COVERS.some((c) => c.token === token) && i === 0) ? 0 : -1}
+                onClick={() => pick({ cover: cover.token, coverCrop: null })}
+                onKeyDown={(e) => moveSwatchFocus(e)}
+                style={{ background: cover.css }}
+                className={cn(
+                  'relative grid h-[46px] place-items-center rounded-lg text-[var(--swatch-check)] transition-[transform,box-shadow] duration-[var(--duration-fast)] ease-[var(--ease-out)] hover:scale-[1.03]',
+                  PRESS,
+                  FOCUS,
+                  selected ? '[box-shadow:var(--swatch-shadow-selected)]' : '[box-shadow:var(--swatch-shadow)]',
+                )}
               >
-                <AppIcon name="trash-2" size={15} className="text-ink-3" />
-                {nt('RemoveCover')}
+                {selected ? <AppIcon name="check" size={16} className="[filter:var(--swatch-check-shadow)]" /> : null}
               </button>
-            ) : null}
-            {problem === null ? null : (
-              <p role="alert" className="mt-1 flex items-start gap-1.5 px-2 py-1 text-[12px] leading-snug text-danger">
-                <AppIcon name="circle-alert" size={13} className="mt-px shrink-0" />
-                {nt(problem)}
-              </p>
-            )}
-          </div>
-        </Popover.Content>
-      </Popover.Portal>
-    </Popover.Root>
+            );
+          })}
+        </div>
+        <div className="mt-2 border-t border-line-soft pt-1.5">
+          <button type="button" disabled={uploading} onClick={() => void openUpload()} className={COVER_ROW}>
+            <AppIcon
+              name={uploading ? 'loader-circle' : 'upload'}
+              size={15}
+              className={cn('text-ink-3', uploading && 'animate-spin')}
+            />
+            {nt('UploadCover')}
+          </button>
+          {isCustomCover(token) ? (
+            <button type="button" disabled={uploading} onClick={() => void openReposition()} className={COVER_ROW}>
+              <AppIcon name="crop" size={15} className="text-ink-3" />
+              {nt('RepositionCover')}
+            </button>
+          ) : null}
+          {token ? (
+            <button
+              type="button"
+              disabled={uploading}
+              onClick={() => pick({ cover: null, coverCrop: null })}
+              className={cn(COVER_ROW, 'hover:bg-danger-wash hover:text-danger')}
+            >
+              <AppIcon name="trash-2" size={15} className="text-ink-3" />
+              {nt('RemoveCover')}
+            </button>
+          ) : null}
+          {problem === null ? null : (
+            <p role="alert" className="mt-1 flex items-start gap-1.5 px-2 py-1 text-[12px] leading-snug text-danger">
+              <AppIcon name="circle-alert" size={13} className="mt-px shrink-0" />
+              {nt(problem)}
+            </p>
+          )}
+        </div>
+      </PopoverContent>
+    </Popover>
   );
 }
 
