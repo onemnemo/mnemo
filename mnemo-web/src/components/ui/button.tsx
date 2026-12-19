@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils"
 
 import { DISABLED, FOCUS, PRESS } from "./interaction"
 
-export type ButtonVariant = "solid" | "outline" | "quiet" | "ghost" | "danger"
+export type ButtonVariant = "solid" | "outline" | "quiet" | "ghost" | "danger" | "danger-solid"
 
 export type ButtonSize = "sm" | "md" | "lg"
 
@@ -15,12 +15,13 @@ const VARIANTS: Record<ButtonVariant, string> = {
   quiet: "bg-frame-hover text-ink-2 hover:bg-frame-active hover:text-ink",
   ghost: "text-ink-2 hover:bg-frame-hover hover:text-ink active:bg-frame-active",
   danger: "text-danger hover:bg-danger-wash active:bg-danger-wash",
+  "danger-solid": "bg-danger-solid text-danger-solid-fg hover:bg-danger-solid-hover active:bg-danger-solid-hover",
 }
 
 const SIZES: Record<ButtonSize, string> = {
-  sm: "h-7 gap-1.5 rounded-[7px] px-2.5 text-[13px]",
-  md: "h-8 gap-2 rounded-lg px-3 text-[14px]",
-  lg: "h-10 gap-2 rounded-[9px] px-4 text-[14px]",
+  sm: "h-7 gap-1.5 rounded-md px-2.5 text-[13px]",
+  md: "h-8 gap-2 rounded-md px-3 text-[14px]",
+  lg: "h-10 gap-2 rounded-md px-4 text-[14px]",
 }
 
 export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {

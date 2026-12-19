@@ -4,7 +4,7 @@ import { useT } from "@/i18n/useT"
 import { useCreateLibraryFolder } from "@/library/api"
 import { useFolderActions } from "@/library/folder-actions"
 import { NewMenuContent } from "@/library/NewMenuItems"
-import { openImportOf } from "@/library/transfer"
+import { openImport, openImportOf } from "@/library/transfer"
 import { primaryFirst, type LibraryKind } from "@/library/types"
 
 import type { Mode } from "./navigation"
@@ -33,7 +33,7 @@ export function SidebarNewMenu({ mode, hidden, className }: { mode: Mode; hidden
         importKinds={kinds.slice(0, 1)}
         create={(kind) => actions.create(kind, null)}
         newFolder={() => void createFolder.mutateAsync({ name: t("Library", "NewFolder"), parentId: null })}
-        importKind={openImportOf}
+        importKind={(kind) => (mode === "home" ? openImport("home") : openImportOf(kind))}
       />
     </Menu>
   )

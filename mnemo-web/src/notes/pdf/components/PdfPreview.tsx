@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react"
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { flushSync } from "react-dom"
 import * as pdfjs from "pdfjs-dist"
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist"
@@ -26,16 +26,11 @@ const MAX_CANVAS_SIDE = 8192
 
 export type { PdfZoom }
 
-export interface PdfPreviewHandle {
-  goTo: (index: number) => void
-}
-
 export function PdfPreview({
   data,
   zoom,
   onZoom,
   onScale,
-  handleRef,
   onLoaded,
   onView,
   onError,
@@ -44,7 +39,6 @@ export function PdfPreview({
   zoom: PdfZoom
   onZoom: (zoom: PdfZoom) => void
   onScale?: (scale: number) => void
-  handleRef?: RefObject<PdfPreviewHandle | null>
   onLoaded: (pageCount: number) => void
   onView: (index: number) => void
   onError: () => void
@@ -161,18 +155,6 @@ export function PdfPreview({
     const el = paneRef.current
     if (el) setOverflowing(el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1)
   }, [factor, box, doc, sheet])
-
-  const stepRef = useRef(step)
-  stepRef.current = step
-  useEffect(() => {
-    if (!handleRef) return
-    handleRef.current = {
-      goTo: (index) => paneRef.current?.scrollTo({ top: index * stepRef.current, behavior: "smooth" }),
-    }
-    return () => {
-      handleRef.current = null
-    }
-  }, [handleRef])
 
   return (
     <div

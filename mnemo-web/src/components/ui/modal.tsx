@@ -3,7 +3,10 @@ import { createPortal } from "react-dom"
 
 import { AppIcon } from "@/components/icon/AppIcon"
 import { DIALOG_WIDTH, DIALOG_XL_STYLE, type DialogSize } from "@/components/ui/dialog-size"
-import { useModalOpen } from "@/lib/modal-open"
+import { isComposingKey } from "@/lib/composing"
+import { usePageCover } from "@/lib/modal"
+import { isLayerOpen } from "@/lib/open-layer"
+import { holdFocusReturn } from "@/lib/return-focus"
 import { cn } from "@/lib/utils"
 import { Z_LAYERS } from "@/lib/z-layers"
 
@@ -15,6 +18,8 @@ interface ModalBaseProps {
   eyebrow?: ReactNode
   headerExtra?: ReactNode
   headerRight?: ReactNode
+  /** A rule under a one-line header, for a dialog whose body has panes of its own. */
+  divided?: boolean
   footer?: ReactNode
   dismissOnBackdrop?: boolean
   onBackdropClick?: () => void
@@ -51,6 +56,7 @@ export function Modal({
   eyebrow,
   headerExtra,
   headerRight,
+  divided = false,
   footer,
   closeButton = true,
   closeLabel,
@@ -66,7 +72,7 @@ export function Modal({
   className,
 }: ModalProps) {
   const surfaceRef = useRef<HTMLDivElement | null>(null)
-  useModalOpen(open)
+  usePageCover(open)
 
   // Portals lose their open order so the DOM cannot say which dialog is on top. Escape reads this number instead.
   useEffect(() => {
@@ -84,7 +90,7 @@ export function Modal({
         return
       }
 
-      if (event.key !== "Escape") return
+      if (event.key !== "Escape" || isComposingKey(event)) return
       // Runs in the capture phase so without this check the dialog would close under an open layer.
       if (layerOpenOutside(surfaceRef.current)) return
       if (escapeHandledInside?.()) return
@@ -99,12 +105,10 @@ export function Modal({
   // Read on open since focus has moved by the time the dialog closes.
   useEffect(() => {
     if (!open) return
-    const opener = document.activeElement
     const surface = surfaceRef.current
-    if (surface && !surface.contains(opener)) (tabbable(surface)[0] ?? surface).focus()
-    return () => {
-      if (opener instanceof HTMLElement && opener.isConnected) opener.focus()
-    }
+    const returnFocus = holdFocusReturn(surface)
+    if (surface && !surface.contains(document.activeElement)) (tabbable(surface)[0] ?? surface).focus()
+    return returnFocus
   }, [open])
 
   // The queued dialog host has no trigger. Focus is remembered at suspend and restored on resume.
@@ -168,8 +172,9 @@ export function Modal({
         {!bare && (
           <header
             className={cn(
-              "flex shrink-0 gap-3 px-5 pb-3 pt-4",
-              headerExtra || headerRight ? "items-center" : "items-start justify-between",
+              "flex shrink-0 gap-3",
+              divided ? "h-[52px] items-center justify-between border-b border-line-soft pl-5 pr-3" : "px-5 pb-3 pt-4",
+              !divided && (headerExtra || headerRight ? "items-center" : "items-start justify-between"),
             )}
           >
             <div className={cn("min-w-0", headerExtra && "shrink-0")}>
@@ -207,13 +212,12 @@ export function Modal({
   )
 }
 
-// A visible layer counts as open. Radix removes closed menus, and the note editor hides its own. Another dialog counts only if it opened later.
+// Another dialog counts only if it opened later.
 function layerOpenOutside(surface: HTMLElement | null): boolean {
   const layers = document.querySelectorAll<HTMLElement>('[role="dialog"],[role="menu"],[role="listbox"]')
   const own = Number(surface?.dataset.openOrder ?? 0)
   return [...layers].some((layer) => {
-    if (surface?.contains(layer) || layer.closest("[data-hidden], [hidden]")) return false
-    if (typeof layer.checkVisibility === "function" && !layer.checkVisibility()) return false
+    if (surface?.contains(layer) || !isLayerOpen(layer)) return false
     const order = layer.dataset.openOrder
     return order === undefined || Number(order) > own
   })

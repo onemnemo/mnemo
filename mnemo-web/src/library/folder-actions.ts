@@ -6,7 +6,7 @@ import { useCreateNote } from "@/notes/api"
 import { dialog } from "@/stores/dialog"
 
 import { subtreeItemIds } from "./subtree"
-import { exportFolderOf, importIntoFolder } from "./transfer"
+import { exportFolderOf, importAllIntoFolder, importIntoFolder } from "./transfer"
 import type { LibraryFilter, LibraryFolder, LibraryItem, LibraryKind } from "./types"
 import { filterKinds } from "./types"
 
@@ -14,6 +14,8 @@ export interface FolderActions {
   kinds: readonly LibraryKind[]
   create: (kind: LibraryKind, folderId: string | null) => void
   importInto: (kind: LibraryKind, folder: LibraryFolder) => void
+  /** One import for every kind. Used where the folder shows more than one. */
+  importAll: (folder: LibraryFolder) => void
   exportFrom: (kind: LibraryKind, folder: LibraryFolder) => void
   hasItems: (kind: LibraryKind, folderId: string) => boolean
 }
@@ -59,6 +61,7 @@ export function useFolderActions({
     kinds: filterKinds(filter),
     create: (kind, folderId) => void create(kind, folderId),
     importInto: (kind, folder) => importIntoFolder(kind, folder, folders),
+    importAll: (folder) => importAllIntoFolder(folder, folders),
     exportFrom: (kind, folder) => exportFolderOf(kind, folder, folders, items),
     hasItems: (kind, folderId) => subtreeItemIds(kind, folderId, folders, items).length > 0,
   }

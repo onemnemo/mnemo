@@ -52,7 +52,9 @@ export function importResultNotice(
       tone: "warning",
       titleKey: "ImportCompleteTitle",
       description: join(
-        t("Common", "TransferImportPartialFormat", { 0: importedPhrase, 1: errors }),
+        importedPhrase
+          ? t("Common", "TransferImportPartialFormat", { 0: importedPhrase, 1: errors })
+          : t("Common", "TransferImportNothingNewPartialFormat", { 0: errors }),
         ...warnings,
       ),
     }
@@ -61,6 +63,9 @@ export function importResultNotice(
   return {
     tone: hasWarningLines(result.warnings) ? "warning" : "success",
     titleKey: "ImportCompleteTitle",
-    description: join(t("Common", "TransferImportFinishedFormat", { 0: importedPhrase }), ...warnings),
+    description: join(
+      importedPhrase ? t("Common", "TransferImportFinishedFormat", { 0: importedPhrase }) : t("Common", "TransferImportNothingNew"),
+      ...warnings,
+    ),
   }
 }

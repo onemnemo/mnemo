@@ -42,6 +42,11 @@ import {
 import { useMindmapTransfer, type MindmapTransferTarget } from "./store"
 import { exportFormats, queuedFromUpload, readyMapCount, type QueuedFile } from "./transfer"
 
+// Names without the extension. The list shows the extension on the right.
+const MAP_FORMAT_LABELS: Record<string, string> = {
+  "mindmaps.mnemo": "TransferFormatArchive",
+}
+
 const MAP_FORMAT_CAPTIONS: Record<string, string> = {
   "mindmaps.mnemo": "TransferFormatCaptionMnemo",
 }
@@ -103,7 +108,7 @@ function MindmapTransfer({ target, onClose }: { target: MindmapTransferTarget; o
 
   const describeRow = (file: QueuedFile) =>
     [
-      file.formatName,
+      MAP_FORMAT_LABELS[file.formatId ?? ""] ? common(MAP_FORMAT_LABELS[file.formatId ?? ""]) : file.formatName,
       typeof file.mapCount === "number" ? itemPhrase(file.mapCount) : null,
       colliding.has(file.key) ? common("TransferInYourLibrary") : null,
     ]
@@ -181,7 +186,7 @@ function MindmapTransfer({ target, onClose }: { target: MindmapTransferTarget; o
   const picker = useImportPicker({ extensions: importExtensions(formatList), onAdd: imports.add })
   const options = available.map((format) => ({
     formatId: format.formatId,
-    label: format.displayName,
+    label: MAP_FORMAT_LABELS[format.formatId] ? common(MAP_FORMAT_LABELS[format.formatId]) : format.displayName,
     caption: MAP_FORMAT_CAPTIONS[format.formatId] ? common(MAP_FORMAT_CAPTIONS[format.formatId]) : "",
     extension: format.extensions[0] ?? "",
   }))

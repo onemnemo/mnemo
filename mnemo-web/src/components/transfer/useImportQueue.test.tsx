@@ -156,12 +156,12 @@ describe("useImportQueue", () => {
     })
 
     expect(outcome).toMatchObject({ unsent: 10, closed: false })
-    expect(queue.queue).toHaveLength(0)
+    expect(queue.queue.map((row) => row.status)).toEqual(Array<string>(10).fill("rejected"))
     expect(announceImport(t, outcome!, () => "phrase")).toBe(true)
     expect(toast.warning).toHaveBeenCalledWith("ImportCompleteTitle", expect.anything())
   })
 
-  it("drops a first chunk that failed with anything but a 400, and stays open", async () => {
+  it("keeps a first chunk that failed with anything but a 400 listed with its reason, and stays open", async () => {
     await queueOf(60)
     const run = vi.fn().mockRejectedValueOnce(new ApiError("down", 500))
     let outcome: Awaited<ReturnType<typeof queue.importReady<ImportResultLike>>> | undefined
@@ -170,9 +170,30 @@ describe("useImportQueue", () => {
     })
 
     expect(run).toHaveBeenCalledTimes(1)
-    expect(queue.queue).toHaveLength(10)
+    expect(queue.queue).toHaveLength(60)
+    const failed = queue.queue.filter((row) => row.status === "rejected")
+    expect(failed).toHaveLength(50)
+    expect(failed.every((row) => row.uploadId === undefined && JSON.stringify(row.notes) === '[{"text":"failed"}]')).toBe(true)
+    expect(queue.queue.filter((row) => row.status === "ready")).toHaveLength(10)
     expect(announceImport(t, outcome!, () => "phrase")).toBe(false)
     expect(toast.warning).toHaveBeenCalledWith("ImportFailedTitle", expect.anything())
+  })
+
+  it("keeps the files of a chunk the host could not import listed, each with its own reason", async () => {
+    await queueOf(3)
+    const refused: ImportResultLike = { succeededFiles: 0, failedFiles: 3, warnings: [], errors: [{ key: "Broken", params: {} }] }
+    await act(async () => {
+      await queue.importReady<ImportResultLike>(vi.fn().mockResolvedValueOnce(refused), (result) =>
+        result.succeededFiles === 0 ? (name) => `unreadable ${name}` : null,
+      )
+    })
+
+    expect(queue.queue.map((row) => [row.status, row.uploadId, row.notes])).toEqual(
+      queue.queue.map((row) => ["rejected", undefined, [{ text: `unreadable ${row.name}` }]]),
+    )
+    expect(new Set(queue.queue.map((row) => row.name)).size).toBe(3)
+    act(() => queue.remove(queue.queue[0].key))
+    expect(discard).not.toHaveBeenCalled()
   })
 
   it("leaves the chunk in flight to the host when the dialog closes, and stops there", async () => {

@@ -94,32 +94,7 @@ public static class NoteTransferEndpoints
                     await using (var stream = File.Create(path))
                         await file.CopyToAsync(stream, cancellationToken).ConfigureAwait(false);
 
-                    var preview = await transfer.PreviewImportAsync(
-                            new ImportExportRequest
-                            {
-                                ContentType = NotesContentType,
-                                // Named so the coordinator does not guess the adapter from the extension.
-                                FormatId = format.FormatId,
-                                FilePath = path,
-                            },
-                            cancellationToken)
-                        .ConfigureAwait(false);
-
-                    // Reported rather than rejected so the dialog can list the file with its reason.
-                    if (!preview.IsSuccess || preview.Value is null)
-                    {
-                        return Results.Ok(Described(uploadId, path, file.Length, format, canImport: false, noteCount: null,
-                            warnings: [TransferWarningDto.UploadPreviewFailed(preview.ErrorMessage)]));
-                    }
-
-                    // A package reads its manifest and markdown is always one note so the count is accurate.
-                    int? noteCount = preview.Value.DiscoveredCounts.TryGetValue(NotesContentType, out var counted)
-                        ? counted
-                        : null;
-
-                    return Results.Ok(Described(uploadId, path, file.Length, format,
-                        preview.Value.CanImport, noteCount, preview.Value.Warnings.Select(TransferWarningDto.FromModel).ToList(),
-                        preview.Value.Evidence is { } evidence ? PackageEvidenceDto.FromModel(evidence) : null));
+                    return await DescribeStagedAsync(transfer, uploadId, path, file.Length, format, cancellationToken).ConfigureAwait(false);
                 }
                 catch (Exception)
                 {
@@ -163,10 +138,13 @@ public static class NoteTransferEndpoints
             })
             .RequireNotesMigrated();
 
+        endpoints.MapDescribeStaged("/api/notes/transfer/uploads/{uploadId}/describe", NotesContentType, ResolveImportFormat, DescribeStagedAsync)
+            .RequireNotesMigrated();
+
         // Frees the staged bytes now rather than at the next sweep.
         endpoints.MapDelete("/api/notes/transfer/uploads/{uploadId}", (string uploadId) =>
             {
-                TransferStagingStore.DeleteUpload(uploadId);
+                TransferStagingStore.Consume(uploadId, NotesContentType);
                 return Results.NoContent();
             })
             .RequireNotesMigrated();
@@ -245,7 +223,7 @@ public static class NoteTransferEndpoints
                         if (format is null)
                         {
                             pending.Remove(uploadId);
-                            TransferStagingStore.DeleteUpload(uploadId);
+                            TransferStagingStore.Consume(uploadId, NotesContentType);
                             errors.Add("ImportFileTypeUnsupported", name, "Not a supported file type.");
                             continue;
                         }
@@ -304,14 +282,14 @@ public static class NoteTransferEndpoints
                         {
                             // Consumed either way since a failed file fails the same way on retry.
                             pending.Remove(uploadId);
-                            TransferStagingStore.DeleteUpload(uploadId);
+                            TransferStagingStore.Consume(uploadId, NotesContentType);
                         }
                     }
                 }
                 finally
                 {
                     foreach (var leftover in pending)
-                        TransferStagingStore.DeleteUpload(leftover);
+                        TransferStagingStore.Consume(leftover, NotesContentType);
                 }
 
                 // The notification groups repeats while the app log keeps the full list.
@@ -472,6 +450,43 @@ public static class NoteTransferEndpoints
         IReadOnlyList<TransferWarningDto> warnings,
         PackageEvidenceDto? evidence = null) =>
         new(uploadId, Path.GetFileName(path), sizeBytes, format.FormatId, format.DisplayName, canImport, noteCount, warnings, evidence);
+
+    // Shared by the upload route and the describe route so both return the same upload.
+    private static async Task<IResult> DescribeStagedAsync(
+        IImportExportCoordinator transfer,
+        string uploadId,
+        string path,
+        long sizeBytes,
+        ImportExportCapability format,
+        CancellationToken cancellationToken)
+    {
+        var preview = await transfer.PreviewImportAsync(
+                new ImportExportRequest
+                {
+                    ContentType = NotesContentType,
+                    // Named so the coordinator does not guess the adapter from the extension.
+                    FormatId = format.FormatId,
+                    FilePath = path,
+                },
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        // Reported rather than rejected so the dialog can list the file with its reason.
+        if (!preview.IsSuccess || preview.Value is null)
+        {
+            return Results.Ok(Described(uploadId, path, sizeBytes, format, canImport: false, noteCount: null,
+                warnings: [TransferWarningDto.UploadPreviewFailed(preview.ErrorMessage)]));
+        }
+
+        // A package reads its manifest and markdown is always one note so the count is accurate.
+        int? noteCount = preview.Value.DiscoveredCounts.TryGetValue(NotesContentType, out var counted)
+            ? counted
+            : null;
+
+        return Results.Ok(Described(uploadId, path, sizeBytes, format,
+            preview.Value.CanImport, noteCount, preview.Value.Warnings.Select(TransferWarningDto.FromModel).ToList(),
+            preview.Value.Evidence is { } evidence ? PackageEvidenceDto.FromModel(evidence) : null));
+    }
 
     private static ImportExportCapability? ResolveImportFormat(IImportExportCoordinator transfer, string? extension)
     {

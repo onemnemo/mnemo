@@ -37,6 +37,7 @@ using Mnemo.Host.Settings;
 using Mnemo.Host.Startup;
 using Mnemo.Host.Statistics;
 using Mnemo.Host.Sync;
+using Mnemo.Host.Transfer;
 using Mnemo.Host.Trash;
 using Mnemo.Host.Updates;
 using Mnemo.Host.Web;
@@ -120,6 +121,8 @@ public static class Program
         }
 
         using var primary = claim.Primary;
+        // Loads the SQLite engine while the server is built. The build does not need it yet.
+        StartupWarmUp.LoadSqliteInBackground(startupLogger);
         var activation = new WindowActivation(startupLogger);
         primary.Listen(activation.Activate, startupLogger);
         using var instanceLock = HostInstanceLock.Acquire();
@@ -285,7 +288,8 @@ public static class Program
         using var reservation = options.DevMode ? null : LoopbackPort.Reserve();
         var apiPort = reservation?.Port ?? options.DevApiPort;
 
-        var builder = WebApplication.CreateBuilder();
+        // The slim builder leaves out HTTPS, QUIC and most log providers. This server is plain HTTP on loopback.
+        var builder = WebApplication.CreateSlimBuilder();
         builder.WebHost.ConfigureKestrel(kestrel =>
         {
             // Dev keeps a fixed port so the Vite proxy has a stable target.
@@ -367,6 +371,7 @@ public static class Program
         app.MapMindmaps();
         app.MapMindmapAssets();
         app.MapMindmapTransfer();
+        app.MapPackageTransfer();
         app.MapOverview();
         app.MapStatistics();
         app.MapTrash();

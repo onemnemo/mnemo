@@ -556,7 +556,7 @@ describe("LibraryTree", () => {
     expect(names.filter((name) => name?.startsWith("Library.ImportHere")).length).toBe(1)
   })
 
-  it("offers to import a CSV file as a database into a note folder without developer mode", () => {
+  it("offers one import for every kind on a folder in All", () => {
     setData(folders, items)
     show("all")
     act(() => {
@@ -564,7 +564,8 @@ describe("LibraryTree", () => {
       row("folder:bio")!.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }))
     })
     const names = Array.from(document.querySelectorAll("[role='menuitem']"), (el) => el.textContent?.trim())
-    expect(names).toContain("NotesEditor.DatabaseCsvImportHere")
+    expect(names.filter((name) => name === "Library.ImportHere")).toHaveLength(1)
+    expect(names.some((name) => name?.includes("Csv"))).toBe(false)
   })
 
   describe("long libraries", () => {

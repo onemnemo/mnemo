@@ -5,7 +5,7 @@ import { tPlural } from "@/i18n/plural"
 import { useT } from "@/i18n/useT"
 import { cn } from "@/lib/utils"
 
-import { fileNoteText, formatFileSize, MAX_QUEUED, type QueuedImport } from "./import-queue"
+import { fileNoteText, MAX_QUEUED, type QueuedImport } from "./import-queue"
 
 const QUEUE_FULL = { one: "TransferQueueFullOne", many: "TransferQueueFullMany" }
 const DROP_TO_ADD = { one: "TransferDropToAddOne", many: "TransferDropToAddMany" }
@@ -13,6 +13,7 @@ const DROP_TO_ADD = { one: "TransferDropToAddOne", many: "TransferDropToAddMany"
 export function ImportPanel<Q extends QueuedImport>({
   queue,
   describe,
+  lead,
   warning,
   refused,
   overflow,
@@ -27,6 +28,8 @@ export function ImportPanel<Q extends QueuedImport>({
 }: {
   queue: readonly Q[]
   describe: (file: Q) => string | null
+  /** Shown first on the second line, also beside a refusal. A choice the file still needs goes here. */
+  lead?: (file: Q) => ReactNode
   warning?: (file: Q) => string | null
   refused: readonly string[]
   overflow: boolean
@@ -57,31 +60,31 @@ export function ImportPanel<Q extends QueuedImport>({
             type="button"
             disabled={locked}
             onClick={onBrowse}
-            className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3.5 rounded-[10px] border-[1.5px] border-dashed border-line text-center transition-colors hover:bg-surface-subtle disabled:pointer-events-none disabled:opacity-60"
+            className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3.5 rounded-lg border-[1.5px] border-dashed border-line text-center transition-colors hover:bg-canvas-sunken disabled:pointer-events-none disabled:opacity-60"
           >
-            <span className="grid size-11 place-items-center rounded-xl bg-surface-subtle text-text-secondary">
+            <span className="grid size-11 place-items-center rounded-lg bg-canvas-sunken text-ink-2">
               <AppIcon name="common/download" size={20} />
             </span>
             <span>
-              <span className="block text-[13px] font-medium text-text-primary">
+              <span className="block text-[13px] font-medium text-ink">
                 {common(folders ? "TransferDropFilesOrFolder" : "TransferDropFileHere")}
               </span>
-              <span className="mt-1 block text-[12px] text-text-secondary">{common("TransferClickToBrowse")}</span>
+              <span className="mt-1 block text-[12px] text-ink-2">{common("TransferClickToBrowse")}</span>
             </span>
           </button>
           {reading || messages.length > 0 ? <Notes reading={reading} messages={messages} className="pt-2" /> : null}
         </div>
       ) : (
         <>
-          <Queue queue={queue} describe={describe} warning={warning} locked={locked} onRemove={onRemove} />
+          <Queue queue={queue} describe={describe} lead={lead} warning={warning} locked={locked} onRemove={onRemove} />
           {reading || messages.length > 0 ? <Notes reading={reading} messages={messages} className="pb-1" /> : null}
           {conflict}
         </>
       )}
 
       {dropCount !== null ? (
-        <div className="absolute inset-0 z-10 flex bg-[var(--overlay-background)] px-6 pt-1 pb-6">
-          <div className="flex flex-1 flex-col items-center justify-center gap-4 rounded-[10px] border-[1.5px] border-accent bg-accent-wash text-center shadow-[0_0_0_4px_color-mix(in_oklab,var(--accent)_12%,transparent)]">
+        <div className="absolute inset-0 z-10 flex bg-canvas px-6 pt-1 pb-6">
+          <div className="flex flex-1 flex-col items-center justify-center gap-4 rounded-lg border-[1.5px] border-accent bg-accent-wash text-center shadow-[0_0_0_4px_color-mix(in_oklab,var(--accent)_12%,transparent)]">
             <DropIllustration count={dropCount} />
             <div>
               <p className="text-[13px] font-medium text-accent-ink">
@@ -100,14 +103,14 @@ function Notes({ reading, messages, className }: { reading: boolean; messages: u
   const t = useT()
   return (
     <div className={cn("shrink-0 px-6 text-[12px]", className)}>
-      {reading ? <p className="text-text-secondary">{t("Common", "TransferReadingFolder")}</p> : null}
+      {reading ? <p className="text-ink-2">{t("Common", "TransferReadingFolder")}</p> : null}
       {messages.length > 0 ? <p className="text-danger">{messages.join(" ")}</p> : null}
     </div>
   )
 }
 
 function DropIllustration({ count }: { count: number }) {
-  const page = "absolute h-12 w-10 rounded-lg border bg-surface"
+  const page = "absolute h-12 w-10 rounded-md border bg-surface-float"
   return (
     <div aria-hidden className="relative h-14 w-16">
       <div className={cn(page, "top-1.5 left-1.5 -rotate-[9deg] border-accent/30")} />
@@ -135,12 +138,14 @@ function DropIllustration({ count }: { count: number }) {
 function Queue<Q extends QueuedImport>({
   queue,
   describe,
+  lead,
   warning,
   locked,
   onRemove,
 }: {
   queue: readonly Q[]
   describe: (file: Q) => string | null
+  lead?: (file: Q) => ReactNode
   warning?: (file: Q) => string | null
   locked: boolean
   onRemove: (key: string) => void
@@ -169,6 +174,7 @@ function Queue<Q extends QueuedImport>({
             key={file.key}
             file={file}
             detail={describe(file)}
+            lead={lead?.(file) ?? null}
             warning={warning?.(file) ?? null}
             locked={locked}
             onRemove={() => onRemove(file.key)}
@@ -178,7 +184,7 @@ function Queue<Q extends QueuedImport>({
       <div
         aria-hidden
         className={cn(
-          "pointer-events-none absolute inset-x-0 bottom-0 h-7 bg-gradient-to-b from-transparent to-[var(--overlay-background)] transition-opacity",
+          "pointer-events-none absolute inset-x-0 bottom-0 h-7 bg-gradient-to-b from-transparent to-[var(--canvas)] transition-opacity",
           moreBelow ? "opacity-100" : "opacity-0",
         )}
       />
@@ -189,12 +195,14 @@ function Queue<Q extends QueuedImport>({
 function FileRow<Q extends QueuedImport>({
   file,
   detail,
+  lead,
   warning,
   locked,
   onRemove,
 }: {
   file: Q
   detail: string | null
+  lead: ReactNode
   warning: string | null
   locked: boolean
   onRemove: () => void
@@ -202,27 +210,28 @@ function FileRow<Q extends QueuedImport>({
   const t = useT()
   const uploading = file.status === "uploading"
   const skipped = file.status === "rejected" || warning !== null
-  const reason = file.status === "rejected" ? file.notes?.map((note) => fileNoteText(t, note)).join(" ") : warning
+  const reason = file.status === "rejected" && file.notes ? file.notes.map((note) => fileNoteText(t, note)).join(" ") : warning
   const second = skipped
     ? reason
     : uploading
       ? t("Common", "TransferPreparing")
-      : [file.path, formatFileSize(file.sizeBytes), detail].filter(Boolean).join(" · ")
-  const remove = t("Common", "Delete")
+      : [file.path, detail].filter(Boolean).join(", ")
+  const remove = t("Common", "Remove")
 
   return (
     <li
       className={cn(
-        "flex h-12 shrink-0 items-center gap-3 rounded-lg pr-1.5 pl-3",
-        skipped && "bg-[color-mix(in_oklab,var(--danger-wash)_50%,var(--surface))]",
+        "flex h-12 shrink-0 items-center gap-3 rounded-md pr-1.5 pl-3",
+        skipped && "bg-[color-mix(in_oklab,var(--danger-wash)_50%,var(--canvas))]",
       )}
     >
       <div className="min-w-0 flex-1">
-        <div className={cn("truncate text-[13px]", skipped ? "text-text-secondary" : "text-text-primary")} title={file.name}>
+        <div className={cn("truncate text-[13px]", skipped ? "text-ink-2" : "text-ink")} title={file.name}>
           {file.name}
         </div>
-        <div className="mt-px flex items-center gap-[5px] text-[12px] text-text-secondary">
+        <div className="mt-px flex items-center gap-[5px] text-[12px] text-ink-2">
           {skipped ? <AppIcon name="common/triangle-alert" size={13} className="shrink-0 text-danger" /> : null}
+          {uploading ? null : lead}
           <span className="truncate">{second}</span>
         </div>
       </div>
@@ -237,7 +246,7 @@ function FileRow<Q extends QueuedImport>({
           title={remove}
           disabled={locked}
           onClick={onRemove}
-          className="grid size-7 shrink-0 place-items-center rounded-md text-text-tertiary hover:bg-frame-hover hover:text-text-primary disabled:pointer-events-none disabled:opacity-40"
+          className="grid size-7 shrink-0 place-items-center rounded-md text-ink-3 hover:bg-frame-hover hover:text-ink disabled:pointer-events-none disabled:opacity-40"
         >
           <AppIcon name="common/x" size={14} />
         </button>

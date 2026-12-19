@@ -46,6 +46,16 @@ export function syncNoteEmptiness(client: QueryClient, listKey: readonly unknown
   return true
 }
 
+/** The databases in a stored body in order, joined to one text to compare. */
+export function databasesIn(blocks: readonly unknown[]): string {
+  let ids = ""
+  for (const block of blocks as readonly { type?: unknown; payload?: { databaseId?: unknown } | null; children?: unknown }[]) {
+    if (block.type === "Database") ids += `${String(block.payload?.databaseId)} `
+    if (Array.isArray(block.children) && block.children.length > 0) ids += databasesIn(block.children)
+  }
+  return ids
+}
+
 /** Whether a metadata write moves the note. A move reshapes folders, order and breadcrumbs. */
 export function movesNote(cached: NoteSummaryDto | undefined, write: UpdateNoteMetadataDto): boolean {
   if (!cached) return true

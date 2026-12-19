@@ -150,6 +150,14 @@ describe("importResultNotice", () => {
     expect(notice.description).toBe("Common.TransferImportFinishedFormat(0=12 cards)")
   })
 
+  it("says nothing new came in when everything was already here", () => {
+    const notice = importResultNotice(t, result({ importedCards: 0 }), "")
+    expect(notice.description).toBe("Common.TransferImportNothingNew")
+
+    const partial = importResultNotice(t, result({ importedCards: 0, failedFiles: 1, errors: [{ key: "Broken", params: {} }] }), "")
+    expect(partial.description).toBe("Common.TransferImportNothingNewPartialFormat(0=TransferWarnings.Broken)")
+  })
+
   it("surfaces a warning the import raised rather than dropping it", () => {
     const refused = result({
       warnings: [{ key: "FlashcardsPackageTooNew", params: { packageVersion: "9", supportedVersion: "3" } }],

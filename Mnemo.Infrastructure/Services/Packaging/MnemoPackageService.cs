@@ -351,7 +351,7 @@ public sealed class MnemoPackageService : IMnemoPackageService
 
         var manifestEntry = archive.GetEntry(ManifestPath);
         if (manifestEntry == null)
-            return Result<(MnemoPackageManifest, Dictionary<string, byte[]>)>.Failure("manifest.json is missing from package.");
+            return NotAPackage("manifest.json is missing from package.");
 
         MnemoPackageManifest? manifest;
         await using (var manifestStream = manifestEntry.Open())
@@ -360,11 +360,11 @@ public sealed class MnemoPackageService : IMnemoPackageService
         }
 
         if (manifest == null)
-            return Result<(MnemoPackageManifest, Dictionary<string, byte[]>)>.Failure("Invalid manifest.json.");
+            return NotAPackage("Invalid manifest.json.");
         if (!string.Equals(manifest.Format, "mnemo-package", StringComparison.OrdinalIgnoreCase))
-            return Result<(MnemoPackageManifest, Dictionary<string, byte[]>)>.Failure("Unsupported package format.");
+            return NotAPackage("Unsupported package format.");
         if (manifest.Version != 1)
-            return Result<(MnemoPackageManifest, Dictionary<string, byte[]>)>.Failure($"Unsupported package version '{manifest.Version}'.");
+            return Result<(MnemoPackageManifest, Dictionary<string, byte[]>)>.Failure($"Unsupported package version '{manifest.Version}'.", new NotSupportedException());
 
         var entries = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
         var entryCount = 0;
@@ -378,13 +378,13 @@ public sealed class MnemoPackageService : IMnemoPackageService
                 continue;
 
             if (++entryCount > _limits.MaxEntryCount)
-                throw new InvalidDataException($"Package contains more than {_limits.MaxEntryCount} entries.");
+                throw new PackageTooLargeException($"Package contains more than {_limits.MaxEntryCount} entries.");
 
             ValidateArchiveEntryPath(entry.FullName);
 
             // A forged header can pass this gate so the copy enforces the real limit.
             if (entry.Length > _limits.MaxEntryBytes)
-                throw new InvalidDataException($"Package entry '{entry.FullName}' exceeds the {_limits.MaxEntryBytes / (1024 * 1024)} MB limit.");
+                throw new PackageTooLargeException($"Package entry '{entry.FullName}' exceeds the {_limits.MaxEntryBytes / (1024 * 1024)} MB limit.");
 
             await using var stream = entry.Open();
             var bytes = await ReadEntryAsync(stream, _limits.MaxTotalBytes - totalBytes, entry.FullName, cancellationToken).ConfigureAwait(false);
@@ -394,6 +394,10 @@ public sealed class MnemoPackageService : IMnemoPackageService
 
         return Result<(MnemoPackageManifest, Dictionary<string, byte[]>)>.Success((manifest, entries));
     }
+
+    /// <summary>The exception carries the reason that a preview shows for the file.</summary>
+    private static Result<(MnemoPackageManifest Manifest, Dictionary<string, byte[]> Entries)> NotAPackage(string message) =>
+        Result<(MnemoPackageManifest, Dictionary<string, byte[]>)>.Failure(message, new InvalidDataException(message));
 
     /// <summary>The check runs during the copy and not from the header.</summary>
     private async Task<byte[]> ReadEntryAsync(Stream source, long remainingTotal, string entryName, CancellationToken cancellationToken)
@@ -405,9 +409,9 @@ public sealed class MnemoPackageService : IMnemoPackageService
         {
             buffer.Write(chunk, 0, read);
             if (buffer.Length > _limits.MaxEntryBytes)
-                throw new InvalidDataException($"Package entry '{entryName}' exceeds the {_limits.MaxEntryBytes / (1024 * 1024)} MB limit.");
+                throw new PackageTooLargeException($"Package entry '{entryName}' exceeds the {_limits.MaxEntryBytes / (1024 * 1024)} MB limit.");
             if (buffer.Length > remainingTotal)
-                throw new InvalidDataException($"Package expands beyond the {_limits.MaxTotalBytes / (1024 * 1024)} MB total limit.");
+                throw new PackageTooLargeException($"Package expands beyond the {_limits.MaxTotalBytes / (1024 * 1024)} MB total limit.");
         }
 
         return buffer.ToArray();

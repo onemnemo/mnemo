@@ -1,6 +1,7 @@
 import { create } from "zustand"
 
 import type { Root } from "@/components/transfer/folder-walk"
+import type { ImportContext } from "@/library/import/route"
 
 export interface NoteTransferScope {
   label: string
@@ -19,6 +20,8 @@ export interface NoteTransferTarget {
   scope: NoteTransferScope | null
   destination?: NoteImportDestination | null
   dropped?: readonly Root[]
+  /** All takes every kind of file and sends each to its own module. Notes is the default. */
+  context?: ImportContext
 }
 
 interface NoteTransferState {

@@ -23,11 +23,14 @@ export interface QueuedImport {
   formatId?: string
   notes?: FileNote[]
   evidence?: PackageEvidenceDto
+  /** Shared by the rows one picked file makes in several queues. */
+  group?: string
 }
 
 export interface PickedFile {
   file: File
   path: string
+  group?: string
 }
 
 export function dedupeKey(path: string, name: string, sizeBytes: number): string {
@@ -73,11 +76,6 @@ export function packageCollidingKeys(queue: readonly QueuedImport[], payloadType
 
 export function packageTooNew(file: QueuedImport, payloadType: string): boolean {
   return file.evidence?.payloads.some((entry) => entry.payloadType === payloadType && !entry.canRead) === true
-}
-
-export function formatFileSize(sizeBytes: number): string {
-  const kb = Math.max(1, Math.round(sizeBytes / 1024))
-  return kb < 1024 ? `${String(kb)} KB` : `${(kb / 1024).toFixed(1)} MB`
 }
 
 /** Naming the counts is the consent to a replace. */

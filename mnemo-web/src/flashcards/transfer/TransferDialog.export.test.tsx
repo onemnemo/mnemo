@@ -10,7 +10,8 @@ import { runExport } from "./api"
 import { TransferDialog } from "./TransferDialog"
 import type { TransferTarget } from "./store"
 
-vi.mock("@tanstack/react-query", () => ({
+vi.mock("@tanstack/react-query", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tanstack/react-query")>()),
   useQueryClient: () => ({ invalidateQueries: vi.fn() }),
 }))
 

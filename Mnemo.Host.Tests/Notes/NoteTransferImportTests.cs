@@ -254,6 +254,67 @@ public sealed class NoteTransferImportTests : IAsyncDisposable
         Assert.Contains("noteTitle=b", logged.Message);
     }
 
+    [Fact]
+    public async Task APackageAnotherModuleStillReadsOutlivesTheNotesImport()
+    {
+        var client = await ClientAsync();
+        var uploadId = Stage("Shared.md");
+        Assert.True(TransferStagingStore.Claim(uploadId, "flashcards"));
+
+        var described = await client.PostAsync($"/api/notes/transfer/uploads/{uploadId}/describe", null);
+        Assert.Equal(HttpStatusCode.OK, described.StatusCode);
+        using (var body = JsonDocument.Parse(await described.Content.ReadAsStringAsync()))
+            Assert.Equal(uploadId, body.RootElement.GetProperty("uploadId").GetString());
+
+        var imported = await client.PostAsJsonAsync("/api/notes/transfer/import", new { uploadIds = new[] { uploadId } });
+        Assert.Equal(HttpStatusCode.OK, imported.StatusCode);
+        Assert.NotNull(TransferStagingStore.ResolveUpload(uploadId));
+
+        TransferStagingStore.Consume(uploadId, "flashcards");
+        Assert.Null(TransferStagingStore.ResolveUpload(uploadId));
+    }
+
+    [Fact]
+    public async Task DiscardingAPackageInNotesKeepsItForTheOtherModules()
+    {
+        var client = await ClientAsync();
+        var uploadId = Stage("Shared.md");
+        Assert.True(TransferStagingStore.Claim(uploadId, "mindmaps"));
+        await client.PostAsync($"/api/notes/transfer/uploads/{uploadId}/describe", null);
+
+        await client.DeleteAsync($"/api/notes/transfer/uploads/{uploadId}");
+        Assert.NotNull(TransferStagingStore.ResolveUpload(uploadId));
+
+        TransferStagingStore.Consume(uploadId, "mindmaps");
+        Assert.Null(TransferStagingStore.ResolveUpload(uploadId));
+    }
+
+    [Fact]
+    public async Task ANotesPreviewThatBreaksLeavesThePackageForTheOtherModules()
+    {
+        var client = await ClientAsync();
+        var uploadId = Stage("Shared.md");
+        Assert.True(TransferStagingStore.Claim(uploadId, "flashcards"));
+        _transfer.PreviewThrows = true;
+
+        // The test server passes the exception through where the app would answer 500.
+        await Assert.ThrowsAsync<InvalidOperationException>(() => client.PostAsync($"/api/notes/transfer/uploads/{uploadId}/describe", null));
+
+        Assert.NotNull(TransferStagingStore.ResolveUpload(uploadId));
+        TransferStagingStore.Consume(uploadId, "flashcards");
+        Assert.Null(TransferStagingStore.ResolveUpload(uploadId));
+    }
+
+    [Fact]
+    public async Task DescribingAFileThatIsGoneIsNotFound()
+    {
+        var client = await ClientAsync();
+
+        var response = await client.PostAsync($"/api/notes/transfer/uploads/{Guid.NewGuid():N}/describe", null);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
     private static string Stage(string fileName)
     {
         var (uploadId, path) = TransferStagingStore.CreateUpload(fileName);
@@ -312,8 +373,10 @@ public sealed class NoteTransferImportTests : IAsyncDisposable
             },
         ];
 
+        public bool PreviewThrows { get; set; }
+
         public Task<Result<ImportExportPreview>> PreviewImportAsync(ImportExportRequest request, CancellationToken cancellationToken = default) =>
-            Task.FromResult(Result<ImportExportPreview>.Success(new ImportExportPreview
+            PreviewThrows ? throw new InvalidOperationException("The preview broke.") : Task.FromResult(Result<ImportExportPreview>.Success(new ImportExportPreview
             {
                 CanImport = true,
                 ContentType = "notes",

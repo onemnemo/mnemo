@@ -1,4 +1,4 @@
-import { ApiError, apiFetch, apiRequest } from "@/api/client"
+import { ApiError, apiFetch, apiRequest, jsonBody } from "@/api/client"
 import {
   exportRequest,
   saveServerExport,
@@ -65,11 +65,7 @@ export function saveNotePdf(
   return saveServerExport(
     save,
     (grant) =>
-      exportRequest(`/notes/${encodeURIComponent(noteId)}/pdf/${grant === null ? "export" : "save"}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(grant === null ? body : { options: body, grant }),
-      }),
+      exportRequest(`/notes/${encodeURIComponent(noteId)}/pdf/${grant === null ? "export" : "save"}`, jsonBody(grant === null ? body : { options: body, grant })),
     settled,
   )
 }
@@ -79,9 +75,5 @@ export function fetchNotePdfHeader(noteId: string, signal?: AbortSignal): Promis
 }
 
 export function saveNotePdfHeader(noteId: string, header: PdfHeaderBody): Promise<PdfHeaderBody> {
-  return apiFetch<PdfHeaderBody>(`/notes/${encodeURIComponent(noteId)}/pdf/header`, {
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(header),
-  })
+  return apiFetch<PdfHeaderBody>(`/notes/${encodeURIComponent(noteId)}/pdf/header`, jsonBody(header, "PUT"))
 }

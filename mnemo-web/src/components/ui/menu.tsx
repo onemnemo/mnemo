@@ -3,10 +3,11 @@ import { DropdownMenu } from "radix-ui"
 
 import { AppIcon } from "@/components/icon/AppIcon"
 import type { IconName } from "@/components/icon/icon-registry"
+import { escapeHandler } from "@/lib/composing"
 import { cn } from "@/lib/utils"
 
 import { closeFocusHandler, type OpensDialog } from "./menu-focus"
-import { CONTENT_CLASS, HINT_CLASS, ICON_CLASS, ITEM_CLASS, LABEL_CLASS, SEPARATOR_CLASS, itemClass } from "./menu-styles"
+import { CHECK_SLOT_CLASS, CONTENT_CLASS, HINT_CLASS, ICON_CLASS, LABEL_CLASS, SEPARATOR_CLASS, itemClass, subTriggerClass } from "./menu-styles"
 
 /** Not modal by default. Pass `modal` to override. */
 export function Menu({ modal = false, ...props }: ComponentProps<typeof DropdownMenu.Root>) {
@@ -15,7 +16,6 @@ export function Menu({ modal = false, ...props }: ComponentProps<typeof Dropdown
 
 export const MenuTrigger = DropdownMenu.Trigger
 export const MenuSub = DropdownMenu.Sub
-
 
 export function MenuContent({
   children,
@@ -47,9 +47,10 @@ export function MenuContent({
         align={align}
         side={side}
         sideOffset={4}
+        collisionPadding={8}
         className={cn(CONTENT_CLASS, className)}
         onKeyDown={onKeyDown}
-        onEscapeKeyDown={onEscapeKeyDown}
+        onEscapeKeyDown={escapeHandler(onEscapeKeyDown)}
         onCloseAutoFocus={onCloseAutoFocus ?? closeFocusHandler(opensDialog)}
       >
         {children}
@@ -105,18 +106,14 @@ export function MenuSubMenu({
   return (
     <DropdownMenu.Sub>
       <DropdownMenu.SubTrigger
-        className={cn(
-          ITEM_CLASS,
-          "text-ink-2 data-[highlighted]:bg-frame-hover data-[highlighted]:text-ink data-[state=open]:bg-frame-hover data-[state=open]:text-ink",
-          emphasis && "font-medium text-ink",
-        )}
+        className={subTriggerClass(emphasis)}
       >
         <MenuItemBody icon={icon} hint={hint} trailing={<AppIcon name="common/chevron-right" size={12} className={ICON_CLASS} />}>
           {label}
         </MenuItemBody>
       </DropdownMenu.SubTrigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.SubContent sideOffset={2} alignOffset={-4} className={CONTENT_CLASS}>
+        <DropdownMenu.SubContent sideOffset={2} alignOffset={-4} onEscapeKeyDown={escapeHandler()} className={CONTENT_CLASS}>
           {children}
         </DropdownMenu.SubContent>
       </DropdownMenu.Portal>
@@ -155,18 +152,18 @@ export function MenuRadioItem({
 }) {
   const check = (
     <DropdownMenu.ItemIndicator className="flex">
-      <AppIcon name="common/check" size={13} className="text-ink-2" />
+      <CheckMark />
     </DropdownMenu.ItemIndicator>
   )
   return (
     <DropdownMenu.RadioItem value={value} disabled={disabled} onSelect={onSelect} className={itemClass()}>
       {icon ? (
-        <MenuItemBody icon={icon} trailing={<span className="grid size-[14px] shrink-0 place-items-center">{check}</span>}>
+        <MenuItemBody icon={icon} trailing={<span className={CHECK_SLOT_CLASS}>{check}</span>}>
           {children}
         </MenuItemBody>
       ) : (
         <>
-          <span className="grid size-[14px] shrink-0 place-items-center">{check}</span>
+          <span className={CHECK_SLOT_CLASS}>{check}</span>
           <MenuItemBody>{children}</MenuItemBody>
         </>
       )}
@@ -213,10 +210,10 @@ export function MenuCheckItem({
         description={description}
         trailing={
           <span
-            className={cn("grid size-[14px] shrink-0 place-items-center", description && "mt-[3px]")}
+            className={cn(CHECK_SLOT_CLASS, description && "mt-[3px]")}
           >
             <DropdownMenu.ItemIndicator className="flex">
-              <AppIcon name="common/check" size={13} className="text-ink-2" />
+              <CheckMark />
             </DropdownMenu.ItemIndicator>
           </span>
         }
@@ -226,6 +223,8 @@ export function MenuCheckItem({
     </DropdownMenu.CheckboxItem>
   )
 }
+
+export const CheckMark = () => <AppIcon name="common/check" size={13} className="text-ink-2" />
 
 export function MenuItemBody({
   children,

@@ -30,7 +30,7 @@ public sealed class FlashcardsMnemoFormatAdapter : IContentFormatAdapter
                 CanImport = false,
                 ContentType = ContentType,
                 FormatId = FormatId,
-                Warnings = { MnemoPackagePreviewWarning.PreviewFailed(preview.ErrorMessage) }
+                Warnings = { MnemoPackagePreviewWarning.PreviewFailed(preview.ErrorMessage, preview.Exception) }
             };
         }
 
