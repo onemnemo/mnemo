@@ -42,7 +42,7 @@ function BannerButton({ label, onClick }: { label: string; onClick: () => void }
     <button
       type="button"
       onClick={onClick}
-      className="rounded-md border border-line px-1.5 py-0.5 text-[10.5px] font-medium text-text-secondary hover:bg-[var(--widget-background-hover)] hover:text-text-primary"
+      className="rounded-md border border-line px-1.5 py-0.5 text-[10.5px] font-medium text-ink-2 hover:bg-frame-hover hover:text-ink"
     >
       {label}
     </button>

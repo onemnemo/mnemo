@@ -29,10 +29,10 @@ export function SaveStateIndicator({
 
   const toneClass =
     view.tone === 'danger'
-      ? 'text-destructive'
+      ? 'text-danger'
       : view.tone === 'warning'
         ? 'text-[var(--toast-accent-warning)]'
-        : 'text-text-faded';
+        : 'text-ink-icon';
 
   return (
     <span
@@ -54,7 +54,7 @@ export function SaveStateIndicator({
       ) : null}
       {view.showReload && confirming ? (
         <>
-          <span className="whitespace-nowrap text-[10.5px] text-text-faded">{nt('SaveStateReloadConfirm')}</span>
+          <span className="whitespace-nowrap text-[10.5px] text-ink-icon">{nt('SaveStateReloadConfirm')}</span>
           <ChromeButton label={nt('SaveStateReloadDiscard')} onClick={onReload} />
           <ChromeButton label={nt('SaveStateReloadCancel')} onClick={() => setConfirming(false)} />
         </>
@@ -68,7 +68,7 @@ function ChromeButton({ label, onClick }: { label: string; onClick: () => void }
     <button
       type="button"
       onClick={onClick}
-      className="rounded-md border border-line px-1.5 py-0.5 text-[10.5px] font-medium text-text-secondary hover:bg-[var(--widget-background-hover)] hover:text-text-primary"
+      className="rounded-md border border-line px-1.5 py-0.5 text-[10.5px] font-medium text-ink-2 hover:bg-frame-hover hover:text-ink"
     >
       {label}
     </button>

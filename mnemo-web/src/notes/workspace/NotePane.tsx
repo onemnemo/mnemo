@@ -106,9 +106,9 @@ export function NotePane({ noteId }: { noteId: string }) {
     return (
       <div className="flex h-full min-h-0 flex-col">
         <div className="mx-auto w-full px-14 pt-9" style={{ maxWidth }}>
-          <h1 className="text-heading-2 font-semibold text-text-primary">{title}</h1>
+          <h1 className="text-heading-2 font-semibold text-ink">{title}</h1>
           {properties}
-          <p className="mt-6 whitespace-pre-wrap text-body-medium text-text-primary">{note.content}</p>
+          <p className="mt-6 whitespace-pre-wrap text-body-medium text-ink">{note.content}</p>
         </div>
       </div>
     );
@@ -119,7 +119,7 @@ export function NotePane({ noteId }: { noteId: string }) {
     return (
       <div className="flex h-full min-h-0 flex-col">
         <div className="mx-auto w-full px-14 pt-9" style={{ maxWidth }}>
-          <h1 className="text-heading-2 font-semibold text-text-primary">{title}</h1>
+          <h1 className="text-heading-2 font-semibold text-ink">{title}</h1>
           {properties}
           <EmptyState
             className="mt-10"
