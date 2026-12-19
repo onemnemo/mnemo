@@ -67,6 +67,17 @@ describe("columns and cards", () => {
     expect(card("r2").querySelectorAll("[data-property-id]")).toHaveLength(0)
   })
 
+  it("writes a date with its year only when that is not this year", () => {
+    const year = new Date().getFullYear()
+    const due = (rowYear: number) => ({ ...at("todo"), due: { t: "date", v: { start: `${String(rowYear)}-03-05` } } })
+    harness.mount([{ ...boardView, visible: ["title", "due"] }], {
+      rows: [rowDto(1, due(year)), rowDto(2, due(year + 1))],
+      props: [...properties, { id: "due", name: "Due", type: "date" }],
+    })
+    expect(card("r1").querySelector("[data-property-id='due']")?.textContent).toBe("Mar 5")
+    expect(card("r2").querySelector("[data-property-id='due']")?.textContent).toBe(`Mar 5, ${String(year + 1)}`)
+  })
+
   it("shows fifty cards in a column and fifty more on Load more", () => {
     const many = Array.from({ length: 120 }, (_, index) => rowDto(index + 1, at("todo")))
     harness.mount([boardView], { rows: many, props: properties })

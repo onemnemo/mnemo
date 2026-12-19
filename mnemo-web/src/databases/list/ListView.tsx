@@ -31,6 +31,7 @@ import { RowMenuBody } from "../table/row-menu-body"
 import { useRowHover } from "../table/use-row-hover"
 import { findVerticalScroller, ROW_HEIGHT, useWindowedRows } from "../table/use-window"
 import { groupPropertyOf, type ViewGroupResult } from "../view/engine"
+import { fittingSlots, listSlots, sameSlots, type ListSlot } from "./list-slots"
 
 type Entry =
   | { readonly kind: "group"; readonly key: string; readonly group: ViewGroupResult; readonly collapsed: boolean }
@@ -60,7 +61,7 @@ const itemId = (listId: string, rowId: string) => `${listId}-item-${rowId}`
 interface ListRowProps {
   row: DatabaseRow
   domId: string
-  properties: readonly Property[]
+  slots: readonly ListSlot[]
   locale: string
   showIcon: boolean
   active: boolean
@@ -79,7 +80,7 @@ interface ListRowProps {
 const ListRow = memo(function ListRow({
   row,
   domId,
-  properties,
+  slots,
   locale,
   showIcon,
   active,
@@ -95,8 +96,7 @@ const ListRow = memo(function ListRow({
   onRenamed,
 }: ListRowProps) {
   const t = useT()
-  const shown = properties.filter((property) => hasValue(row, property))
-  const line = (
+  return (
     <div
       id={domId}
       role="row"
@@ -112,13 +112,13 @@ const ListRow = memo(function ListRow({
         onPress(row.noteId, event)
       }}
       className={cn(
-        "group/row flex cursor-pointer items-center gap-3 rounded-md px-2 text-[15px] select-none",
+        "group/row flex cursor-pointer items-center gap-4 rounded-md px-2 text-[15px] select-none",
         selected ? "bg-accent-wash" : peeked ? "bg-frame-active" : hovered ? "bg-frame-hover" : "hover:bg-frame-hover",
         active && "outline-2 -outline-offset-2 outline-accent",
         dragging && "opacity-50",
       )}
     >
-      <div role="gridcell" className="flex min-w-[96px] shrink items-center gap-1.5 overflow-hidden">
+      <div role="gridcell" className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden">
         {renaming ? (
           <ItemTitleEditor initial={row.title} onFinish={onRenamed} />
         ) : (
@@ -137,22 +137,24 @@ const ListRow = memo(function ListRow({
           </>
         )}
       </div>
-      {shown.length > 0 ? (
-        // Shown left to right from the end of the row: when it is too narrow the last ones are cut off first.
-        <div role="gridcell" className="ml-auto flex min-w-0 shrink-[3] items-center gap-3 overflow-hidden text-[13.5px]">
-          {shown.map((property) => (
-            <span key={property.id} data-property-id={property.id} className="flex max-w-[240px] shrink-0 items-center">
-              <PropertyValue row={row} property={property} locale={locale} wrap={false} />
-            </span>
-          ))}
+      {slots.map(({ property, width }) => (
+        <div
+          key={property.id}
+          role="gridcell"
+          data-property-id={property.id}
+          style={{ width }}
+          className={cn("flex min-w-0 shrink-0 items-center text-[13.5px]", property.type === "number" && "justify-end")}
+        >
+          {hasValue(row, property) ? <PropertyValue row={row} property={property} locale={locale} wrap={false} muted={MUTED_TYPES.has(property.type ?? "")} /> : null}
         </div>
-      ) : null}
+      ))}
     </div>
   )
-  return line
 })
 
 const TITLE: Property = { id: "title", type: "title" }
+
+const MUTED_TYPES: ReadonlySet<string> = new Set(["number", "date", "created", "edited"])
 
 export function ListView({
   schema,
@@ -181,7 +183,7 @@ export function ListView({
   view: View
   groups: readonly ViewGroupResult[]
   label: string
-  /** The properties each row shows on its right, in view order, the title left out. */
+  /** The properties a row shows on its right, as far as they fit, in view order. The title is left out. */
   properties: readonly Property[]
   /** Every live property, for Edit property in a row's menu. */
   allProperties: readonly Property[]
@@ -276,6 +278,7 @@ export function ListView({
   const [menuRow, setMenuRow] = useState<string | null>(null)
   const [menuTarget, setMenuTarget] = useState<string | null>(null)
   const [narrow, setNarrow] = useState(false)
+  const [width, setWidth] = useState<number | null>(null)
   const anchor = useRef<string | null>(null)
 
   useLayoutEffect(() => {
@@ -283,11 +286,25 @@ export function ListView({
       const box = listRef.current?.getBoundingClientRect()
       if (!box || box.width === 0) return
       setNarrow(box.left - (scrollerOf()?.getBoundingClientRect().left ?? 0) < GUTTER_WIDTH)
+      setWidth(box.width)
     }
     measure()
     window.addEventListener("resize", measure)
-    return () => window.removeEventListener("resize", measure)
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure)
+    if (listRef.current) observer?.observe(listRef.current)
+    return () => {
+      window.removeEventListener("resize", measure)
+      observer?.disconnect()
+    }
   }, [scrollerOf])
+
+  const thisYear = new Date().getFullYear()
+  const wanted = useMemo(() => listSlots(properties, groups.flatMap((group) => group.rows), locale, thisYear), [properties, groups, locale, thisYear])
+  // Kept while nothing in it differs, so an edit of one row or a resize renders no other row.
+  const [allSlots, setAllSlots] = useState(wanted)
+  if (wanted !== allSlots && !sameSlots(wanted, allSlots)) setAllSlots(wanted)
+  const fitting = width === null ? allSlots.length : fittingSlots(allSlots, width)
+  const slots = useMemo(() => allSlots.slice(0, fitting), [allSlots, fitting])
 
   const dragItems = useMemo<DragItem[]>(
     () =>
@@ -368,7 +385,7 @@ export function ListView({
           key={entry.key}
           row={entry.row}
           domId={itemId(listId, id)}
-          properties={properties}
+          slots={slots}
           locale={locale}
           showIcon={showIcon}
           active={items.active === id}

@@ -42,4 +42,12 @@ describe("formatDateCell", () => {
   it("writes the medium date and a range", () => {
     expect(formatDateCell({ start: "2026-12-24", end: "2026-12-26" }, "en")).toBe("Dec 24, 2026 \u2192 Dec 26, 2026")
   })
+
+  it("leaves this year out of the short form, in one style in every language", () => {
+    const short = (start: string, locale: string) => formatDateCell({ start }, locale, false, "medium", 2026)
+    expect([short("2026-12-24", "en"), short("2027-01-03", "en")]).toEqual(["Dec 24", "Jan 3, 2027"])
+    expect([short("2026-12-24", "de"), short("2025-03-03", "de")]).toEqual(["24. Dez.", "3. M\u00e4rz 2025"])
+    expect(short("2026-12-24T09:30", "nb")).toBe("24. des., 09:30")
+    expect(formatDateCell({ start: "2026-12-24" }, "en", undefined, "iso", 2026)).toBe("2026-12-24")
+  })
 })

@@ -254,6 +254,20 @@ export function useViewActions(
   }, [editable, t, client, databaseId, schema, view, addProperty, editViewAsync, addFilter, editFilter, deleteFilter, addSort, editSort, moveSort, deleteSort, editView, duplicate, remove])
 }
 
+/**
+ * What a new view of the layout starts with, or null for the host's own start, which shows every property.
+ * A board has only the title on its cards and shows its empty columns. A list has the title, a status and a date.
+ */
+function startOf(layout: Layout, schema: DatabaseSchema): Record<string, unknown> | null {
+  if (layout === "table") return null
+  const live = liveProperties(schema)
+  const first = (type: string) => live.find((property) => property.type === type)
+  const shown = layout === "board" ? [first("title")] : [first("title"), first("status") ?? first("select"), first("date")]
+  const visible = shown.flatMap((property) => (property ? [property.id] : []))
+  const group = layout === "board" ? boardFallbackGroup(schema) : undefined
+  return { ...(visible.length > 0 ? { visible } : {}), ...(group ? { group: { propertyId: group.id, hideEmpty: false } } : {}) }
+}
+
 /** Adds a view after the others and answers with its id, or null when the host did not add it. */
 export function useAddView(databaseId: string, schema: DatabaseSchema | undefined): ((layout: Layout, name: string) => Promise<string | null>) | null {
   const client = useQueryClient()
@@ -271,22 +285,11 @@ export function useAddView(databaseId: string, schema: DatabaseSchema | undefine
     }
     return async (layout: Layout, name: string) => {
       try {
-        if (layout !== "board") return await addOne(layout, name)
-        // A board starts with only the title on its cards and its empty columns shown.
+        const set = startOf(layout, schema)
+        if (!set) return await addOne(layout, name)
         return await inOneEntry(databaseId, "View", async (entry) => {
           const id = await addOne(layout, name, entry)
-          const title = liveProperties(schema).find((property) => property.type === "title")
-          const group = boardFallbackGroup(schema)
-          await editView(
-            intoEntry(
-              {
-                databaseId,
-                viewId: id,
-                set: { ...(title ? { visible: [title.id] } : {}), ...(group ? { group: { propertyId: group.id, hideEmpty: false } } : {}) },
-              },
-              entry,
-            ),
-          )
+          await editView(intoEntry({ databaseId, viewId: id, set }, entry))
           return id
         })
       } catch {

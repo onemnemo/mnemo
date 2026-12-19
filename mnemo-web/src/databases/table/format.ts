@@ -72,7 +72,23 @@ function wallDate(text: string): { date: Date; hasTime: boolean } | null {
   return { date, hasTime: match[4] !== undefined }
 }
 
-function formatWall(text: string, locale: string, hour12: boolean | undefined, format: DateFormat): string {
+/**
+ * Day and short month, with the year when it is not `thisYear`. The fields are named one by one, because the
+ * medium style is all digits in some languages and has no form without the year.
+ */
+function compactDate(date: Date, year: number, hasTime: boolean, locale: string, hour12: boolean | undefined, thisYear: number, timeZone?: string): string {
+  // The 24 hour clock keeps its leading zero, as the table writes it.
+  const twelve = hasTime && dateFormatter(locale, { hour: "numeric", hour12 }).resolvedOptions().hour12
+  return dateFormatter(locale, {
+    month: "short",
+    day: "numeric",
+    ...(year === thisYear ? {} : { year: "numeric" }),
+    ...(hasTime ? { hour: twelve ? "numeric" : "2-digit", minute: "2-digit", hour12 } : {}),
+    timeZone,
+  }).format(date)
+}
+
+function formatWall(text: string, locale: string, hour12: boolean | undefined, format: DateFormat, thisYear?: number): string {
   const wall = wallDate(text)
   if (!wall) return text
   if (format === "iso") {
@@ -80,6 +96,7 @@ function formatWall(text: string, locale: string, hour12: boolean | undefined, f
     const time = dateFormatter(locale, { timeStyle: "short", hour12, timeZone: "UTC" }).format(wall.date)
     return `${text.slice(0, 10)} ${time}`
   }
+  if (thisYear !== undefined) return compactDate(wall.date, wall.date.getUTCFullYear(), wall.hasTime, locale, hour12, thisYear, "UTC")
   return dateFormatter(locale, {
     dateStyle: "medium",
     ...(wall.hasTime ? { timeStyle: "short", hour12 } : {}),
@@ -88,13 +105,18 @@ function formatWall(text: string, locale: string, hour12: boolean | undefined, f
   }).format(wall.date)
 }
 
-/** A day or a wall time in the property's date format, with the time when there is one, and the end of a range. */
-export function formatDateCell(value: DateValue, locale: string, hour12?: boolean, format: DateFormat = "medium"): string {
-  const start = formatWall(value.start, locale, hour12, format)
-  return value.end === undefined ? start : `${start} \u2192 ${formatWall(value.end, locale, hour12, format)}`
+/**
+ * A day or a wall time in the property's date format, with the time when there is one, and the end of a range.
+ * With `thisYear` the medium format is short, and leaves that year out.
+ */
+export function formatDateCell(value: DateValue, locale: string, hour12?: boolean, format: DateFormat = "medium", thisYear?: number): string {
+  const start = formatWall(value.start, locale, hour12, format, thisYear)
+  return value.end === undefined ? start : `${start} \u2192 ${formatWall(value.end, locale, hour12, format, thisYear)}`
 }
 
-/** A moment, in the viewer's own zone. */
-export function formatInstantCell(instant: number, locale: string, hour12?: boolean): string {
-  return dateFormatter(locale, { dateStyle: "medium", timeStyle: "short", hour12 }).format(new Date(instant))
+/** A moment, in the viewer's own zone. With `thisYear` it is short, and leaves that year out. */
+export function formatInstantCell(instant: number, locale: string, hour12?: boolean, thisYear?: number): string {
+  const date = new Date(instant)
+  if (thisYear !== undefined) return compactDate(date, date.getFullYear(), true, locale, hour12, thisYear)
+  return dateFormatter(locale, { dateStyle: "medium", timeStyle: "short", hour12 }).format(date)
 }

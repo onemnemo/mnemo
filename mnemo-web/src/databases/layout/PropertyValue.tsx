@@ -10,29 +10,50 @@ import { useT } from "@/i18n/useT"
 import { cn } from "@/lib/utils"
 
 import type { DatabaseRow } from "../api"
-import { read, specOf } from "../model/registry"
+import { read, readInstant, specOf } from "../model/registry"
 import type { Property } from "../model/schema"
 import { CellView, Pill } from "../table/CellView"
 import { propertyLabel } from "../table/column-edits"
+import { dateFormatOf, formatDateCell, formatInstantCell } from "../table/format"
 
 function PropertyValueImpl({
   row,
   property,
   locale,
   wrap,
+  muted = false,
 }: {
   row: DatabaseRow
   property: Property
   locale: string
   /** Text wraps to three lines and pills to more lines, as on a card; otherwise everything stays on one line. */
   wrap: boolean
+  /** Draws plain values such as numbers and dates in the secondary ink, so they sit behind the title. */
+  muted?: boolean
 }) {
   const t = useT()
+  const thisYear = new Date().getFullYear()
+  if (property.type === "created" || property.type === "edited") {
+    const instant = readInstant(row, property.type)
+    return instant === null ? null : <span className="truncate text-ink-2">{formatInstantCell(instant, locale, property.config?.hour12, thisYear)}</span>
+  }
   const cell = specOf(property.type) === null ? null : read(row, property)
   if (cell?.kind === "text") {
     return <span className={cn("min-w-0 text-ink", wrap ? "line-clamp-3 break-words whitespace-pre-wrap" : "truncate")}>{cell.value}</span>
   }
+  if (cell?.kind === "date") {
+    return <span className={cn("truncate", muted ? "text-ink-2" : "text-ink")}>{formatDateCell(cell.value, locale, property.config?.hour12, dateFormatOf(property.config), thisYear)}</span>
+  }
   if (cell?.kind === "check") {
+    // On one line the value has a place of its own, where the tick alone says enough.
+    if (!wrap) {
+      const label = propertyLabel(property, t)
+      return (
+        <span title={label} className="flex shrink-0 text-ink-2">
+          <AppIcon name="square-check" size={14} title={label} />
+        </span>
+      )
+    }
     return (
       <span className="flex min-w-0 items-center gap-1.5 text-ink-2">
         <AppIcon name="square-check" size={14} className="shrink-0" />
@@ -41,8 +62,9 @@ function PropertyValueImpl({
     )
   }
   if (cell?.kind === "multi") {
+    // On one line a pill with no room wraps out of sight, so the ones that show can be read.
     return (
-      <span className={cn("flex min-w-0 items-center gap-1", wrap ? "flex-wrap" : "overflow-hidden")}>
+      <span className={cn("flex min-w-0 items-center gap-1", "flex-wrap", !wrap && "max-h-5 overflow-hidden")}>
         {cell.optionIds.map((id) => (
           <Pill key={id} property={property} optionId={id} />
         ))}
@@ -50,7 +72,7 @@ function PropertyValueImpl({
     )
   }
   return (
-    <span className="flex min-w-0 items-center text-ink">
+    <span className={cn("flex min-w-0 items-center", muted ? "text-ink-2" : "text-ink")}>
       <CellView row={row} property={property} locale={locale} showIcon={false} />
     </span>
   )
