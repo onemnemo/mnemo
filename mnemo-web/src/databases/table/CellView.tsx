@@ -26,10 +26,13 @@ import { STATUS_GLYPH } from "./status-glyph"
 const MUTED = "truncate text-ink-3"
 const LINK = "truncate cursor-pointer text-accent-ink hover:underline"
 
-/** A tinted rectangle with the option's name, after the group glyph of a status. A colour with no hue draws as a neutral wash. */
+/**
+ * A tinted rectangle with the option's name. A status is a round pill led by its group glyph, so it
+ * reads apart from a select. A colour with no hue draws as a neutral wash.
+ */
 export function OptionPill({ name, color, glyph }: { name: string; color: string | undefined; glyph?: IconName }) {
   const hue = hueOf(color)
-  const shape = cn("max-w-full shrink-0 rounded-sm px-2 py-0.5 text-[12px] leading-4 font-medium whitespace-nowrap", glyph && "gap-1 pl-1.5")
+  const shape = cn("max-w-full shrink-0 py-0.5 text-[12px] leading-4 font-medium whitespace-nowrap", glyph ? "gap-1 rounded-[var(--radius-pill)] pr-2.5 pl-1.5" : "rounded-sm px-2")
   const content = (
     <>
       {glyph ? <AppIcon name={glyph} size={12} strokeWidth={2.2} className="shrink-0" /> : null}
@@ -37,9 +40,9 @@ export function OptionPill({ name, color, glyph }: { name: string; color: string
     </>
   )
   return hue === null ? (
-    <span className={cn(shape, "inline-flex items-center bg-frame-active text-ink-2")}>{content}</span>
+    <span className={cn(shape, "inline-flex items-center bg-frame-active text-ink-2")} data-status={glyph ? "" : undefined}>{content}</span>
   ) : (
-    <TagPill hue={hue} className={shape}>
+    <TagPill hue={hue} className={shape} data-status={glyph ? "" : undefined}>
       {content}
     </TagPill>
   )

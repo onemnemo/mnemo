@@ -14,9 +14,10 @@ export interface TabItem<T extends string> {
 }
 
 /**
- * Text tabs over one panel, in a bar with a rule along its bottom edge. The chosen tab carries an
- * underline that sits on the rule. Arrows move focus and Enter, Space or a click chooses
- * (manual activation), so moving across tabs never changes the panel under the user's hands.
+ * Text tabs over one panel. The underline style draws a rule along the bar's bottom edge and an
+ * underline under the chosen tab. The pill style has no rule and fills the chosen tab.
+ * Arrows move focus and Enter, Space or a click chooses (manual activation), so moving across
+ * tabs never changes the panel under the user's hands.
  */
 export function Tabs<T extends string>({
   items,
@@ -24,6 +25,7 @@ export function Tabs<T extends string>({
   onChange,
   label,
   panelId,
+  variant = "underline",
   className,
 }: {
   items: readonly TabItem<T>[]
@@ -33,9 +35,11 @@ export function Tabs<T extends string>({
   label: string
   /** The id of the panel the tabs switch, for `aria-controls`. */
   panelId?: string
+  variant?: "underline" | "pill"
   className?: string
 }) {
   const list = useRef<HTMLDivElement>(null)
+  const pill = variant === "pill"
   const chosenIndex = items.findIndex((item) => item.value === value)
 
   // React attaches wheel listeners as passive, which cannot cancel the page scroll.
@@ -56,7 +60,7 @@ export function Tabs<T extends string>({
   return (
     <div className={cn("relative h-9", className)}>
       {/* The rule is its own element: the scrolling list clips to its padding box, which would cut the underline. */}
-      <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-line" />
+      {pill ? null : <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-line" />}
       <div
         ref={list}
         role="tablist"
@@ -87,11 +91,12 @@ export function Tabs<T extends string>({
                 "hover:bg-frame-hover hover:text-ink active:bg-frame-active",
                 FOCUS_INSET,
                 on ? "font-medium text-ink" : "text-ink-3",
+                on && pill && "bg-frame-active hover:bg-frame-active",
               )}
             >
               {item.icon ? <AppIcon name={item.icon} size={14} /> : null}
               <span className="max-w-[200px] truncate">{item.label}</span>
-              {on ? (
+              {on && !pill ? (
                 <span
                   aria-hidden
                   data-slot="tab-underline"

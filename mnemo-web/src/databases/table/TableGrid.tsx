@@ -44,7 +44,7 @@ import { columnAtOffset, columnOffsets, rangeRects } from "./range-geometry"
 import { RowMenuBody } from "./row-menu-body"
 import { useRowHover } from "./use-row-hover"
 import { useSidewaysSync } from "./use-sideways-sync"
-import { findVerticalScroller, ROW_HEIGHT, useWindowedRows } from "./use-window"
+import { findVerticalScroller, HEADER_HEIGHT, ROW_HEIGHT, useWindowedRows } from "./use-window"
 
 const NO_COLUMNS: ReadonlySet<string> = new Set()
 /** How close to an edge a drag starts to scroll, the most it moves in one step, and how often. */
@@ -170,7 +170,7 @@ const Row = memo(function Row({
             onClick={(event) => onCellClick(row.noteId, property.id, event)}
             onDoubleClick={() => onEditStart(row.noteId, property.id, "")}
             className={cn(
-              "flex shrink-0 items-center gap-1.5 overflow-hidden border-b border-line px-2 text-[15px] text-ink",
+              "flex shrink-0 items-center gap-1.5 overflow-hidden border-b border-line-grid px-2.5 text-[15px] text-ink",
               (index < columns.length - 1 || tail > 0) && "border-r",
               property.type === "number" && "justify-end",
               active && "outline-2 -outline-offset-2 outline-accent",
@@ -200,7 +200,7 @@ const Row = memo(function Row({
           </div>
         )
       })}
-      {tail > 0 ? <div aria-hidden style={{ width: tail }} className="shrink-0 border-b border-line" /> : null}
+      {tail > 0 ? <div aria-hidden style={{ width: tail }} className="shrink-0 border-b border-line-grid" /> : null}
     </div>
   )
   return line
@@ -1300,12 +1300,12 @@ export function TableGrid({
         <div ref={headRef} role="rowgroup" onScroll={onHeadScroll} className="overflow-hidden">
           <HeaderStrip columns={columns} widths={widths} total={total} fill={fill} editing={headerEditing} onLiveWidth={setLiveWidth} tinted={tinted} onSelectColumn={selectColumn} />
         </div>
-        {floats && scrolledPast ? <div className="absolute top-0 right-0 flex h-[34px] items-stretch border-b border-l border-line bg-canvas">{floatingBar}</div> : null}
+        {floats && scrolledPast ? <div style={{ height: HEADER_HEIGHT }} className="absolute top-0 right-0 flex items-stretch border-b border-l border-line-grid bg-canvas">{floatingBar}</div> : null}
         {canEdit && allRowIds.length > 0 ? (
           <div
             role="presentation"
-            style={{ width: GUTTER_WIDTH }}
-            className="absolute top-0 right-full flex h-[34px] items-center justify-end pr-1.5"
+            style={{ width: GUTTER_WIDTH, height: HEADER_HEIGHT }}
+            className="absolute top-0 right-full flex items-center justify-end pr-1.5"
           >
             <span
               className={cn(

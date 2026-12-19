@@ -14,6 +14,7 @@ import { NoteScrollerContext } from "@/lib/scroller-context"
 import { databaseKey, databaseRowsKey, rowFromDto } from "../api"
 import { resetRowsCacheForTests } from "../rows-cache"
 import { DatabaseView } from "./DatabaseView"
+import { ROW_HEIGHT } from "./use-window"
 
 const opened = vi.hoisted(() => ({ peek: vi.fn(), page: vi.fn() }))
 vi.mock("@/peek/store", async (original) => ({ ...(await original<typeof import("@/peek/store")>()), openRowInPeek: opened.peek }))
@@ -505,7 +506,7 @@ describe("a long list", () => {
     type(field, "Kept")
 
     act(() => {
-      scroller.scrollTop = 34 * 200
+      scroller.scrollTop = ROW_HEIGHT * 200
       scroller.dispatchEvent(new Event("scroll"))
     })
     expect(host.querySelector('[data-row-id="r200"]')).not.toBeNull()

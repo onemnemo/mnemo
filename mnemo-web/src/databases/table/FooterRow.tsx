@@ -34,7 +34,7 @@ function Chosen({ property, calcId, value, locale }: { property: Property; calcI
   )
 }
 
-const CELL = "flex h-full w-full items-center gap-1.5 overflow-hidden px-2 text-[13px]"
+const CELL = "flex h-full w-full items-center gap-1.5 overflow-hidden px-2.5 text-[13px]"
 
 export const FooterRow = memo(function FooterRow({ columns, widths, view, values, locale, onCalculate }: FooterRowProps) {
   const t = useT()

@@ -8,7 +8,9 @@ import { useCallback, useContext, useLayoutEffect, useRef, useState, type RefObj
 
 import { NoteScrollerContext } from "@/lib/scroller-context"
 
-export const ROW_HEIGHT = 34
+export const ROW_HEIGHT = 38
+/** The table's header row. */
+export const HEADER_HEIGHT = 36
 export const OVERSCAN = 10
 
 /** The window moves this many rows at a time, so a scroll does not draw again on every row it passes. */

@@ -184,6 +184,8 @@
   --solid-fg: oklch(0.99 0 0);
 
   --line: oklch(0.25 0 0 / 0.1);
+  /* Database table rules, a little fainter than other lines so a table reads as part of the page. */
+  --line-grid: oklch(0.25 0 0 / 0.082);
   --line-soft: oklch(0.25 0 0 / 0.06);
 
   --ink: oklch(0.24 0 0);
@@ -401,6 +403,7 @@
   --solid-fg: oklch(0.2 0 0);
 
   --line: oklch(1 0 0 / 0.095);
+  --line-grid: oklch(1 0 0 / 0.078);
   --line-soft: oklch(1 0 0 / 0.06);
 
   --ink: oklch(0.94 0 0);

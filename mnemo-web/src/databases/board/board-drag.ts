@@ -32,7 +32,8 @@ export interface BoardDropPlace {
 }
 
 /** Half the space between two cards, where the line is drawn. */
-const HALF_GAP = 3
+export const CARD_GAP = 8
+const HALF_GAP = CARD_GAP / 2
 
 function columnAt(columns: readonly ColumnBox[], x: number): ColumnBox | undefined {
   const inside = columns.find((column) => x >= column.left && x <= column.right)

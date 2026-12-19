@@ -119,7 +119,7 @@ function HeaderCell({
 
   const dragging = drag?.id === property.id
   const cellClass = cn(
-    "relative flex h-[34px] shrink-0 items-center gap-1.5 overflow-hidden border-b border-line px-2 text-[13px] font-medium text-ink-3",
+    "relative flex h-[36px] shrink-0 items-center gap-1.5 overflow-hidden border-b border-line-grid px-2.5 text-[13px] font-medium text-ink-3",
     (index < columns.length - 1 || endRule) && "border-r",
     editing && "hover:bg-frame-hover hover:text-ink",
     dragging && "z-20 bg-canvas opacity-80",
@@ -323,7 +323,7 @@ function AddColumn({ lastId, actions }: { lastId: string | null; actions: Column
   const t = useT()
   const [open, setOpen] = useState(false)
   return (
-    <div role="presentation" style={{ width: ADD_COLUMN_WIDTH }} className="flex h-[34px] shrink-0 items-center justify-center border-b border-line">
+    <div role="presentation" style={{ width: ADD_COLUMN_WIDTH }} className="flex h-[36px] shrink-0 items-center justify-center border-b border-line-grid">
       <Popover open={open} onOpenChange={setOpen}>
         {/* Below the button: above it the hint covers the New button over the table's right end. */}
         <Tooltip label={t("NotesEditor", "DatabaseAddProperty")} side="bottom">
@@ -388,7 +388,7 @@ export function HeaderStrip({
         />
       ))}
       {editing ? <AddColumn lastId={columns[columns.length - 1]?.id ?? null} actions={editing.actions} /> : null}
-      {fill > 0 ? <div aria-hidden style={{ width: fill }} className="shrink-0 border-b border-line" /> : null}
+      {fill > 0 ? <div aria-hidden style={{ width: fill }} className="shrink-0 border-b border-line-grid" /> : null}
       {drag ? (
         <div aria-hidden style={{ left: slotLeft(widths, drag.from, drag.target) }} className="pointer-events-none absolute inset-y-0 z-30 w-0.5 bg-accent" />
       ) : null}

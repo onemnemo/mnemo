@@ -43,14 +43,14 @@ const pointer = (element: Element, type: string, pointerType = "mouse") => {
 
 describe("windowRange", () => {
   it("holds the same range until a whole step of rows has passed", () => {
-    const at = (rows: number) => windowRange(1000, 34 * rows, 340)
+    const at = (rows: number) => windowRange(1000, 34 * rows, 340, 34)
     expect(at(100 + WINDOW_STEP - 1)).toEqual(at(100))
     expect(at(100 + WINDOW_STEP)).toEqual({ start: at(100).start + WINDOW_STEP, end: at(100).end + WINDOW_STEP })
   })
 
   it("keeps the overscan below the last row in view anywhere inside a step", () => {
     for (let hidden = 34 * 100; hidden < 34 * (100 + WINDOW_STEP); hidden += 17) {
-      expect(windowRange(1000, hidden, 340).end).toBeGreaterThanOrEqual(Math.ceil((hidden + 340) / 34) + 10)
+      expect(windowRange(1000, hidden, 340, 34).end).toBeGreaterThanOrEqual(Math.ceil((hidden + 340) / 34) + 10)
     }
   })
 })

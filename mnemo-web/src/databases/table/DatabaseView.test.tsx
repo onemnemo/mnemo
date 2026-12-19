@@ -16,7 +16,7 @@ import { NoteEditableContext, NoteScrollerContext } from "@/lib/scroller-context
 import { databaseKey, databaseRowsKey, rowFromDto } from "../api"
 import { resetRowsCacheForTests } from "../rows-cache"
 import { DatabaseView } from "./DatabaseView"
-import { windowRange } from "./use-window"
+import { ROW_HEIGHT, windowRange } from "./use-window"
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -143,9 +143,9 @@ const frame = () => act(() => new Promise<void>((resolve) => setTimeout(resolve,
 
 describe("windowRange", () => {
   it("covers the viewport with the overscan on both sides and stays inside the list", () => {
-    expect(windowRange(1000, 0, 340)).toEqual({ start: 0, end: 24 })
-    expect(windowRange(1000, 34 * 100, 340)).toEqual({ start: 90, end: 124 })
-    expect(windowRange(50, 34 * 100, 340)).toEqual({ start: 50, end: 50 })
+    expect(windowRange(1000, 0, 340, 34)).toEqual({ start: 0, end: 24 })
+    expect(windowRange(1000, 34 * 100, 340, 34)).toEqual({ start: 90, end: 124 })
+    expect(windowRange(50, 34 * 100, 340, 34)).toEqual({ start: 50, end: 50 })
   })
 })
 
@@ -285,13 +285,13 @@ describe("DatabaseView", () => {
       expect(rowIds()[0]).toBe("r0")
 
       act(() => {
-        scroller.scrollTop = 34 * 500 + 100
+        scroller.scrollTop = ROW_HEIGHT * 500 + 100
         scroller.dispatchEvent(new Event("scroll"))
       })
       const ids = rowIds()
       expect(ids.length).toBeLessThan(100)
       expect(ids[0]).toBe("r490")
-      expect(ids.at(-1)).toBe("r523")
+      expect(ids.at(-1)).toBe("r522")
       expect(ids).toContain("r500")
       expect(ids).not.toContain("r0")
       scroller.remove()

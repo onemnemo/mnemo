@@ -142,7 +142,7 @@ function DatabaseTitleField({
           event.currentTarget.blur();
         }
       }}
-      className="block h-7 w-full min-w-0 rounded-sm bg-transparent text-[17px] leading-7 font-semibold text-ink outline-none placeholder:text-ink-3"
+      className="block h-8 w-full min-w-0 rounded-sm bg-transparent text-[20px] leading-8 font-semibold text-ink outline-none placeholder:text-ink-3"
     />
   );
 }
@@ -180,18 +180,16 @@ export function DatabaseHeader({
         onRename ? (
           <DatabaseTitleField title={title} onRename={onRename} autoFocus={focusTitle} onFocused={onTitleFocused} />
         ) : (
-          <div className={cn('min-h-7 text-[17px] leading-7 font-semibold', untitled ? 'text-ink-3' : 'text-ink')}>
+          <div className={cn('min-h-8 text-[20px] leading-8 font-semibold', untitled ? 'text-ink-3' : 'text-ink')}>
             {untitled ? t('NotesEditor', 'DatabaseUntitled') : title}
           </div>
         )
       )}
       {viewTabs != null && (
-        <div data-slot="database-view-tabs" className="relative flex items-center gap-2">
+        <div data-slot="database-view-tabs" className="relative mt-1.5 flex items-center gap-2">
           {viewTabs}
           {tools != null && (
-            <div className="relative flex shrink-0 items-center gap-0.5 self-stretch">
-              {/* The tabs draw their own rule; this one carries it on under the tools, across the gap before them. */}
-              <div aria-hidden className="pointer-events-none absolute right-0 bottom-0 -left-2 h-px bg-line" />
+            <div className="flex shrink-0 items-center gap-0.5">
               {tools}
             </div>
           )}
@@ -271,7 +269,7 @@ function DatabaseFallbackBlock({ services, databaseId }: { services: DatabaseRea
   if (load.phase === 'loading') {
     return (
       <div data-database-state="loading" role="status" aria-busy="true" aria-label={t('NotesEditor', 'DatabaseLoading')}>
-        <Skeleton className="mb-2 h-5 w-40" />
+        <Skeleton className="mb-3 h-6 w-40" />
         <Skeleton data-database-tabs-placeholder className="mb-2.5 h-9 w-56" />
         <Skeleton className="h-6 w-full" />
         <Skeleton className="mt-1.5 h-6 w-full" />
@@ -322,10 +320,11 @@ function DatabaseFallbackBlock({ services, databaseId }: { services: DatabaseRea
               value={selected.id}
               onChange={setSelectedViewId}
               panelId={panelId}
+              variant="pill"
               items={views.map((view) => ({
                 value: view.id,
                 label: view.name.trim() === '' ? defaultViewName(view.layout) : view.name,
-                icon: view.layout === TABLE_LAYOUT ? 'notes/table' : view.layout === BOARD_LAYOUT ? 'notes/database-board' : undefined,
+                icon: view.layout === TABLE_LAYOUT ? 'notes/table' : view.layout === BOARD_LAYOUT ? 'notes/database-board' : view.layout === 'list' ? 'list' : undefined,
               }))}
             />
           )

@@ -6,12 +6,12 @@ import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } 
 import { ApiError } from "@/api/client"
 import type { NoteSummaryDto } from "@/api/types"
 import { navigateTo } from "@/app/router"
+import { AppIcon } from "@/components/icon/AppIcon"
 import { Button } from "@/components/ui/button"
 import { IconButton } from "@/components/ui/icon-button"
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu"
 import { EmptyState } from "@/components/ui/empty-state"
 import { Skeleton } from "@/components/ui/skeleton"
-import { SplitButton } from "@/components/ui/split-button"
 import { Tabs } from "@/components/ui/tabs"
 import { intlLocale } from "@/i18n/intl-locale"
 import { useI18nStore } from "@/i18n/store"
@@ -461,7 +461,7 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
   if (state.status !== "success" || !database.data || !schema) {
     return (
       <div data-database-state="loading" role="status" aria-busy="true" aria-label={t("NotesEditor", "DatabaseLoading")}>
-        <Skeleton className="mb-2 h-5 w-40" />
+        <Skeleton className="mb-3 h-6 w-40" />
         <Skeleton data-database-tabs-placeholder className="mb-2.5 h-9 w-56" />
         <Skeleton className="h-6 w-full" />
         <Skeleton className="mt-1.5 h-6 w-full" />
@@ -536,16 +536,17 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
                       ) : null}
                     </span>
                     {editable && actions && viewActions ? (
-                      <SplitButton
+                      <Button
                         size="sm"
-                        icon="plus"
-                        iconSize={13}
-                        label={t("NotesEditor", "DatabaseNewRow")}
+                        variant="solid"
+                        icon={<AppIcon name="plus" size={13} />}
                         onClick={() => {
                           const groupKey = newRowGroup()
                           if (groupKey !== null) createAndEdit(groupKey)
                         }}
-                      />
+                      >
+                        {t("NotesEditor", "DatabaseNewRow")}
+                      </Button>
                     ) : null}
                   </>
                 )
@@ -553,15 +554,14 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
             }
             viewTabs={
               selected && (
-                <div className="relative flex min-w-0 flex-1 items-center gap-0.5">
-                  {/* The tabs take only their own width, so the rule runs on under the add button. */}
-                  <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-line" />
+                <div className="flex min-w-0 flex-1 items-center gap-0.5">
                   <Tabs
                     className="min-w-0 shrink"
                     label={t("NotesEditor", "DatabaseViews")}
                     value={selected.id}
                     onChange={switchView}
                     panelId={panelId}
+                    variant="pill"
                     items={views.map((view) => ({
                       value: view.id,
                       label: viewLabel(view),

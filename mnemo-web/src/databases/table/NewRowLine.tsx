@@ -7,13 +7,13 @@ import { useT } from "@/i18n/useT"
 export function NewRowLine({ width, bordered = true, onCreate }: { width?: number; bordered?: boolean; onCreate: () => void }) {
   const t = useT()
   return (
-    <div role="row" data-new-row style={{ width }} className={bordered ? "h-full border-b border-line" : "h-full"}>
+    <div role="row" data-new-row style={{ width }} className={bordered ? "h-full border-b border-line-grid" : "h-full"}>
       <Button
         variant="ghost"
         size="sm"
         icon={<AppIcon name="plus" size={14} />}
         onClick={onCreate}
-        className="h-full w-full justify-start rounded-none px-2 text-ink-3"
+        className="h-full w-full justify-start rounded-none px-2.5 text-ink-3"
       >
         {t("NotesEditor", "DatabaseNewPage")}
       </Button>

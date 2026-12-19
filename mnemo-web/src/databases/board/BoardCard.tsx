@@ -92,8 +92,8 @@ function BoardCardImpl({
         onPress(row.noteId, event)
       }}
       className={cn(
-        "group/card relative flex cursor-pointer flex-col gap-1.5 rounded-md border px-2.5 py-2 text-[14px] select-none",
-        ghost ? "border-accent bg-canvas" : selected ? "border-accent bg-accent-wash" : peeked ? "border-line bg-frame-active" : "border-line bg-canvas hover:bg-frame-hover",
+        "group/card relative flex cursor-pointer flex-col gap-2.5 rounded-lg border px-3 py-2.5 text-[14px] select-none",
+        ghost ? "border-accent bg-surface-float" : selected ? "border-accent bg-accent-wash" : peeked ? "border-line bg-frame-active" : "border-line-soft bg-surface-float hover:border-line",
         active && "outline-2 -outline-offset-1 outline-accent",
         dragging && "opacity-50",
       )}

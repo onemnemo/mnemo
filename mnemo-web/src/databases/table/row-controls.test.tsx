@@ -18,6 +18,7 @@ import { entriesForTests, resetHistoryForTests } from "../history"
 import { resetRowsCacheForTests } from "../rows-cache"
 import { clearFresh, isFresh, markFresh } from "../fresh"
 import { DatabaseView } from "./DatabaseView"
+import { ROW_HEIGHT } from "./use-window"
 
 const hoisted = vi.hoisted(() => ({ undo: vi.fn(), peek: vi.fn(), page: vi.fn() }))
 vi.mock("@/trash/undo", () => ({ useUndoDelete: () => hoisted.undo }))
@@ -249,8 +250,8 @@ const shiftClick = (target: Element) =>
     target.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, shiftKey: true }))
   })
 
-/** The list is one row tall per entry from the top of the body, so a pointer at `entry * 34` is the line above that entry. */
-const LINE = (entry: number) => entry * 34
+/** The list is one row tall per entry from the top of the body, so a pointer at `entry * ROW_HEIGHT` is the line above that entry. */
+const LINE = (entry: number) => entry * ROW_HEIGHT
 
 function dragHandle(rowId: string, toEntry: number) {
   pointer(handle(rowId), "pointerdown", { clientX: 5, clientY: 5 })
@@ -375,7 +376,7 @@ describe("drag", () => {
   it("writes one move with the rows on both sides and draws the line while dragging", async () => {
     mount(tableView)
     dragHandle("r1", 2)
-    expect(host.querySelector<HTMLElement>("[data-drop-line]")?.style.top).toBe("67px")
+    expect(host.querySelector<HTMLElement>("[data-drop-line]")?.style.top).toBe(`${String(LINE(2) - 1)}px`)
     expect(writes()).toHaveLength(0)
 
     pointer(window, "pointerup", { clientX: 5, clientY: LINE(2) })
