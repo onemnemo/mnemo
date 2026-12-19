@@ -58,9 +58,9 @@ public sealed class LinuxNativeDependenciesTests
     {
         var error = new DllNotFoundException(MissingLibnotify);
 
-        Assert.EndsWith($"The full details were written to:{Environment.NewLine}/home/a/.local/share/Mnemo/logs",
+        Assert.EndsWith($"Log location:{Environment.NewLine}/home/a/.local/share/Mnemo/logs",
             LinuxNativeDependencies.DescribeMissingPackage(error, "/home/a/.local/share/Mnemo/logs"));
-        Assert.DoesNotContain("full details", LinuxNativeDependencies.DescribeMissingPackage(error));
+        Assert.DoesNotContain("Log location", LinuxNativeDependencies.DescribeMissingPackage(error));
     }
 
     [Fact]
@@ -99,7 +99,7 @@ public sealed class LinuxNativeDependenciesTests
         Assert.Contains(missing, message);
         Assert.Contains("sudo apt install libnotify4", message.Split(Environment.NewLine));
         Assert.DoesNotContain("not installed", message);
-        Assert.DoesNotContain("full details", message);
+        Assert.DoesNotContain("Log location", message);
         Assert.EndsWith("/home/a/.local/share/Mnemo/logs", message);
     }
 

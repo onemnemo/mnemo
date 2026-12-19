@@ -1,9 +1,9 @@
 {
   "UsageSummary": {
     "Title": "Bruk",
-    "Description": "Oppstarter, opprettede notater og skjermtid",
+    "Description": "App-oppstarter, opprettede sider, repetisjoner og tid brukt i Mnemo.",
     "Launches": "App-oppstarter (totalt)",
-    "NotesCreated": "Opprettede notater (totalt)",
+    "NotesCreated": "Opprettede sider (totalt)",
     "CardsReviewedMetric": "Kort gjennomgått",
     "TimeSpentMetric": "Tid brukt",
     "Practice": "Studietid",
@@ -19,7 +19,7 @@
     "SettingPeriod14": "Siste 14 dager",
     "SettingPeriod30": "Siste 30 dager",
     "SettingPeriod90": "Siste 90 dager",
-    "SettingMetric": "Hovedmåltall",
+    "SettingMetric": "Hovedstatistikk",
     "SettingMetricReviews": "Kort gjennomgått",
     "SettingMetricTime": "Tid brukt"
   }

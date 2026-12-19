@@ -90,8 +90,8 @@ describe("the radial ring", () => {
   it("asks for a choice on a sector whose sub-ring was never picked from, and picks nothing there", () => {
     const { onPick, onClose } = mount({ sectors: ELEMENTS })
     point(0, 90)
-    expect(over()).toBe("Branch color")
-    expect(hub()).toBe("Move out to choose")
+    expect(over()).toBe("Branch colour")
+    expect(hub()).toBe("Move outwards")
     release()
     expect(onPick).not.toHaveBeenCalled()
     expect(onClose).toHaveBeenCalled()
@@ -100,7 +100,7 @@ describe("the radial ring", () => {
   it("repeats the last item picked when released on its sector", () => {
     const { onPick } = mount({ sectors: ELEMENTS, remembered: (id) => (id === "color" ? "color:2" : null) })
     point(0, 90)
-    expect(hub()).toBe("Color 3")
+    expect(hub()).toBe("Colour 3")
     release()
     expect(onPick).toHaveBeenCalledWith("color:2", "color")
   })
@@ -154,7 +154,7 @@ describe("the radial ring", () => {
     point(0, 90)
     expect(container.querySelector("[aria-live]")!.nextElementSibling?.textContent).toBe("N")
     point(270, 90)
-    expect(hub()).toBe("Move out to choose")
+    expect(hub()).toBe("Move outwards")
     expect(container.querySelector("[aria-live]")!.nextElementSibling).toBeNull()
   })
 })

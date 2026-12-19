@@ -106,7 +106,7 @@ describe("opening and closing panels", () => {
     render()
     for (const [label, key] of [
       ["Text", "kind"],
-      ["Branch color", "color"],
+      ["Branch colour", "color"],
       ["Shape and size", "shape"],
       ["More", "more"],
     ]) {
@@ -120,10 +120,10 @@ describe("opening and closing panels", () => {
 
   it("swaps one panel for the next when another button is pressed", () => {
     render()
-    press(button("Branch color"))
+    press(button("Branch colour"))
     press(button("More"))
     expect(openPanel()).toBe("more")
-    expect(button("Branch color").getAttribute("aria-expanded")).toBe("false")
+    expect(button("Branch colour").getAttribute("aria-expanded")).toBe("false")
   })
 
   it("closes on Escape and hands a keyboard user back to the button that opened it", () => {
@@ -184,12 +184,12 @@ describe("the colour panel", () => {
   it("picks a hue with the whole-branch switch as it stands", () => {
     const control = color()
     render({ color: control })
-    press(button("Branch color"))
-    press(button("Color 2"))
+    press(button("Branch colour"))
+    press(button("Colour 2"))
     expect(control.onPick).toHaveBeenLastCalledWith("palette.2", false)
 
     press(inPanel("color").querySelector<HTMLButtonElement>('[role="switch"]')!)
-    press(button("Color 5"))
+    press(button("Colour 5"))
     expect(control.onPick).toHaveBeenLastCalledWith("palette.5", true)
   })
 
@@ -200,34 +200,34 @@ describe("the colour panel", () => {
 
   it("counts the nodes the switch would reach", () => {
     render({ color: color({ below: 4 }) })
-    expect(inPanel("color").textContent).toContain("Also recolors the 4 nodes below")
+    expect(inPanel("color").textContent).toContain("Also changes the colour of 4 nodes below")
   })
 
   it("lights Auto while the node inherits, and a hue once it has its own", () => {
     render({ color: color({ inherited: true }) })
-    expect(button("Match the branch").getAttribute("aria-pressed")).toBe("true")
-    expect(button("Color 3").getAttribute("aria-pressed")).toBe("false")
+    expect(button("Match branch").getAttribute("aria-pressed")).toBe("true")
+    expect(button("Colour 3").getAttribute("aria-pressed")).toBe("false")
 
     render({ color: color({ inherited: false, slot: 3 }) })
-    expect(button("Match the branch").getAttribute("aria-pressed")).toBe("false")
-    expect(button("Color 3").getAttribute("aria-pressed")).toBe("true")
+    expect(button("Match branch").getAttribute("aria-pressed")).toBe("false")
+    expect(button("Colour 3").getAttribute("aria-pressed")).toBe("true")
   })
 
   it("hands the node back to its branch from Auto", () => {
     const control = color({ inherited: false })
     render({ color: control })
-    press(button("Match the branch"))
+    press(button("Match branch"))
     expect(control.onPick).toHaveBeenLastCalledWith(null, false)
   })
 
   it("names Auto after the default colour on a node with no branch", () => {
     render({ color: color({ branching: false }) })
-    expect(button("Default color")).not.toBeNull()
+    expect(button("Default colour")).not.toBeNull()
   })
 
   it("hides the colour button when there is no colour to set", () => {
     render({ color: null })
-    expect(button("Branch color")).toBeNull()
+    expect(button("Branch colour")).toBeNull()
   })
 })
 
@@ -307,7 +307,7 @@ describe("the toolbar", () => {
     const key = (name: string) =>
       act(() => void document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true })))
     key("ArrowRight")
-    expect(document.activeElement).toBe(button("Branch color"))
+    expect(document.activeElement).toBe(button("Branch colour"))
     key("End")
     expect(document.activeElement).toBe(button("More"))
     key("ArrowRight")

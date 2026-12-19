@@ -194,7 +194,7 @@ describe("retyping away from image occlusion", () => {
     await settle()
 
     expect(typeButton().disabled).toBe(true)
-    expect(typeButton().closest("[data-tooltip]")?.getAttribute("data-tooltip")).toContain("can't change type")
+    expect(typeButton().closest("[data-tooltip]")?.getAttribute("data-tooltip")).toContain("Changing the type would remove the image and masks")
     // The type glyph and the lock.
     expect(typeButton().querySelectorAll("svg")).toHaveLength(2)
   })
@@ -261,7 +261,7 @@ describe("closing", () => {
     await settle()
 
     expect(mocks.confirm).toHaveBeenCalledTimes(1)
-    expect(mocks.confirm.mock.calls[0][0].title).toBe("Discard this card?")
+    expect(mocks.confirm.mock.calls[0][0].title).toBe("Discard changes?")
   })
 })
 

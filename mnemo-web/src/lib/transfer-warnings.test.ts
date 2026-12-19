@@ -66,8 +66,8 @@ describe("groupedWarningLines", () => {
 
     expect(lines).toHaveLength(1)
     expect(lines[0]).toBe(
-      "100 media files could not be imported: File is not a supported image (PNG, JPEG, GIF, WebP or BMP). " +
-        "For example: 'file-0.svg', 'file-1.svg', 'file-2.svg', and 97 more.",
+      "Couldn’t import 100 media files, including “file-0.svg”, “file-1.svg”, “file-2.svg” and 97 more: " +
+        "File is not a supported image (PNG, JPEG, GIF, WebP or BMP).",
     )
     expect(lines[0]).not.toContain("..")
     expect(lines[0]).not.toMatch(/[{}]/)
@@ -82,7 +82,7 @@ describe("groupedWarningLines", () => {
     const lines = groupedWarningLines(real, warnings)
 
     expect(lines).toHaveLength(1)
-    expect(lines[0]).toBe("2 notes could not be imported. For example: 'a', 'b'.")
+    expect(lines[0]).toBe("Couldn’t import 2 pages, including “a”, “b”.")
     expect(lines[0]).not.toContain(": .")
   })
 
@@ -94,7 +94,7 @@ describe("groupedWarningLines", () => {
 
     const lines = groupedWarningLines(real, warnings)
 
-    expect(lines).toEqual(["2 mindmaps were skipped. For example: 'a', 'b'."])
+    expect(lines).toEqual(["Couldn’t import 2 mindmaps, including “a”, “b”."])
   })
 
   it("keeps different reasons under the same key separate", () => {
@@ -137,7 +137,7 @@ describe("groupedWarningLines", () => {
 
     const lines = groupedWarningLines(real, warnings)
 
-    expect(lines).toEqual(["2 media files are missing from the package. For example: 'missing-0.png', 'missing-1.png'."])
+    expect(lines).toEqual(["2 media files are missing from the package, including “missing-0.png”, “missing-1.png”."])
   })
 
   it("keeps two interleaved groups in first-seen order", () => {
@@ -212,16 +212,16 @@ describe("transferWarningText", () => {
 describe("a reason code from the host", () => {
   it("drops the reason clause when the reason is unknown", () => {
     expect(transferWarningText(real, { key: "AnkiPackageUnreadable", params: { error: "Unknown" } })).toBe(
-      "Could not read the Anki package",
+      "Couldn’t read the Anki package.",
     )
     expect(transferWarningText(real, { key: "MindmapImportFailed", params: { mapTitle: "A", error: "Unknown" } })).toBe(
-      "Could not import mindmap 'A'",
+      "Couldn’t import the mindmap “A”.",
     )
   })
 
   it("is worded in the app language inside the warning", () => {
     expect(transferWarningText(real, { key: "AnkiPackageUnreadable", params: { error: "Damaged" } })).toBe(
-      "Could not read the Anki package: the data is damaged or in an unexpected format",
+      "Couldn’t read the Anki package: the data is damaged or in an unexpected format",
     )
   })
 

@@ -208,7 +208,7 @@ describe("the Cards list in a small window", () => {
   beforeEach(() => {
     setViewport(900, 500)
   })
-  const chip = () => [...document.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent?.startsWith("Makes"))!
+  const chip = () => [...document.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent?.startsWith("Creates"))!
 
   it("keeps the list open when Escape cancels a rename", () => {
     mountLayout({ draft: draftWith(three()) })

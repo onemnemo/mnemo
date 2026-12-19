@@ -1,12 +1,12 @@
 {
   "RecentNotes": {
-    "Title": "最近のノート",
-    "Description": "最近編集したノート",
+    "Title": "最近のページ",
+    "Description": "最近作成または編集したページ。",
     "Untitled": "無題",
     "SettingDaysToShow": "表示する日数",
     "SettingSortBy": "並べ替え",
     "SettingSortByDate": "作成日",
     "SettingSortByModified": "最終編集",
-    "SettingLimit": "表示するノート数"
+    "SettingLimit": "表示するページ数"
   }
 }

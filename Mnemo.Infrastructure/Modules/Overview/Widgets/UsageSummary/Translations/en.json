@@ -1,14 +1,14 @@
 {
   "UsageSummary": {
     "Title": "Usage",
-    "Description": "Launches, notes created and screen time",
-    "Launches": "App launches (lifetime)",
-    "NotesCreated": "Notes created (lifetime)",
+    "Description": "App launches, pages created, reviews and time spent in Mnemo.",
+    "Launches": "App launches (all time)",
+    "NotesCreated": "Pages created (all time)",
     "CardsReviewedMetric": "Cards reviewed",
     "TimeSpentMetric": "Time spent",
     "Practice": "Time studying",
-    "NotesEditor": "Time in notes",
-    "FlashcardsArea": "Time in flashcards",
+    "NotesEditor": "Time in Notes",
+    "FlashcardsArea": "Time in Flashcards",
     "LabelWithPeriod": "{0}, {1} days",
     "DurationSeconds": "{0}s",
     "DurationMinutes": "{0} min",
@@ -19,7 +19,7 @@
     "SettingPeriod14": "Last 14 days",
     "SettingPeriod30": "Last 30 days",
     "SettingPeriod90": "Last 90 days",
-    "SettingMetric": "Headline metric",
+    "SettingMetric": "Main statistic",
     "SettingMetricReviews": "Cards reviewed",
     "SettingMetricTime": "Time spent"
   }

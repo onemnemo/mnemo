@@ -1,12 +1,12 @@
 {
   "RecentNotes": {
-    "Title": "Aktuelle Notizen",
-    "Description": "Zuletzt bearbeitete Notizen",
+    "Title": "Aktuelle Seiten",
+    "Description": "Zuletzt erstellte oder bearbeitete Seiten.",
     "Untitled": "Ohne Titel",
     "SettingDaysToShow": "Angezeigte Tage",
     "SettingSortBy": "Sortieren nach",
     "SettingSortByDate": "Erstellungsdatum",
     "SettingSortByModified": "Zuletzt bearbeitet",
-    "SettingLimit": "Anzahl der Notizen"
+    "SettingLimit": "Anzahl der Seiten"
   }
 }

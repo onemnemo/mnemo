@@ -165,7 +165,7 @@ describe("values on a row's page", () => {
     act(() => void harness.client.resetQueries({ queryKey: databaseRowKey("db", "r7") }))
     await settle()
     await settle()
-    expect(harness.host.textContent).toContain("Could not load the properties")
+    expect(harness.host.textContent).toContain("Couldn’t load properties")
     expect(button("Try again")).toBeDefined()
   })
 })

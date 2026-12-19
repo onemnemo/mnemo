@@ -1,8 +1,8 @@
 {
   "FlashcardStats": {
     "Title": "Actividad",
-    "Description": "Tarjetas practicadas, minutos estudiados y racha en todos los modos de estudio",
-    "GalleryDescription": "Tarjetas, minutos y racha",
+    "Description": "Tarjetas estudiadas, tiempo de estudio y racha en todos los modos.",
+    "GalleryDescription": "Tarjetas, tiempo de estudio y racha.",
     "Subtitle": "Todos los modos de estudio",
     "MinutesToday": "Minutos hoy",
     "SessionsToday": "Sesiones hoy",

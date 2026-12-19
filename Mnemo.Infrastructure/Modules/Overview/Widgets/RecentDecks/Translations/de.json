@@ -2,11 +2,11 @@
   "RecentDecks": {
     "Title": "Letzte Kartenstapel",
     "Description": "Stapel, die du zuletzt gelernt hast",
-    "EmptyWindow": "Keine Stapel in diesem Zeitraum geübt",
+    "EmptyWindow": "Keine Stapel in diesem Zeitraum gelernt.",
     "SettingDaysToShow": "Angezeigte Tage",
     "SettingSortBy": "Sortieren nach",
-    "SettingSortByDate": "Zuletzt geübt",
-    "SettingSortByStudyCount": "Am meisten geübt",
+    "SettingSortByDate": "Zuletzt gelernt",
+    "SettingSortByStudyCount": "Am meisten gelernt",
     "SettingLimit": "Anzahl der Stapel"
   }
 }

@@ -66,10 +66,10 @@ describe("selection bar", () => {
     expect(names).toEqual([
       "Group",
       "Align left",
-      "Align centers horizontally",
+      "Centre horizontally",
       "Align right",
       "Align top",
-      "Align middles vertically",
+      "Centre vertically",
       "Align bottom",
       "Distribute horizontally",
       "Distribute vertically",

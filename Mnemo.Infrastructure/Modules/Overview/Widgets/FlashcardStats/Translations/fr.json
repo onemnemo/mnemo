@@ -1,8 +1,8 @@
 {
   "FlashcardStats": {
     "Title": "Activité",
-    "Description": "Cartes travaillées, minutes d'étude et série, tous modes d'étude confondus",
-    "GalleryDescription": "Cartes, minutes et série",
+    "Description": "Cartes étudiées, temps d'étude et série, tous modes confondus",
+    "GalleryDescription": "Cartes, temps d'étude et série",
     "Subtitle": "Tous les modes d'étude",
     "MinutesToday": "Minutes aujourd'hui",
     "SessionsToday": "Sessions aujourd'hui",

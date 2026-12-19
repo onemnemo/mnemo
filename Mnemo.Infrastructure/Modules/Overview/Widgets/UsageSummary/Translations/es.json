@@ -1,9 +1,9 @@
 {
   "UsageSummary": {
     "Title": "Uso",
-    "Description": "Inicios, notas creadas y tiempo en pantalla",
+    "Description": "Inicios de la aplicación, páginas creadas, repasos y tiempo en Mnemo.",
     "Launches": "Inicios de app (total)",
-    "NotesCreated": "Notas creadas (total)",
+    "NotesCreated": "Páginas creadas (total)",
     "CardsReviewedMetric": "Tarjetas repasadas",
     "TimeSpentMetric": "Tiempo dedicado",
     "Practice": "Tiempo de estudio",
@@ -19,7 +19,7 @@
     "SettingPeriod14": "Últimos 14 días",
     "SettingPeriod30": "Últimos 30 días",
     "SettingPeriod90": "Últimos 90 días",
-    "SettingMetric": "Métrica principal",
+    "SettingMetric": "Estadística principal",
     "SettingMetricReviews": "Tarjetas repasadas",
     "SettingMetricTime": "Tiempo dedicado"
   }

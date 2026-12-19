@@ -135,24 +135,24 @@ describe("whenPhrase", () => {
 describe("consequence of a due date", () => {
   it("names each group of a mixed selection and what happens to it", () => {
     expect(sentence(MIXED, options("due", { days: 1 }))).toBe(
-      "2 cards become due tomorrow. " +
+      "2 cards will be due tomorrow. " +
         "2 new cards become review cards. " +
         "1 suspended card stays suspended. " +
-        "The gap between reviews stays the same. Only the date changes.",
+        "Existing review intervals stay the same.",
     )
   })
 
   it("uses the singular forms", () => {
     expect(sentence([view("r", "review"), view("n", "new")], options("due", { days: 0 }))).toBe(
-      "1 card becomes due today. " +
+      "1 card will be due today. " +
         "1 new card becomes a review card. " +
-        "The gap between reviews stays the same. Only the date changes.",
+        "Existing review intervals stay the same.",
     )
   })
 
   it("says the interval is rewritten when the switch is on", () => {
     expect(sentence([view("r", "review")], options("due", { days: 3, matchInterval: true }))).toBe(
-      "1 card becomes due on 8 March. The gap between reviews is changed to fit the new date.",
+      "1 card will be due on 8 March. Review intervals will match the new due date.",
     )
   })
 
@@ -164,29 +164,29 @@ describe("consequence of a due date", () => {
 describe("consequence of a start over", () => {
   it("says the cards return to new and that the lapses are kept, and names the new cards it skips", () => {
     expect(sentence(MIXED, options("reset"))).toBe(
-      "2 cards go back to new. " +
-        "The 2 lapses already recorded are kept. " +
-        "The other 2 cards are already new and are left alone. " +
+      "2 cards return to the new card queue. " +
+        "Review counts and 2 lapses are kept. " +
+        "2 cards are already new. " +
         "1 suspended card stays suspended.",
     )
   })
 
   it("says the counts are kept when there are no lapses to name", () => {
     expect(sentence([view("r", "review")], options("reset"))).toBe(
-      "1 card goes back to new. Review counts are kept.",
+      "1 card returns to the new card queue. Review counts are kept.",
     )
   })
 
   it("says the counts start from zero when the switch is off", () => {
     expect(sentence([view("r", "review", { lapses: 3 })], options("reset", { keepCounts: false }))).toBe(
-      "1 card goes back to new. Their review and lapse counts start from zero.",
+      "1 card returns to the new card queue. Review and lapse counts reset to zero.",
     )
   })
 
   it("says nothing changes for an all-new selection, and why when suspended cards are in it", () => {
-    expect(sentence([view("n", "new")], options("reset"))).toBe("These cards are already new. Nothing changes.")
+    expect(sentence([view("n", "new")], options("reset"))).toBe("Only cards with a schedule can be reset.")
     expect(sentence([view("n", "new"), view("s", "review", { suspended: true })], options("reset"))).toBe(
-      "Nothing changes: suspended cards are left alone, and the rest are already new.",
+      "New and suspended cards can’t be reset.",
     )
   })
 })
@@ -195,7 +195,7 @@ describe("consequence of queue position", () => {
   it("counts the others ahead or behind and names what is left alone", () => {
     expect(sentence(MIXED, options("position", { place: "start" }))).toBe(
       "2 new cards move to the front, ahead of 197 others. " +
-        "The other 2 cards already have a schedule and are left alone. " +
+        "2 scheduled cards stay in place. " +
         "1 suspended card stays suspended.",
     )
     expect(sentence([view("n", "new")], options("position", { place: "end" }), 1)).toBe(

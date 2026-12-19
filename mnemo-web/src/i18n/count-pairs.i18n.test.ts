@@ -122,7 +122,7 @@ describe("count strings outside flashcards", () => {
 
     expect(one("WidgetActivity", "ReviewsTotal")).toBe("1 review")
     expect(one("WidgetStreak", "ReviewsOnDay", { 1: "May 3" })).toBe("1 review on May 3")
-    expect(one("WidgetDeck", "CaughtUp")).toBe("Caught up, 1 card")
+    expect(one("WidgetDeck", "CaughtUp")).toBe("1 card, none due")
     expect(one("Settings", "HiddenSettings")).toBe("1 setting is hidden.")
     expect(pluralKey({ one: "ReviewsTotalOne", many: "ReviewsTotalMany" }, 0, "en")).toBe("ReviewsTotalMany")
   })
@@ -138,10 +138,10 @@ describe("count strings outside flashcards", () => {
   it("reads a trash count of one in the singular in English", () => {
     const t = createTranslate(mergedBundle("en"))
     expect(tPlural(t, "Trash", "Contained", 1, undefined, "en")).toBe("1 item inside")
-    expect(tPlural(t, "Trash", "KeptForDays", 1, undefined, "en")).toBe("Kept for 1 day, then deleted for good.")
-    expect(tPlural(t, "Trash", "EmptyDone", 1, undefined, "en")).toBe("Deleted 1 item for good")
+    expect(tPlural(t, "Trash", "KeptForDays", 1, undefined, "en")).toBe("Permanently deleted after 1 day.")
+    expect(tPlural(t, "Trash", "EmptyDone", 1, undefined, "en")).toBe("Permanently deleted 1 item")
     expect(tPlural(t, "Trash", "PurgeBlocked", 1, undefined, "en")).toBe(
-      "1 other item in the trash belongs to this one. Restore or delete it first.",
+      "This item contains 1 other item in Trash. Restore or permanently delete it first.",
     )
     expect(tPlural(createTranslate(mergedBundle("en")), "Notes", "WordCount", 1, undefined, "en")).toBe("1 word")
     expect(tPlural(createTranslate(mergedBundle("ja")), "Trash", "Contained", 1, undefined, "ja")).toBe("1 件が中にあります")

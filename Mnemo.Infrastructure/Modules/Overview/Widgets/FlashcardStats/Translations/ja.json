@@ -2,7 +2,7 @@
   "FlashcardStats": {
     "Title": "アクティビティ",
     "Description": "すべての学習モードにおける練習カード数、学習時間、連続記録",
-    "GalleryDescription": "カード数、分数、ストリーク",
+    "GalleryDescription": "カード数、学習時間、連続記録",
     "Subtitle": "すべての学習モード",
     "MinutesToday": "今日の学習時間",
     "SessionsToday": "今日のセッション数",

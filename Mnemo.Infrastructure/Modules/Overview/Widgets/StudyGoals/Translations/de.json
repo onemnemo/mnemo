@@ -1,14 +1,14 @@
 {
   "StudyGoals": {
     "Title": "Lernziele",
-    "Description": "Fortschritt bei deinen täglichen oder wöchentlichen Lernzielen",
+    "Description": "Täglicher oder wöchentlicher Fortschritt bei den Lernzielen.",
     "CardsReviewed": "Wiederholte Karten",
     "SessionsCompleted": "Abgeschlossene Sitzungen",
     "MinutesStudied": "Lernminuten",
-    "SettingGoalType": "Zielzeitraum",
+    "SettingGoalType": "Zeitraum",
     "SettingGoalTypeDaily": "Täglich",
     "SettingGoalTypeWeekly": "Wöchentlich",
-    "SettingMetric": "Primäre Kennzahl",
+    "SettingMetric": "Zuerst anzeigen",
     "SettingMetricCards": "Karten",
     "SettingMetricMinutes": "Minuten",
     "SettingTargetCards": "Karten pro Tag",

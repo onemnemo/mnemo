@@ -64,7 +64,7 @@ describe("OcclusionLayout empty state", () => {
   it("shows no count in the footer and keeps Save off", () => {
     mountLayout({ draft: draftWith(null, false), canSave: false })
 
-    expect(text(document.body)).not.toContain("Makes")
+    expect(text(document.body)).not.toContain("Creates")
     expect(button("Save")?.disabled).toBe(true)
   })
 
@@ -109,7 +109,7 @@ describe("OcclusionLayout empty state", () => {
 })
 
 describe("OcclusionLayout saving from the tag field", () => {
-  const tagField = () => document.querySelector<HTMLInputElement>('aside input[placeholder="Add a tag…"]')!
+  const tagField = () => document.querySelector<HTMLInputElement>('aside input[placeholder="Add a tag"]')!
   const ctrlEnter = () =>
     act(() => {
       tagField().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true, cancelable: true }))
@@ -143,7 +143,7 @@ describe("OcclusionLayout with an image and no masks", () => {
     mountLayout({ draft: draftWith(makeDoc()) })
 
     expect(rows()).toHaveLength(0)
-    expect(text(document.querySelector("aside"))).toContain("Draw a box over each part you want to hide. Each box becomes a card.")
+    expect(text(document.querySelector("aside"))).toContain("Draw a mask over each area to create a card.")
   })
 })
 
@@ -190,8 +190,8 @@ describe("OcclusionLayout with an image", () => {
     mountLayout()
     const tip = document.querySelector<HTMLElement>('button[aria-label="Study mode"]')!
     const described = document.getElementById(tip.getAttribute("aria-describedby")!)!
-    expect(described.textContent).toContain("Every mask is covered")
-    expect(described.textContent).toContain("Only the mask being asked is covered")
+    expect(described.textContent).toContain("All masked areas are hidden")
+    expect(described.textContent).toContain("Only the area or group being tested is hidden")
   })
 
   it("shows the notice when two cards would share a key", () => {
@@ -214,7 +214,7 @@ describe("OcclusionLayout with masks over the size limit", () => {
   it("says so in the panel", () => {
     mountLayout({ draft: oversized(), canSave: false })
 
-    expect(text(document.querySelector('[role="status"]'))).toContain("masks are too large to save")
+    expect(text(document.querySelector('[role="status"]'))).toContain("Remove some masks or points to fit the size limit")
   })
 
   it("says nothing at the limit", () => {
@@ -228,8 +228,8 @@ describe("OcclusionLayout footer", () => {
   it("counts the cards and names the removals in the panel", () => {
     mountLayout({ loss: { removed: [{ key: "mx", layoutName: null, front: "", back: "", frontMedia: [], backMedia: [] }], kept: 2 } })
 
-    expect(text(document.querySelector("footer, div.border-t"))).toContain("Makes 3 cards")
-    expect(document.querySelector('[data-testid="loss-note"]')!.textContent).toContain("Saving moves 1 card to the trash")
+    expect(text(document.querySelector("footer, div.border-t"))).toContain("Creates 3 cards")
+    expect(document.querySelector('[data-testid="loss-note"]')!.textContent).toContain("Saving moves 1 card to Trash")
   })
 
   it("says nothing about removals when nothing goes", () => {
@@ -237,11 +237,11 @@ describe("OcclusionLayout footer", () => {
     expect(document.querySelector('[data-testid="loss-note"]')).toBeNull()
   })
 
-  it("reads Makes 1 card for one mask", () => {
+  it("reads Creates 1 card for one mask", () => {
     mountLayout({
       draft: draftWith({ mode: "hideAll", masks: [{ id: "only1111", shape: "rect", x: 0.1, y: 0.1, w: 0.2, h: 0.2, order: 0 }] }),
     })
-    expect(text(document.body)).toContain("Makes 1 card")
+    expect(text(document.body)).toContain("Creates 1 card")
   })
 })
 
@@ -368,7 +368,7 @@ describe("OcclusionLayout in a small window", () => {
   })
 
   it("turns the footer chip into a button that opens the list", () => {
-    const chip = [...document.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent?.startsWith("Makes"))!
+    const chip = [...document.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent?.startsWith("Creates"))!
     expect(chip).toBeDefined()
     click(chip)
     expect(rows()).toHaveLength(3)

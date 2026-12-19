@@ -1,12 +1,12 @@
 {
   "RecentNotes": {
-    "Title": "Recent notes",
-    "Description": "Notes you edited most recently",
+    "Title": "Recent pages",
+    "Description": "Recently created or edited pages.",
     "Untitled": "Untitled",
     "SettingDaysToShow": "Days to show",
     "SettingSortBy": "Sort by",
-    "SettingSortByDate": "Created date",
+    "SettingSortByDate": "Date created",
     "SettingSortByModified": "Last edited",
-    "SettingLimit": "Number of notes"
+    "SettingLimit": "Number of pages"
   }
 }

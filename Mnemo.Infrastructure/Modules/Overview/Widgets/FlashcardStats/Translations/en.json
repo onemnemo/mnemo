@@ -1,8 +1,8 @@
 {
   "FlashcardStats": {
     "Title": "Activity",
-    "Description": "Cards practiced, minutes studied and streak across all study modes",
-    "GalleryDescription": "Cards, minutes and streak",
+    "Description": "Cards studied, study time and streak across all modes.",
+    "GalleryDescription": "Cards, study time and streak.",
     "Subtitle": "All study modes",
     "MinutesToday": "Minutes today",
     "SessionsToday": "Sessions today",
