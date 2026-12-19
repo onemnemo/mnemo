@@ -60,6 +60,7 @@ import { useColumnActions } from "./use-column-actions"
 import { useRowActions } from "./use-row-actions"
 import { useRowNotices } from "./use-row-notices"
 import { useAddView, useViewActions } from "./use-view-actions"
+import { clearFresh, isFresh } from "../fresh"
 import { ViewSettings } from "./ViewSettings"
 import { ViewToolbar } from "./ViewToolbar"
 
@@ -96,6 +97,12 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
   const [searchOpen, setSearchOpen] = useState(false)
   const [openPill, setOpenPill] = useState<OpenPill | null>(null)
   const [barHidden, setBarHidden] = useState(false)
+  // A database made a moment ago starts with the caret in its title, so typing names it.
+  const [focusTitle, setFocusTitle] = useState(() => isFresh(databaseId))
+  const titleFocused = useCallback(() => {
+    clearFresh(databaseId)
+    setFocusTitle(false)
+  }, [databaseId])
   // The property being edited on the ticked rows, which are fixed when its editor opens.
   const [bulk, setBulk] = useState<{ propertyId: string; rowIds: readonly string[]; collapsed: number; anchorId: string } | null>(null)
 
@@ -495,6 +502,8 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
           <DatabaseHeader
             title={title}
             onRename={editable && title !== null ? (next) => renameDatabase({ databaseId, title: next }) : undefined}
+            focusTitle={focusTitle && editable}
+            onTitleFocused={titleFocused}
             tools={
               selected ? (
                 editable && actions && viewActions && rowSelection.size > 0 && ops ? (

@@ -16,6 +16,7 @@ import { useDialogStore } from "@/stores/dialog"
 import { databaseKey, databaseRowsKey, rowFromDto } from "../api"
 import { entriesForTests, resetHistoryForTests } from "../history"
 import { resetRowsCacheForTests } from "../rows-cache"
+import { clearFresh, isFresh, markFresh } from "../fresh"
 import { DatabaseView } from "./DatabaseView"
 
 const hoisted = vi.hoisted(() => ({ undo: vi.fn(), peek: vi.fn(), page: vi.fn() }))
@@ -777,6 +778,33 @@ describe("footer", () => {
   it("draws a footer under each group", () => {
     mount(groupedView, { rows: groupedRows })
     expect(host.querySelectorAll("[data-footer]")).toHaveLength(3)
+  })
+})
+
+describe("a database just made", () => {
+  const title = () => host.querySelector<HTMLInputElement>("input[placeholder='Untitled database']")
+
+  it("puts the caret in its title once", () => {
+    markFresh("db")
+    mount(tableView, { rows: [] })
+    expect(document.activeElement).toBe(title())
+    expect(isFresh("db")).toBe(false)
+  })
+
+  it("leaves the title alone when the view is read only", () => {
+    markFresh("db")
+    mount(tableView, { rows: [], editable: false })
+    expect(document.activeElement).not.toBe(title())
+    clearFresh("db")
+  })
+
+  it("does not take the focus from a field outside the note", () => {
+    const outside = document.body.appendChild(document.createElement("input"))
+    outside.focus()
+    markFresh("db")
+    mount(tableView, { rows: [] })
+    expect(document.activeElement).toBe(outside)
+    outside.remove()
   })
 })
 

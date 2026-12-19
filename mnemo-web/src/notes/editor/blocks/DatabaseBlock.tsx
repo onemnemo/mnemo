@@ -89,10 +89,29 @@ function useDatabaseLoad(services: DatabaseReadServices, databaseId: string) {
 
 const MAX_TITLE = 200;
 
-function DatabaseTitleField({ title, onRename }: { title: string; onRename: (title: string) => void }) {
+function DatabaseTitleField({
+  title,
+  onRename,
+  autoFocus,
+  onFocused,
+}: {
+  title: string;
+  onRename: (title: string) => void;
+  autoFocus?: boolean;
+  onFocused?: () => void;
+}) {
   const t = useT();
   const [draft, setDraft] = useState<string | null>(null);
   const cancelled = useRef(false);
+  const field = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!autoFocus) return;
+    // Leaves focus alone if the person moved on to another pane or dialog before the database loaded.
+    const active = document.activeElement;
+    const editor = field.current?.closest(".ProseMirror");
+    if (!active || active === document.body || (editor && editor.contains(active))) field.current?.focus({ preventScroll: true });
+    onFocused?.();
+  }, [autoFocus, onFocused]);
   // The typed name stays shown until the saved title arrives, so the old one does not flash back.
   useEffect(() => setDraft(null), [title]);
   const commit = () => {
@@ -107,6 +126,7 @@ function DatabaseTitleField({ title, onRename }: { title: string; onRename: (tit
   };
   return (
     <input
+      ref={field}
       value={draft ?? title}
       maxLength={MAX_TITLE}
       aria-label={t('NotesEditor', 'DatabaseTitleField')}
@@ -136,11 +156,16 @@ export function DatabaseHeader({
   onRename,
   viewTabs,
   tools,
+  focusTitle,
+  onTitleFocused,
 }: {
   /** Null for a page database. An empty string is an inline database nobody has named. */
   title: string | null;
   /** Makes the title a field. Called with the new name when it changes. */
   onRename?: (title: string) => void;
+  /** Puts the caret in the title field when it appears, as for a database made a moment ago. */
+  focusTitle?: boolean;
+  onTitleFocused?: () => void;
   /** The view tab bar, drawn under the title. Absent until there are tabs to show. */
   viewTabs?: ReactNode;
   /** Controls at the right end of the tab bar. */
@@ -153,7 +178,7 @@ export function DatabaseHeader({
     <div className={viewTabs != null ? 'mb-2.5' : 'mb-1.5'}>
       {title !== null && (
         onRename ? (
-          <DatabaseTitleField title={title} onRename={onRename} />
+          <DatabaseTitleField title={title} onRename={onRename} autoFocus={focusTitle} onFocused={onTitleFocused} />
         ) : (
           <div className={cn('min-h-7 text-[17px] leading-7 font-semibold', untitled ? 'text-ink-3' : 'text-ink')}>
             {untitled ? t('NotesEditor', 'DatabaseUntitled') : title}
