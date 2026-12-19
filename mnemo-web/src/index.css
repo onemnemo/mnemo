@@ -123,6 +123,9 @@
     --color-danger: var(--danger);
     --color-danger-wash: var(--danger-wash);
     --color-danger-ink: var(--danger-ink);
+    --color-danger-solid: var(--danger-solid);
+    --color-danger-solid-hover: var(--danger-solid-hover);
+    --color-danger-solid-fg: var(--danger-solid-fg);
     --color-ok: var(--ok);
     --color-ok-hover: var(--ok-hover);
     --color-ok-fg: var(--ok-fg);

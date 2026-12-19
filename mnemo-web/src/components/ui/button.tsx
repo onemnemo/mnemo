@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils"
 
 import { DISABLED, FOCUS, PRESS } from "./interaction"
 
-export type ButtonVariant = "solid" | "outline" | "quiet" | "ghost" | "danger"
+export type ButtonVariant = "solid" | "outline" | "quiet" | "ghost" | "danger" | "danger-solid"
 
 export type ButtonSize = "sm" | "md" | "lg"
 
@@ -15,6 +15,7 @@ const VARIANTS: Record<ButtonVariant, string> = {
   quiet: "bg-frame-hover text-ink-2 hover:bg-frame-active hover:text-ink",
   ghost: "text-ink-2 hover:bg-frame-hover hover:text-ink active:bg-frame-active",
   danger: "text-danger hover:bg-danger-wash active:bg-danger-wash",
+  "danger-solid": "bg-danger-solid text-danger-solid-fg hover:bg-danger-solid-hover active:bg-danger-solid-hover",
 }
 
 const SIZES: Record<ButtonSize, string> = {

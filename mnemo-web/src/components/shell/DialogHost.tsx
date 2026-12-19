@@ -76,7 +76,7 @@ export function DialogHost() {
                   {request.cancelLabel}
                 </Button>
                 <Button
-                  variant={request.kind === "confirm" && request.destructive ? "danger" : "solid"}
+                  variant={request.kind === "confirm" && request.destructive ? "danger-solid" : "solid"}
                   autoFocus={request.kind === "confirm" && request.initialFocus !== "cancel"}
                   onClick={accept}
                 >
