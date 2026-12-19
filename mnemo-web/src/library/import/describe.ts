@@ -11,6 +11,7 @@ const PACKAGE_KEY: Record<Exclude<Sink, "database">, string> = { notes: "ImportP
 const FORMAT_KEY: Record<string, string> = {
   "notes.markdown": "TransferFormatMarkdown",
   "flashcards.anki": "ImportFormatAnki",
+  "flashcards.csv": "TransferFormatCsv",
 }
 
 function formatName(t: TranslateFn, row: SinkRow): string | undefined {

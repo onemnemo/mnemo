@@ -30,6 +30,12 @@ import { useNoteTransfer, type NoteTransferTarget } from "./store"
 import { exportFormats, markdownCollisions, type QueuedFile } from "./transfer"
 import { addVaultImages, stageVaultImages } from "./vault-images"
 
+// Names without the extension, which the list shows on the right.
+const NOTE_FORMAT_LABELS: Record<string, string> = {
+  "notes.markdown": "TransferFormatMarkdown",
+  "notes.mnemo": "TransferFormatArchive",
+}
+
 const NOTE_FORMAT_CAPTIONS: Record<string, string> = {
   "notes.markdown": "TransferFormatCaptionMarkdown",
   "notes.mnemo": "TransferFormatCaptionMnemo",
@@ -207,7 +213,7 @@ function NoteTransfer({ target, onClose }: { target: NoteTransferTarget; onClose
   })
   const options = available.map((format) => ({
     formatId: format.formatId,
-    label: format.displayName,
+    label: NOTE_FORMAT_LABELS[format.formatId] ? common(NOTE_FORMAT_LABELS[format.formatId]) : format.displayName,
     caption: NOTE_FORMAT_CAPTIONS[format.formatId] ? common(NOTE_FORMAT_CAPTIONS[format.formatId]) : "",
     extension: format.extensions[0] ?? "",
   }))

@@ -388,3 +388,18 @@ describe("the import dialog", () => {
     expect(document.body.textContent).not.toContain("DatabaseCsv")
   })
 })
+
+describe("the note transfer overlay's export formats", () => {
+  it("names each format without the extension the Host adds", () => {
+    act(() =>
+      useNoteTransfer.getState().open({ direction: "export", scope: { label: "Cells", folderIds: [], noteIds: ["n1"] } }),
+    )
+    mount(<NoteTransferOverlay />)
+
+    const labels = [...document.body.querySelectorAll("[role=radiogroup] label")].map((label) => label.textContent ?? "")
+
+    expect(labels.some((text) => text.includes("TransferFormatArchive"))).toBe(true)
+    expect(labels.some((text) => text.includes("TransferFormatMarkdown"))).toBe(true)
+    expect(labels.some((text) => text.includes("(.md)") || text.includes("(.mnemo)"))).toBe(false)
+  })
+})
