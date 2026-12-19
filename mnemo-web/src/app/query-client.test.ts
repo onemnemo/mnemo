@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { onlineManager } from "@tanstack/react-query"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const reportError = vi.hoisted(() => vi.fn())
 vi.mock("@/stores/report-error", () => ({ reportError, errorText: () => "ApiError" }))
@@ -29,5 +30,28 @@ describe("the mutation failure handler", () => {
     await failMutation({ silentError: true })
 
     expect(reportError).not.toHaveBeenCalled()
+  })
+})
+
+describe("requests while the computer is offline", () => {
+  beforeEach(() => onlineManager.setOnline(false))
+
+  afterEach(() => {
+    onlineManager.setOnline(true)
+    queryClient.clear()
+  })
+
+  it("sends a mutation", async () => {
+    const send = vi.fn(() => Promise.resolve("saved"))
+    void queryClient.getMutationCache().build(queryClient, { mutationFn: send }).execute(undefined)
+
+    await vi.waitFor(() => expect(send).toHaveBeenCalledOnce())
+  })
+
+  it("runs a query", async () => {
+    const read = vi.fn(() => Promise.resolve("read"))
+    void queryClient.fetchQuery({ queryKey: ["offline"], queryFn: read })
+
+    await vi.waitFor(() => expect(queryClient.getQueryData(["offline"])).toBe("read"))
   })
 })

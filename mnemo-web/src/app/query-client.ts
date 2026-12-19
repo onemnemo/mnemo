@@ -1,5 +1,7 @@
 import { matchQuery, MutationCache, QueryClient } from "@tanstack/react-query"
 
+import { waitForMutations } from "@/app/running-mutations"
+import { onShutdown } from "@/app/shutdown"
 import { useI18nStore } from "@/i18n/store"
 import { createTranslate } from "@/i18n/translate"
 import { dropBuiltWhenReadIsRemoved } from "@/notes/edit/built-note-cache"
@@ -13,13 +15,18 @@ declare module "@tanstack/react-query" {
   }
 }
 
+// Requests go to the host on this computer. By default they would wait while the computer is offline.
+const networkMode = "always"
+
 // No competing window in a desktop webview so a refetch on focus would only waste requests.
 export const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
+      networkMode,
       retry: 1,
       refetchOnWindowFocus: false,
     },
+    mutations: { networkMode },
   },
   // A failed write is otherwise silent. silentError opts out where a specific toast already shows.
   mutationCache: new MutationCache({
@@ -43,7 +50,7 @@ export function dropReadsOvertakenByWrites(client: QueryClient): () => void {
   return client.getQueryCache().subscribe((event) => {
     if (event.type !== "updated" || event.action.type !== "invalidate") return
     const query = event.query
-    // A paused read counts too because it still finishes once the network is back.
+    // A paused read counts too because it still finishes once the window is visible again.
     if (query.state.fetchStatus === "idle" || query.getObserversCount() > 0) return
     if (!GUARDED_READS.some((queryKey) => matchQuery({ queryKey }, query))) return
     // Reverting restores the state from before the read. That state has no stale mark yet.
@@ -54,3 +61,4 @@ export function dropReadsOvertakenByWrites(client: QueryClient): () => void {
 
 dropReadsOvertakenByWrites(queryClient)
 dropBuiltWhenReadIsRemoved(queryClient)
+onShutdown(() => waitForMutations(queryClient))

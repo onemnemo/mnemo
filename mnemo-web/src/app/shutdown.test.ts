@@ -2,6 +2,8 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import { saveOnLeave } from "@/lib/leaving"
+
 import {
   allowNextControlledShutdown,
   cancelControlledShutdown,
@@ -55,6 +57,33 @@ afterEach(() => {
 })
 
 describe("runShutdown", () => {
+  it("saves an open editor before the participants run", async () => {
+    const order: string[] = []
+    const forget = saveOnLeave(() => order.push("editor"))
+    onShutdown(async () => {
+      order.push("participant")
+    })
+
+    await runShutdown()
+
+    expect(order).toEqual(["editor", "participant"])
+    forget()
+  })
+
+  it("waits for the participant of a field that closes as it is saved", async () => {
+    let written = false
+    const forget = saveOnLeave(() => leave())
+    const leave = onShutdown(async () => {
+      await Promise.resolve()
+      written = true
+    })
+
+    await runShutdown()
+
+    expect(written).toBe(true)
+    forget()
+  })
+
   it("waits for every participant", async () => {
     const done: string[] = []
     onShutdown(async () => {
