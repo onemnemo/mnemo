@@ -42,7 +42,7 @@ function Swatch({ id }: { id: string }) {
   const fill = tintFill(id)
   return (
     <span
-      className="block size-[14px] shrink-0 rounded-[4px]"
+      className="block size-[14px] shrink-0 rounded-sm"
       style={{ background: fill ?? NO_FILL_MARK, boxShadow: 'inset 0 0 0 1px var(--line)' }}
     />
   )

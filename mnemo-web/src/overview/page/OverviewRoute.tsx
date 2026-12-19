@@ -40,7 +40,7 @@ export function OverviewRoute() {
     useOverviewStore.getState().configure({
       manifest: lookupManifest,
       save: (layout, sessionId) => {
-        // Publish before the request. A stale load answer then cannot seed a duplicate.
+        // Publish before the request. A stale load answer then cannot show an empty board over it.
         publish(layout)
         saveLayout(layout, {
           onError: (error) => {
@@ -85,7 +85,8 @@ export function OverviewRoute() {
     if (!isEditMode) return
 
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key !== "Escape") return
+      // A menu that closed on this press has already marked it as handled.
+      if (event.key !== "Escape" || event.defaultPrevented) return
       // The settings dialog handles this press itself.
       if (isModalOpen()) return
 
@@ -114,7 +115,7 @@ export function OverviewRoute() {
           <p className="py-16 text-center text-[13px] text-ink-3">{t("Overview", "Loading")}</p>
         ) : boardState === "error" ? (
           <div className="mx-auto flex max-w-[360px] flex-col items-center gap-3 py-16 text-center">
-            <div className="grid size-14 place-items-center rounded-xl bg-frame text-ink-icon">
+            <div className="grid size-14 place-items-center rounded-lg bg-frame text-ink-icon">
               <AppIcon name="triangle-alert" size={22} strokeWidth={1.5} />
             </div>
             <div>
@@ -126,14 +127,16 @@ export function OverviewRoute() {
             </Button>
           </div>
         ) : widgets.length === 0 && !isEditMode ? (
-          // Shown only when every tile is removed outside edit mode. Edit mode keeps the drop grid.
-          <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-line py-20">
-            <AppIcon name="layout-grid" size={24} strokeWidth={1.4} className="text-ink-icon" />
-            <div className="text-center">
-              <p className="text-[14px] font-medium text-ink">{t("Overview", "DashboardEmpty")}</p>
-              <p className="mt-0.5 text-[12.5px] text-ink-3">{t("Overview", "DashboardEmptyHint")}</p>
+          // Shown for a new profile and for a board with every tile removed. Edit mode keeps the drop grid.
+          <div className="flex flex-col items-center justify-center gap-4 py-24">
+            <div className="grid size-14 place-items-center rounded-lg bg-frame text-ink-2">
+              <AppIcon name="layout-grid" size={26} strokeWidth={1.5} />
             </div>
-            <Button variant="outline" onClick={openLibrary} icon={<AppIcon name="plus" size={14} strokeWidth={2} />}>
+            <div className="text-center">
+              <p className="text-[16px] font-semibold text-ink">{t("Overview", "DashboardEmpty")}</p>
+              <p className="mt-1 text-[13.5px] text-ink-2">{t("Overview", "DashboardEmptyHint")}</p>
+            </div>
+            <Button onClick={openLibrary} icon={<AppIcon name="plus" size={14} strokeWidth={2} />}>
               {t("Overview", "AddFirstWidget")}
             </Button>
           </div>

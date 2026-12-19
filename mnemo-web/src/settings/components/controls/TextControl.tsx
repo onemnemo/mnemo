@@ -41,7 +41,7 @@ export function TextControl({
         if (e.key === "Escape") setDraft(value)
       }}
       className={cn(
-        "h-8 w-[220px] max-w-full rounded-lg bg-canvas px-3 text-[14px] text-ink outline-none placeholder:text-ink-4",
+        "h-8 w-[220px] max-w-full rounded-md bg-canvas px-3 text-[14px] text-ink outline-none placeholder:text-ink-4",
         "shadow-[inset_0_0_0_1px_var(--line)] transition-shadow duration-[var(--duration-fast)]",
         "hover:shadow-[inset_0_0_0_1px_var(--ink-4)] focus:shadow-[inset_0_0_0_1.5px_var(--accent)]",
         className,

@@ -32,7 +32,7 @@ export function ToolbarShelf({ group, binding, open, at, travel }: ToolbarShelfP
       inert={!open}
       data-mm-shelf={group.id}
       className={cn(
-        "absolute flex h-11 items-center gap-0.5 rounded-[14px] bg-surface-float p-1 shadow-float",
+        "absolute flex h-11 items-center gap-0.5 rounded-pop bg-surface-float p-1 shadow-float",
         open ? "pointer-events-auto" : "pointer-events-none",
       )}
       style={{
@@ -64,7 +64,7 @@ export function ToolbarShelf({ group, binding, open, at, travel }: ToolbarShelfP
             onFocus={() => setPointed(option.id)}
             onBlur={() => setPointed(null)}
             className={cn(
-              "grid h-9 w-8 shrink-0 place-items-center rounded-[10px] outline-none transition-colors",
+              "grid h-9 w-8 shrink-0 place-items-center rounded-md outline-none transition-colors",
               "focus-visible:ring-2 focus-visible:ring-accent",
               picked ? "bg-frame-active text-ink" : "text-ink-2 hover:bg-frame-hover hover:text-ink",
             )}
@@ -79,7 +79,7 @@ export function ToolbarShelf({ group, binding, open, at, travel }: ToolbarShelfP
       <span aria-hidden className="flex w-[104px] shrink-0 items-center justify-between gap-1.5 pr-1">
         <span className="truncate text-[12.5px] text-ink">{t("Mindmap", named?.label ?? group.label)}</span>
         {namedChord ? (
-          <kbd className="grid h-5 min-w-5 shrink-0 place-items-center rounded-[5px] px-1 font-sans text-[11px] font-medium text-ink-2 shadow-[0_0_0_1px_var(--line)]">
+          <kbd className="grid h-5 min-w-5 shrink-0 place-items-center rounded-sm px-1 font-sans text-[11px] font-medium text-ink-2 shadow-[0_0_0_1px_var(--line)]">
             {namedChord}
           </kbd>
         ) : null}

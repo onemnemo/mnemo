@@ -44,7 +44,7 @@ export function WidgetPreview({ manifest, size, settings, boxWidth, boxHeight = 
         style={{ width: realWidth, height: realHeight, transform: `scale(${scale})`, ["--frame" as string]: "var(--surface-float)" }}
         aria-hidden
         inert
-        className="pointer-events-none shrink-0 overflow-hidden rounded-xl bg-frame shadow-raised"
+        className="pointer-events-none shrink-0 overflow-hidden rounded-lg bg-frame shadow-raised"
       >
         <TileContent instance={instance} renderColumns={size.columns} />
       </div>

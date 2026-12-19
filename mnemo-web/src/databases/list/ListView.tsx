@@ -112,7 +112,7 @@ const ListRow = memo(function ListRow({
         onPress(row.noteId, event)
       }}
       className={cn(
-        "group/row flex cursor-pointer items-center gap-3 rounded-[4px] px-2 text-[15px] select-none",
+        "group/row flex cursor-pointer items-center gap-3 rounded-md px-2 text-[15px] select-none",
         selected ? "bg-accent-wash" : peeked ? "bg-frame-active" : hovered ? "bg-frame-hover" : "hover:bg-frame-hover",
         active && "outline-2 -outline-offset-2 outline-accent",
         dragging && "opacity-50",

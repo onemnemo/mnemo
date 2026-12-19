@@ -107,7 +107,7 @@ export function FieldEditor({
       }}
       className={cn(
         "group/f grid grid-cols-[minmax(0,1fr)_auto]",
-        dragging ? "rounded-[10px] bg-accent-wash shadow-[0_0_0_1.5px_var(--accent)]" : SHEET,
+        dragging ? "rounded-lg bg-accent-wash shadow-[0_0_0_1.5px_var(--accent)]" : SHEET,
       )}
     >
       <div className="col-start-1 row-start-1 flex h-10 min-w-0 items-center gap-2 pl-3.5">

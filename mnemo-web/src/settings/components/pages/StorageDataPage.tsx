@@ -227,7 +227,7 @@ function BackupPreviewDialog({
       }
     >
       <div className="min-w-0 flex-1 px-5 pb-5">
-        <dl className="rounded-[10px] bg-frame-hover px-4 py-2.5 text-[13px]">
+        <dl className="rounded-lg bg-frame-hover px-4 py-2.5 text-[13px]">
           <Metadata
             label={t("Settings", "BackupCreated")}
             value={formatDateTime(locale, inspection.createdAtUtc)}

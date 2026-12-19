@@ -101,7 +101,7 @@ export function Grip({
         onPointerDown={onPointerDown}
         onKeyDown={onKeyDown}
         className={cn(
-          "grid shrink-0 cursor-grab touch-none place-items-center rounded-lg outline-none transition-colors",
+          "grid shrink-0 cursor-grab touch-none place-items-center rounded-md outline-none transition-colors",
           "focus-visible:ring-2 focus-visible:ring-accent",
           vertical ? "h-5 w-9" : "h-9 w-5",
           lifted ? "cursor-grabbing text-ink-2" : "text-ink-icon hover:text-ink-2",
@@ -139,7 +139,7 @@ export function ToolChip({
   return (
     <span
       aria-hidden
-      className="pointer-events-none absolute size-9 rounded-[10px] bg-solid shadow-chip"
+      className="pointer-events-none absolute size-9 rounded-md bg-solid shadow-chip"
       style={{
         left: vertical ? BAR_PADDING : at,
         top: vertical ? at : BAR_PADDING,

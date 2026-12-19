@@ -6,12 +6,15 @@ import { canonicalRoute } from "@/app/tabs/route"
 import { tabs } from "@/app/tabs/store"
 import { AppIcon } from "@/components/icon/AppIcon"
 import { KEYCAP_HAIRLINE } from "@/components/ui/keycap"
+import { TagPill } from "@/components/ui/tag-pill"
 import { useDecksQuery } from "@/flashcards/api"
+import { tPlural } from "@/i18n/plural"
 import { useT } from "@/i18n/useT"
 import { isMac } from "@/keybinds/chord"
 import { firstChord, useKeybindStore } from "@/keybinds/store"
 import { useModalOpen } from "@/lib/modal-open"
 import { cn } from "@/lib/utils"
+import { hueOfTag, useTagColours } from "@/notes/tags/tag-colours"
 import { openDeckInPeek, openMapInPeek, openNoteInPeek, usePeekStore } from "@/peek/store"
 import {
   availableCommands,
@@ -26,7 +29,7 @@ import {
 } from "@/search/commands"
 import { backspaceStep, escapeStep, leadsIntoCommands, leaveStep, type LeaveStep, type PaletteView } from "@/search/flow"
 import { fetchCardView, warmSearch } from "@/search/host"
-import { activeIndex, NO_COUNTS, NO_FILTERS, searchView, settledActive, tagList, tagView, tokensOf, type Filters } from "@/search/model"
+import { activeIndex, NO_COUNTS, NO_FILTERS, searchView, settledActive, taggedPages, tagList, tagView, tokensOf, type Filters } from "@/search/model"
 import { readRecent, resolveRecent } from "@/search/recent"
 import { scopeFor } from "@/search/score"
 import { canOpenInTab, canPeek, type GroupKey, type Hit, type Scope } from "@/search/types"
@@ -87,6 +90,9 @@ function PaletteBody() {
   const [view, setView] = useState<PaletteView>(() => (storeMode === "commands" ? { kind: "commands" } : { kind: "search" }))
   const [query, setQuery] = useState("")
   const [scope, setScope] = useState<Scope>(null)
+  const storeTag = usePaletteStore((s) => s.tag)
+  const [tagFilter, setTagFilter] = useState<string | null>(storeTag)
+  const colours = useTagColours()
   const [filters, setFilters] = useState<Filters>(NO_FILTERS)
   const [activeKey, setActiveKey] = useState<string | null>(null)
   const [now] = useState(() => Date.now())
@@ -106,7 +112,8 @@ function PaletteBody() {
   const searching = view.kind === "search"
   const trimmed = query.trim()
   const hasDatabases = useMemo(() => pool.hits.some((hit) => hit.kind === "database"), [pool.hits])
-  const host = useHostSearch(searching && !scope ? query : "")
+  const plain = searching && !scope && !tagFilter
+  const host = useHostSearch(plain ? query : "")
   const tokens = useMemo(() => tokensOf(query), [query])
 
   useEffect(() => {
@@ -127,12 +134,21 @@ function PaletteBody() {
     usePaletteStore.getState().setMode(view.kind === "search" ? "search" : "commands")
   }, [view.kind])
 
+  useEffect(() => {
+    if (!storeTag) return
+    setTagFilter(storeTag)
+    setScope(null)
+    setView({ kind: "search" })
+  }, [storeTag])
+
+  const tagged = useMemo(() => (tagFilter ? taggedPages(pool.hits, tagFilter, "") : []), [pool.hits, tagFilter])
+
   const results = useMemo(
     () =>
-      searching && !scope && trimmed
+      plain && trimmed
         ? searchView({ pool: pool.hits, hidden: pool.hidden, host: host.answer, query, filters, now })
         : null,
-    [searching, scope, trimmed, pool.hits, pool.hidden, host.answer, query, filters, now],
+    [plain, trimmed, pool.hits, pool.hidden, host.answer, query, filters, now],
   )
 
   const sections = useMemo<Section[]>(() => {
@@ -164,6 +180,10 @@ function PaletteBody() {
         rows: commandRows(section.entries),
       }))
     }
+    if (searching && tagFilter) {
+      const hits = taggedPages(pool.hits, tagFilter, query)
+      return hits.length > 0 ? [{ key: "tagged", rows: hitRows(hits) }] : []
+    }
     if (scope === "tags" && !trimmed) {
       const counts = tagList(pool.hits).map((entry): Row => ({ k: "tag", key: `tag:${entry.tag}`, tag: entry.tag, count: entry.count }))
       return counts.length > 0 ? [{ key: "tags", rows: counts }] : []
@@ -180,13 +200,13 @@ function PaletteBody() {
       ]
     }
     return (results?.groups ?? []).map((group) => ({ key: group.key, label: t("GlobalSearch", GROUP_LABEL[group.key]), rows: hitRows(group.hits) }))
-  }, [view, scope, query, trimmed, pool.hits, pool.hasDecks, recentRefs, results, runner, byAction, t])
+  }, [view, scope, tagFilter, searching, query, trimmed, pool.hits, pool.hasDecks, recentRefs, results, runner, byAction, t])
 
   const flat = useMemo(() => sections.flatMap((section) => section.rows), [sections])
   const keys = useMemo(() => flat.map((row) => row.key), [flat])
   const at = activeIndex(keys, activeKey)
   const active = at >= 0 ? flat[at] : undefined
-  const autoActive = Boolean(trimmed) || Boolean(scope)
+  const autoActive = Boolean(trimmed) || Boolean(scope) || Boolean(tagFilter)
 
   useEffect(() => {
     const next = settledActive(keys, activeKey, autoActive)
@@ -242,8 +262,13 @@ function PaletteBody() {
     if (!row) return
     if (row.k === "hit") return openHit(row.hit, how)
     if (row.k === "tag") {
-      setQuery(row.tag)
+      // A tag that only decks have matches no pages. It is searched as text.
+      const pages = taggedPages(pool.hits, row.tag, "").length > 0
+      setTagFilter(pages ? row.tag : null)
+      setScope(null)
+      setQuery(pages ? "" : row.tag)
       setActiveKey(null)
+      refocus()
       return
     }
     if (row.k === "choice") {
@@ -301,11 +326,22 @@ function PaletteBody() {
       event.preventDefault()
       runRow(active, howOf(event))
     } else if (event.key === "Backspace") {
+      if (tagFilter && searching && !query) {
+        event.preventDefault()
+        clearTagFilter()
+        return
+      }
       const step = backspaceStep(view, scope, query)
       if (!step) return
       event.preventDefault()
       leave(step)
     }
+  }
+
+  function clearTagFilter(): void {
+    setTagFilter(null)
+    setActiveKey(null)
+    refocus()
   }
 
   function onChange(value: string): void {
@@ -315,7 +351,7 @@ function PaletteBody() {
       setQuery(value.slice(1))
       return
     }
-    if (view.kind === "search" && !scope && !query) {
+    if (view.kind === "search" && !scope && !tagFilter && !query) {
       const next = scopeFor(value.slice(0, 1))
       if (next) {
         setScope(next)
@@ -332,9 +368,15 @@ function PaletteBody() {
   const token =
     view.kind === "commands" ? gs("TokenCommands") : view.kind === "choose" ? t(view.command.label[0], view.command.label[1]).replace(/…$/, "") : scope === "tags" ? t("GlobalSearch", "ScopeTags") : null
   const placeholder =
-    view.kind === "commands" ? gs("PlaceholderCommands") : view.kind === "choose" ? gs("PlaceholderChoose") : t("Topbar", "SearchPlaceholder")
+    view.kind === "commands"
+      ? gs("PlaceholderCommands")
+      : view.kind === "choose"
+        ? gs("PlaceholderChoose")
+        : tagFilter
+          ? tPlural(t, "GlobalSearch", "SearchInPages", tagged.length)
+          : t("Topbar", "SearchPlaceholder")
 
-  const searched = view.kind !== "search" || Boolean(trimmed) || Boolean(scope)
+  const searched = view.kind !== "search" || Boolean(trimmed) || Boolean(scope) || Boolean(tagFilter)
   const none =
     flat.length > 0 || !searched
       ? null
@@ -365,7 +407,9 @@ function PaletteBody() {
             {...props}
             hit={row.hit}
             tokens={tokens}
-            showTags={scope === "tags"}
+            showTags={scope === "tags" || Boolean(tagFilter && searching)}
+            hideTag={searching ? (tagFilter ?? undefined) : undefined}
+            placeBelow={Boolean(tagFilter && searching)}
             onMenuOpenChange={(open) => (menuOpen.current = open)}
             onMenuClosed={refocus}
           />
@@ -395,12 +439,27 @@ function PaletteBody() {
         aria-label={t("Topbar", "SearchLabel")}
         onKeyDown={onKeyDown}
         className={cn(
-          "animate-dialog-in relative flex w-[880px] max-w-full flex-col overflow-hidden rounded-xl bg-surface-float text-[14px] text-ink shadow-pop",
+          "animate-dialog-in relative flex w-[880px] max-w-full flex-col overflow-hidden rounded-dialog bg-surface-float text-[14px] text-ink shadow-pop",
           view.kind === "choose" ? "h-max max-h-[calc(100vh-96px)]" : "h-[560px] max-h-[calc(100vh-96px)]",
         )}
       >
         <div className="flex h-14 shrink-0 items-center gap-3 pl-5 pr-[18px] text-ink-3">
           <AppIcon name="search" size={19} />
+
+          {searching && tagFilter ? (
+            <TagPill hue={hueOfTag(tagFilter, colours)} className="h-[26px] shrink-0 gap-1 pl-2 pr-1 text-[13.5px]">
+              {tagFilter}
+              <button
+                type="button"
+                tabIndex={-1}
+                aria-label={gs("TagFilterRemoveFormat", { 0: tagFilter })}
+                onClick={clearTagFilter}
+                className="grid size-[18px] place-items-center rounded-[4px] opacity-70 hover:bg-frame-hover hover:opacity-100"
+              >
+                <AppIcon name="common/x" size={12} />
+              </button>
+            </TagPill>
+          ) : null}
 
           {token ? (
             <button
@@ -436,7 +495,7 @@ function PaletteBody() {
           <kbd className={cn("shrink-0 rounded-md px-1.5 py-1 font-sans text-[11px] text-ink-3", KEYCAP_HAIRLINE)}>Esc</kbd>
         </div>
 
-        {searching && !scope ? (
+        {plain ? (
           <PaletteFilters
             filters={filters}
             counts={results?.counts ?? NO_COUNTS}
@@ -508,7 +567,7 @@ function PaletteBody() {
 function Hint({ keys, children }: { keys: string; children: ReactNode }) {
   return (
     <span className="inline-flex items-center gap-[7px]">
-      <kbd className={cn("rounded px-1 py-px font-sans text-[11px] text-ink-2", KEYCAP_HAIRLINE)}>{keys}</kbd>
+      <kbd className={cn("rounded-sm px-1 py-px font-sans text-[11px] text-ink-2", KEYCAP_HAIRLINE)}>{keys}</kbd>
       {children}
     </span>
   )

@@ -52,7 +52,7 @@ export function MapCard({
             if (event.altKey) openMapInPeek(map.id)
             else onOpen(map.id)
           }}
-          className="block w-full overflow-hidden rounded-xl bg-canvas text-left shadow-[0_0_0_1px_var(--line-soft)] transition-shadow hover:shadow-[0_0_0_1px_var(--line),0_2px_8px_-4px_oklch(0_0_0/0.12)]"
+          className="block w-full overflow-hidden rounded-lg bg-canvas text-left shadow-[0_0_0_1px_var(--line-soft)] transition-shadow hover:shadow-[0_0_0_1px_var(--line),0_2px_8px_-4px_oklch(0_0_0/0.12)]"
         >
           <div className="relative">
             <MindmapThumbnail document={map.document} templates={templates} defaultTemplateId={defaultTemplateId} />

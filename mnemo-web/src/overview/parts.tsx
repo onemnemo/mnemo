@@ -226,18 +226,21 @@ export function ItemCard({
       to={href}
       title={title}
       className={cn(
-        "flex min-w-0 flex-col gap-2.5 rounded-xl bg-frame px-4 py-3.5 text-left transition-colors hover:bg-frame-hover",
+        "flex min-w-0 flex-col gap-2.5 rounded-lg bg-frame px-4 py-3.5 text-left transition-colors hover:bg-frame-hover",
         PRESS,
         FOCUS,
         "duration-[var(--duration-fast)]",
       )}
     >
       <span className="grid size-5 shrink-0 place-items-center text-[18px] leading-none text-ink-2">{glyph}</span>
-      <span className="line-clamp-2 flex-1 text-[14px] font-[550] leading-[1.35] text-ink">{title}</span>
+      {/* A clamped box that grows shows part of the lines it cut. The space goes around it instead. */}
+      <span className="flex-1">
+        <span className="line-clamp-2 text-[14px] font-[550] leading-[1.35] text-ink">{title}</span>
+      </span>
       {(context || meta) && (
-        <span className="flex min-w-0 gap-2 text-[12.5px] text-ink-3">
-          {context && <span className="min-w-0 truncate">{context}</span>}
-          {meta && <span className={context ? "ml-auto shrink-0" : "truncate"}>{meta}</span>}
+        <span className="flex min-w-0 flex-wrap justify-between gap-x-2 text-[12.5px] text-ink-3">
+          {context && <span className="max-w-full truncate">{context}</span>}
+          {meta && <span>{meta}</span>}
         </span>
       )}
     </RouteLink>

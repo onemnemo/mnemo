@@ -48,7 +48,7 @@ export function CardTypeCards({
       {/* Built from a real field so every language shows the same marker. */}
       <p className="flex flex-wrap items-center gap-1.5 text-[11.5px] leading-[16px] text-ink-3">
         <span>{fc("CardTypesMarkersHint")}</span>
-        <code className="rounded bg-canvas-sunken px-1 py-0.5 font-mono text-[11px] text-ink-2">
+        <code className="rounded-sm bg-canvas-sunken px-1 py-0.5 font-mono text-[11px] text-ink-2">
           {marker(draft.fields[0]?.name ?? "")}
         </code>
       </p>

@@ -27,15 +27,15 @@ export function ConflictRow({
   const current = POLICIES.find((option) => option.value === policy) ?? POLICIES[0]
 
   return (
-    <div className="mx-6 shrink-0 border-t border-divider-subtle pt-2.5 pb-3">
+    <div className="mx-6 shrink-0 border-t border-line-soft pt-2.5 pb-3">
       <div className="flex items-center gap-3">
-        <span className="flex-1 text-[13px] text-text-secondary">{common("TransferConflictLabel")}</span>
+        <span className="flex-1 text-[13px] text-ink-2">{common("TransferConflictLabel")}</span>
         <Menu>
           <MenuTrigger asChild disabled={disabled}>
             <button
               type="button"
               data-transfer-conflict
-              className="inline-flex h-[30px] items-center gap-2 rounded-lg bg-surface px-2 text-[13px] text-text-primary shadow-[0_0_0_1px_var(--line)] hover:bg-frame-hover disabled:opacity-50"
+              className="inline-flex h-[30px] items-center gap-2 rounded-md px-2 text-[13px] text-ink shadow-[0_0_0_1px_var(--line)] hover:bg-frame-hover disabled:opacity-50"
             >
               {common(current.label)}
               <AppIcon name="chevron-down" size={13} />

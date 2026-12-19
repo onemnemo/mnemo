@@ -62,7 +62,7 @@ export function BetaNotice({ version, suspended, onContinue }: BetaNoticeProps) 
       <div className="min-w-0 flex-1 px-5 pb-5">
         <p className="text-[13px] leading-[1.55] text-ink-2">{t("App", "BetaNoticeBody")}</p>
 
-        <div className="mt-4 flex items-center gap-3 rounded-xl bg-canvas-sunken px-3.5 py-3">
+        <div className="mt-4 flex items-center gap-3 rounded-lg bg-canvas-sunken px-3.5 py-3">
           <div className="min-w-0 flex-1">
             <p className="text-[13px] font-medium text-ink">{t("Settings", "BackUpMnemo")}</p>
             <p className="mt-0.5 text-[12.5px] leading-snug text-ink-3">{t("App", "BetaNoticeBackupDescription")}</p>

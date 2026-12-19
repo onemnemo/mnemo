@@ -24,7 +24,6 @@
   --radius-sm: 4px;
   --radius-md: 6px;
   --radius-lg: 8px;
-  --radius-xl: 12px;
   --radius-pop: 8px;
   --radius-dialog: 10px;
   --radius-pill: 999px;
@@ -97,6 +96,7 @@
   --media-glass: oklch(0.18 0 0 / 0.62);
   --media-glass-ring: oklch(1 0 0 / 0.55);
   --media-glass-fg: oklch(1 0 0 / 0.92);
+  --media-handle-edge: 0 0 0 1px oklch(0 0 0 / 0.3), 0 1px 4px oklch(0 0 0 / 0.25);
 }
 
 /* Reduced motion changes --motion-scale rather than every transition. */
@@ -168,6 +168,8 @@
   --tag-wash-a: 0.16;
   --tag-ink-l: 0.42;
   --tag-ink-c: 0.13;
+  --tag-swatch-l: 0.68;
+  --tag-swatch-c: 0.15;
 
   --frame: oklch(0.975 0 0);
   --frame-hover: oklch(0.25 0 0 / 0.055);
@@ -218,13 +220,6 @@
   --on-media-dim: oklch(1 0 0 / 0.85);
   --on-media-track: oklch(1 0 0 / 0.25);
 
-  --tip: oklch(0.19 0 0);
-  --tip-ring: oklch(0 0 0 / 0);
-  --tip-ink: oklch(0.985 0 0);
-  --tip-ink-2: oklch(0.985 0 0 / 0.64);
-  --tip-art: oklch(0.83 0.075 268);
-  --tip-art-ink: oklch(0.62 0.15 268);
-
   /* The alpha lets highlights and code keep their own fill. */
   --sel-text: color-mix(in srgb, var(--accent) 20%, transparent);
   --sel-block: color-mix(in srgb, var(--accent) 10%, transparent);
@@ -233,8 +228,8 @@
 
   /* A separate hue from --sel-* so a search hit does not read as a selection. */
   --find-match: oklch(0.88 0.15 85 / 0.42);
-  --find-match-current: oklch(0.75 0.17 62 / 0.85);
-  --find-match-current-line: oklch(0.5 0.14 55 / 0.65);
+  --find-match-current: oklch(0.8 0.15 72);
+  --find-match-current-ink: oklch(0.22 0.02 60);
 
   --proof-error: oklch(0.54 0.2 28);
   --proof-error-wash: oklch(0.93 0.05 28 / 0.55);
@@ -244,6 +239,9 @@
   --danger: oklch(0.58 0.17 28);
   --danger-wash: oklch(0.955 0.03 28);
   --danger-ink: oklch(0.52 0.19 28);
+  --danger-solid: oklch(0.56 0.19 28);
+  --danger-solid-hover: oklch(0.51 0.19 28);
+  --danger-solid-fg: oklch(0.99 0 0);
   --caption-close: oklch(0.55 0.2 27);
   --caption-close-fg: oklch(0.99 0 0);
 
@@ -336,6 +334,14 @@
   --tooltip-key: oklch(1 0 0 / 0.12);
   --tooltip-key-ink: oklch(1 0 0 / 0.72);
 
+  /* The crop frame sits on the picture, so its lines stay white in both themes. */
+  --crop-stage: oklch(0.52 0 0);
+  --crop-empty: var(--canvas-sunken);
+  --crop-dim: oklch(0 0 0 / 0.45);
+  --crop-line: oklch(1 0 0 / 0.95);
+  --crop-grid: oklch(1 0 0 / 0.4);
+  --crop-handle-edge: oklch(0 0 0 / 0.6);
+
   /* 0 to 1. The side peek panel writes its own value over this default. */
   --peek-surface-alpha: 1;
 
@@ -344,8 +350,8 @@
     0 4px 14px oklch(0.2 0 0 / 0.08),
     0 18px 44px oklch(0.2 0 0 / 0.12);
   --e-pop:
-    0 0 0 1px var(--line),
-    0 6px 20px oklch(0.2 0 0 / 0.11);
+    0 0 0 1px oklch(0 0 0 / 0.08),
+    0 8px 24px oklch(0.2 0 0 / 0.14);
   --e-float: var(--e-pop);
   --e-lift:
     0 0 0 1px oklch(0.2 0 0 / 0.08),
@@ -379,6 +385,8 @@
 
   --tag-ink-l: 0.78;
   --tag-ink-c: 0.12;
+  --tag-swatch-l: 0.66;
+  --tag-swatch-c: 0.14;
 
   --frame: oklch(0.2351 0 0);
   --frame-hover: oklch(1 0 0 / 0.055);
@@ -421,21 +429,14 @@
 
   --scrim: oklch(0 0 0 / 0.5);
 
-  --tip: oklch(0.17 0 0);
-  --tip-ring: oklch(1 0 0 / 0.09);
-  --tip-ink: oklch(0.985 0 0);
-  --tip-ink-2: oklch(0.985 0 0 / 0.62);
-  --tip-art: oklch(0.8 0.08 268);
-  --tip-art-ink: oklch(0.6 0.15 268);
-
   --sel-text: color-mix(in srgb, var(--accent) 28%, transparent);
   --sel-block: color-mix(in srgb, var(--accent) 17%, transparent);
   --sel-lasso: color-mix(in srgb, var(--accent) 10%, transparent);
   --sel-lasso-line: color-mix(in srgb, var(--accent) 50%, transparent);
 
   --find-match: oklch(0.62 0.12 85 / 0.32);
-  --find-match-current: oklch(0.7 0.16 62 / 0.78);
-  --find-match-current-line: oklch(0.85 0.13 68 / 0.6);
+  --find-match-current: oklch(0.74 0.14 70);
+  --find-match-current-ink: oklch(0.2 0.02 60);
 
   --proof-error: oklch(0.7 0.17 28);
   --proof-error-wash: oklch(0.45 0.11 28 / 0.35);
@@ -445,6 +446,9 @@
   --danger: oklch(0.72 0.15 28);
   --danger-wash: oklch(0.3 0.06 28);
   --danger-ink: var(--danger);
+  --danger-solid: oklch(0.56 0.17 28);
+  --danger-solid-hover: oklch(0.52 0.17 28);
+  --danger-solid-fg: oklch(0.99 0 0);
   --caption-close: oklch(0.55 0.2 27);
   --caption-close-fg: oklch(0.99 0 0);
 
@@ -529,13 +533,17 @@
 
   --tooltip-surface: oklch(0.305 0 0);
 
+  --crop-stage: var(--canvas);
+  --crop-empty: var(--crop-stage);
+  --crop-dim: oklch(0 0 0 / 0.6);
+
   --e-canvas:
     0 0 0 1px oklch(1 0 0 / 0.09),
     0 4px 14px oklch(0 0 0 / 0.3),
     0 18px 44px oklch(0 0 0 / 0.42);
   --e-pop:
-    0 0 0 1px var(--line),
-    0 6px 20px oklch(0 0 0 / 0.28);
+    0 0 0 1px oklch(1 0 0 / 0.08),
+    0 8px 24px oklch(0 0 0 / 0.45);
   --e-float: var(--e-pop);
   --e-lift:
     inset 0 1px 0 oklch(1 0 0 / 0.07),

@@ -46,9 +46,9 @@ function FieldEditor({ gridId, cellDomId, row, property, locale, beside = false,
       label={t("NotesEditor", "DatabaseCellEdit")}
       className={
         beside
-          ? "w-[280px] max-w-[calc(100vw-16px)] rounded-[6px] p-0 data-[state=open]:animate-none"
+          ? "w-[280px] max-w-[calc(100vw-16px)] rounded-pop p-0 data-[state=open]:animate-none"
           : cn(
-              "w-[max(var(--radix-popper-anchor-width),240px)] rounded-[6px] p-0 data-[state=open]:animate-none",
+              "w-[max(var(--radix-popper-anchor-width),240px)] rounded-pop p-0 data-[state=open]:animate-none",
               wide ? "max-w-[calc(100vw-16px)]" : "max-w-[min(480px,calc(100vw-16px))]",
             )
       }

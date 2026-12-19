@@ -182,7 +182,7 @@ export function SymbolPicker({ anchor, container, recents, onPick, onCancel, onD
             if (event.target !== input.current) event.preventDefault()
           }}
           style={{ maxHeight: "var(--radix-popper-available-height)" }}
-          className="z-[95] flex w-[min(352px,calc(100vw-32px))] origin-[var(--radix-popper-transform-origin)] animate-menu-in flex-col rounded-[var(--radius-pop)] bg-surface-float font-sans text-[13.5px] text-ink shadow-[var(--e-pop)] outline-none"
+          className="z-[95] flex w-[min(352px,calc(100vw-32px))] origin-[var(--radix-popper-transform-origin)] animate-menu-in flex-col rounded-pop bg-surface-float font-sans text-[13.5px] text-ink shadow-[var(--e-pop)] outline-none"
         >
           <div className="flex shrink-0 items-center gap-2 px-3 pb-1 pt-2.5">
             <AppIcon name="search" size={15} className="shrink-0 text-ink-3" />
@@ -224,7 +224,7 @@ export function SymbolPicker({ anchor, container, recents, onPick, onCancel, onD
                   aria-pressed={tab === key}
                   onClick={() => jump(key)}
                   className={cn(
-                    "h-6 shrink-0 rounded-[5px] px-2 text-[12px] font-medium text-ink-3 transition-colors hover:text-ink-2 aria-pressed:bg-frame-hover aria-pressed:text-ink",
+                    "h-6 shrink-0 rounded-md px-2 text-[12px] font-medium text-ink-3 transition-colors hover:text-ink-2 aria-pressed:bg-frame-hover aria-pressed:text-ink",
                     FOCUS,
                   )}
                 >

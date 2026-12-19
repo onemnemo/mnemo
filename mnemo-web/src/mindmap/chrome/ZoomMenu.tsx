@@ -34,7 +34,7 @@ export function ZoomMenu({ open, onZoomIn, onZoomOut, onZoomReset, onFit, mode, 
       aria-hidden={!open}
       inert={!open}
       className={cn(
-        "absolute right-0 bottom-[46px] w-max min-w-[212px] origin-bottom rounded-[13px] bg-surface-float p-1.5 shadow-float",
+        "absolute right-0 bottom-[46px] w-max min-w-[212px] origin-bottom rounded-pop bg-surface-float p-1.5 shadow-float",
         open ? "pointer-events-auto" : "pointer-events-none",
       )}
       style={{
@@ -75,7 +75,7 @@ function Row({ label, chord, onClick }: { label: string; chord?: string | null; 
       type="button"
       onClick={onClick}
       className={cn(
-        "flex h-[30px] w-full items-center gap-2.5 rounded-lg px-2 text-left text-[12.5px] text-ink outline-none",
+        "flex h-[30px] w-full items-center gap-2.5 rounded-md px-2 text-left text-[12.5px] text-ink outline-none",
         "transition-colors duration-(--duration-press) ease-[ease] hover:bg-frame-hover focus-visible:bg-frame-hover",
       )}
     >

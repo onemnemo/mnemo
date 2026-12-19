@@ -22,7 +22,7 @@ export function SwitchRow({
       disabled={disabled}
       onClick={() => onToggle(!on)}
       className={cn(
-        "flex min-h-9 w-full items-center gap-2.5 rounded-[9px] p-1 text-left outline-none",
+        "flex min-h-9 w-full items-center gap-2.5 rounded-md p-1 text-left outline-none",
         "focus-visible:ring-2 focus-visible:ring-accent",
         disabled && "pointer-events-none opacity-45",
       )}

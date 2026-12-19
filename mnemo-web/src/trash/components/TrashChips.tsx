@@ -59,7 +59,7 @@ export function TrashChips({
             tabIndex={on ? 0 : -1}
             onClick={() => onChange(option.value === ALL ? null : option.value)}
             className={cn(
-              "flex h-8 items-center gap-1.5 rounded-lg px-3 text-[13.5px] font-medium",
+              "flex h-8 items-center gap-1.5 rounded-md px-3 text-[13.5px] font-medium",
               "transition-colors duration-[var(--duration-fast)]",
               on ? "bg-frame-hover text-ink" : "text-ink-3 hover:text-ink-2",
               FOCUS,

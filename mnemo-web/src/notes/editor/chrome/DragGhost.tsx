@@ -22,7 +22,7 @@ export function DragGhost({ icon, label, count = 1, ref }: DragGhostProps) {
       <AppIcon name={icon} size={15} className="shrink-0 text-ink-3" />
       <span className="min-w-0 truncate">{label}</span>
       {count > 1 ? (
-        <span className="ml-0.5 shrink-0 rounded-[4px] bg-frame-active px-1.5 text-[11.5px] font-medium tabular-nums text-ink-2">
+        <span className="ml-0.5 shrink-0 rounded-sm bg-frame-active px-1.5 text-[11.5px] font-medium tabular-nums text-ink-2">
           {count}
         </span>
       ) : null}

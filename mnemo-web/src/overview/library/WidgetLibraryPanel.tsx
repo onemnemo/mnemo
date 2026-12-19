@@ -63,7 +63,7 @@ export function WidgetLibraryPanel() {
       className="[--frame:var(--well)]"
     >
       <div className="flex w-[240px] shrink-0 flex-col bg-frame px-2 py-3">
-        <label className="mx-1 mb-2.5 mt-0.5 flex h-8 items-center gap-2 rounded-lg bg-frame-hover px-2.5 text-ink-3 focus-within:shadow-[inset_0_0_0_1.5px_var(--accent)]">
+        <label className="mx-1 mb-2.5 mt-0.5 flex h-8 items-center gap-2 rounded-md bg-frame-hover px-2.5 text-ink-3 focus-within:shadow-[inset_0_0_0_1.5px_var(--accent)]">
           <AppIcon name="search" size={15} strokeWidth={1.7} className="shrink-0" />
           <input
             value={query}
@@ -79,6 +79,7 @@ export function WidgetLibraryPanel() {
               category.id === "all"
                 ? entries.length
                 : entries.filter((entry) => entry.manifest.category === category.id).length
+            if (count === 0) return null
             const selected = filter === category.id
             return (
               <button
@@ -92,7 +93,7 @@ export function WidgetLibraryPanel() {
               >
                 <AppIcon name={category.icon} size={16} strokeWidth={1.6} className="shrink-0 text-ink-3" />
                 <span className="min-w-0 flex-1 truncate text-left">{t("WidgetLibrary", category.labelKey)}</span>
-                <span className="shrink-0 text-[12.5px] tabular-nums text-ink-3">{count || ""}</span>
+                <span className="shrink-0 text-[12.5px] tabular-nums text-ink-3">{count}</span>
               </button>
             )
           })}
@@ -117,10 +118,10 @@ export function WidgetLibraryPanel() {
             <div className="flex h-full flex-col items-center justify-center gap-2 text-center">
               <AppIcon name="store" size={24} strokeWidth={1.4} className="text-ink-icon" />
               <p className="text-[13px] text-ink-2">
-                {filter === "community" ? t("WidgetLibrary", "CommunityEmpty") : t("WidgetLibrary", "NoResults")}
+                {t("WidgetLibrary", "NoResults")}
               </p>
               <p className="max-w-[280px] text-[12px] text-ink-3">
-                {filter === "community" ? t("WidgetLibrary", "CommunityEmptyHint") : t("WidgetLibrary", "NoResultsHint")}
+                {t("WidgetLibrary", "NoResultsHint")}
               </p>
             </div>
           ) : (

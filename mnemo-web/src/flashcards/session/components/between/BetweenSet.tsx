@@ -91,7 +91,7 @@ export function BetweenSet({ model, tomorrow }: BetweenProps) {
         {last ? (
           <AnswerCard
             mark={
-              <span className="grid size-10 shrink-0 place-items-center rounded-[10px] bg-canvas-sunken">
+              <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-canvas-sunken">
                 <AppIcon name="graduation-cap" size={20} className="text-ink-2" />
               </span>
             }

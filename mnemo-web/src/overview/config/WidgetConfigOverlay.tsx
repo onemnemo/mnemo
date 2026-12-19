@@ -66,7 +66,7 @@ export function WidgetConfigOverlay({ instance, manifest, onApply, onResize, onR
     >
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex shrink-0 items-center gap-3 py-3 pl-[22px] pr-3">
-          <span className="grid size-8 shrink-0 place-items-center rounded-[9px] bg-frame-hover text-ink-2">
+          <span className="grid size-8 shrink-0 place-items-center rounded-md bg-frame-hover text-ink-2">
             <AppIcon name={manifest.icon} size={17} strokeWidth={1.6} />
           </span>
           <h2 className="min-w-0 flex-1 truncate text-[15px] font-semibold tracking-[-0.01em] text-ink">{title}</h2>
@@ -102,7 +102,7 @@ export function WidgetConfigOverlay({ instance, manifest, onApply, onResize, onR
                       autoFocus={sameSize(candidate, instance.size)}
                       onClick={() => setSize(candidate)}
                       className={cn(
-                        "group/size flex flex-col items-center gap-1.5 rounded-[10px] px-1.5 pb-1.5 pt-2 text-[12px] font-medium tabular-nums text-ink-2",
+                        "group/size flex flex-col items-center gap-1.5 rounded-lg px-1.5 pb-1.5 pt-2 text-[12px] font-medium tabular-nums text-ink-2",
                         "shadow-[inset_0_0_0_1px_var(--line)] transition-[background-color,box-shadow,color] hover:bg-frame-hover",
                         "aria-checked:text-ink aria-checked:shadow-[inset_0_0_0_1.5px_var(--ink)]",
                         FOCUS,

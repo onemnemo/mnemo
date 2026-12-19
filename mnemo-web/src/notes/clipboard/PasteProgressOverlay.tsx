@@ -1,6 +1,8 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 
+import { AppIcon } from '@/components/icon/AppIcon';
+import { Button } from '@/components/ui/button';
 import { useT } from '@/i18n/useT';
 import { Z_LAYERS } from '@/lib/z-layers';
 import { pasteProgressSnapshot, subscribePasteProgress } from './paste-progress';
@@ -38,27 +40,20 @@ export function PasteProgressOverlay() {
 
   return createPortal(
     <div
-      className="fixed inset-0 grid place-items-center bg-black/30"
+      className="animate-scrim-in fixed inset-0 grid place-items-center bg-scrim"
       style={{ zIndex: Z_LAYERS.progress }}
       role="status"
       aria-live="polite"
     >
-      <div className="flex min-w-[240px] flex-col gap-3 rounded-lg border border-line-soft bg-canvas px-5 py-4 shadow-pop">
-        <div className="flex items-center gap-2.5 text-body-medium text-ink">
-          <span
-            className="size-4 shrink-0 animate-spin rounded-full border-2 border-ink-icon border-t-transparent"
-            aria-hidden
-          />
+      <div className="animate-dialog-in flex min-w-[260px] flex-col gap-3 rounded-dialog bg-surface-float px-5 py-4 shadow-pop">
+        <div className="flex items-center gap-2.5 text-[14px] text-ink">
+          <AppIcon name="loader-circle" size={16} className="shrink-0 animate-spin text-ink-3" />
           {label}
         </div>
         {onCancel ? (
-          <button
-            type="button"
-            onClick={() => onCancel()}
-            className="self-end rounded-md px-2 py-1 text-body-small text-ink-2 hover:bg-canvas-sunken hover:text-ink"
-          >
+          <Button variant="ghost" size="sm" className="self-end" onClick={() => onCancel()}>
             {nt('editor.clipboard.pasteCancel')}
-          </button>
+          </Button>
         ) : null}
       </div>
     </div>,

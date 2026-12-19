@@ -30,14 +30,14 @@
   width: 3.4em;
   height: 0.95em;
   vertical-align: -0.1em;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background: var(--accent-wash);
   box-shadow: inset 0 -2px 0 var(--accent);
 }
 [data-cloze] strong { font-weight: 600; color: var(--accent-ink); }
 
 :where([data-theme="dark"]) .sc-frame { background: transparent; box-shadow: none; }
-:where([data-theme="dark"]) .sc-frame img { border-radius: 6px; filter: brightness(0.86); }
+:where([data-theme="dark"]) .sc-frame img { border-radius: var(--radius-lg); filter: brightness(0.86); }
 
 .sc-card .sc-prompt[data-size="s"] { --sz: 30px; --lh: 1.25; --fw: 600; --ls: -0.018em; }
 .sc-card .sc-prompt[data-size="m"] { --sz: 24px; --lh: 1.35; --fw: 550; --ls: -0.012em; }

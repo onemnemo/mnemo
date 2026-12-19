@@ -35,7 +35,7 @@ export function ModuleHomeToolbar<S extends string = string, V extends string = 
       <span className={MODULE_HOME_SECTION_LABEL}>{label}</span>
       {count === undefined ? null : <span className="font-mono text-[11px] text-ink-3">{count}</span>}
 
-      <div className="ml-auto flex h-8 w-[220px] shrink-0 items-center gap-1.5 rounded-lg bg-canvas-sunken px-2.5 focus-within:shadow-[0_0_0_1px_var(--line)]">
+      <div className="ml-auto flex h-8 w-[220px] shrink-0 items-center gap-1.5 rounded-md bg-canvas-sunken px-2.5 focus-within:shadow-[0_0_0_1px_var(--line)]">
         <AppIcon name="search" size={14} strokeWidth={1.7} className="shrink-0 text-ink-icon" />
         <input
           value={search.value}

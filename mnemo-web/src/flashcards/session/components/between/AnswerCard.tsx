@@ -30,7 +30,7 @@ export function AnswerCard({
   const percent = firstTryPercent(totals.firstTry, totals.cards)
 
   return (
-    <section className="rounded-xl border border-line p-4">
+    <section className="rounded-lg border border-line p-4">
       <div className="flex items-center gap-3.5">
         {mark}
         <div className="min-w-0 flex-1">

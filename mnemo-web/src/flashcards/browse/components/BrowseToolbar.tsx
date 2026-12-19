@@ -59,7 +59,7 @@ export function BrowseToolbar({
 
   return (
     <div className="mt-6 flex flex-wrap items-center gap-2">
-      <div className="flex h-8 w-[240px] shrink-0 items-center gap-1.5 rounded-lg bg-canvas-sunken px-2.5 focus-within:shadow-[0_0_0_1px_var(--line)]">
+      <div className="flex h-8 w-[240px] shrink-0 items-center gap-1.5 rounded-md bg-canvas-sunken px-2.5 focus-within:shadow-[0_0_0_1px_var(--line)]">
         <AppIcon name="search" size={14} strokeWidth={1.7} className="shrink-0 text-ink-icon" />
         <input
           value={search}
@@ -210,7 +210,7 @@ function Token({ label, value, onClear }: { label: string; value: string; onClea
         type="button"
         onClick={onClear}
         aria-label={label}
-        className="grid size-5 place-items-center rounded text-ink-3 transition-colors hover:bg-canvas hover:text-ink"
+        className="grid size-5 place-items-center rounded-md text-ink-3 transition-colors hover:bg-canvas hover:text-ink"
       >
         <AppIcon name="x" size={11} strokeWidth={2.2} />
       </button>

@@ -156,7 +156,7 @@ export function PanelBar<K extends string>({ label, width, open, onClose, panels
           }
         }}
         className={cn(
-          "pointer-events-auto flex h-10 items-center gap-0.5 rounded-[13px] p-1",
+          "pointer-events-auto flex h-10 items-center gap-0.5 rounded-pop p-1",
           "bg-surface-float shadow-float animate-pop-in",
         )}
       >
@@ -178,7 +178,7 @@ export function PanelBar<K extends string>({ label, width, open, onClose, panels
             inert={!shown}
             data-panel={panel.key}
             className={cn(
-              "absolute left-0 rounded-2xl bg-surface-float p-2 shadow-float",
+              "absolute left-0 rounded-pop bg-surface-float p-2 shadow-float",
               shown ? "pointer-events-auto" : "pointer-events-none",
             )}
             style={{

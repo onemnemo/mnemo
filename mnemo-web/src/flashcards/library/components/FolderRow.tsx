@@ -82,7 +82,7 @@ export function FolderRow({
           paddingLeft: 6 + row.depth * DEPTH_INDENT,
         }}
         className={cn(
-          "group flex h-9 cursor-pointer items-center gap-2 rounded-lg pr-2 outline-none transition-colors",
+          "group flex h-9 cursor-pointer items-center gap-2 rounded-md pr-2 outline-none transition-colors",
           "hover:bg-frame-hover focus-visible:bg-frame-hover",
         )}
       >

@@ -20,7 +20,7 @@ export function RecentTile({ row, now }: { row: OverviewRow; now: number }) {
         <RouteLink
           to={`#/notes/${row.id}`}
           onClick={peekOnAlt(row.id)}
-          className="flex items-center gap-3 rounded-xl bg-canvas p-2.5 shadow-[0_0_0_1px_var(--line-soft)] transition-shadow hover:shadow-[0_0_0_1px_var(--line),0_2px_8px_-4px_oklch(0_0_0/0.12)]"
+          className="flex items-center gap-3 rounded-lg bg-canvas p-2.5 shadow-[0_0_0_1px_var(--line-soft)] transition-shadow hover:shadow-[0_0_0_1px_var(--line),0_2px_8px_-4px_oklch(0_0_0/0.12)]"
         >
           <Thumbnail row={row} />
           <span className="min-w-0 flex-1">

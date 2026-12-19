@@ -82,7 +82,7 @@ export function ForecastWidget({ instance, manifest }: WidgetProps) {
                   <div className="flex min-h-0 flex-1 items-end">
                     <div
                       title={`${columnLabel(point.day, locale, short)}: ${dayTotal}`}
-                      className={cn("w-full rounded-[4px]", index === 0 && dayTotal > 0 ? "bg-ink" : "bg-frame-active")}
+                      className={cn("w-full rounded-sm", index === 0 && dayTotal > 0 ? "bg-ink" : "bg-frame-active")}
                       style={{ height: `${barFraction(dayTotal, scale) * 100}%`, minHeight: dayTotal > 0 ? MIN_BAR : EMPTY_STUB }}
                     />
                   </div>

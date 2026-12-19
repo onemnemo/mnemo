@@ -15,11 +15,9 @@ import { routeOfItem } from "@/library/selection"
 import type { LibraryKind } from "@/library/types"
 import type { TreeDrag } from "@/library/useLibraryDrag"
 
-import type { TreeDragHandle } from "./geometry"
+import { ROW_INDENT, ROW_INSET, type TreeDragHandle } from "./geometry"
 import type { RowPosition } from "./row-model"
 import { useTabStop } from "./useTabStop"
-
-const INDENT = 14
 
 export function Row({
   treeKey,
@@ -130,7 +128,7 @@ export function Row({
             } else onKeyActivate(event)
           }}
           style={{
-            paddingLeft: 8 + depth * INDENT,
+            paddingLeft: ROW_INSET + depth * ROW_INDENT,
             opacity: dragged ? 0.35 : undefined,
             transitionDuration: "var(--duration-instant)",
           }}
@@ -238,7 +236,7 @@ function RowAction({
         event.stopPropagation()
       }}
       onDoubleClick={(event) => event.stopPropagation()}
-      className="grid size-[22px] place-items-center rounded-[5px] text-ink-3 hover:bg-frame-active hover:text-ink data-[state=open]:bg-frame-active data-[state=open]:text-ink"
+      className="grid size-[22px] place-items-center rounded-md text-ink-3 hover:bg-frame-active hover:text-ink data-[state=open]:bg-frame-active data-[state=open]:text-ink"
     >
       {children}
     </button>

@@ -249,7 +249,7 @@ export function MindmapToolbar(props: MindmapToolbarProps) {
         aria-label={t("Mindmap", "ToolbarLabel")}
         aria-orientation={vertical ? "vertical" : "horizontal"}
         className={cn(
-          "pointer-events-auto absolute flex rounded-2xl bg-surface-float p-1.5",
+          "pointer-events-auto absolute flex rounded-pop bg-surface-float p-1.5",
           vertical ? "flex-col" : "flex-row",
           dock.drag ? "shadow-lift" : "shadow-float",
         )}

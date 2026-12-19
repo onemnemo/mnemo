@@ -19,7 +19,7 @@ export function AboutIdentityRow() {
     platformName(),
   ]
     .filter(Boolean)
-    .join(" · ")
+    .join(", ")
 
   return (
     <div className="flex items-center gap-4 py-1">

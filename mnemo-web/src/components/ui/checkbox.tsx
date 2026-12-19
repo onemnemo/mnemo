@@ -40,7 +40,7 @@ export function Checkbox({
         if (event.key === "Enter") event.preventDefault()
       }}
       className={cn(
-        "grid size-4 shrink-0 place-items-center rounded-[4px]",
+        "grid size-4 shrink-0 place-items-center rounded-sm",
         "transition-[background-color,box-shadow,transform] duration-[var(--duration-fast)]",
         FOCUS,
         PRESS,

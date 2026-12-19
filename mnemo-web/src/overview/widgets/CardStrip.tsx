@@ -18,7 +18,7 @@ interface CardStripProps {
 }
 
 export function CardStrip({ title, icon, state, retry, loadingCards = STRIP_CARDS, empty, framedEmpty, children }: CardStripProps) {
-  const panel = (content: ReactNode) => <div className="flex min-h-0 flex-1 flex-col rounded-xl bg-frame px-4 py-3.5">{content}</div>
+  const panel = (content: ReactNode) => <div className="flex min-h-0 flex-1 flex-col rounded-lg bg-frame px-4 py-3.5">{content}</div>
 
   return (
     <div className="flex h-full w-full flex-col">
@@ -26,7 +26,7 @@ export function CardStrip({ title, icon, state, retry, loadingCards = STRIP_CARD
       {state === "loading" ? (
         <CardRow columns={STRIP_CARDS}>
           {Array.from({ length: loadingCards }, (_, index) => (
-            <Skeleton key={index} className="rounded-xl" />
+            <Skeleton key={index} className="rounded-lg" />
           ))}
         </CardRow>
       ) : state === "error" ? (

@@ -2,7 +2,6 @@ import { useMemo, useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 
 import { describeError } from "@/api/error-copy"
-import { announceExport, exportFileName, exportSaveOptions } from "@/api/export-file"
 import {
   canImport,
   importExtensions,
@@ -25,11 +24,11 @@ import { AddButton } from "@/components/transfer/AddButton"
 import { useImportPicker } from "@/components/transfer/useImportPicker"
 import { useDroppedFiles } from "@/components/transfer/useDroppedFiles"
 import { announceImport, useImportQueue } from "@/components/transfer/useImportQueue"
+import { useExportRun } from "@/components/transfer/useExportRun"
 import { useConflictChoice, useExportFormat, useFormatsErrorToast, useItemPhrase, useResetConflict } from "@/components/transfer/useTransferDialog"
 import { useT } from "@/i18n/useT"
 import { invalidateLibrary } from "@/library/keys"
 import { useFileDropCount } from "@/lib/useFileDrop"
-import { toast } from "@/stores/toast"
 
 import { mindmapKey } from "../api"
 import {
@@ -113,7 +112,7 @@ function MindmapTransfer({ target, onClose }: { target: MindmapTransferTarget; o
       colliding.has(file.key) ? common("TransferInYourLibrary") : null,
     ]
       .filter(Boolean)
-      .join(" · ")
+      .join(", ")
 
   const doImport = async () => {
     if (busy) {
@@ -133,6 +132,7 @@ function MindmapTransfer({ target, onClose }: { target: MindmapTransferTarget; o
     }
   }
 
+  const runExport = useExportRun(setBusy, onClose)
   const selectedExtension = available.find((format) => format.formatId === exportFormat)?.extensions[0] ?? ""
   const folderIds = scope?.folderIds ?? []
   const named = scope ? (folderIds.length > 0 ? folderIds.length === 1 : scope.mapIds.length === 1) : false
@@ -142,27 +142,9 @@ function MindmapTransfer({ target, onClose }: { target: MindmapTransferTarget; o
       return
     }
 
-    setBusy(true)
-    try {
-      const outcome = await runMindmapExport({ formatId: exportFormat, mapIds: scope.mapIds, folderIds }, {
-        ...exportSaveOptions(common),
-        fileName: exportFileName(named ? scope.label : null, "mindmaps", selectedExtension),
-      })
-      const told = announceExport(outcome, {
-        title: common("ExportCompleteTitle"),
-        downloaded: common("TransferExportFinished"),
-      })
-      // Closing would read as "done" for a file that was never picked.
-      if (!told) return
-
-      onClose()
-    } catch (error) {
-      toast.warning(common("ExportFailedTitle"), {
-        description: describeError(t, error) ?? common("TransferExportFailed"),
-      })
-    } finally {
-      setBusy(false)
-    }
+    await runExport({ name: named ? scope.label : null, fallback: "mindmaps", extension: selectedExtension }, (request) =>
+      runMindmapExport({ formatId: exportFormat, mapIds: scope.mapIds, folderIds }, request),
+    )
   }
 
   const importing = direction === "import"

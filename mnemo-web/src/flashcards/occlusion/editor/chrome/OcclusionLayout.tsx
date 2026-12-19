@@ -117,7 +117,7 @@ export function OcclusionLayout(props: OcclusionLayoutProps) {
       ref={content}
       aria-describedby={undefined}
       data-occlusion-editor=""
-      className="fixed left-1/2 top-1/2 z-50 flex h-[calc(100vh-3rem)] w-[calc(100vw-3rem)] max-w-[1800px] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl border border-line-soft bg-canvas shadow-pop focus:outline-none"
+      className="fixed left-1/2 top-1/2 z-50 flex h-[calc(100vh-3rem)] w-[calc(100vw-3rem)] max-w-[1800px] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-dialog border border-line-soft bg-canvas shadow-pop focus:outline-none"
       onOpenAutoFocus={(event) => {
         event.preventDefault()
         content.current?.focus()

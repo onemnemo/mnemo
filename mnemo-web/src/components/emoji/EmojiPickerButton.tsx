@@ -44,7 +44,7 @@ export function EmojiPickerButton({
         title={label}
         aria-label={label}
         className={cn(
-          "flex shrink-0 items-center justify-center rounded-lg transition-colors hover:bg-frame-hover",
+          "flex shrink-0 items-center justify-center rounded-md transition-colors hover:bg-frame-hover",
           open && "bg-frame-hover",
           className,
         )}

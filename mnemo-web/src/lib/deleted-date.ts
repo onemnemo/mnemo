@@ -33,5 +33,5 @@ function relativeWord(days: 0 | -1, locale: string): string {
 }
 
 function clock(ms: number, locale: string, timeZone: string | undefined): string {
-  return new Intl.DateTimeFormat(locale, { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(ms)
+  return new Intl.DateTimeFormat(locale, { timeZone, timeStyle: "short" }).format(ms)
 }

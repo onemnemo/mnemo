@@ -1,3 +1,4 @@
+import { RadioMark } from "@/components/ui/radio"
 import { cn } from "@/lib/utils"
 
 export interface ExportFormatOption {
@@ -26,11 +27,11 @@ export function ExportFormatList({
 }) {
   return (
     <div className="flex flex-1 flex-col gap-3 px-3 pt-5 pb-3">
-      <p className="truncate px-3 text-[13px] text-text-secondary">{contents}</p>
+      <p className="truncate px-3 text-[13px] text-ink-2">{contents}</p>
       {formats.length === 0 ? (
         <p className="px-3 text-[12px] text-danger">{unavailable}</p>
       ) : formats.length === 1 ? (
-        <div className="flex h-[52px] items-center gap-3 rounded-lg bg-surface-subtle px-3">
+        <div className="flex h-[52px] items-center gap-3 rounded-md bg-canvas-sunken px-3">
           <FormatText format={formats[0]} />
         </div>
       ) : (
@@ -41,8 +42,8 @@ export function ExportFormatList({
               <label
                 key={format.formatId}
                 className={cn(
-                  "relative flex h-[52px] cursor-pointer items-center gap-3 rounded-lg px-3 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent",
-                  checked ? "bg-surface-subtle" : "hover:bg-surface-subtle/60",
+                  "relative flex h-[52px] cursor-pointer items-center gap-3 rounded-md px-3 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent",
+                  checked ? "bg-canvas-sunken" : "hover:bg-canvas-sunken/60",
                   busy && "pointer-events-none opacity-60",
                 )}
               >
@@ -54,15 +55,7 @@ export function ExportFormatList({
                   disabled={busy}
                   onChange={() => onSelect(format.formatId)}
                 />
-                <span
-                  aria-hidden
-                  className={cn(
-                    "grid size-[15px] shrink-0 place-items-center rounded-full bg-surface",
-                    checked ? "shadow-[inset_0_0_0_1.5px_var(--text-secondary)]" : "shadow-[inset_0_0_0_1.5px_var(--line)]",
-                  )}
-                >
-                  {checked ? <span className="size-[7px] rounded-full bg-text-primary" /> : null}
-                </span>
+                <RadioMark checked={checked} />
                 <FormatText format={format} />
               </label>
             )
@@ -77,12 +70,12 @@ function FormatText({ format }: { format: ExportFormatOption }) {
   return (
     <>
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[13px] text-text-primary">{format.label}</span>
+        <span className="block truncate text-[13px] text-ink">{format.label}</span>
         {format.caption ? (
-          <span className="mt-px block truncate text-[12px] text-text-secondary">{format.caption}</span>
+          <span className="mt-px block truncate text-[12px] text-ink-2">{format.caption}</span>
         ) : null}
       </span>
-      <span className="text-[12px] text-text-secondary">{format.extension}</span>
+      <span className="text-[12px] text-ink-2">{format.extension}</span>
     </>
   )
 }

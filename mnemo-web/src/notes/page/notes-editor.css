@@ -106,7 +106,7 @@
  * wash, with no change to layout, ties the copy to the bar above it. */
 .notes-doc .notes-sync-conflict {
   background: var(--callout-warn);
-  border-radius: 4px;
+  border-radius: var(--radius-md);
 }
 
 .notes-doc .notes-sync-conflict-bar {
@@ -124,7 +124,7 @@
 
 .notes-doc .notes-sync-conflict-bar button {
   border: 1px solid var(--line-color);
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   background: transparent;
   color: var(--ink-2);
   font: inherit;
@@ -225,7 +225,7 @@
   min-height: 24px;
   padding: 0;
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background: transparent;
   font: inherit;
   font-size: 20px;
@@ -373,7 +373,7 @@
   gap: 6px;
   height: 28px;
   padding: 0 10px;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   transition: background var(--duration-fast), color var(--duration-fast);
 }
 .notes-doc .notes-code-fold:hover .notes-code-fold-label {
@@ -541,7 +541,7 @@
 }
 .notes-doc .notes-table-drop {
   position: absolute;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--accent);
 }
 .notes-doc .notes-table-drop::before {
@@ -549,7 +549,7 @@
   position: absolute;
   width: 7px;
   height: 7px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--canvas);
   box-shadow: inset 0 0 0 2px var(--accent);
 }
@@ -604,7 +604,7 @@
 .notes-doc .notes-table-handle > span {
   display: grid;
   place-items: center;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background: var(--surface-float);
   box-shadow: inset 0 0 0 1px var(--line);
   color: var(--ink-3);
@@ -636,7 +636,7 @@
 .notes-doc .notes-table-dots > span {
   width: 2.5px;
   height: 2.5px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: currentColor;
 }
 
@@ -645,7 +645,7 @@
   align-items: center;
   justify-content: center;
   border: none;
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   background: var(--frame-hover);
   color: var(--ink-3);
 }
@@ -670,7 +670,7 @@
 .notes-doc .notes-table-resize > span {
   width: 2px;
   height: 100%;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--accent);
   opacity: 0;
   transition: opacity var(--duration-conceal) var(--ease-out);
@@ -708,7 +708,7 @@
   width: 5px;
   height: 5px;
   box-sizing: border-box;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--ink-3);
 }
 /* Selectors count list-item ancestors so the longer one wins on specificity. */
@@ -716,7 +716,7 @@
 .notes-doc li li li li li[data-bullet]::before {
   background: transparent;
   border: 1px solid var(--ink-3);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
 }
 .notes-doc li li li[data-bullet]::before,
 .notes-doc li li li li li li[data-bullet]::before {
@@ -727,7 +727,7 @@
 .notes-doc li li li li[data-bullet]::before {
   background: var(--ink-3);
   border: none;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
 }
 /* Blocks clip what they draw outside their box, so a long number widens the indent instead of growing leftward. */
 .notes-doc li[data-numbered] {
@@ -763,7 +763,7 @@
   margin-top: 5px;
   padding: 0;
   border: none;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background: transparent;
   box-shadow: inset 0 0 0 1.5px var(--ink-3);
   color: var(--solid-fg);
@@ -886,7 +886,7 @@
 }
 .notes-doc .notes-column-splitter:focus-visible {
   box-shadow: 0 0 0 2px var(--accent);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
 }
 .notes-doc .notes-column-splitter::after {
   content: "";
@@ -902,7 +902,7 @@
   height: min(36px, var(--notes-splitter-bar-h, 36px));
   max-height: 100%;
   transform: translate(-50%, -50%);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--ink-4);
   opacity: 0;
   transition:
@@ -935,7 +935,7 @@
   z-index: 2;
   display: none;
   padding: 2px 6px;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   background: var(--surface-float);
   box-shadow: var(--e-pop);
   color: var(--ink-2);
@@ -986,12 +986,12 @@
 .notes-doc .notes-image-frame img {
   display: block;
   max-width: 100%;
-  border-radius: var(--radius-md, 8px);
+  border-radius: var(--radius-md);
 }
 /* The layer needs no 100% cap or the crop would show the whole picture. */
 .notes-doc .notes-image-frame.is-cropped {
   overflow: hidden;
-  border-radius: var(--radius-md, 8px);
+  border-radius: var(--radius-md);
 }
 .notes-doc .notes-image-frame.is-cropped img {
   position: absolute;
@@ -1103,25 +1103,29 @@
 }
 .notes-doc .notes-image-resize-bar {
   display: block;
-  width: 3px;
+  width: 6px;
   height: 40px;
   max-height: 100%;
-  border-radius: 999px;
-  background: var(--ink-4);
-  transition:
-    height var(--duration-fast) var(--ease-out),
-    background-color var(--duration-fast) ease;
-}
-.notes-doc .notes-image-resize:hover .notes-image-resize-bar {
-  height: 48px;
-  background: var(--ink-3);
+  border-radius: var(--radius-pill);
+  background: var(--on-media);
+  box-shadow: var(--media-handle-edge);
+  transition: background-color var(--duration-fast) ease;
 }
 .notes-doc .notes-image-resize:focus-visible .notes-image-resize-bar {
-  box-shadow: 0 0 0 3px var(--accent);
+  box-shadow: var(--media-handle-edge), 0 0 0 3px var(--accent);
 }
-.notes-doc .notes-image-media.is-resizing .notes-image-resize-bar {
-  height: 48px;
+.notes-doc .notes-image-media.is-resizing .notes-image-resize[data-active] .notes-image-resize-bar {
   background: var(--accent);
+}
+/* The picture being resized gets the selection ring, drawn on a layer above it so the picture cannot cover it. */
+.notes-doc .notes-image-media.is-resizing .notes-image-frame::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: var(--radius-md);
+  box-shadow: inset 0 0 0 2px var(--accent);
+  pointer-events: none;
 }
 .notes-doc .notes-image-frame:hover .notes-image-resize,
 .notes-doc .notes-image-frame:focus-within .notes-image-resize,
@@ -1132,17 +1136,16 @@
 }
 .notes-doc .notes-image-readout {
   position: absolute;
-  top: 8px;
+  bottom: 10px;
   left: 50%;
   z-index: 3;
   display: none;
   align-items: center;
-  gap: 4px;
-  padding: 2px 6px;
-  border-radius: 6px;
-  background: var(--surface-float);
-  box-shadow: var(--e-pop);
-  color: var(--ink-2);
+  height: 22px;
+  padding: 0 8px;
+  border-radius: var(--radius-md);
+  background: var(--tooltip-surface);
+  color: var(--tooltip-ink);
   font-size: 11.5px;
   font-weight: 500;
   line-height: 1.3;
@@ -1151,19 +1154,10 @@
   transform: translateX(-50%);
   pointer-events: none;
 }
-.notes-doc .notes-image-readout svg {
-  display: none;
-  width: 11px;
-  height: 11px;
-  color: var(--ink-3);
-}
-.notes-doc .notes-image-readout.is-snapped svg {
-  display: block;
-}
 .notes-doc .notes-image-media.is-resizing .notes-image-readout {
   display: inline-flex;
 }
-/* Hover shows the add button so the page does not shift. */
+/* The toolbar has the Caption button, so this chip only shows for the keyboard. */
 .notes-doc .notes-image-caption-add {
   position: absolute;
   bottom: 8px;
@@ -1171,7 +1165,7 @@
   z-index: 2;
   padding: 3px 8px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   background: var(--media-glass);
   box-shadow: 0 0 0 1px var(--media-glass-ring);
   backdrop-filter: blur(4px);
@@ -1184,7 +1178,6 @@
   pointer-events: none;
   transition: opacity var(--duration-conceal) var(--ease-out);
 }
-.notes-doc figure[data-image][data-caption="hidden"] .notes-image-frame:hover .notes-image-caption-add,
 .notes-doc figure[data-image][data-caption="hidden"] .notes-image-caption-add:focus-visible {
   opacity: 1;
   pointer-events: auto;
@@ -1239,18 +1232,18 @@
 }
 .notes-doc .notes-image-caption [data-line] {
   /* Padding not margin keeps the hint on the caret line. */
-  padding-top: 6px;
-  font-size: var(--font-size-body-small);
-  color: var(--text-tertiary);
+  padding-top: 8px;
+  font-size: 13.5px;
+  color: var(--ink-3);
 }
 /* The hint spans the caption so it follows the caption alignment. */
 .notes-doc .notes-image-caption[data-placeholder]:has(> [data-line] > br:only-child)::before {
   content: attr(data-placeholder);
   position: absolute;
-  top: 6px;
+  top: 8px;
   inset-inline: 0;
-  font-size: var(--font-size-body-small);
-  color: var(--text-faded);
+  font-size: 13.5px;
+  color: var(--ink-4);
   pointer-events: none;
 }
 
@@ -1336,7 +1329,7 @@
   width: 8em;
   max-width: 100%;
   height: 0.9em;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background: var(--canvas-sunken);
   vertical-align: middle;
 }
@@ -1404,7 +1397,7 @@
   height: 30px;
   padding: 0 10px;
   border: none;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   background: var(--well);
   box-shadow: inset 0 0 0 1px var(--line-soft);
   color: var(--ink);
@@ -1423,7 +1416,7 @@
   height: 30px;
   padding: 0 10px;
   border: none;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   background: var(--solid);
   color: var(--solid-fg);
   font-size: 13px;
@@ -1492,7 +1485,7 @@
   height: 30px;
   padding: 0;
   border: none;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   background: transparent;
   color: var(--ink-2);
   cursor: pointer;
@@ -1518,7 +1511,7 @@
   height: 30px;
   padding: 0 10px;
   border: none;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   background: transparent;
   color: var(--ink);
   font-size: 13px;
@@ -1583,7 +1576,7 @@
   justify-content: center;
   padding: 0;
   border: none;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   background: transparent;
   color: var(--ink-2);
   cursor: pointer;
@@ -1667,7 +1660,7 @@
   place-items: center;
   border: none;
   background: transparent;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   color: inherit;
   cursor: pointer;
   padding: 0;
@@ -1761,7 +1754,7 @@
   left: 50%;
   width: 14px;
   height: 2.5px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--toolbar-color-bar, transparent);
   transform: translateX(-50%);
 }
@@ -1810,7 +1803,7 @@
   height: 30px;
   padding: 0;
   border: 1.5px solid transparent;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   background: transparent;
   color: var(--ink);
   font-size: 13px;
@@ -1829,7 +1822,7 @@
   width: 20px;
   height: 20px;
   border: 1px solid var(--line-soft);
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   background: var(--swatch-cell-color);
 }
 .notes-formatting-toolbar-swatch-cell-glyph {
@@ -1853,7 +1846,7 @@
   height: 30px;
   padding: 0 8px;
   border: none;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   background: transparent;
   color: var(--ink);
   font-family: var(--font-sans);
@@ -2030,26 +2023,26 @@
 .notes-marquee {
   border: 1px solid var(--sel-lasso-line);
   background: var(--sel-lasso);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
 }
 
 .notes-selection-band {
   background: var(--sel-block);
 }
 .notes-selection-band[data-round-top] {
-  border-top-left-radius: 6px;
-  border-top-right-radius: 6px;
+  border-top-left-radius: var(--radius-md);
+  border-top-right-radius: var(--radius-md);
 }
 .notes-selection-band[data-round-bottom] {
-  border-bottom-left-radius: 6px;
-  border-bottom-right-radius: 6px;
+  border-bottom-left-radius: var(--radius-md);
+  border-bottom-right-radius: var(--radius-md);
 }
 
 .notes-doc .notes-drag-source {
   opacity: 0.4;
 }
 .notes-drop-line {
-  border-radius: 9999px;
+  border-radius: var(--radius-pill);
   background: var(--accent);
 }
 .notes-drop-line::before {
@@ -2059,7 +2052,7 @@
   top: -2.5px;
   width: 7px;
   height: 7px;
-  border-radius: 9999px;
+  border-radius: var(--radius-pill);
   background: var(--canvas);
   box-shadow: inset 0 0 0 2px var(--accent);
 }
@@ -2105,7 +2098,7 @@
   position: fixed;
   z-index: 998;
   pointer-events: none;
-  border-radius: 9999px;
+  border-radius: var(--radius-pill);
   background: var(--accent);
 }
 
@@ -2115,161 +2108,5 @@
 }
 .notes-find-match-current {
   background-color: var(--find-match-current);
-  box-shadow: 0 0 0 1px var(--find-match-current-line);
-}
-
-.notes-find-replace {
-  position: fixed;
-  z-index: 41;
-  display: flex;
-  flex-direction: column;
-  border-radius: 12px;
-  background: var(--canvas);
-  box-shadow: var(--shadow-pop);
-  font-family: var(--font-sans);
-  color: var(--ink);
-  overflow: hidden;
-}
-
-.notes-find-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 8px;
-}
-.notes-find-field {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: 7px;
-  height: 34px;
-  padding: 0 10px;
-  border: 1px solid var(--line-soft);
-  border-radius: 8px;
-  background: var(--canvas-sunken);
-}
-.notes-find-field-icon {
-  flex: none;
-  color: var(--ink-3);
-}
-.notes-find-input {
-  flex: 1;
-  min-width: 0;
-  border: none;
-  background: transparent;
-  outline: none;
-  color: var(--ink);
-  font-size: var(--font-size-body-extra-small);
-}
-.notes-find-input::placeholder {
-  color: var(--ink-3);
-}
-
-.notes-find-band {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 8px;
-  border-top: 1px solid var(--line-soft);
-  border-bottom: 1px solid var(--line-soft);
-}
-.notes-find-count {
-  min-width: 40px;
-  font-family: var(--font-mono);
-  font-size: 11.5px;
-  color: var(--ink-3);
-}
-.notes-find-nav {
-  display: flex;
-  gap: 2px;
-}
-.notes-find-spacer {
-  flex: 1;
-}
-
-.notes-find-toggle {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  height: 28px;
-  padding: 0 12px;
-  border-radius: 14px;
-  color: var(--ink-3);
-  font-size: var(--font-size-caption);
-  font-weight: 500;
-  transition: background-color var(--duration-fast), color var(--duration-fast);
-}
-.notes-find-toggle:hover {
-  background: var(--frame-hover);
-  color: var(--ink);
-}
-.notes-find-toggle-active {
-  background: var(--frame-active);
-  color: var(--ink);
-}
-
-.notes-find-options,
-.notes-find-replace-actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.notes-find-options {
-  padding: 6px 8px;
-}
-.notes-find-replace-section {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 8px;
-}
-.notes-find-replace-input {
-  height: 34px;
-  padding: 0 10px;
-  border: 1px solid var(--line-soft);
-  border-radius: 8px;
-  background: var(--canvas-sunken);
-}
-
-.notes-find-chip {
-  height: 26px;
-  padding: 0 10px;
-  border-radius: 13px;
-  border: 1px solid var(--line-soft);
-  color: var(--ink-3);
-  font-size: 11.5px;
-  font-weight: 500;
-  transition: background-color var(--duration-fast);
-}
-.notes-find-chip:hover {
-  background: var(--frame-hover);
-}
-.notes-find-chip-active {
-  border-color: var(--solid);
-  background: var(--frame-active);
-  color: var(--ink);
-}
-
-.notes-find-action {
-  height: 30px;
-  padding: 0 14px;
-  border-radius: 15px;
-  background: var(--frame-hover);
-  color: var(--ink);
-  font-size: var(--font-size-caption);
-  font-weight: 600;
-  transition: background-color var(--duration-fast);
-}
-.notes-find-action:hover:not(:disabled) {
-  background: var(--frame-active);
-}
-.notes-find-action-primary {
-  background: var(--solid);
-  color: var(--solid-fg);
-}
-.notes-find-action-primary:hover:not(:disabled) {
-  background: var(--solid-hover);
-}
-.notes-find-action:disabled {
-  opacity: 0.5;
+  color: var(--find-match-current-ink);
 }

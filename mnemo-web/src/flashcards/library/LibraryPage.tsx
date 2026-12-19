@@ -182,7 +182,7 @@ export function LibraryPage() {
 
       {isError ? (
         <div className="mx-auto flex max-w-[360px] flex-col items-center gap-3 py-16 text-center">
-          <div className="grid size-14 place-items-center rounded-xl bg-canvas text-ink-icon shadow-[0_0_0_1px_var(--line)]">
+          <div className="grid size-14 place-items-center rounded-lg bg-canvas text-ink-icon shadow-[0_0_0_1px_var(--line)]">
             <AppIcon name="triangle-alert" size={22} strokeWidth={1.5} />
           </div>
           <div>
@@ -203,7 +203,7 @@ export function LibraryPage() {
       ) : !loaded ? (
         <div className="flex flex-col gap-2">
           {Array.from({ length: 6 }, (_, i) => (
-            <Skeleton key={i} className="h-11 w-full rounded-lg" />
+            <Skeleton key={i} className="h-11 w-full rounded-md" />
           ))}
         </div>
       ) : (

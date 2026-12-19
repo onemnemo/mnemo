@@ -11,7 +11,7 @@ import { codeLanguages, codeLanguageLabel } from './languages'
 // Mounted through the NodeView portal bridge.
 
 const BUTTON =
-  'inline-flex h-6 items-center gap-1.5 rounded-[5px] px-2 text-[12px] font-medium text-ink-3 transition-colors duration-[var(--duration-fast)] hover:bg-frame-hover hover:text-ink-2 aria-expanded:bg-frame-active aria-expanded:text-ink-2'
+  'inline-flex h-6 items-center gap-1.5 rounded-md px-2 text-[12px] font-medium text-ink-3 transition-colors duration-[var(--duration-fast)] hover:bg-frame-hover hover:text-ink-2 aria-expanded:bg-frame-active aria-expanded:text-ink-2'
 
 const COPIED_MS = 1600
 
@@ -141,7 +141,7 @@ function LanguagePicker({ value, onChange }: { value: string; onChange: (next: s
           tabIndex={-1}
           aria-label={t('NotesEditor', 'CodeLanguage')}
           onMouseDown={(event) => event.preventDefault()}
-          className="notes-code-language inline-flex h-6 items-center gap-1 rounded-[5px] px-2 text-[12px] font-medium text-ink-3 transition-colors duration-[var(--duration-fast)] aria-expanded:bg-frame-active aria-expanded:text-ink-2"
+          className="notes-code-language inline-flex h-6 items-center gap-1 rounded-md px-2 text-[12px] font-medium text-ink-3 transition-colors duration-[var(--duration-fast)] aria-expanded:bg-frame-active aria-expanded:text-ink-2"
         >
           <span className="max-w-[10rem] truncate">{codeLanguageLabel(value)}</span>
           <span data-reveal className="grid">
@@ -172,7 +172,7 @@ function LanguagePicker({ value, onChange }: { value: string; onChange: (next: s
             }}
             placeholder={t('NotesEditor', 'CodeLanguageSearch')}
             aria-label={t('NotesEditor', 'CodeLanguageSearch')}
-            className="w-full rounded-md bg-transparent px-2 py-1 text-body-extra-small text-foreground outline-none placeholder:text-text-faded"
+            className="w-full rounded-md bg-transparent px-2 py-1 text-body-extra-small text-ink outline-none placeholder:text-ink-icon"
           />
         </div>
         <div ref={listRef} role="listbox" className="scroll-thin max-h-64 overflow-y-auto p-1">
@@ -186,8 +186,8 @@ function LanguagePicker({ value, onChange }: { value: string; onChange: (next: s
               onMouseEnter={() => setActive(index)}
               onClick={() => choose(language.value)}
               className={cn(
-                'flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left text-body-extra-small text-text-secondary',
-                index === active && 'bg-surface-subtle text-foreground',
+                'flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left text-body-extra-small text-ink-2',
+                index === active && 'bg-canvas-sunken text-ink',
               )}
             >
               <span className="grid size-[14px] shrink-0 place-items-center">

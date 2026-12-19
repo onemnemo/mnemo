@@ -103,7 +103,7 @@ export function Sidebar({ activeRoute, collapsed, onToggle, floating = false, sh
       data-floating={floating || undefined}
       className={cn(
         floating
-          ? "absolute bottom-2 left-2 overflow-hidden rounded-xl bg-surface-float shadow-[var(--e-pop)] transition-transform duration-[var(--duration-panel)] ease-[var(--ease-out)]"
+          ? "absolute bottom-2 left-2 overflow-hidden rounded-pop bg-surface-float shadow-[var(--e-pop)] transition-transform duration-[var(--duration-panel)] ease-[var(--ease-out)]"
           : "shrink-0 overflow-hidden bg-frame transition-[width] ease-[var(--ease-out)]",
         floating && !shown && "-translate-x-[112%] duration-[var(--duration-normal)]",
       )}

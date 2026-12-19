@@ -129,7 +129,7 @@ export function MapStyleMenu({
                   aria-pressed={template.id === templateId}
                   onClick={() => onTemplate(template.id)}
                   className={cn(
-                    "flex h-[34px] min-w-0 flex-1 items-center gap-2.5 rounded-lg px-2 text-[13px] transition-colors",
+                    "flex h-[34px] min-w-0 flex-1 items-center gap-2.5 rounded-md px-2 text-[13px] transition-colors",
                     mine && "pr-8",
                     template.id === templateId
                       ? "bg-frame-active font-medium text-ink"

@@ -112,7 +112,7 @@ describe("DeckPeek", () => {
 
     const second = container.querySelector('[data-card-id="c2"]')
     expect(second?.textContent).not.toContain("[")
-    expect(second?.querySelector("span.rounded-md")?.textContent).toBe("…")
+    expect(second?.querySelector("span.rounded-sm")?.textContent).toBe("…")
   })
 
   it("asks for cards in pages of fifty", async () => {

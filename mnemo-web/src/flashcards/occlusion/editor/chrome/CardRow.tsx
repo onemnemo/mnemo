@@ -60,7 +60,7 @@ export const CardRow = memo(function CardRow(props: CardRowProps) {
       }}
       onKeyDown={(event) => props.onKey(id, event)}
       className={cn(
-        "group relative flex h-9 items-center gap-2.5 rounded-lg pr-1 pl-1.5 text-[14px] font-medium outline-none transition-colors duration-[var(--duration-fast)] focus-visible:bg-frame-active",
+        "group relative flex h-9 items-center gap-2.5 rounded-md pr-1 pl-1.5 text-[14px] font-medium outline-none transition-colors duration-[var(--duration-fast)] focus-visible:bg-frame-active",
         selected ? "bg-frame-hover" : "hover:bg-frame-hover",
         props.dragging && "opacity-50",
       )}
@@ -181,7 +181,7 @@ function RenameInput({
           finish(() => onTab(value, event.shiftKey))
         }
       }}
-      className="h-7 min-w-0 flex-1 rounded-[5px] bg-canvas px-1.5 text-[14px] font-medium text-ink shadow-[0_0_0_1px_var(--line)] outline-none selection:bg-accent/20"
+      className="h-7 min-w-0 flex-1 rounded-md bg-canvas px-1.5 text-[14px] font-medium text-ink shadow-[0_0_0_1px_var(--line)] outline-none selection:bg-accent/20"
     />
   )
 }

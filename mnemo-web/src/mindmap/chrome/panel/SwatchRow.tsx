@@ -50,7 +50,7 @@ function Swatch({
         aria-label={label}
         aria-pressed={on}
         onClick={onPick}
-        className="grid h-8 place-items-center rounded-[9px] outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        className="grid h-8 place-items-center rounded-md outline-none focus-visible:ring-2 focus-visible:ring-accent"
       >
         <span
           aria-hidden

@@ -46,7 +46,7 @@ export function ActivityWidget({ instance, manifest }: WidgetProps) {
             <div className="flex shrink-0 items-center gap-1.5 pt-3 text-[11px] text-ink-3">
               {t(NS, "Less")}
               {LEVELS.map((level, index) => (
-                <span key={index} className={cn("size-[10px] rounded-[3px]", level)} />
+                <span key={index} className={cn("size-[10px] rounded-sm", level)} />
               ))}
               {t(NS, "More")}
             </div>

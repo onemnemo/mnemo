@@ -36,7 +36,7 @@ export function DeckTile({
 
   return (
     <DeckRowContextMenu entries={entries}>
-      <div className="group/deck relative flex h-[148px] flex-col justify-between rounded-xl px-4 py-3.5 shadow-[0_0_0_1px_var(--line-soft)] transition-shadow hover:bg-frame-hover has-[:focus-visible]:bg-frame-hover">
+      <div className="group/deck relative flex h-[148px] flex-col justify-between rounded-lg px-4 py-3.5 shadow-[0_0_0_1px_var(--line-soft)] transition-shadow hover:bg-frame-hover has-[:focus-visible]:bg-frame-hover">
         <div className="relative flex min-w-0 items-center gap-[11px]">
           <DeckMark icon={deck.icon} size={34} />
           <div className="min-w-0 flex-1 group-focus-within/deck:pr-[110px] group-hover/deck:pr-[110px] group-has-[[aria-expanded=true]]/deck:pr-[110px] [@media(hover:none)]:pr-[110px]">
@@ -57,7 +57,7 @@ export function DeckTile({
           type="button"
           aria-label={`${deck.name}, ${tileSummary(state, t, language)}`}
           onClick={(event) => onOpen(event.altKey)}
-          className={cn("absolute inset-0 cursor-pointer rounded-xl", FOCUS)}
+          className={cn("absolute inset-0 cursor-pointer rounded-lg", FOCUS)}
         />
       </div>
     </DeckRowContextMenu>

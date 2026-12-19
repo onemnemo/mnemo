@@ -5,7 +5,7 @@ import { useShortcutLabel } from "@/keybinds/store"
 
 function Kbd({ children }: { children: ReactNode }) {
   return (
-    <kbd className="rounded-[5px] bg-canvas-sunken px-1.5 py-0.5 font-sans text-[11px] font-medium text-ink-3">
+    <kbd className="rounded-sm bg-canvas-sunken px-1.5 py-0.5 font-sans text-[11px] font-medium text-ink-3">
       {children}
     </kbd>
   )

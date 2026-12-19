@@ -37,7 +37,7 @@ export function TitleField({ initial, edit }: { initial: string; edit: TitleEdit
         }
       }}
       style={{ width: `${Math.max(6, draft.length + 1)}ch` }}
-      className="h-[26px] min-w-0 max-w-full rounded-[5px] bg-canvas px-1 text-[13px] font-medium text-ink outline-none shadow-[inset_0_0_0_1px_var(--line),0_0_0_2px_var(--accent)]"
+      className="h-[26px] min-w-0 max-w-full rounded-md bg-canvas px-1 text-[13px] font-medium text-ink outline-none shadow-[inset_0_0_0_1px_var(--line),0_0_0_2px_var(--accent)]"
     />
   )
 }

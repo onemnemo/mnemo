@@ -1,12 +1,9 @@
 import { useEffect, useRef } from "react"
 
-import { DropdownMenu } from "radix-ui"
-
 import { survivingNeighbour, tabsToClose, type TabCloseScope } from "@/app/tabs/model"
 import { AppIcon } from "@/components/icon/AppIcon"
 import { FOCUS_INSET } from "@/components/ui/interaction"
-import { Menu, MenuContent, MenuTrigger } from "@/components/ui/menu"
-import { itemClass } from "@/components/ui/menu-styles"
+import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu"
 import { Tooltip } from "@/components/ui/tooltip"
 import { useT } from "@/i18n/useT"
 import { isMac } from "@/keybinds/chord"
@@ -169,7 +166,7 @@ export function TabStrip({
       onReorder(plan.id, plan.index)
     },
     sameTarget: (a, b) => a?.index === b?.index,
-    // The close button owns its own press. Dragging from it would be a misfire.
+    // A press on the close button must not start a drag.
     ignorePressWithin: "button",
   })
 
@@ -269,7 +266,7 @@ export function TabStrip({
                 title={tab.parents?.length ? [...tab.parents, tab.title].join(" / ") : undefined}
                 style={{ opacity: drag.sourceKey === tab.id ? 0.35 : undefined }}
                 className={cn(
-                  "no-drag group/tab relative flex h-[34px] w-[190px] min-w-[120px] flex-[0_1_auto] cursor-pointer items-center gap-2 rounded-t-lg pl-3 pr-[7px] text-[13px] transition-colors duration-[var(--duration-fast)]",
+                  "no-drag group/tab relative flex h-[34px] w-[190px] min-w-[120px] flex-[0_1_auto] cursor-pointer items-center gap-2 rounded-t-md pl-3 pr-[7px] text-[13px] transition-colors duration-[var(--duration-fast)]",
                   FOCUS_INSET,
                   active
                     ? "bg-canvas font-medium text-ink"
@@ -290,7 +287,7 @@ export function TabStrip({
                       onClose(tab.id)
                     }}
                     className={cn(
-                      "grid size-5 shrink-0 place-items-center rounded-[5px] text-ink-3 transition duration-[var(--duration-fast)] hover:bg-frame-active hover:text-ink",
+                      "grid size-5 shrink-0 place-items-center rounded-md text-ink-3 transition duration-[var(--duration-fast)] hover:bg-frame-active hover:text-ink",
                       // Without pointer events a tap on the hidden button selects the tab.
                       !active &&
                         "pointer-events-none opacity-0 group-hover/tab:pointer-events-auto group-hover/tab:opacity-100 group-focus-visible/tab:pointer-events-auto group-focus-visible/tab:opacity-100",
@@ -325,17 +322,10 @@ export function TabStrip({
             {hidden.map((tab) => {
               const parent = ambiguous.has(tab.title) ? tab.parents?.[tab.parents.length - 1] : undefined
               return (
-                <DropdownMenu.Item
-                  key={tab.id}
-                  onSelect={() => onSelect(tab.id)}
-                  className={cn(itemClass(), "gap-2")}
-                >
-                  <TabGlyph tab={tab} />
-                  <span className="min-w-0 flex-1 truncate">
-                    {tab.title}
-                    {parent !== undefined ? <span className="ml-1.5 font-normal text-ink-3">{parent}</span> : null}
-                  </span>
-                </DropdownMenu.Item>
+                <MenuItem key={tab.id} onSelect={() => onSelect(tab.id)} leading={<TabGlyph tab={tab} />}>
+                  {tab.title}
+                  {parent !== undefined ? <span className="ml-1.5 font-normal text-ink-3">{parent}</span> : null}
+                </MenuItem>
               )
             })}
           </MenuContent>

@@ -19,7 +19,7 @@ export function FooterChip({ count, expandable, className, ...rest }: FooterChip
       type="button"
       {...rest}
       className={cn(
-        "-ml-2 flex h-8 items-center gap-1.5 rounded-lg px-2 text-[13.5px] text-ink-2 outline-none transition-colors hover:bg-frame-hover focus-visible:outline-2 focus-visible:outline-accent disabled:pointer-events-none disabled:text-ink-3",
+        "-ml-2 flex h-8 items-center gap-1.5 rounded-md px-2 text-[13.5px] text-ink-2 outline-none transition-colors hover:bg-frame-hover focus-visible:outline-2 focus-visible:outline-accent disabled:pointer-events-none disabled:text-ink-3",
         className,
       )}
     >

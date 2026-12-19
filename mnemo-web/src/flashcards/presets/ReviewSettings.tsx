@@ -273,7 +273,7 @@ export function ReviewSettings({
           }}
           style={DIALOG_XL_STYLE}
           className={cn(
-            "fixed left-1/2 top-1/2 flex max-w-[calc(100vw-32px)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl border border-line-soft bg-canvas shadow-pop focus:outline-none",
+            "fixed left-1/2 top-1/2 flex max-w-[calc(100vw-32px)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-dialog border border-line-soft bg-canvas shadow-pop focus:outline-none",
             NESTED_MODAL_CLASS,
           )}
         >

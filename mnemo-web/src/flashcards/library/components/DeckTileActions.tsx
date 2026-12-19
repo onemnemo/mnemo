@@ -30,7 +30,7 @@ export function DeckTileActions({
         variant="solid"
         disabled={idle}
         onClick={() => navigate("flashcard-session", deck.id, "review", "due")}
-        className="h-[30px] gap-[7px] rounded-lg px-[11px] text-[13px]"
+        className="h-[30px] gap-[7px] rounded-md px-[11px] text-[13px]"
         icon={<AppIcon name="common/play-filled" size={11} />}
       >
         {t("Flashcards", "Study")}

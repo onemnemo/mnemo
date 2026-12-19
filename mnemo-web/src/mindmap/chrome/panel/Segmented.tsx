@@ -47,7 +47,7 @@ export function Segmented<T extends string | number>({
       onKeyDown={onKeyDown}
       className={cn(
         "relative grid bg-canvas-sunken p-0.5 shadow-[inset_0_0_0_1px_var(--line-soft)]",
-        compact ? "h-[26px] rounded-lg" : "h-8 rounded-[10px]",
+        compact ? "h-[26px] rounded-md" : "h-8 rounded-md",
       )}
       style={{ gridTemplateColumns: `repeat(${segments.length}, ${compact ? "minmax(40px, 1fr)" : "minmax(0, 1fr)"})` }}
     >
@@ -56,7 +56,7 @@ export function Segmented<T extends string | number>({
           aria-hidden
           className={cn(
             "absolute top-0.5 bg-surface-float shadow-raised",
-            compact ? "h-[22px] rounded-md" : "h-7 rounded-lg",
+            compact ? "h-[22px] rounded-sm" : "h-7 rounded-sm",
           )}
           style={{
             width: `calc((100% - 4px) / ${segments.length})`,
@@ -78,7 +78,7 @@ export function Segmented<T extends string | number>({
             onClick={() => onPick(segment.value)}
             className={cn(
               "relative z-[1] flex items-center justify-center outline-none",
-              compact ? "rounded-md px-2 whitespace-nowrap" : "rounded-lg",
+              compact ? "rounded-sm px-2 whitespace-nowrap" : "rounded-sm",
               "transition-colors duration-(--duration-press) ease-[ease] focus-visible:ring-2 focus-visible:ring-accent",
               on ? "text-ink" : "text-ink-3 hover:text-ink-2",
               className,

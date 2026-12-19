@@ -129,7 +129,7 @@ function BulkField({ anchorId, property, rows, locale, onEdit, onClose }: BulkPr
       cover={false}
       keepPlace
       label={propertyLabel(property, t)}
-      className="w-[280px] max-w-[calc(100vw-16px)] rounded-[6px] p-0 data-[state=open]:animate-none"
+      className="w-[280px] max-w-[calc(100vw-16px)] rounded-pop p-0 data-[state=open]:animate-none"
     >
       <FieldInput
         value={value}

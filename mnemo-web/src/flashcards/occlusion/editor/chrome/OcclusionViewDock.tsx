@@ -18,7 +18,7 @@ export function OcclusionViewDock({ editor, chords }: { editor: OcclusionEditor;
       <div
         role="group"
         aria-label={label("OcclusionViewLabel")}
-        className="pointer-events-auto flex h-10 items-center gap-0.5 rounded-xl bg-surface-float p-1 shadow-pop"
+        className="pointer-events-auto flex h-10 items-center gap-0.5 rounded-pop bg-surface-float p-1 shadow-pop"
         onPointerDown={(event) => event.stopPropagation()}
       >
         <Slot label={label("OcclusionZoomOut")} chord={chords.chord("zoom-out")} onClick={() => store.zoomOut()}>
@@ -31,7 +31,7 @@ export function OcclusionViewDock({ editor, chords }: { editor: OcclusionEditor;
               <button
                 type="button"
                 aria-label={label("OcclusionZoom")}
-                className="flex h-7 min-w-[58px] shrink-0 items-center justify-center gap-0.5 rounded-[7px] pl-1 text-[12px] font-medium text-ink tabular-nums transition-colors duration-120 outline-none hover:bg-frame-hover focus-visible:ring-2 focus-visible:ring-accent data-[state=open]:bg-frame-active"
+                className="flex h-7 min-w-[58px] shrink-0 items-center justify-center gap-0.5 rounded-md pl-1 text-[12px] font-medium text-ink tabular-nums transition-colors duration-120 outline-none hover:bg-frame-hover focus-visible:ring-2 focus-visible:ring-accent data-[state=open]:bg-frame-active"
               >
                 {`${zoomPercent ?? 100}%`}
                 <AppIcon name="chevron-up" size={11} strokeWidth={2.4} className="text-ink-3" />

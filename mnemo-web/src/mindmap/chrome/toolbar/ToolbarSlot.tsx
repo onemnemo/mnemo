@@ -36,7 +36,7 @@ export function ToolbarSlot({ id, label, hint, detail, chord, tip, armed, menu, 
         onClick={onPress}
         style={{ transition: "color var(--duration-slow) ease, background-color var(--duration-normal) ease" }}
         className={cn(
-          "relative z-[1] grid size-9 shrink-0 place-items-center rounded-[10px] outline-none",
+          "relative z-[1] grid size-9 shrink-0 place-items-center rounded-md outline-none",
           "focus-visible:ring-2 focus-visible:ring-accent",
           vertical ? "my-px" : "mx-px",
           armed ? "text-solid-fg" : "text-ink-2 hover:bg-frame-hover hover:text-ink",

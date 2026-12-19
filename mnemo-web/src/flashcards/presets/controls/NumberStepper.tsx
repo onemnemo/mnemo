@@ -38,7 +38,7 @@ export function NumberStepper({
   }
 
   return (
-    <div className="flex h-8 items-center rounded-lg p-0.5 shadow-[0_0_0_1px_var(--line)]">
+    <div className="flex h-8 items-center rounded-md p-0.5 shadow-[0_0_0_1px_var(--line)]">
       <StepButton label={`${label} -`} disabled={value <= min} onClick={() => step(-1)}>
         <span className="block h-[1.5px] w-[9px] rounded-full bg-current" />
       </StepButton>
@@ -93,7 +93,7 @@ function StepButton({
       disabled={disabled}
       onClick={onClick}
       className={cn(
-        "grid size-7 shrink-0 cursor-pointer place-items-center rounded-md text-ink-2 transition-colors",
+        "grid size-7 shrink-0 cursor-pointer place-items-center rounded-sm text-ink-2 transition-colors",
         "hover:bg-frame-hover hover:text-ink disabled:pointer-events-none disabled:opacity-35",
       )}
     >

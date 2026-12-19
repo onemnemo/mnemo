@@ -39,7 +39,7 @@ export function ImportList({
   return (
     <ImportPanel
       queue={imports.rows}
-      describe={(row) => [describeImport(t, row), marked?.(row) ?? null].filter(Boolean).join(" · ") || null}
+      describe={(row) => [describeImport(t, row), marked?.(row) ?? null].filter(Boolean).join(", ") || null}
       lead={(row) =>
         row.switchable === "database" || row.switchable === "cards" ? (
           <KindMenu kind={row.switchable} disabled={locked} onSwitch={() => imports.switchKind(row.key)} />
@@ -74,14 +74,14 @@ function KindMenu({ kind, disabled, onSwitch }: { kind: "database" | "cards"; di
           disabled={disabled}
           aria-label={t("Common", "ImportAsFormat", { 0: t("Common", KIND_KEY[kind]) })}
           className={cn(
-            "-mx-1 inline-flex h-5 shrink-0 items-center gap-0.5 rounded px-1 text-text-secondary transition-colors",
-            "hover:bg-frame-hover hover:text-text-primary data-[state=open]:bg-frame-hover data-[state=open]:text-text-primary",
+            "-mx-1 inline-flex h-5 shrink-0 items-center gap-0.5 rounded px-1 text-ink-2 transition-colors",
+            "hover:bg-frame-hover hover:text-ink data-[state=open]:bg-frame-hover data-[state=open]:text-ink",
             "disabled:pointer-events-none",
             FOCUS,
           )}
         >
           {t("Common", KIND_KEY[kind])}
-          <AppIcon name="common/chevron-down" size={12} className="text-text-tertiary" />
+          <AppIcon name="common/chevron-down" size={12} className="text-ink-3" />
         </button>
       </MenuTrigger>
       <MenuContent align="start">

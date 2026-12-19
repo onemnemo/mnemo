@@ -1,8 +1,23 @@
-import { Popover } from "radix-ui"
 import { useState } from "react"
 import type { ReactNode, RefObject } from "react"
 
+import { MODAL_MENU_CLASS } from "@/components/ui/modal-menu"
+import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { loadEmojiIndex } from "@/emoji/dataset"
+import { readRecentEmoji } from "@/emoji/recent"
+import { warmEmojiGlyphs } from "@/emoji/warm"
+import { cn } from "@/lib/utils"
+
 import { EmojiPicker } from "./EmojiPicker"
+
+// Starts the glyph warm-up on hover or focus, before the click opens the picker.
+function prepare() {
+  loadEmojiIndex().then(
+    (index) => warmEmojiGlyphs([...readRecentEmoji(), ...index.all.map((entry) => entry.char)]),
+    // The picker reports its own load failure when it opens.
+    () => {},
+  )
+}
 
 export interface EmojiPickerAnchor {
   getBoundingClientRect: () => DOMRect
@@ -43,29 +58,17 @@ export function EmojiPickerPopover({
   }
 
   return (
-    <Popover.Root open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={setOpen}>
       {anchor ? (
-        <Popover.Anchor virtualRef={anchor} />
+        <PopoverAnchor virtualRef={anchor} />
       ) : (
-        <Popover.Trigger asChild>{children}</Popover.Trigger>
+        <PopoverTrigger asChild onPointerEnter={prepare} onFocus={prepare}>
+          {children}
+        </PopoverTrigger>
       )}
-      <Popover.Portal>
-        <Popover.Content
-          align="start"
-          sideOffset={6}
-          collisionPadding={8}
-          aria-label={label}
-          onCloseAutoFocus={onCloseAutoFocus}
-          className="animate-pop-in z-[145] overflow-hidden rounded-pop bg-surface-float shadow-pop focus:outline-none"
-        >
-          <EmojiPicker
-            value={value}
-            context={context}
-            onSelect={(char) => commit(char)}
-            onClear={() => commit(null)}
-          />
-        </Popover.Content>
-      </Popover.Portal>
-    </Popover.Root>
+      <PopoverContent sideOffset={6} label={label} onCloseAutoFocus={onCloseAutoFocus} className={cn(MODAL_MENU_CLASS, "overflow-hidden p-0")}>
+        <EmojiPicker value={value} context={context} onSelect={(char) => commit(char)} onClear={() => commit(null)} />
+      </PopoverContent>
+    </Popover>
   )
 }

@@ -40,7 +40,7 @@ export function ToolbarInlineTray({ group, binding, open, vertical, tip }: Toolb
     >
       <div
         className={cn(
-          "flex gap-0.5 rounded-[11px] bg-canvas-sunken p-[3px] shadow-[inset_0_0_0_1px_var(--line-soft)]",
+          "flex gap-0.5 rounded-md bg-canvas-sunken p-[3px] shadow-[inset_0_0_0_1px_var(--line-soft)]",
           vertical ? "my-[3px] flex-col" : "mx-[3px]",
         )}
         style={{ [vertical ? "height" : "width"]: strip, [vertical ? "width" : "height"]: 36 }}
@@ -60,7 +60,7 @@ export function ToolbarInlineTray({ group, binding, open, vertical, tip }: Toolb
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => binding.pick(option.id)}
                 className={cn(
-                  "grid shrink-0 place-items-center rounded-lg outline-none transition-colors",
+                  "grid shrink-0 place-items-center rounded-sm outline-none transition-colors",
                   "focus-visible:ring-2 focus-visible:ring-accent",
                   vertical ? "h-8 w-[30px]" : "h-[30px] w-8",
                   picked ? "bg-surface-float text-ink shadow-raised" : "text-ink-2 hover:bg-frame-hover hover:text-ink",

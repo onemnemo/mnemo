@@ -3,7 +3,7 @@
   top: 4px;
   right: var(--peek-card-gap);
   bottom: var(--peek-card-gap);
-  border-radius: 10px;
+  border-radius: var(--radius-pop);
   background: var(--canvas);
   box-shadow: var(--e-pop), 0 0 0 1px var(--line-soft);
 }
@@ -91,7 +91,7 @@
   align-items: center;
   gap: 2px;
   padding: 4px;
-  border-radius: 12px;
+  border-radius: var(--radius-pop);
   background: var(--surface-float);
   box-shadow: var(--e-pop), 0 0 0 1px var(--line-soft);
 }

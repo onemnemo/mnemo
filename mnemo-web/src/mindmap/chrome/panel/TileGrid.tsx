@@ -31,7 +31,7 @@ export function TileGrid<T extends string>({
             aria-pressed={on}
             onClick={() => onPick(tile.value)}
             className={cn(
-              "flex flex-col items-center justify-center gap-2 rounded-[11px] px-1 outline-none",
+              "flex flex-col items-center justify-center gap-2 rounded-lg px-1 outline-none",
               "text-center text-[11.5px] leading-tight font-medium",
               "transition-colors duration-(--duration-press) ease-[ease] focus-visible:ring-2 focus-visible:ring-accent",
               on ? "bg-frame-active text-ink" : "text-ink-2 hover:bg-frame-hover hover:text-ink",

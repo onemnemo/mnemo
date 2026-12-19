@@ -156,7 +156,7 @@ describe("the import queue for all", () => {
     act(() => current.add([{ file: file("r.csv"), path: "" }]))
     await flush()
     expect(current.rows[0].switchable).toBe("database")
-    expect(describeImport(t as never, current.rows[0])).toBe("1 ImportColumns · 2 DatabaseCsvRows")
+    expect(describeImport(t as never, current.rows[0])).toBe("1 ImportColumns, 2 DatabaseCsvRows")
 
     act(() => current.switchKind(current.rows[0].key))
     await flush()
@@ -165,6 +165,25 @@ describe("the import queue for all", () => {
     expect(current.rows).toHaveLength(1)
     expect(current.rows[0].switchable).toBe("cards")
     expect(describeImport(t as never, current.rows[0])).toBe("2 ImportCards")
+  })
+
+  it("lists a CSV once when it is added again after its kind changed", async () => {
+    vi.mocked(uploadCsv).mockResolvedValue({ uploadId: "d1", fileName: "a.csv", columns: [], rowCount: 1 } as never)
+    vi.mocked(uploadTransferFile).mockResolvedValue(upload("c1", "a.csv", { cardCount: 1 }) as never)
+    mount()
+    act(() => current.add([{ file: file("a.csv"), path: "" }]))
+    await flush()
+    act(() => current.switchKind(current.rows[0].key))
+    await flush()
+
+    act(() => current.add([{ file: file("a.csv"), path: "" }]))
+    await flush()
+
+    expect(current.rows).toHaveLength(1)
+    expect(current.rows[0].switchable).toBe("cards")
+    act(() => current.switchKind(current.rows[0].key))
+    await flush()
+    expect(current.rows).toHaveLength(1)
   })
 
   it("discards a database upload that finishes after the row was switched", async () => {
@@ -304,7 +323,7 @@ describe("a package for every module", () => {
     expect(uploadTransferFile).not.toHaveBeenCalled()
     expect(uploadMindmapTransferFile).not.toHaveBeenCalled()
     for (const read of [describeNoteUpload, describeCardsUpload, describeMapUpload]) expect(read).toHaveBeenCalledWith("p1")
-    expect(describeImport(t as never, current.rows[0])).toBe("2 ImportPages · 1 ImportDecks · 1 ImportMaps")
+    expect(describeImport(t as never, current.rows[0])).toBe("2 ImportPages, 1 ImportDecks, 1 ImportMaps")
 
     act(() => current.remove(current.rows[0].key))
     expect(discardNoteUpload).toHaveBeenCalledWith("p1")

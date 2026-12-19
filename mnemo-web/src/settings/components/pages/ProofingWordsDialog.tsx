@@ -155,7 +155,7 @@ export function ProofingWordsDialog({
       {/* No h-full because a percentage height resolves to the content rather than the flex body. */}
       <div className="flex min-h-0 w-full flex-1 flex-col">
         <div className="flex shrink-0 items-center gap-2 px-5 pb-1">
-          <div className="flex h-[34px] flex-1 items-center gap-2 rounded-lg bg-frame-hover px-2.5 focus-within:shadow-[inset_0_0_0_1.5px_var(--accent)]">
+          <div className="flex h-[34px] flex-1 items-center gap-2 rounded-md bg-frame-hover px-2.5 focus-within:shadow-[inset_0_0_0_1.5px_var(--accent)]">
             <AppIcon name="plus" size={15} className="shrink-0 text-ink-icon" strokeWidth={1.8} />
             <input
               autoFocus

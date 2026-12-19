@@ -53,7 +53,7 @@ export function WidgetLibraryCard({ manifest, title, count, onAdd, onRemove }: W
         onClick={add}
         onKeyDown={onKeyDown}
         className={cn(
-          "cursor-pointer rounded-xl px-1.5 pb-2 pt-1.5 text-left transition-colors hover:bg-frame-hover",
+          "cursor-pointer rounded-lg px-1.5 pb-2 pt-1.5 text-left transition-colors hover:bg-frame-hover",
           blocked && "cursor-default",
           PRESS,
           FOCUS,
@@ -66,7 +66,7 @@ export function WidgetLibraryCard({ manifest, title, count, onAdd, onRemove }: W
           boxWidth={0}
           boxHeight={PREVIEW_WELL_HEIGHT}
           scale={previewZoom(size, PREVIEW_WELL_WIDTH, PREVIEW_WELL_HEIGHT)}
-          className="rounded-[9px] bg-frame transition-colors group-hover/card:bg-frame-active"
+          className="rounded-md bg-frame transition-colors group-hover/card:bg-frame-active"
         />
         <div className="flex h-[30px] items-center gap-2 pl-1.5 pr-1 pt-2 text-[13.5px] font-medium text-ink">
           <span className="min-w-0 flex-1 truncate">{title}</span>

@@ -76,7 +76,7 @@ function RecentTile({
       <button
         type="button"
         onClick={(event) => (event.altKey ? openMapInPeek(map.id) : onOpen(map.id))}
-        className="flex items-center gap-3 rounded-xl bg-canvas p-2.5 text-left shadow-[0_0_0_1px_var(--line-soft)] transition-shadow hover:shadow-[0_0_0_1px_var(--line),0_2px_8px_-4px_oklch(0_0_0/0.12)]"
+        className="flex items-center gap-3 rounded-lg bg-canvas p-2.5 text-left shadow-[0_0_0_1px_var(--line-soft)] transition-shadow hover:shadow-[0_0_0_1px_var(--line),0_2px_8px_-4px_oklch(0_0_0/0.12)]"
       >
         <div className="h-[54px] w-[72px] shrink-0 overflow-hidden rounded-lg [&_svg]:h-full">
           <MindmapThumbnail document={map.document} templates={templates} defaultTemplateId={defaultTemplateId} />

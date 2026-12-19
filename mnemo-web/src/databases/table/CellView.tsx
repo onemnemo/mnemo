@@ -26,7 +26,7 @@ const LINK = "truncate cursor-pointer text-accent-ink hover:underline"
 /** A status is a round pill with a group icon to set it apart from a select. A colour with no hue is drawn neutral. */
 export function OptionPill({ name, color, glyph }: { name: string; color: string | undefined; glyph?: IconName }) {
   const hue = hueOf(color)
-  const shape = cn("max-w-full shrink-0 rounded-[4px] px-2 py-0.5 text-[12px] leading-4 font-medium whitespace-nowrap", glyph && "gap-1 pl-1.5")
+  const shape = cn("max-w-full shrink-0 rounded-sm px-2 py-0.5 text-[12px] leading-4 font-medium whitespace-nowrap", glyph && "gap-1 pl-1.5")
   const content = (
     <>
       {glyph ? <AppIcon name={glyph} size={12} strokeWidth={2.2} className="shrink-0" /> : null}

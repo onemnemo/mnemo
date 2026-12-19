@@ -18,7 +18,7 @@ import {
 } from "@/search/model"
 
 const CHIP =
-  "inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[7px] px-[9px] text-[13px] font-medium text-ink-3 transition-colors hover:bg-frame-hover hover:text-ink-2 aria-checked:bg-frame-active aria-checked:text-ink aria-pressed:bg-frame-active aria-pressed:text-ink data-[state=open]:bg-frame-active data-[state=open]:text-ink"
+  "inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-[9px] text-[13px] font-medium text-ink-3 transition-colors hover:bg-frame-hover hover:text-ink-2 aria-checked:bg-frame-active aria-checked:text-ink aria-pressed:bg-frame-active aria-pressed:text-ink data-[state=open]:bg-frame-active data-[state=open]:text-ink"
 
 const CHIP_LABEL: Record<ChipKind, string> = { note: "GroupNotes", card: "GroupCards", deck: "GroupDecks", map: "GroupMaps", database: "GroupDatabases" }
 const EDITED_ICON: Record<EditedRange, string> = { today: "clock", week: "calendar-days", month: "calendar-clock" }
@@ -118,7 +118,7 @@ export function PaletteFilters({ filters, counts, typed, hasDatabases, onChange,
             type="button"
             aria-label={gs("FilterClearFormat", { 0: gs("FilterEdited") })}
             onClick={() => onChange({ edited: null })}
-            className={cn("-ml-5 mr-1 grid size-4 place-items-center rounded text-ink-3 hover:bg-frame-active hover:text-ink", FOCUS)}
+            className={cn("-ml-5 mr-1 grid size-4 place-items-center rounded-md text-ink-3 hover:bg-frame-active hover:text-ink", FOCUS)}
           >
             <AppIcon name="x" size={13} />
           </button>

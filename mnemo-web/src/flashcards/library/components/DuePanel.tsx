@@ -26,13 +26,13 @@ export function DuePanel({
   if (due.total === 0) return <CaughtUpBox ahead={ahead} onAhead={onAhead} />
 
   const legend = [
-    { fill: "bg-state-due", format: "SummaryReviewFormat", value: due.due },
-    { fill: "bg-state-learn", format: "SummaryLearnFormat", value: due.learning },
     { fill: "bg-state-new", format: "SummaryNewFormat", value: due.new },
+    { fill: "bg-state-learn", format: "SummaryLearnFormat", value: due.learning },
+    { fill: "bg-state-due", format: "SummaryReviewFormat", value: due.due },
   ] as const
 
   return (
-    <div className="grid gap-3.5 rounded-xl bg-canvas-sunken px-5.5 py-5">
+    <div className="grid gap-3.5 rounded-lg bg-canvas-sunken px-5.5 py-5">
       <div className="flex items-center gap-3.5">
         <span className="text-[30px] leading-none font-[650] tracking-[-0.02em] tabular-nums text-ink">
           {formatCount(due.total)}
@@ -95,7 +95,7 @@ function CaughtUpBox({ ahead, onAhead }: { ahead: AheadOptions | null; onAhead: 
     ))
 
   return (
-    <section className="grid grid-cols-[1fr_auto] items-center gap-x-7 rounded-xl bg-canvas-sunken px-5.5 py-5">
+    <section className="grid grid-cols-[1fr_auto] items-center gap-x-7 rounded-lg bg-canvas-sunken px-5.5 py-5">
       <div className="min-w-0">
         <p className="flex items-center gap-2.5 text-[26px] leading-[1.1] font-bold tracking-[-0.025em] text-ink">
           <AppIcon name="circle-check" size={26} className="shrink-0 text-tone-green" />

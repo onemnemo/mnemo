@@ -339,7 +339,7 @@ describe("a filter popover", () => {
     mount([{ ...plainView, filters: [{ id: "f2", propertyId: "st", condition: "is", value: ["o1"] }] }])
     click(pill("f2"))
     const row = document.querySelector<HTMLElement>('[data-option-id="o1"]')!
-    expect(row.querySelector('span[class*="rounded-["]')?.textContent).toBe("Reading")
+    expect(row.querySelector('span[class*="rounded-"]')?.textContent).toBe("Reading")
   })
 
   it("takes a day typed as YYYY-MM-DD and ignores a half typed one", async () => {

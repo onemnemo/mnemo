@@ -29,7 +29,7 @@ export function ChildToggle({
       // Not focusable because a focus move mid press re-renders the row.
       onMouseDown={(event) => event.preventDefault()}
       onDoubleClick={(event) => event.stopPropagation()}
-      className="-mx-0.5 grid size-5 shrink-0 place-items-center rounded text-ink-icon hover:bg-frame-active hover:text-ink"
+      className="-mx-0.5 grid size-5 shrink-0 place-items-center rounded-md text-ink-icon hover:bg-frame-active hover:text-ink"
     >
       <span className="col-start-1 row-start-1 grid place-items-center group-hover:hidden">
         {icon}

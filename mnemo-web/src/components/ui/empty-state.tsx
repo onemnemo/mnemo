@@ -24,7 +24,7 @@ export function EmptyState({
       {art ? (
         <div className="text-ink-3">{art}</div>
       ) : icon ? (
-        <div className="grid size-14 place-items-center rounded-xl bg-frame text-ink-3">
+        <div className="grid size-14 place-items-center rounded-lg bg-frame text-ink-3">
           <AppIcon name={icon} size={22} />
         </div>
       ) : null}

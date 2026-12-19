@@ -30,7 +30,7 @@ export function SearchField({
   return (
     <label
       className={cn(
-        "flex h-8 items-center gap-2 rounded-lg bg-frame-hover px-2.5 text-ink-3 focus-within:shadow-[inset_0_0_0_1.5px_var(--accent)]",
+        "flex h-8 items-center gap-2 rounded-md bg-frame-hover px-2.5 text-ink-3 focus-within:shadow-[inset_0_0_0_1.5px_var(--accent)]",
         className,
       )}
     >

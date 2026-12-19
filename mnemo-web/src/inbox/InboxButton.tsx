@@ -50,7 +50,7 @@ export function InboxButton() {
         </button>
       </PopoverTrigger>
 
-      <PopoverContent align="start" className="w-[340px] max-w-[calc(100vw-12px)] rounded-[10px] p-1.5">
+      <PopoverContent align="start" className="w-[340px] max-w-[calc(100vw-12px)] rounded-pop p-1.5">
         <InboxPanel onClose={() => setOpen(false)} />
       </PopoverContent>
     </Popover>
