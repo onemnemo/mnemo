@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import type { NoteFolderDto, NoteSummaryDto, TransferFormatDto } from "@/api/types"
-import { exportFormats, markdownCollisions, readyNoteCount, type QueuedFile } from "./transfer"
+import { exportFormats, markdownCollisions, type QueuedFile } from "./transfer"
 
 const PACKAGE: TransferFormatDto = {
   formatId: "notes.mnemo",
@@ -38,17 +38,6 @@ describe("exportFormats", () => {
 
   it("offers only the package for a folder, even one holding a single note", () => {
     expect(exportFormats([PACKAGE, MARKDOWN], 1, true).map((f) => f.formatId)).toEqual(["notes.mnemo"])
-  })
-})
-
-describe("readyNoteCount", () => {
-  it("sums the counts when every ready file can say", () => {
-    expect(readyNoteCount([ready(1), ready(4)])).toBe(5)
-  })
-
-  it("is unknowable when any ready file cannot say", () => {
-    expect(readyNoteCount([ready(1), ready(null)])).toBeNull()
-    expect(readyNoteCount([])).toBeNull()
   })
 })
 

@@ -1,8 +1,6 @@
 import { useMemo, useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 
-import { describeError } from "@/api/error-copy"
-import { announceExport, exportFileName, exportSaveOptions } from "@/api/export-file"
 import { importingLabel, replaceLabel, REPLACE_BUTTON_CLASS } from "@/components/transfer/import-queue"
 import { ConflictRow } from "@/components/transfer/ImportStatus"
 import { ExportFormatList } from "@/components/transfer/ExportFormatList"
@@ -10,6 +8,7 @@ import { TransferShell, type TransferDirection } from "@/components/transfer/Tra
 import { AddButton } from "@/components/transfer/AddButton"
 import { useImportPicker } from "@/components/transfer/useImportPicker"
 import { useDroppedFiles } from "@/components/transfer/useDroppedFiles"
+import { useExportRun } from "@/components/transfer/useExportRun"
 import { useConflictChoice, useExportFormat, useFormatsErrorToast, useItemPhrase, useResetConflict } from "@/components/transfer/useTransferDialog"
 import { navigate } from "@/app/router"
 import { tPlural } from "@/i18n/plural"
@@ -20,9 +19,8 @@ import { ImportList } from "@/library/import/ImportList"
 import { acceptedExtensions } from "@/library/import/route"
 import { useLibraryImport } from "@/library/import/useLibraryImport"
 import { useFileDropCount } from "@/lib/useFileDrop"
-import { toast } from "@/stores/toast"
 
-import { runExport, useTransferFormatsQuery } from "./api"
+import { runExport as runDeckExport, useTransferFormatsQuery } from "./api"
 import type { TransferTarget } from "./store"
 import { exportFormats, exportKind } from "./transfer"
 
@@ -79,8 +77,6 @@ export function TransferDialog({ target, onClose }: { target: TransferTarget; on
     const outcomes = await imports.importAll({
       policy,
       folderId: target.destination?.folderId ?? null,
-      // Notes never reach this dialog's queue.
-      runNotes: () => Promise.reject(new Error("notes are not imported from flashcards")),
     })
     await refreshAfterImport(client, outcomes)
     setBusy(false)
@@ -90,44 +86,17 @@ export function TransferDialog({ target, onClose }: { target: TransferTarget; on
     if (open) navigate("notes", open)
   }
 
+  const runExport = useExportRun(setBusy, onClose)
   const selectedExtension = available.find((format) => format.formatId === exportFormat)?.extensions[0] ?? ""
+  const named = scope ? (hasFolders ? folderIds.length === 1 : scope.deckIds.length === 1) : false
 
   const doExport = async () => {
     if (!exportFormat || !scope || scope.deckIds.length === 0 || busy) return
 
-    setBusy(true)
-    try {
-      const outcome = await runExport(
-        {
-          formatId: exportFormat,
-          deckIds: scope.deckIds,
-          folderIds,
-          kind: exportKind(scope.wholeCollection),
-        },
-        {
-          ...exportSaveOptions(common),
-          fileName: exportFileName(
-            (hasFolders ? folderIds.length === 1 : scope.deckIds.length === 1) ? scope.label : null,
-            "flashcards",
-            selectedExtension,
-          ),
-        },
-      )
-      const told = announceExport(outcome, {
-        title: common("ExportCompleteTitle"),
-        downloaded: common("TransferExportFinished"),
-      })
-      // Closing after a dismissed chooser would read as done for a file that does not exist.
-      if (!told) return
-
-      onClose()
-    } catch (error) {
-      toast.warning(common("ExportFailedTitle"), {
-        description: describeError(t, error) ?? common("TransferExportFailed"),
-      })
-    } finally {
-      setBusy(false)
-    }
+    const kind = exportKind(scope.wholeCollection)
+    await runExport({ name: named ? scope.label : null, fallback: "flashcards", extension: selectedExtension }, (request) =>
+      runDeckExport({ formatId: exportFormat, deckIds: scope.deckIds, folderIds, kind }, request),
+    )
   }
 
   const importing = direction === "import"
@@ -160,7 +129,6 @@ export function TransferDialog({ target, onClose }: { target: TransferTarget; on
       extension: format.extensions[0] ?? "",
     }
   })
-  const named = scope ? (hasFolders ? folderIds.length === 1 : scope.deckIds.length === 1) : false
   const contents = scope ? (named ? scope.label : itemPhrase(scope.deckIds.length)) : ""
 
   return (

@@ -6,9 +6,9 @@ import type { IconName } from "@/components/icon/icon-registry"
 
 import { cn } from "@/lib/utils"
 
-import { MenuItemBody } from "./menu"
+import { CheckMark, MenuItemBody } from "./menu"
 import { closeFocusHandler, type OpensDialog } from "./menu-focus"
-import { CONTENT_CLASS, ICON_CLASS, ITEM_CLASS, LABEL_CLASS, SEPARATOR_CLASS, itemClass } from "./menu-styles"
+import { CHECK_SLOT_CLASS, CONTENT_CLASS, ICON_CLASS, LABEL_CLASS, SEPARATOR_CLASS, itemClass, subTriggerClass } from "./menu-styles"
 
 // Not modal because a modal menu locks the whole document each time it opens.
 export function ContextMenu({ modal = false, ...props }: ComponentProps<typeof RadixContextMenu.Root>) {
@@ -91,9 +91,9 @@ export function ContextMenuCheckItem({
         icon={icon}
         hint={hint}
         trailing={
-          <span className="grid size-[14px] shrink-0 place-items-center">
+          <span className={CHECK_SLOT_CLASS}>
             <RadixContextMenu.ItemIndicator>
-              <AppIcon name="common/check" size={13} className="text-ink-2" />
+              <CheckMark />
             </RadixContextMenu.ItemIndicator>
           </span>
         }
@@ -138,9 +138,9 @@ export function ContextMenuRadioItem({
       <MenuItemBody
         icon={icon}
         trailing={
-          <span className="grid size-[14px] shrink-0 place-items-center">
+          <span className={CHECK_SLOT_CLASS}>
             <RadixContextMenu.ItemIndicator className="flex">
-              <AppIcon name="common/check" size={13} className="text-ink-2" />
+              <CheckMark />
             </RadixContextMenu.ItemIndicator>
           </span>
         }
@@ -167,11 +167,7 @@ export function ContextMenuSubMenu({
   return (
     <RadixContextMenu.Sub>
       <RadixContextMenu.SubTrigger
-        className={cn(
-          ITEM_CLASS,
-          "text-ink-2 data-[highlighted]:bg-frame-hover data-[highlighted]:text-ink data-[state=open]:bg-frame-hover data-[state=open]:text-ink",
-          emphasis && "font-medium text-ink",
-        )}
+        className={subTriggerClass(emphasis)}
       >
         <MenuItemBody icon={icon} hint={hint} trailing={<AppIcon name="common/chevron-right" size={12} className={ICON_CLASS} />}>
           {label}

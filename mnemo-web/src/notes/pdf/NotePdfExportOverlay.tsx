@@ -1,13 +1,9 @@
-import { createPortal } from "react-dom"
-
-import { DIALOG_XL_STYLE } from "@/components/ui/dialog-size"
+import { Modal } from "@/components/ui/modal"
 import { Skeleton } from "@/components/ui/skeleton"
+import { useT } from "@/i18n/useT"
 import { lazyView } from "@/lib/lazy-view"
-import { Z_LAYERS } from "@/lib/z-layers"
 
 import { useNotePdf } from "./store"
-
-const PDF_DIALOG_HEIGHT_CLASS = "h-[min(820px,92vh)]"
 
 const NotePdfExport = lazyView(() => import("./NotePdfExport").then((m) => m.NotePdfExport), NotePdfExportShell)
 
@@ -20,32 +16,34 @@ export function NotePdfExportOverlay() {
   return <NotePdfExport key={target.noteId} target={target} onClose={close} />
 }
 
-// Built by hand since Modal needs a title.
+// The same dialog and layout as the export view, with blocks where its controls load.
 function NotePdfExportShell() {
-  return createPortal(
-    <div
-      className="fixed inset-0 flex items-center justify-center p-8"
-      style={{ zIndex: Z_LAYERS.modal }}
+  const t = useT()
+  const close = useNotePdf((state) => state.close)
+
+  return (
+    <Modal
+      open
+      onClose={close}
+      size="xl"
+      divided
+      maxHeight="min(820px, 92vh)"
+      className="h-[min(820px,92vh)]"
+      title={t("Notes", "PdfExportTitle")}
+      closeLabel={t("Common", "Close")}
+      footer={
+        <>
+          <Skeleton className="h-8 w-[220px]" />
+          <Skeleton className="h-8 w-28" />
+        </>
+      }
     >
-      <div className="animate-scrim-in absolute inset-0 bg-scrim" />
-      <div
-        style={{ width: DIALOG_XL_STYLE.width }}
-        className={`animate-dialog-in ${PDF_DIALOG_HEIGHT_CLASS} relative flex max-w-full flex-col overflow-hidden rounded-dialog bg-surface-float shadow-pop`}
-      >
-        <header className="flex shrink-0 items-start justify-between gap-3 px-5 pb-3 pt-4">
-          <Skeleton className="h-4 w-48" />
-          <Skeleton className="size-7 shrink-0 rounded-md" />
-        </header>
-        <div className="flex min-h-0 flex-1 gap-4 px-5">
-          <Skeleton className="h-full w-[336px] shrink-0" />
-          <Skeleton className="h-full flex-1" />
-        </div>
-        <footer className="flex shrink-0 items-center gap-3 px-5 py-3">
-          <Skeleton className="h-9 flex-1" />
-          <Skeleton className="h-9 w-20" />
-        </footer>
+      <div className="flex w-[330px] shrink-0 flex-col gap-3 px-5 pt-3">
+        <Skeleton className="h-8 w-full" />
+        <Skeleton className="h-8 w-full" />
+        <Skeleton className="h-8 w-full" />
       </div>
-    </div>,
-    document.body,
+      <div className="min-w-0 flex-1 border-l border-line-soft bg-[var(--well)]" />
+    </Modal>
   )
 }

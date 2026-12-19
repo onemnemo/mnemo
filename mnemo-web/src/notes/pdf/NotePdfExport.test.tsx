@@ -71,7 +71,7 @@ async function mount(): Promise<void> {
 const q = (selector: string) => document.querySelector<HTMLElement>(selector)
 
 function tab(label: string): HTMLElement {
-  const found = [...document.querySelectorAll<HTMLElement>('[role="radiogroup"][aria-label="PdfTabsLabel"] [role="radio"]')].find(
+  const found = [...document.querySelectorAll<HTMLElement>('[role="tablist"][aria-label="PdfTabsLabel"] [role="tab"]')].find(
     (el) => el.textContent === label,
   )
   if (!found) throw new Error(`no tab ${label}`)
@@ -112,15 +112,35 @@ describe("tabs", () => {
     await click(tab("PdfTabContent"))
     expect(q('[role="group"][aria-label="PdfTabContent"]')).not.toBeNull()
     expect(q('[role="group"][aria-label="PdfTabPage"]')).toBeNull()
-    expect(tab("PdfTabContent").getAttribute("aria-checked")).toBe("true")
+    expect(tab("PdfTabContent").getAttribute("aria-selected")).toBe("true")
   })
 
-  it("moves between tabs with the arrow keys", async () => {
+  it("moves focus between tabs with the arrow keys and leaves the panel until one is chosen", async () => {
     await mount()
     await act(async () => {
       tab("PdfTabPage").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }))
     })
-    expect(q('[role="group"][aria-label="PdfTabContent"]')).not.toBeNull()
+    expect(document.activeElement).toBe(tab("PdfTabHeaderFooter"))
+    expect(q('[role="group"][aria-label="PdfTabPage"]')).not.toBeNull()
+  })
+
+  it("lists the tabs in the order Page, Header and footer, Content", async () => {
+    await mount()
+    const order = [...document.querySelectorAll('[role="tablist"] [role="tab"]')].map((el) => el.textContent)
+    expect(order).toEqual(["PdfTabPage", "PdfTabHeaderFooter", "PdfTabContent"])
+  })
+})
+
+describe("orientation", () => {
+  it("is one tab stop and moves with the arrow keys", async () => {
+    await mount()
+    const radios = () => [...document.querySelectorAll<HTMLElement>('[role="radiogroup"][aria-label="PdfOrientation"] [role="radio"]')]
+    expect(radios().map((r) => `${r.getAttribute("aria-checked")}:${r.tabIndex}`)).toEqual(["true:0", "false:-1"])
+    await act(async () => {
+      radios()[0].dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }))
+    })
+    expect(radios().map((r) => r.getAttribute("aria-checked"))).toEqual(["false", "true"])
+    expect(document.activeElement).toBe(radios()[1])
   })
 })
 
@@ -171,7 +191,7 @@ describe("remembering the header", () => {
     await enterHeader()
     expect(api.saveNotePdfHeader).not.toHaveBeenCalled()
 
-    await click(button("Save"))
+    await click(button("PdfExportPickerTitle"))
     expect(api.saveNotePdfHeader).toHaveBeenCalledWith("n1", {
       headerFields: [{ text: "Biology 101", position: "left" }],
       skipFirstPage: false,
@@ -190,7 +210,7 @@ describe("remembering the header", () => {
     vi.mocked(api.fetchNotePdfHeader).mockRejectedValue(new Error("offline"))
     await mount()
     await enterHeader()
-    await click(button("Save"))
+    await click(button("PdfExportPickerTitle"))
     expect(api.saveNotePdfHeader).toHaveBeenCalledWith("n1", {
       headerFields: [{ text: "Biology 101", position: "left" }],
       skipFirstPage: false,
@@ -207,7 +227,7 @@ describe("remembering the header", () => {
     act(() => root.unmount())
     root = createRoot(container)
     await mount()
-    await click(button("Save"))
+    await click(button("PdfExportPickerTitle"))
     expect(api.saveNotePdfHeader).not.toHaveBeenCalled()
   })
 })
@@ -221,10 +241,10 @@ describe("databases on the page", () => {
 
     try {
       await mount()
-      expect(button("Save").hasAttribute("disabled")).toBe(true)
+      expect(button("PdfExportPickerTitle").hasAttribute("disabled")).toBe(true)
 
       await act(async () => resolve({}))
-      expect(button("Save").hasAttribute("disabled")).toBe(false)
+      expect(button("PdfExportPickerTitle").hasAttribute("disabled")).toBe(false)
     } finally {
       vi.mocked(pdfDatabaseViews).mockImplementation(async () => ({ db: { rowIds: ["r3", "r2"], propertyIds: ["title", "qty"] } }))
     }
@@ -241,7 +261,7 @@ describe("databases on the page", () => {
     expect(pdfDatabaseViews).toHaveBeenCalledWith(client, ["db"], expect.any(String))
     expect(vi.mocked(api.fetchNotePdfPreview).mock.calls.at(-1)?.[4]).toEqual(shown)
 
-    await click(button("Save"))
+    await click(button("PdfExportPickerTitle"))
     expect(vi.mocked(api.saveNotePdf).mock.calls.at(-1)?.[5]).toEqual(shown)
   })
 })

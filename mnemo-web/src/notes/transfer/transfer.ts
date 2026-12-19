@@ -1,4 +1,4 @@
-import type { NoteFolderDto, NoteSummaryDto, NoteTransferUploadDto, TransferFormatDto } from "@/api/types"
+import type { NoteFolderDto, NoteSummaryDto, TransferFormatDto } from "@/api/types"
 import type { QueuedImport } from "@/components/transfer/import-queue"
 
 export const PACKAGE_FORMAT = "notes.mnemo"
@@ -8,21 +8,6 @@ export const MARKDOWN_FORMAT = "notes.markdown"
 export interface QueuedFile extends QueuedImport {
   formatName?: string
   noteCount?: number | null
-}
-
-export function queuedFromUpload(key: string, upload: NoteTransferUploadDto): QueuedFile {
-  return {
-    key,
-    name: upload.fileName,
-    sizeBytes: upload.sizeBytes,
-    status: upload.canImport ? "ready" : "rejected",
-    uploadId: upload.uploadId,
-    formatId: upload.formatId,
-    formatName: upload.formatName,
-    noteCount: upload.noteCount,
-    notes: upload.warnings.length > 0 ? upload.warnings : undefined,
-    evidence: upload.evidence ?? undefined,
-  }
 }
 
 /** Only the package format holds several notes or a folder because markdown cannot hold a folder. */
@@ -35,13 +20,6 @@ export function exportFormats(
   return noteCount === 1 && !hasFolders
     ? exportable
     : exportable.filter((format) => format.formatId === PACKAGE_FORMAT)
-}
-
-/** Null unless every file reports a count since a partial sum is misleading. */
-export function readyNoteCount(queue: readonly QueuedFile[]): number | null {
-  const ready = queue.filter((file) => file.status === "ready")
-  if (ready.length === 0 || ready.some((file) => typeof file.noteCount !== "number")) return null
-  return ready.reduce((sum, file) => sum + (file.noteCount ?? 0), 0)
 }
 
 function markdownTitle(fileName: string): string {
