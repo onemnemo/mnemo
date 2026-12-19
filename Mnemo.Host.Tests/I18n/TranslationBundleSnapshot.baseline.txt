@@ -3,34 +3,35 @@
 # The hash covers every namespace, key and value, so a changed string moves it too.
 
 culture en
-sha256 1c470aa1ff1ea3630505eac031abae022c45c2daf6b3628f57779aa030e0d6b1
-namespaces 37
-keys 2967
-  App 78
-  Common 107
+sha256 d3113020dbfa6f488d956c01971c1c157b0772ef3f5a8edd2b2cf8b7f8d01bf4
+namespaces 38
+keys 3466
+  App 80
+  Common 127
   EmojiPicker 16
   Errors 77
   FlashcardMemory 8
   FlashcardStats 8
-  Flashcards 611
-  GlobalSearch 58
+  Flashcards 614
+  GlobalSearch 62
   Inbox 31
   Keybinds 186
   Library 43
-  Mindmap 424
-  Notes 254
-  NotesEditor 243
-  Onboarding 33
+  Mindmap 428
+  Notes 274
+  NotesEditor 571
+  Onboarding 40
   Overview 43
   Permissions 6
   RecentDecks 8
   RecentNotes 8
-  Settings 315
+  Settings 307
   Sidebar 32
   StudyGoals 14
+  Sync 114
   Topbar 22
-  TransferWarnings 115
-  Trash 83
+  TransferWarnings 121
+  Trash 82
   UsageSummary 22
   WidgetActivity 8
   WidgetConfig 6
@@ -45,34 +46,35 @@ keys 2967
   WidgetToday 13
 
 culture de
-sha256 3a03093d0ab43c7624b02ad9ff76c349072717570df24b2f16d27a880a87bb88
-namespaces 37
-keys 2967
-  App 78
-  Common 107
+sha256 48b98b4cc948895c813780737b8b5021f208ae9d1b8abff04d671c4600f484a2
+namespaces 38
+keys 3466
+  App 80
+  Common 127
   EmojiPicker 16
   Errors 77
   FlashcardMemory 8
   FlashcardStats 8
-  Flashcards 611
-  GlobalSearch 58
+  Flashcards 614
+  GlobalSearch 62
   Inbox 31
   Keybinds 186
   Library 43
-  Mindmap 424
-  Notes 254
-  NotesEditor 243
-  Onboarding 33
+  Mindmap 428
+  Notes 274
+  NotesEditor 571
+  Onboarding 40
   Overview 43
   Permissions 6
   RecentDecks 8
   RecentNotes 8
-  Settings 315
+  Settings 307
   Sidebar 32
   StudyGoals 14
+  Sync 114
   Topbar 22
-  TransferWarnings 115
-  Trash 83
+  TransferWarnings 121
+  Trash 82
   UsageSummary 22
   WidgetActivity 8
   WidgetConfig 6
@@ -87,34 +89,78 @@ keys 2967
   WidgetToday 13
 
 culture es
-sha256 ec042010f2e263f5c02b1db64798451e69d0af5a035df6a1d586819d55637f84
-namespaces 37
-keys 2967
-  App 78
-  Common 107
+sha256 ff1183f774119cc9427426f023f690e659070c1017c864e1b6fa2f92f1326d7f
+namespaces 38
+keys 3466
+  App 80
+  Common 127
   EmojiPicker 16
   Errors 77
   FlashcardMemory 8
   FlashcardStats 8
-  Flashcards 611
-  GlobalSearch 58
+  Flashcards 614
+  GlobalSearch 62
   Inbox 31
   Keybinds 186
   Library 43
-  Mindmap 424
-  Notes 254
-  NotesEditor 243
-  Onboarding 33
+  Mindmap 428
+  Notes 274
+  NotesEditor 571
+  Onboarding 40
   Overview 43
   Permissions 6
   RecentDecks 8
   RecentNotes 8
-  Settings 315
+  Settings 307
   Sidebar 32
   StudyGoals 14
+  Sync 114
   Topbar 22
-  TransferWarnings 115
-  Trash 83
+  TransferWarnings 121
+  Trash 82
+  UsageSummary 22
+  WidgetActivity 8
+  WidgetConfig 6
+  WidgetDeck 13
+  WidgetForecast 7
+  WidgetGoals 18
+  WidgetLeeches 4
+  WidgetLibrary 37
+  WidgetRecent 6
+  WidgetRetention 4
+  WidgetStreak 6
+  WidgetToday 13
+
+culture fr
+sha256 fc226bc40e1d972efb911b924980df57e931cda9b87803442c70a42ed1ee1120
+namespaces 38
+keys 3466
+  App 80
+  Common 127
+  EmojiPicker 16
+  Errors 77
+  FlashcardMemory 8
+  FlashcardStats 8
+  Flashcards 614
+  GlobalSearch 62
+  Inbox 31
+  Keybinds 186
+  Library 43
+  Mindmap 428
+  Notes 274
+  NotesEditor 571
+  Onboarding 40
+  Overview 43
+  Permissions 6
+  RecentDecks 8
+  RecentNotes 8
+  Settings 307
+  Sidebar 32
+  StudyGoals 14
+  Sync 114
+  Topbar 22
+  TransferWarnings 121
+  Trash 82
   UsageSummary 22
   WidgetActivity 8
   WidgetConfig 6
@@ -129,34 +175,35 @@ keys 2967
   WidgetToday 13
 
 culture ja
-sha256 e960380d711e98de882f5b0387c7835643e380b6777cbba85960cf00c60e1a46
-namespaces 37
-keys 2967
-  App 78
-  Common 107
+sha256 9dcb87817be71a3d8cf20a253c092092ac1fc7eeb851e199cd1a980512ffb54b
+namespaces 38
+keys 3466
+  App 80
+  Common 127
   EmojiPicker 16
   Errors 77
   FlashcardMemory 8
   FlashcardStats 8
-  Flashcards 611
-  GlobalSearch 58
+  Flashcards 614
+  GlobalSearch 62
   Inbox 31
   Keybinds 186
   Library 43
-  Mindmap 424
-  Notes 254
-  NotesEditor 243
-  Onboarding 33
+  Mindmap 428
+  Notes 274
+  NotesEditor 571
+  Onboarding 40
   Overview 43
   Permissions 6
   RecentDecks 8
   RecentNotes 8
-  Settings 315
+  Settings 307
   Sidebar 32
   StudyGoals 14
+  Sync 114
   Topbar 22
-  TransferWarnings 115
-  Trash 83
+  TransferWarnings 121
+  Trash 82
   UsageSummary 22
   WidgetActivity 8
   WidgetConfig 6
@@ -171,34 +218,35 @@ keys 2967
   WidgetToday 13
 
 culture nb
-sha256 616b1fe7901cac2e4d2d1ef1d9dbd14d3cd72fd3d612149e00a511dd101df6d2
-namespaces 37
-keys 2967
-  App 78
-  Common 107
+sha256 4bcfdc4e21b002f06ee71f6599e44ab7a9236fd282afa8dcfcd2a9b45ffc9d5b
+namespaces 38
+keys 3466
+  App 80
+  Common 127
   EmojiPicker 16
   Errors 77
   FlashcardMemory 8
   FlashcardStats 8
-  Flashcards 611
-  GlobalSearch 58
+  Flashcards 614
+  GlobalSearch 62
   Inbox 31
   Keybinds 186
   Library 43
-  Mindmap 424
-  Notes 254
-  NotesEditor 243
-  Onboarding 33
+  Mindmap 428
+  Notes 274
+  NotesEditor 571
+  Onboarding 40
   Overview 43
   Permissions 6
   RecentDecks 8
   RecentNotes 8
-  Settings 315
+  Settings 307
   Sidebar 32
   StudyGoals 14
+  Sync 114
   Topbar 22
-  TransferWarnings 115
-  Trash 83
+  TransferWarnings 121
+  Trash 82
   UsageSummary 22
   WidgetActivity 8
   WidgetConfig 6

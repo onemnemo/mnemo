@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 
 const launch = vi.hoisted(() => ({ announcePendingRestoreOutcome: vi.fn() }))
 const actions = vi.hoisted(() => new Map<string, () => void>())
+const setup = vi.hoisted(() => ({ needed: false }))
 const none = () => null
 const noop = () => {}
 const uninstall = () => noop
@@ -22,7 +23,7 @@ vi.mock("@/app/tabs/sync", () => ({ useTabsSync: noop }))
 vi.mock("@/app/tabs/useTabKeys", () => ({ useTabKeys: noop }))
 vi.mock("@/app/unload-backstop", () => ({ installUnloadBackstop: uninstall }))
 vi.mock("@/components/brand/useBrandIconSync", () => ({ useBrandIconSync: noop }))
-vi.mock("@/components/shell/AppShell", () => ({ AppShell: none }))
+vi.mock("@/components/shell/AppShell", () => ({ AppShell: () => <div data-shell /> }))
 vi.mock("@/components/shell/chrome/useDragRegions", () => ({ useDragRegions: noop }))
 vi.mock("@/components/shell/DialogHost", () => ({ DialogHost: none }))
 vi.mock("@/components/shell/palette/CommandPalette", () => ({ CommandPalette: none }))
@@ -42,6 +43,7 @@ vi.mock("@/settings/components/SettingsHost", () => ({ SettingsHost: none }))
 vi.mock("@/lib/native-drop", () => ({ installNativeDropGuard: uninstall }))
 vi.mock("@/lib/native-keys", () => ({ installNativeKeyGuard: uninstall }))
 vi.mock("@/lib/native-menu", () => ({ installContextMenuGuard: uninstall }))
+vi.mock("@/onboarding/first-run", () => ({ useNeedsFirstRun: () => setup.needed }))
 vi.mock("@/onboarding/OnboardingWizard", () => ({ OnboardingWizard: none }))
 vi.mock("@/stores/dialog", () => ({ dialog: {} }))
 vi.mock("@/stores/palette", () => ({ usePaletteStore: { getState: () => ({ toggle: noop, openIn: noop }) } }))
@@ -59,6 +61,23 @@ afterEach(() => {
 })
 
 describe("App", () => {
+  it("keeps the keyboard out of the app while setup covers it", () => {
+    const container = document.createElement("div")
+    const root = createRoot(container)
+    const under = () => container.querySelector("[data-shell]")!.closest("[inert]")
+
+    setup.needed = true
+    act(() => root.render(<App />))
+    expect(under()).not.toBeNull()
+    act(() => root.unmount())
+
+    setup.needed = false
+    const later = createRoot(container)
+    act(() => later.render(<App />))
+    expect(under()).toBeNull()
+    act(() => later.unmount())
+  })
+
   it("asks for a restore's outcome when it starts", () => {
     const container = document.createElement("div")
     const root = createRoot(container)

@@ -25,6 +25,7 @@ import { watchMapChanges } from "@/mindmap/watch-map-changes"
 import { installNativeDropGuard } from "@/lib/native-drop"
 import { installNativeKeyGuard } from "@/lib/native-keys"
 import { installContextMenuGuard } from "@/lib/native-menu"
+import { useNeedsFirstRun } from "@/onboarding/first-run"
 import { OnboardingWizard } from "@/onboarding/OnboardingWizard"
 import { openSettings } from "@/settings/dialog-store"
 import { SettingsHost } from "@/settings/components/SettingsHost"
@@ -39,6 +40,16 @@ import { WhatsNewHost } from "@/whats-new/WhatsNewHost"
 // Dev console handles. Try window.mnemo.toast.success("hi").
 if (import.meta.env.DEV) {
   ;(globalThis as unknown as { mnemo?: unknown }).mnemo = { toast, dialog }
+}
+
+// Setup covers the app without unmounting it. Without this Tab would still reach the app underneath.
+function ShellBehindSetup() {
+  const needsFirstRun = useNeedsFirstRun()
+  return (
+    <div className="contents" inert={needsFirstRun}>
+      <AppShell />
+    </div>
+  )
 }
 
 function App() {
@@ -93,7 +104,7 @@ function App() {
   return (
     <>
       <LaunchChecks />
-      <AppShell />
+      <ShellBehindSetup />
       <CommandPalette />
       <DialogHost />
       <ImageEditorHost />

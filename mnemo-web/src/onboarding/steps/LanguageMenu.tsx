@@ -18,11 +18,12 @@ export function LanguageMenu({ container, disabled }: { container: HTMLElement |
     <Menu>
       <MenuTrigger asChild>
         <Button
-          variant="outline"
+          variant="ghost"
           disabled={disabled}
+          className="gap-[7px] px-2.5 text-[13.5px] font-medium text-ink-3"
           aria-label={t("Onboarding", "LangLabelFormat", { 0: current })}
           icon={<AppIcon name="globe" size={15} />}
-          trailing={<AppIcon name="chevron-down" size={14} className="text-ink-3" />}
+          trailing={<AppIcon name="chevron-down" size={14} />}
         >
           {current}
         </Button>
