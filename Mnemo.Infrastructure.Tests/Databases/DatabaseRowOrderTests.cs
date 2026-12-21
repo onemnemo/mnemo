@@ -179,21 +179,6 @@ public sealed class DatabaseRowOrderTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public async Task A_move_that_names_no_view_leaves_the_views_the_row_was_placed_in()
-    {
-        await using var kit = await KitAsync(4);
-        await PlaceAsync(kit, "row-3", "viewaaaa", after: "row-1");
-        await PlaceAsync(kit, "row-1", "viewbbbb");
-
-        Assert.True((await kit.Databases.MoveRowAsync("row-3", null, "row-0")).IsSuccess);
-        Assert.True((await kit.Databases.MoveRowAsync("row-0", "row-1", "row-2")).IsSuccess);
-
-        Assert.Equal(["row-3", "row-1", "row-0", "row-2"], await OrderAsync(kit, "viewcccc"));
-        Assert.Equal(["row-3", "row-0", "row-2", "row-1"], await OrderAsync(kit, "viewbbbb"));
-        Assert.Equal(["row-1", "row-0", "row-3", "row-2"], await OrderAsync(kit, "viewaaaa"));
-    }
-
-    [Fact]
     public async Task A_commit_is_raised_for_a_change_of_place_and_not_for_a_refusal_or_a_place_already_held()
     {
         await using var kit = await KitAsync();
@@ -378,7 +363,8 @@ public sealed class DatabaseRowOrderTests(ITestOutputHelper output)
     public async Task A_version_one_file_opens_with_the_same_order_in_every_view_and_its_rows_unchanged()
     {
         await using var kit = await KitAsync(4);
-        Assert.True((await kit.Databases.MoveRowAsync("row-3", null, "row-0")).IsSuccess);
+        // Before version 2 a move changed the sort key, so all views had one order.
+        await kit.ExecAsync("UPDATE DatabaseRows SET SortKey = '01' WHERE NoteId = 'row-3'");
         await kit.ExecAsync("DROP TABLE DatabaseRowOrders");
         await kit.ExecAsync("UPDATE DatabaseSchemaVersion SET Version = 1");
         const string Dump = "SELECT group_concat(NoteId || SortKey || ValuesJson || UpdatedAt, '|') FROM (SELECT * FROM DatabaseRows ORDER BY NoteId)";

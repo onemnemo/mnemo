@@ -111,7 +111,7 @@ describe("one entry for several schema edits", () => {
     recordSchemaEdit("db", "View", viewEdit("B", "A"), { request })
     // Another request answered at the same time gets an entry of its own.
     recordSchemaEdit("db", "View", viewEdit("C", "B"), { request: { databaseId: "db" } })
-    recorder.add({ kind: "row-moved", noteId: "r1", back: {}, forward: {}, fromKey: "k0", toKey: "k" })
+    recorder.add({ kind: "row-moved", noteId: "r1", viewId: "v1", before: "k0", after: "k" })
     recorder.finish()
     const entries = entriesForTests("db").undo
     expect(entries.map((entry) => entry.label)).toEqual(["Move", "View"])

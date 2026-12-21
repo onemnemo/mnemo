@@ -3,7 +3,6 @@
 import { useQueryClient, type QueryClient } from "@tanstack/react-query"
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react"
 
-import { ApiError } from "@/api/client"
 import type { TrashDatabaseRowsDto } from "@/api/types"
 import { createTranslate } from "@/i18n/translate"
 import { useI18nStore } from "@/i18n/store"
@@ -13,10 +12,9 @@ import { restoreBatch, useTrashInvalidator } from "@/trash/api"
 import {
   batchDatabaseCells,
   databaseRowsKey,
-  fetchDatabaseRow,
   databaseListKey,
   invalidateDatabase,
-  moveDatabaseRow,
+  restoreRowPlace,
   restoreDatabaseSchema,
   trashDatabaseRows,
   writeBatchOutcome,
@@ -25,8 +23,8 @@ import {
 } from "./api"
 import { normalizeCell } from "./batch"
 import { EMPTY_SNAPSHOT, getSnapshot, redo, setHistoryApi, subscribeHistory, undo, type CreatedRow, type HistoryApi } from "./history"
-import type { DatabaseRow } from "./api"
 import { encodeCell } from "./model/cell"
+import { finishMove, startMove } from "./rows-cache"
 import { invalidateLibrary } from "@/library/keys"
 import { invalidateNoteLibrary } from "@/notes/api"
 
@@ -79,19 +77,15 @@ function makeApi(client: QueryClient): HistoryApi {
       void client.invalidateQueries({ queryKey: databaseRowsKey(databaseId) })
       return answer
     },
-    moveRow: async (databaseId, noteId, place) => {
-      const row = await moveDatabaseRow(databaseId, noteId, place)
-      writeMovedRow(client, databaseId, row)
-      return row
-    },
-    async sortKeyOf(databaseId, noteId) {
-      const cached = client.getQueryData<DatabaseRow[]>(databaseRowsKey(databaseId))
-      if (cached) return cached.find((row) => row.noteId === noteId)?.sortKey ?? null
+    async restorePlace(databaseId, noteId, viewId, expect, set) {
+      // Counted as a move, so an answer that arrives after a later move of the row in the view is dropped.
+      const number = startMove(databaseId, noteId, viewId)
       try {
-        const row = await fetchDatabaseRow(databaseId, noteId)
-        return row.held ? null : row.sortKey
+        const { row } = await restoreRowPlace(databaseId, noteId, viewId, expect, set)
+        if (finishMove(databaseId, noteId, viewId, number)) writeMovedRow(client, databaseId, row, viewId)
       } catch (error) {
-        if (error instanceof ApiError && error.status === 404) return null
+        finishMove(databaseId, noteId, viewId, number)
+        void client.invalidateQueries({ queryKey: databaseRowsKey(databaseId) })
         throw error
       }
     },

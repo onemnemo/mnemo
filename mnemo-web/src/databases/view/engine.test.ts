@@ -115,6 +115,18 @@ describe('sorting', () => {
     expect(allIds(run({}, rows))).toEqual(['Z', 'b', 'c', 'a']);
   });
 
+  it('orders by the keys of the view itself, which also break sort ties', () => {
+    const rows = [
+      rowWith('a', { num: num(1) }, { sortKey: 'a', orders: { v: 'z' } }),
+      rowWith('b', { num: num(1) }, { sortKey: 'b', orders: { other: '0' } }),
+      rowWith('c', { num: num(0) }, { sortKey: 'c' }),
+    ];
+
+    expect(allIds(run({}, rows))).toEqual(['b', 'c', 'a']);
+    expect(allIds(run({ sorts: [sortBy('num')] }, rows))).toEqual(['c', 'b', 'a']);
+    expect(allIds(run({ group: { propertyId: 'num' } }, rows))).toEqual(['c', 'b', 'a']);
+  });
+
   it('falls back to the row order for equal sort values, duplicate sort keys included', () => {
     const rows = [
       rowWith('d', { num: num(1) }, { sortKey: 'm' }),

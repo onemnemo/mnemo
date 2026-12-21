@@ -159,22 +159,9 @@ public interface IDatabaseStore
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Moves a row in every view it has no place of its own in, with the neighbour rules of
-    /// <see cref="CreateRowsAsync"/> except that the row never counts as its own neighbour. Mints a key
-    /// between the neighbours and leaves <see cref="DatabaseRow.UpdatedAt"/> alone. Fails, with nothing
-    /// written, when the row is missing, a neighbour is not in the row's database, the neighbours are out
-    /// of order or the row is named as its own neighbour.
-    /// </summary>
-    Task<DatabaseResult<DatabaseRow>> MoveRowAsync(
-        string noteId,
-        string? afterRowId,
-        string? beforeRowId,
-        CancellationToken cancellationToken = default);
-
-    /// <summary>
-    /// Moves a row in one view, with the neighbour rules of <see cref="CreateRowsAsync"/>, and leaves its
-    /// place in every other view alone. Writes one entry and no row, so <see cref="DatabaseRow.UpdatedAt"/>
-    /// stays. Fails, with nothing written, when the row or the view is missing, a neighbour is not in the
+    /// Moves a row in one view, with the neighbour rules of <see cref="CreateRowsAsync"/> except that the
+    /// row never counts as its own neighbour, and leaves its place in every other view alone. Writes one
+    /// entry and no row, so <see cref="DatabaseRow.UpdatedAt"/> stays. Fails, with nothing written, when the row or the view is missing, a neighbour is not in the
     /// row's database, the neighbours are out of order in that view or the row is named as its own neighbour.
     /// </summary>
     Task<DatabaseResult<RowPlaced>> PlaceRowAsync(

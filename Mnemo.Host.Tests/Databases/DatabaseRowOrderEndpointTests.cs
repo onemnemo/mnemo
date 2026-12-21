@@ -68,19 +68,6 @@ public sealed class DatabaseRowOrderEndpointTests
     }
 
     [Fact]
-    public async Task A_move_without_a_view_answers_the_row_and_moves_it_everywhere()
-    {
-        await using var h = await SeedAsync();
-
-        var row = await PutAsync(h, "/rows/r2/position", """{"beforeRowId":"r0"}""");
-
-        Assert.Equal("r2", row.GetProperty("noteId").GetString());
-        Assert.False(row.TryGetProperty("orders", out _));
-        Assert.Equal(["r2", "r0", "r1"], await OrderAsync(h, "viewaaaa"));
-        Assert.Equal(["r2", "r0", "r1"], await OrderAsync(h, "viewbbbb"));
-    }
-
-    [Fact]
     public async Task A_place_is_put_back_only_while_the_row_is_where_the_caller_expects()
     {
         await using var h = await SeedAsync();
@@ -98,6 +85,7 @@ public sealed class DatabaseRowOrderEndpointTests
         await AssertRefusedAsync(h, HttpMethod.Put, Restore, """{"viewId":"nope","set":"k"}""", HttpStatusCode.NotFound, "unknown_view");
         await AssertRefusedAsync(h, HttpMethod.Put, "/rows/ghost/position/restore", """{"viewId":"viewaaaa","set":"k"}""", HttpStatusCode.NotFound, "unknown_row");
         await AssertRefusedAsync(h, HttpMethod.Put, "/rows/r0/position", """{"viewId":"nope"}""", HttpStatusCode.NotFound, "unknown_view");
+        await AssertRefusedAsync(h, HttpMethod.Put, "/rows/r0/position", """{"afterRowId":"r1"}""", HttpStatusCode.BadRequest, "invalid_request");
 
         await PutAsync(h, Restore, $$"""{"viewId":"viewaaaa","expect":null,"set":"{{key}}"}""");
         Assert.Equal(["r2", "r0", "r1"], await OrderAsync(h, "viewaaaa"));

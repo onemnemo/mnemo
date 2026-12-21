@@ -34,7 +34,7 @@ function rowDto(noteId: string, sortKey: string, values: Record<string, unknown>
 }
 
 function row(noteId: string, sortKey: string, values: DatabaseRow["values"] = {}, updatedAt = "2026-12-05T09:00:00.0000000+00:00"): DatabaseRow {
-  return { noteId, title: noteId, emoji: null, createdAt: null, modifiedAt: null, updatedAt, sortKey, values, held: false }
+  return { noteId, title: noteId, emoji: null, createdAt: null, modifiedAt: null, updatedAt, sortKey, orders: {}, values, held: false }
 }
 
 describe("batchToWire", () => {
@@ -54,7 +54,7 @@ describe("batchToWire", () => {
           expectTitle: "Old title",
         },
       ],
-      newRows: { afterRowId: "n1", rows: [{ title: "New", set: { p1: text("a") } }] },
+      newRows: { afterRowId: "n1", viewId: "v1", rows: [{ title: "New", set: { p1: text("a") } }] },
       newOptions: { sel: [{ name: "Alpha", color: "blue" }] },
       guarded: true,
     })
@@ -73,7 +73,7 @@ describe("batchToWire", () => {
           expect: { p1: { t: "text", v: "old" }, p3: null, title: "Old title" },
         },
       ],
-      newRows: { afterRowId: "n1", rows: [{ title: "New", set: { p1: { t: "text", v: "a" } } }] },
+      newRows: { afterRowId: "n1", viewId: "v1", rows: [{ title: "New", set: { p1: { t: "text", v: "a" } } }] },
       newOptions: { sel: [{ name: "Alpha", color: "blue" }] },
       guarded: true,
     })

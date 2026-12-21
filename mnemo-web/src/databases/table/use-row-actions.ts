@@ -1,6 +1,5 @@
 /** The writes the row controls make: add, duplicate, trash and move, each with the view and schema it was drawn from. */
 
-import { useQueryClient } from "@tanstack/react-query"
 import { useMemo } from "react"
 
 import { useT } from "@/i18n/useT"
@@ -9,7 +8,6 @@ import { toast } from "@/stores/toast"
 
 import {
   type DatabaseRow,
-  databaseRowsKey,
   useCreateDatabaseRow,
   useDuplicateDatabaseRow,
   useEditDatabaseView,
@@ -44,7 +42,6 @@ export function useRowActions(
   sorted: boolean,
 ): RowActions | null {
   const t = useT()
-  const client = useQueryClient()
   const createRow = useCreateDatabaseRow().mutateAsync
   const duplicateRow = useDuplicateDatabaseRow().mutateAsync
   const verbs = useRowVerbs()
@@ -64,6 +61,7 @@ export function useRowActions(
             databaseId,
             ...(afterRowId === undefined ? {} : { afterRowId }),
             ...(beforeRowId === undefined || afterRowId !== undefined ? {} : { beforeRowId }),
+            viewId: view.id,
             ...(Object.keys(cells).length === 0 ? {} : { cells }),
             ...(clear.length === 0 ? {} : { clear }),
           })
@@ -116,13 +114,7 @@ export function useRowActions(
           if (answer === null || (!answer && !change)) return null
           unsort = answer
         }
-        const rows = client.getQueryData<DatabaseRow[]>(databaseRowsKey(databaseId))
-        const at = rows?.findIndex((row) => row.noteId === rowId) ?? -1
-        const above = at > 0 ? rows?.[at - 1]?.noteId : undefined
-        const below = at >= 0 ? rows?.[at + 1]?.noteId : undefined
-        // One neighbour is enough to put the row back, and fewer anchors means fewer ways for the undo to be refused.
-        const back = at < 0 ? null : above !== undefined ? { afterRowId: above } : below !== undefined ? { beforeRowId: below } : {}
-        // The neighbours came from the sorted order, which the rows' stored order need not follow: one of them anchors the row.
+        // The neighbours came from the sorted order, which the view's own order need not follow: one of them anchors the row.
         const where = sorted
           ? place.afterRowId === undefined
             ? { beforeRowId: place.beforeRowId }
@@ -143,8 +135,9 @@ export function useRowActions(
             if (changes.length > 0) recorder.add({ kind: "cells", cells: changes, titles: [] })
           }
           if (!sorted || unsort) {
-            const moved = await moveRow({ databaseId, noteId: rowId, ...where })
-            if (back && rows) recorder.add({ kind: "row-moved", noteId: rowId, back, forward: where, fromKey: rows[at].sortKey, toKey: moved.sortKey })
+            const moved = await moveRow({ databaseId, noteId: rowId, viewId: view.id, ...where })
+            // The host says which key the move replaced, since the cached one may be older.
+            recorder.add({ kind: "row-moved", noteId: rowId, viewId: view.id, before: moved.previousKey, after: moved.row.orders[view.id] ?? null })
           }
         } catch {
           // Whatever was written before the failure stays recorded.
@@ -153,5 +146,5 @@ export function useRowActions(
         return recorder.entryId
       },
     }
-  }, [t, client, verbs, schema, view, sorted, databaseId, createRow, duplicateRow, setCells, moveRow, editView])
+  }, [t, verbs, schema, view, sorted, databaseId, createRow, duplicateRow, setCells, moveRow, editView])
 }

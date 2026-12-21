@@ -188,7 +188,12 @@ function mount(view: object, options: { editable?: boolean; rows?: DatabaseRowDt
       const previous = Object.keys(set).map((propertyId) => ({ noteId: row.noteId, propertyId, value: row.values[propertyId] ?? null }))
       return Promise.resolve(json({ ...row, values: { ...row.values, ...set }, previous }))
     }
-    if (rowPath) return Promise.resolve(json(rowPath[2] === "duplicate" ? { ...rowDto(8), noteId: "copy1" } : rows.find((row) => row.noteId === rowPath[1])))
+    if (rowPath?.[2] === "position") {
+      const row = rows.find((each) => each.noteId === rowPath[1])!
+      const viewId = (JSON.parse(String(init?.body)) as { viewId: string }).viewId
+      return Promise.resolve(json({ row: { ...row, orders: { ...row.orders, [viewId]: `${row.sortKey}m` } }, previousKey: row.orders?.[viewId] ?? null }))
+    }
+    if (rowPath) return Promise.resolve(json({ ...rowDto(8), noteId: "copy1" }))
     // A view edit answers with what the cleared fields held, as the host does, so the history can record it.
     const viewPath = /\/views\/([^/]+)$/.exec(target)
     const cleared = viewPath ? ((JSON.parse(String(init?.body ?? "{}")) as { clear?: string[] }).clear ?? []) : []
@@ -265,7 +270,7 @@ describe("gutter", () => {
     await settle()
 
     expect(writes()).toHaveLength(1)
-    expect(writes()[0]).toMatchObject({ method: "POST", body: { afterRowId: "r1" } })
+    expect(writes()[0]).toMatchObject({ method: "POST", body: { afterRowId: "r1", viewId: "v1" } })
     expect(writes()[0].url).toMatch(/\/databases\/db\/rows$/)
     expect(rowIds()).toEqual(["r1", "n1", "r2", "r3"])
     expect(titleInput()).not.toBeNull()
@@ -419,7 +424,7 @@ describe("drag", () => {
 
     expect(host.querySelector("[data-drop-line]")).toBeNull()
     expect(writes()).toHaveLength(1)
-    expect(writes()[0]).toMatchObject({ method: "PUT", body: { afterRowId: "r2", beforeRowId: "r3" } })
+    expect(writes()[0]).toMatchObject({ method: "PUT", body: { afterRowId: "r2", beforeRowId: "r3", viewId: "v1" } })
     expect(writes()[0].url).toMatch(/\/databases\/db\/rows\/r1\/position$/)
   })
 
@@ -871,7 +876,7 @@ describe("groups and new rows", () => {
     await settle()
 
     expect(writes()).toHaveLength(1)
-    expect(writes()[0]).toMatchObject({ method: "POST", body: { afterRowId: null, beforeRowId: null } })
+    expect(writes()[0]).toMatchObject({ method: "POST", body: { afterRowId: null, beforeRowId: null, viewId: "v1" } })
     expect(titleInput()).not.toBeNull()
   })
 

@@ -1,7 +1,8 @@
 /**
  * The one place that writes into a database's cached row list and single-row copies. Every write, a
  * fetch result or a mutation response, keeps per row the copy with the later `updatedAt` and keeps
- * the list in (sortKey, noteId) order, so a response that arrives late cannot put an older row back.
+ * the list in (sortKey, noteId) order, which is the order of a view no row has a place in. A response
+ * that arrives late cannot put an older row back.
  * No React in here.
  */
 
@@ -30,17 +31,35 @@ export function compareRows(a: DatabaseRow, b: DatabaseRow): number {
 
 /**
  * The copy with the later `updatedAt`; on a tie the incoming one. A move does not change `updatedAt`, so
- * `sortKey` has its own rules: see {@link writeRowToCaches}.
+ * the places have their own rules: see {@link writeRowToCaches}.
  */
 export function mergeRow(existing: DatabaseRow | undefined, incoming: DatabaseRow): DatabaseRow {
   if (existing === undefined) return incoming
   return isLaterStamp(existing.updatedAt, incoming.updatedAt) ? existing : incoming
 }
 
-/** The merged row, with the incoming `sortKey` when the incoming row is a move answer. */
-function mergeAnswer(existing: DatabaseRow | undefined, incoming: DatabaseRow, takeSortKey: boolean): DatabaseRow {
+/** What a mutation answered with: a new row, cells, or the place of a row in one view. */
+export type RowAnswer = "create" | "cells" | { readonly viewId: string }
+
+function sameOrders(a: Readonly<Record<string, string>>, b: Readonly<Record<string, string>>): boolean {
+  if (a === b) return true
+  const keys = Object.keys(a)
+  return keys.length === Object.keys(b).length && keys.every((key) => a[key] === b[key])
+}
+
+/** The row with its key in one view set, or removed when `key` is undefined. */
+function withPlace(row: DatabaseRow, viewId: string, key: string | undefined): DatabaseRow {
+  if (row.orders[viewId] === key) return row
+  const orders = { ...row.orders }
+  if (key === undefined) delete orders[viewId]
+  else orders[viewId] = key
+  return { ...row, orders }
+}
+
+/** The merged row, with the incoming place in the view when the incoming row is a move answer. */
+function mergeAnswer(existing: DatabaseRow | undefined, incoming: DatabaseRow, movedIn: string | null): DatabaseRow {
   const kept = mergeRow(existing, incoming)
-  return takeSortKey && kept.sortKey !== incoming.sortKey ? { ...kept, sortKey: incoming.sortKey } : kept
+  return movedIn === null ? kept : withPlace(kept, movedIn, incoming.orders[movedIn])
 }
 
 function insertSorted(rows: DatabaseRow[], row: DatabaseRow): void {
@@ -58,18 +77,22 @@ function insertSorted(rows: DatabaseRow[], row: DatabaseRow): void {
 export function mergeRowIntoList(
   list: readonly DatabaseRow[],
   incoming: DatabaseRow,
-  takeSortKey = false,
+  movedIn: string | null = null,
 ): DatabaseRow[] {
   const at = list.findIndex((row) => row.noteId === incoming.noteId)
   const existing = at === -1 ? undefined : list[at]
-  const kept = mergeAnswer(existing, incoming, takeSortKey)
+  const kept = mergeAnswer(existing, incoming, movedIn)
   const next = at === -1 ? list.slice() : [...list.slice(0, at), ...list.slice(at + 1)]
   if (!kept.held) insertSorted(next, kept)
   return next
 }
 
+function samePlaces(a: DatabaseRow, b: DatabaseRow): boolean {
+  return a.sortKey === b.sortKey && sameOrders(a.orders, b.orders)
+}
+
 function differs(local: DatabaseRow, fetched: DatabaseRow): boolean {
-  return isLaterStamp(local.updatedAt, fetched.updatedAt) || isLaterStamp(fetched.updatedAt, local.updatedAt) || local.sortKey !== fetched.sortKey
+  return isLaterStamp(local.updatedAt, fetched.updatedAt) || isLaterStamp(fetched.updatedAt, local.updatedAt) || !samePlaces(local, fetched)
 }
 
 const NO_WRITES: ReadonlyMap<string, DatabaseRow> = new Map()
@@ -105,7 +128,7 @@ export function mergeFetchedRows(
       if (isLaterStamp(row.updatedAt, local.updatedAt)) {
         chosen = row
         // A move does not change `updatedAt`, so a local move may be lost with the local copy.
-        if (row.sortKey !== local.sortKey) kept = true
+        if (!samePlaces(row, local)) kept = true
       } else {
         chosen = local
         if (differs(local, row)) kept = true
@@ -144,6 +167,7 @@ const movesSent = new Map<string, number>()
 let lastMoveNumber = 0
 
 const rowId = (databaseId: string, noteId: string) => `${databaseId}\u0000${noteId}`
+const placeId = (databaseId: string, noteId: string, viewId: string) => `${databaseId}\u0000${noteId}\u0000${viewId}`
 
 function leave(counts: Map<string, number>, key: string): boolean {
   const left = (counts.get(key) ?? 1) - 1
@@ -223,17 +247,20 @@ export async function fetchRowMerged(
   }
 }
 
-/** Counts a move being sent and returns its number for {@link finishMove}. Numbers never repeat. */
-export function startMove(databaseId: string, noteId: string): number {
-  const id = rowId(databaseId, noteId)
+/**
+ * Counts a move of a row in one view being sent and returns its number for {@link finishMove}. Numbers
+ * never repeat. Moves in two views do not wait for each other, since each answer changes one view.
+ */
+export function startMove(databaseId: string, noteId: string, viewId: string): number {
+  const id = placeId(databaseId, noteId, viewId)
   const number = ++lastMoveNumber
   movesSent.set(id, number)
   return number
 }
 
-/** Ends a move, answered or failed. True when no later move of the row has been sent since. */
-export function finishMove(databaseId: string, noteId: string, number: number): boolean {
-  const id = rowId(databaseId, noteId)
+/** Ends a move, answered or failed. True when no later move of the row in the view has been sent since. */
+export function finishMove(databaseId: string, noteId: string, viewId: string, number: number): boolean {
+  const id = placeId(databaseId, noteId, viewId)
   const latest = movesSent.get(id) === number
   if (latest) movesSent.delete(id)
   return latest
@@ -257,36 +284,53 @@ export function resetRowsCacheForTests(): void {
  * Writes a row a mutation answered with into the cached list and the cached single row. A cache nobody
  * has read is left alone, since a later read fetches it. A held row leaves the list.
  *
- * `sortKey` has one owner at a time: a cells answer keeps the cached row's `sortKey`, since the host
- * answered it before or after a move that does not change `updatedAt`, and a move answer brings its own.
+ * The places have one owner at a time: a cells answer keeps the cached row's places, since the host
+ * answered it before or after a move that does not change `updatedAt`, and a move answer brings the place
+ * in its view and nothing else.
  */
 export function writeRowToCaches(
   client: QueryClient,
   databaseId: string,
   row: DatabaseRow,
   keys: { rows: readonly unknown[]; row: readonly unknown[] },
-  kind: "create" | "cells" | "move",
+  kind: RowAnswer,
 ): void {
   const list = client.getQueryData<DatabaseRow[]>(keys.rows)
   const single = client.getQueryData<DatabaseRow>(keys.row)
   const known = list?.find((candidate) => candidate.noteId === row.noteId) ?? single
-  const incoming = kind === "cells" && known ? { ...row, sortKey: known.sortKey } : row
-  const takeSortKey = kind === "move"
+  const movedIn = typeof kind === "object" ? kind.viewId : null
+  const incoming = kind !== "create" && known ? keepPlaces(row, known, movedIn) : row
 
   noteWritten(databaseId, incoming)
   client.setQueryData<DatabaseRow[]>(keys.rows, (current) =>
-    current === undefined ? undefined : mergeRowIntoList(current, incoming, takeSortKey),
+    current === undefined ? undefined : mergeRowIntoList(current, incoming, movedIn),
   )
 
   if (single === undefined) return
   // A held row stays here, since its page may be open.
-  client.setQueryData<DatabaseRow>(keys.row, mergeAnswer(single, incoming, takeSortKey))
+  client.setQueryData<DatabaseRow>(keys.row, mergeAnswer(single, incoming, movedIn))
+}
+
+/** The answer with the cached places, but the one in the view it moved in. */
+function keepPlaces(row: DatabaseRow, known: DatabaseRow, movedIn: string | null): DatabaseRow {
+  const kept = { ...row, sortKey: known.sortKey, orders: known.orders }
+  return movedIn === null ? kept : withPlace(kept, movedIn, row.orders[movedIn])
+}
+
+/**
+ * Gives `toViewId` the row order of `fromViewId` in the cached list, as the host does when it copies a
+ * view. A list nobody has read is left alone.
+ */
+export function copyViewOrder(client: QueryClient, rowsKey: readonly unknown[], fromViewId: string, toViewId: string): void {
+  client.setQueryData<DatabaseRow[]>(rowsKey, (current) =>
+    current?.map((row) => withPlace(row, toViewId, row.orders[fromViewId])),
+  )
 }
 
 /**
  * Writes the rows a batch answered with into the cached list in one pass, and into the cached single
  * rows that exist. Per row the rules of {@link writeRowToCaches} hold: the later `updatedAt` wins, a
- * cells answer keeps the cached `sortKey`, a held row leaves the list, and every row is noted so a fetch in
+ * cells answer keeps the cached places, a held row leaves the list, and every row is noted so a fetch in
  * flight cannot put an older copy back. The list is rebuilt once through a map by note id, not once per row.
  */
 export function writeRowsToCaches(
@@ -306,12 +350,12 @@ export function writeRowsToCaches(
     const singleKey = keys.row(row.noteId)
     const single = client.getQueryData<DatabaseRow>(singleKey)
     const known = byId?.get(row.noteId) ?? single
-    const incoming = kind === "cells" && known ? { ...row, sortKey: known.sortKey } : row
+    const incoming = kind === "cells" && known ? keepPlaces(row, known, null) : row
     noteWritten(databaseId, incoming)
 
     if (byId) {
       const existing = byId.get(row.noteId)
-      const merged = mergeAnswer(existing, incoming, false)
+      const merged = mergeAnswer(existing, incoming, null)
       if (merged.held) {
         if (existing) reorder = true
         kept.set(row.noteId, null)
@@ -322,7 +366,7 @@ export function writeRowsToCaches(
     }
 
     if (single === undefined) continue
-    client.setQueryData<DatabaseRow>(singleKey, mergeAnswer(single, incoming, false))
+    client.setQueryData<DatabaseRow>(singleKey, mergeAnswer(single, incoming, null))
   }
 
   if (!byId) return

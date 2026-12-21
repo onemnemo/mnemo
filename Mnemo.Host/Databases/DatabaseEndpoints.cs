@@ -245,6 +245,9 @@ public static class DatabaseEndpoints
             INoteTrashStore trash,
             CancellationToken cancellationToken) =>
         {
+            if (Blank(body.ViewId) is not { } viewId)
+                return Results.BadRequest(new ErrorDto("invalid_request", "A view id is needed."));
+
             if (await databases.GetAsync(id, cancellationToken).ConfigureAwait(false) is null)
                 return UnknownDatabase(id);
 
@@ -252,20 +255,10 @@ public static class DatabaseEndpoints
             if (stored is null || stored.DatabaseId != id)
                 return UnknownRow(noteId);
 
-            if (Blank(body.ViewId) is { } viewId)
-            {
-                var placed = await databases
-                    .PlaceRowAsync(noteId, viewId, Blank(body.AfterRowId), Blank(body.BeforeRowId), cancellationToken)
-                    .ConfigureAwait(false);
-                return await AnswerPlacedAsync(placed, id, trash, cancellationToken).ConfigureAwait(false);
-            }
-
-            var result = await databases
-                .MoveRowAsync(noteId, Blank(body.AfterRowId), Blank(body.BeforeRowId), cancellationToken)
+            var placed = await databases
+                .PlaceRowAsync(noteId, viewId, Blank(body.AfterRowId), Blank(body.BeforeRowId), cancellationToken)
                 .ConfigureAwait(false);
-            return result.IsSuccess
-                ? Results.Ok(await ToDtoAsync(result.Value!, trash, cancellationToken).ConfigureAwait(false))
-                : Refuse(result.Failure!, id);
+            return await AnswerPlacedAsync(placed, id, trash, cancellationToken).ConfigureAwait(false);
         }).RequireNotesMigrated().RequireLibraryReady();
 
         endpoints.MapPut("/api/databases/{id}/rows/{noteId}/position/restore", async (

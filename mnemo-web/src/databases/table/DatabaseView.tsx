@@ -114,7 +114,6 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
   const schemaQuery = useDatabaseSchema(databaseId)
   const { rows } = useDatabaseRows(databaseId)
   useRowNotices(databaseId, rows)
-  const writes = useCellWrites(databaseId, rows)
   const history = useDatabaseHistory(databaseId)
   // The history keys stop here with or without something to undo, so they never change the note around the table.
   const runHistoryKey = useCallback(
@@ -134,14 +133,15 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
     keys.claim()
     if (viewRef.current) blurAround(viewRef.current)
   }
-  const cellEditing = useMemo<CellEditing | null>(
-    () => (editable && rows ? { databaseId, writes, rows } : null),
-    [editable, rows, databaseId, writes],
-  )
 
   const schema = schemaQuery.data
   const views = useMemo(() => (schema ? orderedViews(schema) : []), [schema])
   const selected = views.find((view) => view.id === chosenViewId) ?? views[0]
+  const writes = useCellWrites(databaseId, rows, selected?.id)
+  const cellEditing = useMemo<CellEditing | null>(
+    () => (editable && rows ? { databaseId, writes, rows } : null),
+    [editable, rows, databaseId, writes],
+  )
   const calcs = useMemo(() => (selected?.calcs), [selected])
   const isBoard = selected?.layout === BOARD_LAYOUT
   // An empty board column is where a card goes, so a board shows them unless the view says not to.
@@ -150,7 +150,7 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
   const actions = useColumnActions(databaseId, schema, selected)
   const viewActions = useViewActions(databaseId, schema, selected, editable)
   const tabActions = useTabActions(databaseId, schema, editable)
-  const addView = useAddView(databaseId, schema)
+  const addView = useAddView(databaseId, schema, selected?.id)
   const filterCount = itemsOf(selected?.filters).length
   const sortCount = itemsOf(selected?.sorts).length
   const hasBarContent = filterCount > 0 || sortCount > 0

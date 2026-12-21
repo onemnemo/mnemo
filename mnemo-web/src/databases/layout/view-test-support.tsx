@@ -137,11 +137,31 @@ export class ViewHarness {
       this.rows = this.rows.map((row) => changed.find((each) => each.noteId === row.noteId) ?? row)
       return json({ rows: changed, created: [], previous: [], skipped: [] })
     }
+    const restore = /\/rows\/([^/]+)\/position\/restore$/.exec(url)
+    if (restore) {
+      const row = this.rows.find((each) => each.noteId === restore[1]) ?? rowDto(0)
+      const viewId = body.viewId as string
+      const now = row.orders?.[viewId] ?? null
+      if (now !== (body.expect ?? null)) {
+        return new Response(JSON.stringify({ error: "database_row_moved" }), { status: 409, headers: { "Content-Type": "application/json" } })
+      }
+      const orders: Record<string, string> = { ...row.orders }
+      if (typeof body.set === "string") orders[viewId] = body.set
+      else delete orders[viewId]
+      const placed = { ...row, orders }
+      this.rows = this.rows.map((each) => (each.noteId === row.noteId ? placed : each))
+      return json({ row: placed, previousKey: now })
+    }
     const rowPath = /\/rows\/([^/]+)\/(duplicate|position|cells)$/.exec(url)
     if (rowPath) {
       const row = this.rows.find((each) => each.noteId === rowPath[1]) ?? rowDto(0)
       if (rowPath[2] === "duplicate") return json({ ...rowDto(8), noteId: "copy1" })
-      if (rowPath[2] === "position") return json({ ...row, sortKey: `${row.sortKey}m` })
+      if (rowPath[2] === "position") {
+        const viewId = body.viewId as string
+        const placed = { ...row, orders: { ...row.orders, [viewId]: `${row.sortKey}m` } }
+        this.rows = this.rows.map((each) => (each.noteId === row.noteId ? placed : each))
+        return json({ row: placed, previousKey: row.orders?.[viewId] ?? null })
+      }
       const set = (body.set as Json | undefined) ?? {}
       const clear = (body.clear as string[] | undefined) ?? []
       const values: Json = { ...row.values, ...set }

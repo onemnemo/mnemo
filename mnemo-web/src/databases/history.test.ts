@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { SchemaRestoreResultDto, TrashDatabaseRowsResultDto } from "@/api/types"
 
-import type { BatchOutcome, DatabaseRow } from "./api"
+import type { BatchOutcome } from "./api"
 import type { BatchRequest } from "./batch"
 import {
   attachToast,
@@ -49,8 +49,12 @@ class Fake implements HistoryApi {
   trash = vi.fn(async (_id: string, ids: readonly string[]) => trashAnswer([...ids]))
   restoreBatch = vi.fn(async () => ({ pendingCount: 0 }))
   restoreSchema = vi.fn(async (_id: string, changes: readonly unknown[]): Promise<SchemaRestoreResultDto> => ({ database: {} as never, applied: changes.map((_, i) => i), skipped: [] }))
-  moveRow = vi.fn(async (): Promise<DatabaseRow> => ({ sortKey: "k2" }) as DatabaseRow)
-  sortKeyOf = vi.fn(async (): Promise<string | null> => "k1")
+  /** Each row's key by `noteId/viewId`, as the host holds it. */
+  places = new Map<string, string | null>([["n1/v1", "k1"]])
+  restorePlace = vi.fn(async (_id: string, noteId: string, viewId: string, expect: string | null, set: string | null) => {
+    if ((this.places.get(`${noteId}/${viewId}`) ?? null) !== expect) throw Object.assign(new Error("moved"), { status: 409 })
+    this.places.set(`${noteId}/${viewId}`, set)
+  })
   dismiss = vi.fn()
   say = vi.fn((message: string) => void this.said.push(message))
 }
@@ -326,9 +330,9 @@ describe("undo and redo", () => {
       "d1",
       "Move",
       cellsPart(change("n1", "p1", null, text("a"))),
-      { kind: "row-moved", noteId: "n1", back: { afterRowId: "n0" }, forward: { afterRowId: "n2" }, fromKey: "k0", toKey: "k1" },
+      { kind: "row-moved", noteId: "n1", viewId: "v1", before: "k0", after: "k1" },
     )
-    fake.moveRow.mockRejectedValueOnce(Object.assign(new Error("no"), { status: 409 }))
+    fake.restorePlace.mockRejectedValueOnce(Object.assign(new Error("no"), { status: 409 }))
 
     expect(await undo("d1")).toBe(true)
 
@@ -342,9 +346,9 @@ describe("undo and redo", () => {
       "d1",
       "Move",
       cellsPart(change("n1", "p1", null, text("a"))),
-      { kind: "row-moved", noteId: "n1", back: { afterRowId: "n0" }, forward: { afterRowId: "n2" }, fromKey: "k0", toKey: "k1" },
+      { kind: "row-moved", noteId: "n1", viewId: "v1", before: "k0", after: "k1" },
     )
-    fake.moveRow.mockRejectedValueOnce(Object.assign(new Error("down"), { status: 503 }))
+    fake.restorePlace.mockRejectedValueOnce(Object.assign(new Error("down"), { status: 503 }))
 
     await undo("d1")
 
@@ -365,22 +369,45 @@ describe("undo and redo", () => {
     expect(getSnapshot("d1").canRedo).toBe(false)
   })
 
-  it("does not move a row whose sort key is not the one the move left", async () => {
-    record("d1", "Move", { kind: "row-moved", noteId: "n1", back: { afterRowId: "n0" }, forward: { afterRowId: "n2" }, fromKey: "k0", toKey: "other" })
+  it("does not move a row whose key in the view is not the one the move left", async () => {
+    record("d1", "Move", { kind: "row-moved", noteId: "n1", viewId: "v1", before: "k0", after: "other" })
 
     expect(await undo("d1")).toBe(false)
 
-    expect(fake.moveRow).not.toHaveBeenCalled()
+    expect(fake.places.get("n1/v1")).toBe("k1")
+    expect(fake.said).toEqual(["nothing"])
   })
 
-  it("keeps a move whose row could not be looked up, so it can be undone later", async () => {
-    record("d1", "Move", { kind: "row-moved", noteId: "n1", back: { afterRowId: "n0" }, forward: { afterRowId: "n2" }, fromKey: "k0", toKey: "k1" })
-    fake.sortKeyOf.mockRejectedValueOnce(Object.assign(new Error("down"), { status: 503 }))
+  it("keeps a move whose restore failed for a reason that may pass, so it can be undone later", async () => {
+    record("d1", "Move", { kind: "row-moved", noteId: "n1", viewId: "v1", before: "k0", after: "k1" })
+    fake.restorePlace.mockRejectedValueOnce(Object.assign(new Error("down"), { status: 503 }))
 
     expect(await undo("d1")).toBe(false)
     expect(fake.said).toEqual(["failed"])
     expect(await undo("d1")).toBe(true)
-    expect(fake.moveRow).toHaveBeenCalledTimes(1)
+    expect(fake.places.get("n1/v1")).toBe("k0")
+  })
+
+  it("puts back a row that had no place of its own in the view, and redoes the move", async () => {
+    record("d1", "Move", { kind: "row-moved", noteId: "n1", viewId: "v1", before: null, after: "k1" })
+
+    expect(await undo("d1")).toBe(true)
+    expect(fake.places.get("n1/v1")).toBeNull()
+    expect(await redo("d1")).toBe(true)
+    expect(fake.places.get("n1/v1")).toBe("k1")
+  })
+
+  it("undoes moves of one row in two views in either order", async () => {
+    fake.places.set("n1/v2", "b1")
+    const first = record("d1", "Move", { kind: "row-moved", noteId: "n1", viewId: "v1", before: "k0", after: "k1" })
+    record("d1", "Move", { kind: "row-moved", noteId: "n1", viewId: "v2", before: "b0", after: "b1" })
+
+    expect(await undo("d1", first)).toBe(true)
+    expect(await undo("d1")).toBe(true)
+
+    expect(fake.places.get("n1/v1")).toBe("k0")
+    expect(fake.places.get("n1/v2")).toBe("b0")
+    expect(fake.said).toEqual([])
   })
 
   it("trashes created rows that still hold what they were made with, and restores them on redo", async () => {
@@ -394,32 +421,26 @@ describe("undo and redo", () => {
   })
 
   describe("a row dragged twice", () => {
-    let key = ""
-    let made = 0
-
     beforeEach(() => {
-      key = "k2"
-      made = 0
-      fake.sortKeyOf.mockImplementation(async () => key)
-      fake.moveRow.mockImplementation(async () => ({ sortKey: (key = `new${++made}`) }) as DatabaseRow)
-      record("d1", "Move", { kind: "row-moved", noteId: "n1", back: { afterRowId: "a" }, forward: { afterRowId: "b" }, fromKey: "k0", toKey: "k1" })
-      record("d1", "Move", { kind: "row-moved", noteId: "n1", back: { afterRowId: "b" }, forward: { afterRowId: "c" }, fromKey: "k1", toKey: "k2" })
+      fake.places.set("n1/v1", "k2")
+      record("d1", "Move", { kind: "row-moved", noteId: "n1", viewId: "v1", before: "k0", after: "k1" })
+      record("d1", "Move", { kind: "row-moved", noteId: "n1", viewId: "v1", before: "k1", after: "k2" })
     })
 
     it("goes back both times, forward both times and back again", async () => {
       const places = [undo, undo, redo, redo, undo, undo]
       for (const step of places) expect(await step("d1")).toBe(true)
 
-      expect(fake.moveRow.mock.calls.map((call) => (call as unknown as [string, string, { afterRowId: string }])[2].afterRowId)).toEqual(["b", "a", "b", "c", "b", "a"])
+      expect(fake.restorePlace.mock.calls.map((call) => call[4])).toEqual(["k1", "k0", "k1", "k2", "k1", "k0"])
       expect(fake.said).toEqual([])
     })
 
     it("stays where another window put it between the two undos", async () => {
       expect(await undo("d1")).toBe(true)
-      key = "elsewhere"
+      fake.places.set("n1/v1", "elsewhere")
 
       expect(await undo("d1")).toBe(false)
-      expect(fake.moveRow).toHaveBeenCalledTimes(1)
+      expect(fake.places.get("n1/v1")).toBe("elsewhere")
       expect(fake.said).toEqual(["nothing"])
     })
   })

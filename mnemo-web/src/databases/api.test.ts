@@ -40,10 +40,11 @@ import {
   fetchDatabaseRowsPage,
   moveDatabaseOption,
   moveDatabaseRow,
+  restoreRowPlace,
   moveViewSort,
   renameDatabase,
   rowFromDto,
-  setDatabaseCells,
+  setDatabaseCellsWithPrevious,
   setNoteTitle,
   restoreDatabaseSchema,
   trashDatabaseRows,
@@ -281,6 +282,14 @@ describe("requests", () => {
     expect(lastRequest().body).toEqual({ afterRowId: null, beforeRowId: null })
   })
 
+  it("creates a row with a place in one view", async () => {
+    respondWith(200, rowDto())
+
+    await createDatabaseRow("d1", { afterRowId: "a", viewId: "v1" })
+
+    expect(lastRequest().body).toEqual({ afterRowId: "a", beforeRowId: null, viewId: "v1" })
+  })
+
   it("duplicates a row with a POST and no body", async () => {
     respondWith(200, rowDto({ noteId: "copy", values: { p: { t: "number", v: 4 } } }))
 
@@ -297,7 +306,7 @@ describe("requests", () => {
   it("sends only the cells it sets and clears", async () => {
     respondWith(200, rowDto({ values: { p: { t: "number", v: 4 } } }))
 
-    const row = await setDatabaseCells("d1", "n1", { set: { p: { kind: "number", value: 4 } }, clear: ["q"] })
+    const { row } = await setDatabaseCellsWithPrevious("d1", "n1", { set: { p: { kind: "number", value: 4 } }, clear: ["q"] })
 
     const { url, init, body } = lastRequest()
     expect(url).toBe("/api/databases/d1/rows/n1/cells")
@@ -307,15 +316,27 @@ describe("requests", () => {
   })
 
   it("moves a row", async () => {
-    respondWith(200, rowDto({ sortKey: "k" }))
+    respondWith(200, { row: rowDto({ orders: { v1: "k" } }), previousKey: "j" })
 
-    const row = await moveDatabaseRow("d1", "n1", { beforeRowId: "n0" })
+    const placed = await moveDatabaseRow("d1", "n1", "v1", { beforeRowId: "n0" })
 
     const { url, init, body } = lastRequest()
     expect(url).toBe("/api/databases/d1/rows/n1/position")
     expect(init.method).toBe("PUT")
-    expect(body).toEqual({ afterRowId: null, beforeRowId: "n0" })
-    expect(row.sortKey).toBe("k")
+    expect(body).toEqual({ afterRowId: null, beforeRowId: "n0", viewId: "v1" })
+    expect(placed.row.orders).toEqual({ v1: "k" })
+    expect(placed.previousKey).toBe("j")
+  })
+
+  it("puts a row's place in a view back", async () => {
+    respondWith(200, { row: rowDto(), previousKey: "k" })
+
+    const placed = await restoreRowPlace("d1", "n1", "v1", "k", null)
+
+    const { url, body } = lastRequest()
+    expect(url).toBe("/api/databases/d1/rows/n1/position/restore")
+    expect(body).toEqual({ viewId: "v1", expect: "k", set: null })
+    expect(placed.row.orders).toEqual({})
   })
 
   it("renames a database and a note", async () => {
@@ -334,7 +355,7 @@ describe("requests", () => {
   it("surfaces the host's error code", async () => {
     respondWith(400, { error: "database_cell_readonly", message: "No." })
 
-    const failure = await setDatabaseCells("d1", "n1", { clear: ["title"] }).catch((error: unknown) => error)
+    const failure = await setDatabaseCellsWithPrevious("d1", "n1", { clear: ["title"] }).catch((error: unknown) => error)
 
     expect(failure).toBeInstanceOf(ApiError)
     expect((failure as ApiError).code).toBe("database_cell_readonly")
@@ -471,6 +492,14 @@ describe("view, filter and sort requests", () => {
     expect(url).toBe("/api/databases/d%201/views")
     expect(init.method).toBe("POST")
     expect(body).toEqual({ name: "Board", layout: "board" })
+  })
+
+  it("adds a view that starts with the order of another", async () => {
+    respondWith(200, databaseDto())
+
+    await addDatabaseView("d1", { name: "Table", layout: "table", orderFromViewId: "v1" })
+
+    expect(lastRequest().body).toEqual({ name: "Table", layout: "table", orderFromViewId: "v1" })
   })
 
   it("edits a view with set and clear", async () => {

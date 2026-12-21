@@ -4,7 +4,7 @@
  * same output. Rows in the trash never show. The input rows are not changed.
  */
 
-import type { DatabaseRow } from '../api';
+import { keyIn, type DatabaseRow } from '../api';
 import type { CellValue } from '../model/cell';
 import { dayOf, instantOf } from '../model/date';
 import { read, readInstant, specOf, STATUS_GROUP_NAMES } from '../model/registry';
@@ -65,9 +65,13 @@ export interface ViewResult {
   readonly inactiveGroup: boolean;
 }
 
-/** (sortKey, noteId) by code unit: the order the host lists rows in, and the last sort tie-break. */
-export function compareRowOrder(a: DatabaseRow, b: DatabaseRow): number {
-  return compareCodeUnits(a.sortKey, b.sortKey) || compareCodeUnits(a.noteId, b.noteId);
+/** (key in the view, noteId) by code unit: the order rows were put in by hand, and the last sort tie-break. */
+export function compareRowOrder(a: DatabaseRow, b: DatabaseRow, viewId: string | undefined): number {
+  return compareKeyed(keyIn(a, viewId), a.noteId, keyIn(b, viewId), b.noteId);
+}
+
+function compareKeyed(keyA: string, idA: string, keyB: string, idB: string): number {
+  return compareCodeUnits(keyA, keyB) || compareCodeUnits(idA, idB);
 }
 
 /** A property of this database a view can use: it exists, is not deleted and has a known type. */
@@ -214,7 +218,9 @@ function sortRows(
   rows: readonly DatabaseRow[],
   columns: readonly SortColumn[],
   collator: Intl.Collator,
+  viewId: string | undefined,
 ): DatabaseRow[] {
+  const keys = rows.map((row) => keyIn(row, viewId));
   const order = rows.map((_, index) => index);
   order.sort((a, b) => {
     for (const column of columns) {
@@ -237,7 +243,7 @@ function sortRows(
         return column.desc ? -result : result;
       }
     }
-    return compareRowOrder(rows[a], rows[b]);
+    return compareKeyed(keys[a], rows[a].noteId, keys[b], rows[b].noteId);
   });
   return order.map((index) => rows[index]);
 }
@@ -435,7 +441,7 @@ export function runView(input: RunViewInput): ViewResult {
 
   const collator = new Intl.Collator(locale, { numeric: true, sensitivity: 'base' });
   const columns = sortSpecs.map(({ property, desc }) => buildColumn(shownRows, property, desc, ctx));
-  const sorted = sortRows(shownRows, columns, collator);
+  const sorted = sortRows(shownRows, columns, collator, view.id);
 
   const groupProperty = groupPropertyOf(view, schema);
   const inactiveGroup = view.group !== undefined && groupProperty === undefined;

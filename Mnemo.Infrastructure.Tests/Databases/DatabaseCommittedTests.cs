@@ -66,7 +66,7 @@ public sealed class DatabaseCommittedTests
         await kit.Databases.CreateRowsAsync("db-1", NewRows(1, "added"), afterRowId: null);
         Assert.Equal(2, seen.Origins.Count);
 
-        await kit.Databases.MoveRowAsync("row-2", null, "row-0");
+        await kit.Databases.PlaceRowAsync("row-2", "p8w2n5qr", null, "row-0");
         Assert.Equal(3, seen.Origins.Count);
 
         await kit.Databases.UpdateAsync("db-1", d => d with { Title = "Renamed" });
@@ -117,8 +117,8 @@ public sealed class DatabaseCommittedTests
         var taken = await kit.Databases.CreateAsync(NewDatabase("ignored", "db-1"), NewNote("host-3"), NewRows(1, "x"));
         var noDatabase = await kit.Databases.CreateRowsAsync("missing", NewRows(1, "y"), afterRowId: null);
         var noNeighbour = await kit.Databases.CreateRowsAsync("db-1", NewRows(1, "z"), afterRowId: "nope");
-        var moveMissing = await kit.Databases.MoveRowAsync("missing", null, null);
-        var moveNeighbour = await kit.Databases.MoveRowAsync("row-0", "nope", null);
+        var moveMissing = await kit.Databases.PlaceRowAsync("missing", "p8w2n5qr", null, null);
+        var moveNeighbour = await kit.Databases.PlaceRowAsync("row-0", "p8w2n5qr", "nope", null);
 
         Assert.False(taken.IsSuccess);
         Assert.False(noDatabase.IsSuccess);

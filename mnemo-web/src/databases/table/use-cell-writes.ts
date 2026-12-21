@@ -61,7 +61,8 @@ function isWritable(cell: CellValue): cell is WritableCell {
   return cell.kind !== "raw" && cell.kind !== "ref"
 }
 
-export function useCellWrites(databaseId: string, rows: readonly DatabaseRow[] | undefined): CellWrites {
+/** With `viewId`, pasted rows take their place in that view and go to the end of the others. */
+export function useCellWrites(databaseId: string, rows: readonly DatabaseRow[] | undefined, viewId?: string): CellWrites {
   const t = useT()
   const setCells = useSetDatabaseCells().mutateAsync
   const applyBatch = useApplyDatabaseBatch().mutateAsync
@@ -138,7 +139,7 @@ export function useCellWrites(databaseId: string, rows: readonly DatabaseRow[] |
       try {
         const outcome = await applyBatch({
           databaseId,
-          request: { writes: plan.writes, ...(plan.newRows.length > 0 ? { newRows: { ...(plan.afterRowId === undefined ? {} : { afterRowId: plan.afterRowId }), rows: plan.newRows } } : {}) },
+          request: { writes: plan.writes, ...(plan.newRows.length > 0 ? { newRows: { ...(plan.afterRowId === undefined ? {} : { afterRowId: plan.afterRowId }), ...(viewId === undefined ? {} : { viewId }), rows: plan.newRows } } : {}) },
         })
         // A write over 1,000 rows answers with no rows and the cache is read again: the stored cells are in the cache by now.
         const answered = outcome.refetch ? (client.getQueryData<DatabaseRow[]>(databaseRowsKey(databaseId)) ?? []) : outcome.rows
@@ -183,7 +184,7 @@ export function useCellWrites(databaseId: string, rows: readonly DatabaseRow[] |
         return null
       }
     },
-    [applyBatch, client, databaseId, t],
+    [applyBatch, client, databaseId, t, viewId],
   )
 
   const plainWrite = useCallback((rowId: string, propertyId: string, next: WritableCell | null) => void write(rowId, propertyId, next), [write])

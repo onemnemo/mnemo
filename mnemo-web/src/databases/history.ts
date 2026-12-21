@@ -10,7 +10,7 @@
 
 import type { SchemaRestoreChange, SchemaRestoreResultDto, TrashDatabaseRowsResultDto } from "@/api/types"
 
-import type { BatchOutcome, DatabaseRow } from "./api"
+import type { BatchOutcome } from "./api"
 import { batchToWire, UNDO_CHUNK_BYTES, UNDO_CHUNK_ROWS, type BatchRequest, type BatchWrite } from "./batch"
 import type { CellValue } from "./model/cell"
 
@@ -33,11 +33,6 @@ export interface TitleChange {
   readonly after: string
 }
 
-export interface RowPlace {
-  readonly afterRowId?: string
-  readonly beforeRowId?: string
-}
-
 /** A row an action made, with what it held then. Its undo leaves the row alone when it holds something else. */
 export interface CreatedRow {
   readonly noteId: string
@@ -55,8 +50,8 @@ export type Part =
   | { readonly kind: "cells"; readonly cells: readonly CellChange[]; readonly titles: readonly TitleChange[] }
   | { readonly kind: "rows-created"; readonly rows: readonly CreatedRow[]; readonly batchIds: readonly string[] }
   | { readonly kind: "rows-trashed"; readonly noteIds: readonly string[]; readonly batchIds: readonly string[] }
-  /** `fromKey` and `toKey` are the row's sort keys before and after the move. */
-  | { readonly kind: "row-moved"; readonly noteId: string; readonly back: RowPlace; readonly forward: RowPlace; readonly fromKey: string; readonly toKey: string }
+  /** `before` and `after` are the row's keys in the view, null when it had none of its own there. */
+  | { readonly kind: "row-moved"; readonly noteId: string; readonly viewId: string; readonly before: string | null; readonly after: string | null }
   | { readonly kind: "schema"; readonly steps: readonly SchemaStep[] }
 
 export interface Entry {
@@ -79,9 +74,8 @@ export interface HistoryApi {
   trash(databaseId: string, noteIds: readonly string[], expect?: Readonly<Record<string, CreatedRow>>): Promise<TrashDatabaseRowsResultDto>
   restoreBatch(batchId: string): Promise<{ pendingCount: number }>
   restoreSchema(databaseId: string, changes: readonly SchemaRestoreChange[]): Promise<SchemaRestoreResultDto>
-  moveRow(databaseId: string, noteId: string, place: RowPlace): Promise<DatabaseRow>
-  /** The sort key of a row, read from the host when the row is not cached. Null when the row is gone. */
-  sortKeyOf(databaseId: string, noteId: string): Promise<string | null>
+  /** Sets a row's key in a view, or removes it when `set` is null. Refused with a client error when the key there is no longer `expect`. */
+  restorePlace(databaseId: string, noteId: string, viewId: string, expect: string | null, set: string | null): Promise<void>
   /** Closes a toast. */
   dismiss(toastId: string): void
   /** Says an undo or redo is still running. Returns the id of the toast that says so. */
@@ -331,8 +325,6 @@ interface PartRun {
   kept: boolean
   /** A restore left rows pending. */
   incomplete?: boolean
-  /** The row went back to a place it had before, under a new sort key. */
-  rekeyed?: { readonly noteId: string; readonly was: string; readonly now: string }
 }
 
 /** A 5xx, a network error or anything else that is not a stale answer. */
@@ -501,23 +493,12 @@ async function runRowsCreated(databaseId: string, part: Extract<Part, { kind: "r
   }
 }
 
-/**
- * A row put back in a place gets a new sort key there, so the other moves of the row that start or end at
- * that place have to name the new key.
- */
-function rekey(part: Part, { noteId, was, now }: NonNullable<PartRun["rekeyed"]>): Part {
-  if (part.kind !== "row-moved" || part.noteId !== noteId) return part
-  return { ...part, fromKey: part.fromKey === was ? now : part.fromKey, toKey: part.toKey === was ? now : part.toKey }
-}
-
 async function runRowMoved(databaseId: string, part: Extract<Part, { kind: "row-moved" }>, direction: Direction): Promise<PartRun> {
   try {
-    const [expected, target] = direction === "undo" ? [part.toKey, part.fromKey] : [part.fromKey, part.toKey]
-    // A later move, here or elsewhere, wins over this undo.
-    if ((await client().sortKeyOf(databaseId, part.noteId)) !== expected) return { applied: null, remaining: null, kept: true }
-    const { sortKey } = await client().moveRow(databaseId, part.noteId, direction === "undo" ? part.back : part.forward)
-    const rekeyed = { noteId: part.noteId, was: target, now: sortKey }
-    return { applied: rekey(part, rekeyed), remaining: null, kept: false, rekeyed }
+    // A later move of the row in this view, here or elsewhere, makes the host refuse.
+    const [expect, set] = direction === "undo" ? [part.after, part.before] : [part.before, part.after]
+    await client().restorePlace(databaseId, part.noteId, part.viewId, expect, set)
+    return { applied: part, remaining: null, kept: false }
   } catch (error) {
     if (isClientError(error)) return { applied: null, remaining: null, kept: true }
     throw new TransientHistoryError({ applied: null, remaining: part, kept: false }, error)
@@ -596,8 +577,8 @@ async function run(databaseId: string, direction: Direction, entryId?: number): 
     return false
   }
   const alone = entryId !== undefined && found[from].at(-1) !== entry
-  let order = direction === "undo" ? [...entry.parts].reverse() : [...entry.parts]
-  let applied: Part[] = []
+  const order = direction === "undo" ? [...entry.parts].reverse() : [...entry.parts]
+  const applied: Part[] = []
   let kept = false
   let incomplete = false
   let rest: Part[] = []
@@ -605,12 +586,6 @@ async function run(databaseId: string, direction: Direction, entryId?: number): 
   for (let index = 0; index < order.length; index++) {
     try {
       const result = await runPart(databaseId, order[index], direction)
-      const { rekeyed } = result
-      if (rekeyed) {
-        for (const other of [...found.undo, ...found.redo]) other.parts = other.parts.map((part) => rekey(part, rekeyed))
-        order = order.map((part) => rekey(part, rekeyed))
-        applied = applied.map((part) => rekey(part, rekeyed))
-      }
       if (result.applied) applied.push(result.applied)
       kept ||= result.kept
       incomplete ||= result.incomplete === true

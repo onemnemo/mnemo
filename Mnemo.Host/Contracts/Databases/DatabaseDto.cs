@@ -109,9 +109,8 @@ public sealed record SetDatabaseCellsDto(
     IReadOnlyList<string>? Clear);
 
 /// <summary>
-/// A new place for a row, with the same meaning as on <see cref="CreateDatabaseRowDto"/>. With <c>ViewId</c>
-/// the row moves in that view alone and the answer is a <see cref="DatabaseRowPlacedDto"/>. Without it the
-/// row moves in every view it has no place of its own in and the answer is the row.
+/// A new place for a row in the view <c>ViewId</c>, with the same meaning as on <see cref="CreateDatabaseRowDto"/>.
+/// The other views keep their order.
 /// </summary>
 public sealed record MoveDatabaseRowDto(string? AfterRowId, string? BeforeRowId, string? ViewId = null);
 

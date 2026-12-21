@@ -99,7 +99,7 @@ describe("dragging a card", () => {
     await act(() => undo("db"))
     await settle()
     expect(JSON.stringify(harness.writesTo(/\/cells\/batch$/).at(-1)?.body)).toContain('"v":"todo"')
-    expect(harness.writesTo(/\/rows\/r1\/position$/)).toHaveLength(2)
+    expect(harness.writesTo(/\/rows\/r1\/position\/restore$/).map((call) => call.body)).toEqual([{ viewId: "v1", expect: "000001m", set: null }])
     expect(entriesForTests("db").undo).toHaveLength(0)
     expect(entriesForTests("db").redo).toHaveLength(1)
   })
@@ -196,7 +196,7 @@ describe("dragging a card", () => {
       key(view, "z", { ...primary, shiftKey: true })
       await settle()
       expect(JSON.stringify(harness.writesTo(/\/cells\/batch$/).at(-1)?.body)).toContain('"v":"doing"')
-      expect(harness.writesTo(/\/rows\/r1\/position$/)).toHaveLength(3)
+      expect(harness.writesTo(/\/rows\/r1\/position\/restore$/).map((call) => (call.body as { set: unknown }).set)).toEqual([null, "000001m"])
       expect(entriesForTests("db").undo).toHaveLength(1)
     } finally {
       hoisted.mac = false
@@ -220,7 +220,7 @@ describe("dragging a card", () => {
       { changes: [expect.objectContaining({ kind: "view", viewId: "v1", set: { sorts: sortedView.sorts } })] },
     ])
     expect(JSON.stringify(harness.writesTo(/\/cells\/batch$/).at(-1)?.body)).toContain('"v":"todo"')
-    expect(harness.writesTo(/\/rows\/r1\/position$/)).toHaveLength(2)
+    expect(harness.writesTo(/\/rows\/r1\/position\/restore$/)).toHaveLength(1)
     expect(entriesForTests("db").undo).toHaveLength(0)
   })
 

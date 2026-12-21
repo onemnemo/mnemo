@@ -14,6 +14,7 @@ import type {
   DatabaseBatchResultDto,
   DatabaseDto,
   DatabaseRowDto,
+  DatabaseRowPlacedDto,
   EditDatabaseOptionDto,
   DuplicateDatabasePropertyDto,
   EditDatabasePropertyDto,
@@ -25,6 +26,7 @@ import type {
   MoveDatabaseViewDto,
   MoveViewSortDto,
   NoteDto,
+  RestoreRowPlaceDto,
   SetDatabaseCellsDto,
   SchemaRestoreChange,
   SchemaRestoreResultDto,
@@ -36,7 +38,8 @@ import { invalidateNote, invalidateNoteLibrary, noteKey } from "@/notes/api"
 import type { TrashActionDto } from "@/trash/types"
 
 import { decodeCell, encodeCell, type CellValue } from "./model/cell"
-import { fetchRowMerged, fetchRowsMerged, finishMove, isLaterStamp, startMove, writeRowToCaches, writeRowsToCaches } from "./rows-cache"
+import { decodeSchema, orderedViews } from "./model/schema"
+import { copyViewOrder, fetchRowMerged, fetchRowsMerged, finishMove, isLaterStamp, startMove, writeRowToCaches, writeRowsToCaches, type RowAnswer } from "./rows-cache"
 import { assertForwardWithinLimits, assertUndoRowsFit, batchToWire, type BatchRequest } from "./batch"
 import { addPending, addPendingBatch, nextMutationId, settlePending } from "./rows-overlay"
 import { clearHistory } from "./history"
@@ -68,11 +71,21 @@ export interface DatabaseRow {
   modifiedAt: string | null
   /** When the row's cells last changed; the note's own edits are in `modifiedAt`. */
   updatedAt: string
+  /** The row's place in every view it has no entry for in `orders`. */
   sortKey: string
+  /** The row's key by view id, for the views it was placed in. */
+  orders: Readonly<Record<string, string>>
   /** Cells by property id. A cell this build cannot read is `raw` and shown read only. */
   values: Readonly<Record<string, CellValue>>
   /** True when the trash holds the row's note. Its cells are kept and come back with it. */
   held: boolean
+}
+
+const NO_ORDERS: Readonly<Record<string, string>> = Object.freeze({})
+
+/** The key that places a row in a view. */
+export function keyIn(row: DatabaseRow, viewId: string | undefined): string {
+  return (viewId === undefined ? undefined : row.orders[viewId]) ?? row.sortKey
 }
 
 /** Decodes the cells of a row. */
@@ -89,6 +102,7 @@ export function rowFromDto(dto: DatabaseRowDto): DatabaseRow {
     modifiedAt: dto.modifiedAt,
     updatedAt: dto.updatedAt,
     sortKey: dto.sortKey,
+    orders: dto.orders ?? NO_ORDERS,
     values,
     held: dto.held,
   }
@@ -213,12 +227,13 @@ export function createDatabase(options: {
   return apiFetch<DatabaseCreatedDto>("/databases", post(body))
 }
 
-/** Adds one row with an empty title. With no neighbour it goes at the end. */
+/** Adds one row with an empty title. With no neighbour it goes at the end. With a view, the neighbours are in that view and the row goes to the end of the others. */
 export async function createDatabaseRow(
   id: string,
   options: {
     afterRowId?: string
     beforeRowId?: string
+    viewId?: string
     cells?: Readonly<Record<string, WritableCell>>
     clear?: readonly string[]
   } = {},
@@ -226,6 +241,7 @@ export async function createDatabaseRow(
   const body: CreateDatabaseRowDto = {
     afterRowId: options.afterRowId ?? null,
     beforeRowId: options.beforeRowId ?? null,
+    ...(options.viewId === undefined ? {} : { viewId: options.viewId }),
     cells: options.cells ? cellsToWire(options.cells) : undefined,
     ...(options.clear && options.clear.length > 0 ? { clear: [...options.clear] } : {}),
   }
@@ -268,15 +284,6 @@ export async function setDatabaseCellsWithPrevious(
   return { row: rowFromDto(dto), previous: (dto.previous ?? []).map(previousFromDto) }
 }
 
-/** Sets and clears the cells named and leaves every other cell as stored. */
-export async function setDatabaseCells(
-  id: string,
-  noteId: string,
-  change: { set?: Readonly<Record<string, WritableCell>>; clear?: readonly string[] },
-): Promise<DatabaseRow> {
-  return (await setDatabaseCellsWithPrevious(id, noteId, change)).row
-}
-
 /** The body of a request that was already measured, so a write is serialised once. */
 const serialised = new WeakMap<BatchRequest, string>()
 
@@ -310,14 +317,34 @@ export async function batchDatabaseCells(id: string, request: BatchRequest): Pro
   }
 }
 
-/** Moves a row right after, right before or between the rows named, or to the end with neither. */
+/** A row placed in a view, and the key it had there before, null when it had none of its own. */
+export interface RowPlaced {
+  readonly row: DatabaseRow
+  readonly previousKey: string | null
+}
+
+function placedFromDto(dto: DatabaseRowPlacedDto): RowPlaced {
+  return { row: rowFromDto(dto.row), previousKey: dto.previousKey }
+}
+
+/** Moves a row in one view: right after the row named, else right before it, else to the end. The other views keep their order. */
 export async function moveDatabaseRow(
   id: string,
   noteId: string,
+  viewId: string,
   place: { afterRowId?: string; beforeRowId?: string },
-): Promise<DatabaseRow> {
-  const body: MoveDatabaseRowDto = { afterRowId: place.afterRowId ?? null, beforeRowId: place.beforeRowId ?? null }
-  return rowFromDto(await apiFetch<DatabaseRowDto>(`${rowPath(id, noteId)}/position`, put(body)))
+): Promise<RowPlaced> {
+  const body: MoveDatabaseRowDto = { afterRowId: place.afterRowId ?? null, beforeRowId: place.beforeRowId ?? null, viewId }
+  return placedFromDto(await apiFetch<DatabaseRowPlacedDto>(`${rowPath(id, noteId)}/position`, put(body)))
+}
+
+/**
+ * Puts back the key a row had in a view, or no key of its own when `set` is null. The host refuses with
+ * 409 `database_row_moved` when the row's key there is no longer `expect`.
+ */
+export async function restoreRowPlace(id: string, noteId: string, viewId: string, expect: string | null, set: string | null): Promise<RowPlaced> {
+  const body: RestoreRowPlaceDto = { viewId, expect, set }
+  return placedFromDto(await apiFetch<DatabaseRowPlacedDto>(`${rowPath(id, noteId)}/position/restore`, put(body)))
 }
 
 /** Renames an inline database. The host refuses a page database; rename its note instead. */
@@ -417,7 +444,10 @@ const del: RequestInit = { method: "DELETE" }
 
 /** Adds a view after the others. */
 export function addDatabaseView(id: string, request: AddDatabaseViewDto): Promise<DatabaseDto> {
-  return apiFetch<DatabaseDto>(`${path(id)}/views`, post({ name: request.name, layout: request.layout }))
+  return apiFetch<DatabaseDto>(
+    `${path(id)}/views`,
+    post({ name: request.name, layout: request.layout, ...(request.orderFromViewId ? { orderFromViewId: request.orderFromViewId } : {}) }),
+  )
 }
 
 /**
@@ -538,10 +568,6 @@ export function databaseRowQueryOptions(id: string | undefined, noteId: string |
   })
 }
 
-export function useDatabaseRowQuery(id: string | undefined, noteId: string | undefined) {
-  return useQuery(databaseRowQueryOptions(id, noteId))
-}
-
 // ---- Mutations ------------------------------------------------------------------------------------
 
 /** Refetches one database, its rows and every cached row of it. */
@@ -571,27 +597,13 @@ function useDatabaseMutation<TArgs extends { databaseId: string }, TResult = unk
   })
 }
 
-/** Makes a database. The library follows, since a page database is a note and its row is one too. */
-export function useCreateDatabase() {
-  const client = useQueryClient()
-  return useMutation<DatabaseCreatedDto, ApiError, Parameters<typeof createDatabase>[0]>({
-    mutationFn: createDatabase,
-    onSuccess: async (created) => {
-      invalidateLibrary(client)
-      void invalidateNoteLibrary(client)
-      void client.invalidateQueries({ queryKey: databaseListKey })
-      await invalidateDatabase(client, created.database.id)
-    },
-  })
+/** Writes the place a move or restore answered with in one view, and nothing else of the row. */
+export function writeMovedRow(client: QueryClient, databaseId: string, row: DatabaseRow, viewId: string): void {
+  writeRow(client, databaseId, row, { viewId })
 }
 
 /** Puts a row a mutation answered with into the cached list and row, and refreshes the in-note block. */
-/** Puts a row a move answered into the caches, as the move mutation does. */
-export function writeMovedRow(client: QueryClient, databaseId: string, row: DatabaseRow): void {
-  writeRow(client, databaseId, row, "move")
-}
-
-function writeRow(client: QueryClient, databaseId: string, row: DatabaseRow, kind: "create" | "cells" | "move"): void {
+function writeRow(client: QueryClient, databaseId: string, row: DatabaseRow, kind: RowAnswer): void {
   writeRowToCaches(client, databaseId, row, { rows: databaseRowsKey(databaseId), row: databaseRowKey(databaseId, row.noteId) }, kind)
   // The block in a note reads a short page of rows under its own key, which no write here updates.
   void client.invalidateQueries({ queryKey: [...databaseRowsKey(databaseId), "page"] })
@@ -602,7 +614,7 @@ export function useCreateDatabaseRow() {
   return useMutation<
     DatabaseRow,
     ApiError,
-    { databaseId: string; afterRowId?: string; beforeRowId?: string; cells?: Record<string, WritableCell>; clear?: string[] }
+    { databaseId: string; afterRowId?: string; beforeRowId?: string; viewId?: string; cells?: Record<string, WritableCell>; clear?: string[] }
   >({
     mutationFn: ({ databaseId, ...options }) => createDatabaseRow(databaseId, options),
     onSuccess: (row, args) => {
@@ -737,19 +749,19 @@ export function useApplyDatabaseBatch() {
 export function useMoveDatabaseRow() {
   const client = useQueryClient()
   return useMutation<
-    DatabaseRow,
+    RowPlaced,
     ApiError,
-    { databaseId: string; noteId: string; afterRowId?: string; beforeRowId?: string },
+    { databaseId: string; noteId: string; viewId: string; afterRowId?: string; beforeRowId?: string },
     { moveNumber: number }
   >({
-    mutationFn: ({ databaseId, noteId, ...place }) => moveDatabaseRow(databaseId, noteId, place),
-    onMutate: ({ databaseId, noteId }) => ({ moveNumber: startMove(databaseId, noteId) }),
-    onSuccess: (row, args, context) => {
+    mutationFn: ({ databaseId, noteId, viewId, ...place }) => moveDatabaseRow(databaseId, noteId, viewId, place),
+    onMutate: ({ databaseId, noteId, viewId }) => ({ moveNumber: startMove(databaseId, noteId, viewId) }),
+    onSuccess: ({ row }, args, context) => {
       // An answer to an earlier move would put the row back where the later one took it from.
-      if (finishMove(args.databaseId, args.noteId, context.moveNumber)) writeRow(client, args.databaseId, row, "move")
+      if (finishMove(args.databaseId, args.noteId, args.viewId, context.moveNumber)) writeRow(client, args.databaseId, row, { viewId: args.viewId })
     },
     onError: (_error, args, context) => {
-      if (context) finishMove(args.databaseId, args.noteId, context.moveNumber)
+      if (context) finishMove(args.databaseId, args.noteId, args.viewId, context.moveNumber)
       void client.invalidateQueries({ queryKey: databaseRowsKey(args.databaseId) })
       void client.invalidateQueries({ queryKey: databaseRowKey(args.databaseId, args.noteId) })
     },
@@ -939,9 +951,40 @@ export function useMoveDatabaseOption() {
   )
 }
 
+/**
+ * The ids of the views the cached database has, or null when it is not cached. Read before a call that
+ * adds a view, so the view the answer adds can be told apart.
+ */
+function cachedViewIds(client: QueryClient, databaseId: string): ReadonlySet<string> | null {
+  const database = client.getQueryData<DatabaseDto>(databaseKey(databaseId))
+  return database ? new Set(orderedViews(decodeSchema(database)).map((view) => view.id)) : null
+}
+
+/**
+ * Gives the view an answer added the row order of `fromViewId` in the cached rows, as the host did, before
+ * the view is shown. Without the views from before the call the rows are read again.
+ */
+function followNewView(client: QueryClient, databaseId: string, before: ReadonlySet<string> | null, database: DatabaseDto, fromViewId: string): void {
+  const added = before === null ? [] : orderedViews(decodeSchema(database)).filter((view) => !before.has(view.id))
+  if (added.length !== 1) {
+    void client.invalidateQueries({ queryKey: databaseRowsKey(databaseId) })
+    return
+  }
+  copyViewOrder(client, databaseRowsKey(databaseId), fromViewId, added[0].id)
+  // A read or a move in flight was answered before the copy and could put the old order back, so the rows are read again.
+  void client.invalidateQueries({ queryKey: databaseRowsKey(databaseId), exact: true })
+}
+
+/** Adds a view. With `orderFromViewId` it starts with that view's row order. */
 export function useAddDatabaseView() {
-  return useSchemaMutation(({ databaseId, ...request }: { databaseId: string } & AddDatabaseViewDto) =>
-    addDatabaseView(databaseId, request),
+  const client = useQueryClient()
+  return useSchemaMutation(
+    async ({ databaseId, ...request }: { databaseId: string } & AddDatabaseViewDto) => {
+      const before = cachedViewIds(client, databaseId)
+      const database = await addDatabaseView(databaseId, request)
+      if (request.orderFromViewId) followNewView(client, databaseId, before, database, request.orderFromViewId)
+      return database
+    },
     undefined,
     "View",
   )
@@ -970,9 +1013,16 @@ export function useMoveDatabaseView(scopeId: string) {
   )
 }
 
+/** Copies a view. The copy starts with the row order of the view it copies. */
 export function useDuplicateDatabaseView(scopeId: string) {
+  const client = useQueryClient()
   return useSchemaMutation(
-    ({ databaseId, viewId }: { databaseId: string; viewId: string }) => duplicateDatabaseView(databaseId, viewId),
+    async ({ databaseId, viewId }: { databaseId: string; viewId: string }) => {
+      const before = cachedViewIds(client, databaseId)
+      const database = await duplicateDatabaseView(databaseId, viewId)
+      followNewView(client, databaseId, before, database, viewId)
+      return database
+    },
     scopeId,
   )
 }

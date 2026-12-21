@@ -235,8 +235,12 @@ function startOf(layout: Layout, schema: DatabaseSchema): Record<string, unknown
   return { ...(visible.length > 0 ? { visible } : {}), ...(group ? { group: { propertyId: group.id, hideEmpty: false } } : {}) }
 }
 
-/** Adds a view after the others and answers with its id, or null when the host did not add it. */
-export function useAddView(databaseId: string, schema: DatabaseSchema | undefined): ((layout: Layout, name: string) => Promise<string | null>) | null {
+/** Adds a view after the others, in the row order of `orderFromViewId`, and answers with its id, or null when the host did not add it. */
+export function useAddView(
+  databaseId: string,
+  schema: DatabaseSchema | undefined,
+  orderFromViewId: string | undefined,
+): ((layout: Layout, name: string) => Promise<string | null>) | null {
   const client = useQueryClient()
   const add = useAddDatabaseView().mutateAsync
   const editView = useEditDatabaseView(databaseId).mutateAsync
@@ -244,7 +248,7 @@ export function useAddView(databaseId: string, schema: DatabaseSchema | undefine
     if (!schema) return null
     const addOne = async (layout: Layout, name: string, entry?: Recorder) => {
       const before = new Set(orderedViews(schema).map((view) => view.id))
-      const request = { databaseId, name, layout }
+      const request = { databaseId, name, layout, ...(orderFromViewId === undefined ? {} : { orderFromViewId }) }
       const database = await add(entry ? intoEntry(request, entry) : request)
       const id = orderedViews(decodeSchema(database)).find((view) => !before.has(view.id))?.id
       if (id === undefined) throw new Error("The new view is not in the answer.")
@@ -264,5 +268,5 @@ export function useAddView(databaseId: string, schema: DatabaseSchema | undefine
         return null
       }
     }
-  }, [client, databaseId, schema, add, editView])
+  }, [client, databaseId, schema, orderFromViewId, add, editView])
 }

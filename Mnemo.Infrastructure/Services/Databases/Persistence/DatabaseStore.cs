@@ -745,49 +745,13 @@ public sealed partial class DatabaseStore : IDatabaseStore
         return result;
     }
 
-    /// <inheritdoc />
-    public async Task<DatabaseResult<DatabaseRow>> MoveRowAsync(
-        string noteId,
-        string? afterRowId,
-        string? beforeRowId,
-        CancellationToken cancellationToken = default)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(noteId);
-        await InitializeAsync(cancellationToken).ConfigureAwait(false);
-
-        var wrote = false;
-        var result = await _notes.WriteSharedAsync(async write =>
-        {
-            var ct = write.CancellationToken;
-            if (await ReadRowAsync(write.Connection, write.Transaction, noteId, ct).ConfigureAwait(false) is not { } stored)
-                return DatabaseResult<DatabaseRow>.Fail(DatabaseFailureKind.RowMissing, $"Row {noteId} was not found.");
-
-            var slot = await ResolveSlotAsync(write, stored.Row.DatabaseId, afterRowId, beforeRowId, noteId, null).ConfigureAwait(false);
-            if (slot.Failure is { } failure)
-                return DatabaseResult<DatabaseRow>.Fail(failure.Kind, failure.Message);
-
-            var key = SortKeys.Between(slot.Lower, slot.Upper);
-            await using var cmd = write.Connection.CreateCommand();
-            cmd.Transaction = write.Transaction;
-            cmd.CommandText = "UPDATE DatabaseRows SET SortKey = $sort WHERE NoteId = $note";
-            cmd.Parameters.AddWithValue("$sort", key);
-            cmd.Parameters.AddWithValue("$note", noteId);
-            await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
-            wrote = true;
-            return DatabaseResult<DatabaseRow>.Success(stored.Row with { SortKey = key });
-        }, cancellationToken).ConfigureAwait(false);
-        if (wrote)
-            RaiseCommitted(result.Value?.DatabaseId);
-        return result;
-    }
-
     /// <summary>The keys a new or moved row goes between, or why the neighbours cannot be used.</summary>
     private readonly record struct Slot(string? Lower, string? Upper, DatabaseFailure? Failure);
 
     /// <summary>
     /// Finds the keys the row goes between in a view, or in the order rows start in when
     /// <paramref name="viewId"/> is null: right after the row above when there is one, else right before the
-    /// row below, else at the end.
+    /// row below, else at the end. <paramref name="movingNoteId"/> may not be a neighbour.
     /// </summary>
     private static async Task<Slot> ResolveSlotAsync(
         NoteCommitStore.SharedWrite write,
