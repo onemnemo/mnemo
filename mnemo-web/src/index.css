@@ -93,6 +93,7 @@
     --color-canvas-sunken: var(--canvas-sunken);
     --color-surface-float: var(--surface-float);
     --color-line-soft: var(--line-soft);
+    --color-line-grid: var(--line-grid);
     --color-ink: var(--ink);
     --color-ink-2: var(--ink-2);
     --color-ink-3: var(--ink-3);
@@ -313,6 +314,11 @@
         --tag-wash-c: 0;
         --tag-ink-c: 0;
     }
+    /* A status carries a little more colour in its fill and a little less in its text than a tag. */
+    .tag-pill[data-status]:not([data-grey]) {
+        --tag-wash-a: 0.22;
+        --tag-ink-c: 0.1;
+    }
     /* A solid dot of a tag colour, for choosing one. */
     .tag-swatch {
         background-color: oklch(var(--tag-swatch-l) var(--tag-swatch-c) var(--tag-hue));
@@ -372,6 +378,26 @@
     .queue-scroll:hover,
     .queue-scroll:focus-within {
         scrollbar-color: var(--line) transparent;
+    }
+    /* A database's sideways scroller: the bar shows while the pointer is over it or it moves, and a
+     * fade marks an edge that hides columns. */
+    .db-scroll {
+        scrollbar-width: thin;
+        scrollbar-color: transparent transparent;
+        transition: scrollbar-color 0.2s;
+    }
+    .db-scroll:hover,
+    .db-scroll[data-scrolling] {
+        scrollbar-color: var(--line) transparent;
+    }
+    [data-db-fade='right'] {
+        mask-image: linear-gradient(to right, black calc(100% - 40px), transparent);
+    }
+    [data-db-fade='left'] {
+        mask-image: linear-gradient(to left, black calc(100% - 40px), transparent);
+    }
+    [data-db-fade='left right'] {
+        mask-image: linear-gradient(to right, transparent, black 40px, black calc(100% - 40px), transparent);
     }
 
     /* The bare slider rule makes Tailwind emit the thumb rule below which it would otherwise skip. */

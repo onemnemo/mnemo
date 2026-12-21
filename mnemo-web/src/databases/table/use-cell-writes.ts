@@ -17,6 +17,7 @@ import { BatchLimitError, normalizeCell } from "../batch"
 import { warnPasteTooManyRows } from "../import/store"
 import { attachToast, beginEntry, type CellChange, type TitleChange, undo } from "../history"
 import { type CellValue, stringifyCell } from "../model/cell"
+import { createdPart } from "../use-row-verbs"
 import type { Plan } from "./range-plan"
 
 export type PlanKind = "paste" | "clear" | "cut" | "fill" | "edit"
@@ -153,9 +154,9 @@ export function useCellWrites(databaseId: string, rows: readonly DatabaseRow[] |
           recorder.add({ kind: "cells", cells, titles })
           recorded = true
         }
-        const rows = outcome.created.flatMap((id) => (after.get(id) ? [{ noteId: id, updatedAt: after.get(id)!.updatedAt, title: after.get(id)!.title }] : []))
+        const rows = outcome.created.flatMap((id) => after.get(id) ?? [])
         if (rows.length > 0) {
-          recorder.add({ kind: "rows-created", rows, batchIds: [] })
+          recorder.add(createdPart(rows))
           recorded = true
         }
         recorder.finish()

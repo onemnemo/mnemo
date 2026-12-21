@@ -103,7 +103,7 @@ function spec(
 }
 
 export const PROPERTY_TYPES: Readonly<Record<PropertyTypeName, PropertyTypeSpec>> = {
-  title: spec('title', null, 'type', TEXT_CONDITIONS, COUNT_CALCULATIONS),
+  title: spec('title', null, 'case-sensitive', TEXT_CONDITIONS, COUNT_CALCULATIONS),
   text: spec('text', 'text', 'align-left', TEXT_CONDITIONS, COUNT_CALCULATIONS, true),
   number: spec('number', 'number', 'hash', NUMBER_CONDITIONS, NUMBER_CALCULATIONS, true),
   select: spec('select', 'select', 'circle-chevron-down', OPTION_CONDITIONS, COUNT_CALCULATIONS, true),

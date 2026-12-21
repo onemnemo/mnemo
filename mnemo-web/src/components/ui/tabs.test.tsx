@@ -114,6 +114,19 @@ describe("Tabs", () => {
     expect(tabs().map((tab) => tab.querySelector('[data-slot="tab-underline"]') !== null)).toEqual([false, false, true])
   })
 
+  it("fills the chosen tab in the pill style, with no underline and no rule", () => {
+    act(() =>
+      root.render(
+        <StrictMode>
+          <Tabs items={ITEMS} value="b" onChange={() => {}} label="Views" variant="pill" />
+        </StrictMode>,
+      ),
+    )
+    expect(container.querySelector('[data-slot="tab-underline"]')).toBeNull()
+    expect(container.querySelector(".bg-line")).toBeNull()
+    expect(tabs().map((tab) => tab.classList.contains("bg-frame-active"))).toEqual([false, true, false])
+  })
+
   it("draws the focus ring inside the tab, because the scrolling list would clip an outside ring", () => {
     mount("a")
     for (const tab of tabs()) {

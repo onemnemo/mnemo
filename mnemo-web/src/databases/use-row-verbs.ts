@@ -23,7 +23,7 @@ export interface RowVerbs {
 
 export const createdPart = (rows: readonly DatabaseRow[]): Part => ({
   kind: "rows-created",
-  rows: rows.map((row) => ({ noteId: row.noteId, updatedAt: row.updatedAt, title: row.title })),
+  rows: rows.map(({ noteId, title, values }) => ({ noteId, title, values })),
   batchIds: [],
 })
 

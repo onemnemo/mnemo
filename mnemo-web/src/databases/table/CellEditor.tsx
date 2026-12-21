@@ -3,6 +3,7 @@
 import { useContext, useLayoutEffect, useRef, useState } from "react"
 
 import { useT } from "@/i18n/useT"
+import { saveOnLeave } from "@/lib/leaving"
 import { cn } from "@/lib/utils"
 
 import { type CellEditorProps, CellEditingContext, type EditorClose } from "./cell-editing"
@@ -31,7 +32,9 @@ function FieldEditor({ gridId, cellDomId, row, property, locale, beside = false,
       if (next !== undefined) editing?.writes.write(rowId, propertyId, next)
     }
     commit.current = run
+    const forget = saveOnLeave(run)
     return () => {
+      forget()
       if (commit.current === run) commit.current = null
     }
   })
@@ -129,7 +132,7 @@ export function FieldInput({
           onClose(event.shiftKey ? "shift-tab" : "tab")
         }
       }}
-      className="block w-full resize-none overflow-hidden bg-transparent px-2 py-[7px] text-[15px] leading-5 text-ink outline-none placeholder:text-ink-3 [overflow-wrap:anywhere]"
+      className="block w-full resize-none overflow-hidden bg-transparent px-2.5 py-[9px] text-[15px] leading-5 text-ink outline-none placeholder:text-ink-3 [overflow-wrap:anywhere]"
     />
   )
 }

@@ -18,7 +18,7 @@ const from = (id: string, columnKey = "opt:a") => ({ id, columnKey })
 
 describe("boardDropPlace", () => {
   it("puts the card above the first card whose middle is below the pointer", () => {
-    expect(boardDropPlace(columns, 100, 50, from("r9", "opt:gone"))).toMatchObject({ columnKey: "opt:a", index: 0, beforeRowId: "r1", lineTop: 37 })
+    expect(boardDropPlace(columns, 100, 50, from("r9", "opt:gone"))).toMatchObject({ columnKey: "opt:a", index: 0, beforeRowId: "r1", lineTop: 36 })
     expect(boardDropPlace(columns, 100, 130, from("r9", "opt:gone"))).toMatchObject({ columnKey: "opt:a", index: 1, afterRowId: "r1", beforeRowId: "r2" })
     expect(boardDropPlace(columns, 100, 900, from("r9", "opt:gone"))).toMatchObject({ columnKey: "opt:a", index: 3, afterRowId: "r3" })
   })

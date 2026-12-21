@@ -245,7 +245,7 @@ export function ViewSettings({
         }}
       >
         <PopoverTrigger asChild>
-          <IconButton icon="settings-2" iconSize={15} label={t("NotesEditor", "DatabaseViewSettings")} />
+          <IconButton icon="settings-2" iconSize={16} label={t("NotesEditor", "DatabaseViewSettings")} />
         </PopoverTrigger>
         <PopoverContent align="end" label={t("NotesEditor", "DatabaseViewSettings")} className="w-[264px]">
           {panel === "root" ? (

@@ -84,10 +84,10 @@ export function ViewToolbar({
                 })
               }
             >
-              <IconButton icon="list-filter" iconSize={15} label={t("NotesEditor", "DatabaseFilterButton")} />
+              <IconButton icon="list-filter" iconSize={16} label={t("NotesEditor", "DatabaseFilterButton")} />
             </PropertyMenu>
           ) : (
-            <IconButton icon="list-filter" iconSize={15} label={t("NotesEditor", "DatabaseFilterButton")} onClick={onToggleBar} />
+            <IconButton icon="list-filter" iconSize={16} label={t("NotesEditor", "DatabaseFilterButton")} onClick={onToggleBar} />
           )}
           {sortCount === 0 ? (
             <PropertyMenu
@@ -99,17 +99,17 @@ export function ViewToolbar({
                 })
               }
             >
-              <IconButton icon="arrow-up-down" iconSize={15} label={t("NotesEditor", "DatabaseSortButton")} />
+              <IconButton icon="arrow-up-down" iconSize={16} label={t("NotesEditor", "DatabaseSortButton")} />
             </PropertyMenu>
           ) : (
-            <IconButton icon="arrow-up-down" iconSize={15} label={t("NotesEditor", "DatabaseSortButton")} onClick={() => onOpenPill({ kind: "sort" })} />
+            <IconButton icon="arrow-up-down" iconSize={16} label={t("NotesEditor", "DatabaseSortButton")} onClick={() => onOpenPill({ kind: "sort" })} />
           )}
         </>
       ) : null}
       {searchOpen ? (
         <ToolbarSearch initial={search} onSearch={onSearch} onClose={() => onSearchOpen(false)} />
       ) : (
-        <IconButton icon="search" iconSize={15} label={t("NotesEditor", "DatabaseSearchButton")} onClick={() => onSearchOpen(true)} />
+        <IconButton icon="search" iconSize={16} label={t("NotesEditor", "DatabaseSearchButton")} onClick={() => onSearchOpen(true)} />
       )}
     </>
   )

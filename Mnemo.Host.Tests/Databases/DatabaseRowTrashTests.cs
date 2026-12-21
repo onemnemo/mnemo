@@ -129,13 +129,13 @@ public sealed class DatabaseRowTrashTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public async Task A_row_whose_updated_time_or_title_changed_is_left_live_and_listed_as_changed()
+    public async Task A_row_whose_cells_or_title_changed_is_left_live_and_listed_as_changed()
     {
         await using var h = await SeedAsync(4);
-        var stamps = (await h.Databases.ListRowsAsync("db-1")).ToDictionary(r => r.NoteId, r => r.UpdatedAt);
+        var cells = (await h.Databases.ListRowsAsync("db-1")).ToDictionary(r => r.NoteId, r => CellValueCodec.EncodeValues(r.Values));
         await h.Databases.UpdateRowAsync("r2", row => row with { Values = new Dictionary<string, CellValue> { ["note"] = new TextCell("text", "later") } });
         await h.Notes.SaveNoteAsync(new Note { NoteId = "r3", Title = "Typed" });
-        string Expect(string id, string title) => $$"""{"updatedAt":"{{stamps[id].ToString("O")}}","title":{{JsonSerializer.Serialize(title)}}}""";
+        string Expect(string id, string title) => $$"""{"values":{{cells[id]}},"title":{{JsonSerializer.Serialize(title)}}}""";
 
         var expect = "{\"r0\":" + Expect("r0", string.Empty) + ",\"r2\":" + Expect("r2", string.Empty) + ",\"r3\":" + Expect("r3", string.Empty) + "}";
         var body = await ReadAsync(await PostAsync(h, "db-1", "{\"noteIds\":[\"r0\",\"r1\",\"r2\",\"r3\"],\"expect\":" + expect + "}"));
@@ -143,6 +143,48 @@ public sealed class DatabaseRowTrashTests(ITestOutputHelper output)
         Assert.Equal(["r2", "r3"], body.GetProperty("changed").EnumerateArray().Select(c => c.GetString()));
         Assert.Equal(["r0", "r1"], body.GetProperty("action").GetProperty("entries").EnumerateArray().Select(e => e.GetProperty("itemId").GetString()));
         Assert.Equal(["r2", "r3"], (await h.Databases.ListRowsAsync("db-1")).Select(r => r.NoteId));
+    }
+
+    [Fact]
+    public async Task A_row_whose_page_was_written_in_is_left_live_and_listed_as_changed()
+    {
+        await using var h = await SeedAsync(2);
+        var ver = (await h.Notes.GetNoteAsync("r1"))!.Ver;
+        await h.Store.CommitAsync("r1", [new Block { Type = BlockType.Text, Spans = [InlineSpan.Plain("typed")] }], ver, "c1");
+
+        const string made = """{"values":{},"title":""}""";
+        var body = await ReadAsync(await PostAsync(h, "db-1", $$$"""{"noteIds":["r0","r1"],"expect":{"r0":{{{made}}},"r1":{{{made}}} } }"""));
+
+        Assert.Equal(["r1"], body.GetProperty("changed").EnumerateArray().Select(c => c.GetString()));
+        Assert.Equal(["r1"], (await h.Databases.ListRowsAsync("db-1")).Select(r => r.NoteId));
+    }
+
+    [Theory]
+    [InlineData("""{"title":""}""")]
+    [InlineData("""{"values":{}}""")]
+    [InlineData("null")]
+    public async Task An_expected_row_without_its_values_and_title_is_refused(string wanted)
+    {
+        await using var h = await SeedAsync(1);
+
+        await AssertErrorAsync(await PostAsync(h, "db-1", $$$"""{"noteIds":["r0"],"expect":{"r0":{{{wanted}}} } }"""), HttpStatusCode.BadRequest, "invalid_request");
+
+        Assert.Single(await h.Databases.ListRowsAsync("db-1"));
+    }
+
+    [Fact]
+    public async Task A_row_that_was_edited_and_put_back_still_matches_what_it_was_made_with()
+    {
+        await using var h = await SeedAsync(1);
+        var made = Assert.Single(await h.Databases.ListRowsAsync("db-1"));
+        await h.Databases.UpdateRowAsync("r0", row => row with { Values = new Dictionary<string, CellValue> { ["note"] = new TextCell("text", "later") } });
+        await h.Databases.UpdateRowAsync("r0", row => row with { Values = made.Values });
+
+        var expect = "{\"r0\":{\"values\":" + CellValueCodec.EncodeValues(made.Values) + ",\"title\":\"\"}}";
+        var body = await ReadAsync(await PostAsync(h, "db-1", "{\"noteIds\":[\"r0\"],\"expect\":" + expect + "}"));
+
+        Assert.Empty(body.GetProperty("changed").EnumerateArray());
+        Assert.Empty(await h.Databases.ListRowsAsync("db-1"));
     }
 
     [Fact]

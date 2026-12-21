@@ -145,6 +145,10 @@ const OPTION_TYPES = new Set(['select', 'multi', 'status']);
 
 /** The option name the host creates from this cell on a change to select, multi or status. Null if none. */
 function mintedName(cell: CellValue): string | null {
+  // The host leaves these unchanged because a name cannot hold an end date or time zone.
+  if (cell.kind === 'date' && (cell.value.end || cell.value.tz)) {
+    return null;
+  }
   const text = convert(cell, 'text', undefined);
   if (text?.kind !== 'text' || (cell.kind !== 'text' && cell.kind !== 'number' && cell.kind !== 'date')) {
     return null;

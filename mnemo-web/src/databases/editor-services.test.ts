@@ -17,6 +17,7 @@ import { resolveServices } from "@/notes/editor/view/nodeviews"
 
 import * as api from "./api"
 import { createDatabaseCreateServices, databaseReadServices } from "./editor-services"
+import { clearFresh, isFresh } from "./fresh"
 
 vi.mock("./api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./api")>()),
@@ -95,12 +96,15 @@ describe("creation", () => {
   it("makes an inline database held by the open note and gives back its id", async () => {
     vi.mocked(api.createDatabase).mockResolvedValue(created("db-9", "note-1"))
     expect(await createDatabaseCreateServices("note-1").createInline()).toBe("db-9")
+    expect(isFresh("db-9")).toBe(true)
+    clearFresh("db-9")
     expect(api.createDatabase).toHaveBeenCalledWith({ placement: "inline", hostNoteId: "note-1" })
   })
 
   it("makes a page database under the open note and gives back the new note's id", async () => {
     vi.mocked(api.createDatabase).mockResolvedValue(created("db-9", "note-new"))
     expect(await createDatabaseCreateServices("note-1").createPage()).toBe("note-new")
+    expect(isFresh("db-9")).toBe(false)
     expect(api.createDatabase).toHaveBeenCalledWith({ placement: "page", parentNoteId: "note-1" })
   })
 

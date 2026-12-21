@@ -6,6 +6,7 @@ import { AppIcon } from "@/components/icon/AppIcon"
 import { Menu, MenuContent, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "@/components/ui/menu"
 import { Switch } from "@/components/ui/switch"
 import { useT } from "@/i18n/useT"
+import { saveOnLeave } from "@/lib/leaving"
 import { cn } from "@/lib/utils"
 
 import { useEditDatabaseProperty } from "../api"
@@ -77,7 +78,9 @@ export function DatePicker({ gridId, cellDomId, row, property, locale, seed, bes
       for (const write of pending.current.values()) write()
     }
     commit.current = run
+    const forget = saveOnLeave(run)
     return () => {
+      forget()
       if (commit.current === run) commit.current = null
     }
   })

@@ -145,7 +145,7 @@ public sealed record DatabaseListItemDto(
 public sealed record TrashDatabaseRowsDto(IReadOnlyList<string>? NoteIds, Dictionary<string, TrashRowExpectDto>? Expect = null);
 
 /// <summary>What a caller believes a row still holds. A row that holds something else is left alone.</summary>
-public sealed record TrashRowExpectDto(DateTimeOffset? UpdatedAt, string? Title);
+public sealed record TrashRowExpectDto(Dictionary<string, JsonElement>? Values, string? Title);
 
 /// <summary>
 /// The result of a batch row trash. <c>Skipped</c> lists requested rows that were already in the trash or are not

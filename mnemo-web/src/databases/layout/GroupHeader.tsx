@@ -7,20 +7,19 @@ import { useT } from "@/i18n/useT"
 import type { Property } from "../model/schema"
 import type { ViewGroupResult } from "../view/engine"
 import { OptionPill } from "../table/CellView"
-import { propertyLabel } from "../table/column-edits"
+import { statusGroupOf } from "../table/option-list"
 import { optionOf } from "../table/option-tint"
+import { STATUS_GLYPH } from "../table/status-glyph"
 import { ROW_HEIGHT } from "../table/use-window"
+import { groupLabelText } from "./group-name"
 
 export function GroupLabel({ group, property }: { group: ViewGroupResult; property: Property | undefined }) {
   const t = useT()
-  if (group.key === "check:true" || group.key === "check:false") {
-    return <OptionPill name={t("NotesEditor", group.key === "check:true" ? "DatabaseChecked" : "DatabaseUnchecked")} color={undefined} />
-  }
+  const name = groupLabelText(group, property, t)
   const option = group.key.startsWith("opt:") && property ? optionOf(property, group.key.slice(4)) : undefined
-  if (option?.name) return <OptionPill name={option.name} color={option.color} />
-  if (group.label !== undefined) return <span className="min-w-0 truncate text-[13.5px] font-medium text-ink">{group.label}</span>
-  if (group.key === "none" && property) return <OptionPill name={t("NotesEditor", "DatabaseGroupNoneNamed", { name: propertyLabel(property, t) })} color={undefined} />
-  return <OptionPill name={t("NotesEditor", "DatabaseGroupNone")} color={undefined} />
+  if (option?.name) return <OptionPill name={name} color={option.color} glyph={property?.type === "status" ? STATUS_GLYPH[statusGroupOf(option)] : undefined} />
+  if (group.label !== undefined) return <span className="min-w-0 truncate text-[13.5px] font-medium text-ink">{name}</span>
+  return <OptionPill name={name} color={undefined} />
 }
 
 export function GroupHeader({

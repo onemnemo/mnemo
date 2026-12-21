@@ -331,7 +331,7 @@ public sealed partial class DatabaseStore : IDatabaseStore
     public Task<DatabaseRecord?> UpdateWithRowsAsync(
         string id,
         Func<DatabaseRecord, DatabaseRecord?> change,
-        Func<IReadOnlyDictionary<string, CellValue>, IReadOnlyDictionary<string, CellValue>?>? changeValues,
+        Func<DatabaseRow, IReadOnlyDictionary<string, CellValue>?>? changeValues,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(change);
@@ -381,7 +381,12 @@ public sealed partial class DatabaseStore : IDatabaseStore
             var changed = properties != stored.PropertiesJson || views != stored.ViewsJson || extra != stored.ExtraJson
                 || proposed.HostNoteId != before.HostNoteId || proposed.Placement != before.Placement || proposed.Title != before.Title;
             if (!changed)
+            {
+                // The cells can still be behind. This happens when another window has already put the property back.
+                wrote = changeValues is not null
+                    && await RewriteRowValuesAsync(write, rows ?? await ReadRowValuesAsync(write, id).ConfigureAwait(false), changeValues).ConfigureAwait(false);
                 return before;
+            }
 
             var now = _time.GetUtcNow();
             var updated = proposed with { Id = before.Id, CreatedAt = before.CreatedAt, UpdatedAt = now };
@@ -421,10 +426,10 @@ public sealed partial class DatabaseStore : IDatabaseStore
     /// Rewrites the cells of the given rows and nothing but the cells column. A row whose cells do not change is not
     /// written. True when any row was written.
     /// </summary>
-    private static async Task RewriteRowValuesAsync(
+    private static async Task<bool> RewriteRowValuesAsync(
         NoteCommitStore.SharedWrite write,
         List<StoredRow> stored,
-        Func<IReadOnlyDictionary<string, CellValue>, IReadOnlyDictionary<string, CellValue>?> changeValues)
+        Func<DatabaseRow, IReadOnlyDictionary<string, CellValue>?> changeValues)
     {
         var ct = write.CancellationToken;
         await using var cmd = write.Connection.CreateCommand();
@@ -432,12 +437,13 @@ public sealed partial class DatabaseStore : IDatabaseStore
         cmd.CommandText = "UPDATE DatabaseRows SET ValuesJson = $values WHERE NoteId = $note";
         cmd.Parameters.Add("$values", SqliteType.Text);
         cmd.Parameters.Add("$note", SqliteType.Text);
+        var wrote = false;
         foreach (var (row, valuesJson, _) in stored)
         {
             var noteId = row.NoteId;
             var values = row.Values;
             ct.ThrowIfCancellationRequested();
-            if (changeValues(values) is not { } proposed)
+            if (changeValues(row) is not { } proposed)
                 continue;
 
             var next = Keep(valuesJson, CellValueCodec.EncodeValues(values), CellValueCodec.EncodeValues(proposed))!;
@@ -447,7 +453,10 @@ public sealed partial class DatabaseStore : IDatabaseStore
             cmd.Parameters["$values"].Value = next;
             cmd.Parameters["$note"].Value = noteId;
             await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            wrote = true;
         }
+
+        return wrote;
     }
 
     /// <summary>Sets <c>InHostBody</c> from the host's stored body, which is read inside the transaction.</summary>

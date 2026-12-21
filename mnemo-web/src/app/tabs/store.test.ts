@@ -1,4 +1,8 @@
-import { afterEach, describe, expect, it } from "vitest"
+// @vitest-environment jsdom
+
+import { afterEach, describe, expect, it, vi } from "vitest"
+
+import { saveOnLeave } from "@/lib/leaving"
 
 import { currentRoute, emptyModel, modelOf } from "./model"
 import { tabs, useTabs } from "./store"
@@ -38,5 +42,57 @@ describe("closing a range from a tab", () => {
 
     expect(routes()).toEqual(["c"])
     expect(useTabs.getState().activeKey).toBe(keyOf(0))
+  })
+})
+
+describe("saving before another page is shown", () => {
+  const verbs: [string, () => void][] = [
+    ["a new tab", tabs.openNew],
+    ["the next tab", () => tabs.cycle(1)],
+    ["a jump", () => tabs.jump(2)],
+    ["a click on a tab", () => tabs.activate(keyOf(1))],
+    ["closing the tab", () => tabs.close(keyOf(0))],
+    ["a link", () => tabs.visit("c")],
+    ["a page that replaces this one", () => tabs.replaceCurrent("c")],
+  ]
+
+  it.each(verbs)("saves while the old page is still shown on %s", (_, leave) => {
+    start(["a", "b"], 0)
+    const shown = keyOf(0)
+    const save = vi.fn(() => expect(useTabs.getState().activeKey).toBe(shown))
+    const forget = saveOnLeave(save)
+
+    leave()
+
+    expect(save).toHaveBeenCalledTimes(1)
+    forget()
+  })
+
+  it.each([
+    ["input", true],
+    ["button", false],
+  ])("takes the focus from an %s: %s", (tag, taken) => {
+    start(["a", "b"], 0)
+    const element = document.body.appendChild(document.createElement(tag))
+    element.focus()
+
+    tabs.cycle(1)
+
+    expect(document.activeElement === element).toBe(!taken)
+    element.remove()
+  })
+
+  it("saves nothing when the page stays", () => {
+    start(["a", "b"], 0)
+    const save = vi.fn()
+    const forget = saveOnLeave(save)
+
+    tabs.jump(1)
+    tabs.back()
+    tabs.openInBackground("c")
+    tabs.close(keyOf(1))
+
+    expect(save).not.toHaveBeenCalled()
+    forget()
   })
 })

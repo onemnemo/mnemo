@@ -17,6 +17,7 @@ import type {
 import { toast } from "@/stores/toast"
 
 import { createDatabase, databaseListKey, databaseQueryOptions, databaseRowsPageQueryOptions } from "./api"
+import { markFresh } from "./fresh"
 import { decodeSchema, orderedViews } from "./model/schema"
 import { DatabaseView } from "./table/DatabaseView"
 
@@ -116,7 +117,11 @@ export function createDatabaseCreateServices(hostNoteId: string): DatabaseCreate
   }
 
   return {
-    createInline: async () => (await make({ placement: "inline", hostNoteId })).database.id,
+    createInline: async () => {
+      const id = (await make({ placement: "inline", hostNoteId })).database.id
+      markFresh(id)
+      return id
+    },
     createPage: async () => (await make({ placement: "page", parentNoteId: hostNoteId })).hostNoteId,
   }
 }

@@ -24,7 +24,7 @@ const ROOT = 'notes-database-block';
  * (36), a gap (10), the header row (36) and two rows (38 each). The stylesheet reserves the same height while
  * loading.
  */
-const ESTIMATED_HEIGHT = 173;
+const ESTIMATED_HEIGHT = 196;
 
 function databaseIdOf(node: PMNode): string {
   return String(node.attrs.databaseId ?? '');

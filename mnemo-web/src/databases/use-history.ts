@@ -3,6 +3,7 @@ import { useQueryClient, type QueryClient } from "@tanstack/react-query"
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react"
 
 import { ApiError } from "@/api/client"
+import type { TrashDatabaseRowsDto } from "@/api/types"
 import { createTranslate } from "@/i18n/translate"
 import { useI18nStore } from "@/i18n/store"
 import { toast } from "@/stores/toast"
@@ -21,8 +22,10 @@ import {
   writeMovedRow,
   writeDatabaseIfNewer,
 } from "./api"
-import { EMPTY_SNAPSHOT, getSnapshot, redo, setHistoryApi, subscribeHistory, undo, type HistoryApi } from "./history"
+import { normalizeCell } from "./batch"
+import { EMPTY_SNAPSHOT, getSnapshot, redo, setHistoryApi, subscribeHistory, undo, type CreatedRow, type HistoryApi } from "./history"
 import type { DatabaseRow } from "./api"
+import { encodeCell } from "./model/cell"
 import { invalidateLibrary } from "@/library/keys"
 import { invalidateNoteLibrary } from "@/notes/api"
 
@@ -35,6 +38,17 @@ function labelText(label: string): string {
 let installedFor: QueryClient | null = null
 let invalidateTrash: () => void = () => undefined
 
+function rowsToExpect(rows: Readonly<Record<string, CreatedRow>>): NonNullable<TrashDatabaseRowsDto["expect"]> {
+  const cells = (values: CreatedRow["values"]) =>
+    Object.fromEntries(
+      Object.entries(values).flatMap(([propertyId, cell]) => {
+        const normal = normalizeCell(cell)
+        return normal ? [[propertyId, encodeCell(normal)]] : []
+      }),
+    )
+  return Object.fromEntries(Object.entries(rows).map(([noteId, { title, values }]) => [noteId, { title, values: cells(values) }]))
+}
+
 function makeApi(client: QueryClient): HistoryApi {
   return {
     async batch(databaseId, request) {
@@ -43,7 +57,7 @@ function makeApi(client: QueryClient): HistoryApi {
       return outcome
     },
     async trash(databaseId, noteIds, expect) {
-      const answer = await trashDatabaseRows(databaseId, noteIds, expect)
+      const answer = await trashDatabaseRows(databaseId, noteIds, expect && rowsToExpect(expect))
       invalidateLibrary(client)
       void invalidateNoteLibrary(client)
       void client.invalidateQueries({ queryKey: databaseListKey })

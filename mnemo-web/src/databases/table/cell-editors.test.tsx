@@ -8,6 +8,7 @@ import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { DatabaseDto, DatabaseRowDto } from "@/api/types"
+import { saveBeforeLeaving } from "@/lib/leaving"
 import { useI18nStore } from "@/i18n/store"
 import { useToastStore } from "@/stores/toast"
 
@@ -317,6 +318,31 @@ describe("title", () => {
     const input = host.querySelector<HTMLInputElement>('[data-row-id="r1"] input')
     expect(input?.value).toBe("Dune")
     expect(document.activeElement).toBe(input)
+  })
+})
+
+describe("leaving the page with an editor open", () => {
+  it("writes the title typed so far", async () => {
+    mount()
+    click(cell("r1", "title").querySelector("[data-title-text]")!)
+    type(host.querySelector<HTMLInputElement>('[data-row-id="r1"] input')!, "Dune Messiah")
+    act(() => saveBeforeLeaving())
+    await settle()
+
+    const renamed = (fetchMock.mock.calls as [string, RequestInit | undefined][]).filter(([, init]) => String(init?.body).includes("Dune Messiah"))
+    expect(renamed).toHaveLength(1)
+  })
+
+  it("writes the cell typed so far, once", async () => {
+    mount()
+    activate("r2", "qty")
+    press("7")
+    act(() => saveBeforeLeaving())
+    act(() => root!.unmount())
+    root = null
+    await settle()
+
+    expect(cellWrites()).toEqual([{ row: "r2", body: { set: { qty: { t: "number", v: 7 } } } }])
   })
 })
 

@@ -12,6 +12,8 @@ import { cn } from "@/lib/utils"
 import type { DatabaseRow } from "../api"
 import { GroupLabel } from "../layout/GroupHeader"
 import { editableProperties } from "../layout/item-values"
+import { useContentReach } from "../reach"
+import { useScrollEdges } from "../scroll-edges"
 import { RowPropertyEditor } from "../layout/RowPropertyEditor"
 import { useItemView } from "../layout/use-item-view"
 import type { DatabaseSchema, Property, View } from "../model/schema"
@@ -83,6 +85,14 @@ export function BoardView({
   const cellEditing = useContext(CellEditingContext)
   const boardRef = useRef<HTMLDivElement>(null)
   const sideRef = useRef<HTMLDivElement>(null)
+  // Also kept in state because the scroller mounts late if the board had no group property yet.
+  const [sideEl, setSideEl] = useState<HTMLDivElement | null>(null)
+  const setSide = useCallback((el: HTMLDivElement | null) => {
+    sideRef.current = el
+    setSideEl(el)
+  }, [])
+  useScrollEdges(sideEl)
+  const reachStyle = useContentReach(sideEl)
   const ghostRef = useRef<HTMLDivElement>(null)
   const provided = useContext(NoteScrollerContext)
   const groupProperty = useMemo(() => boardGroupProperty(view, schema), [view, schema])
@@ -221,15 +231,15 @@ export function BoardView({
       }}
       className="relative outline-none"
     >
-      <div ref={sideRef} className="overflow-x-auto pb-2">
-        <div className="flex w-max items-start gap-3">
+      <div ref={setSide} style={reachStyle} className="db-scroll overflow-x-auto pb-2">
+        <div className="flex w-max items-start gap-4">
           {columns.map((column, at) => {
             const rows = column.group.rows
             const shown = shownColumns[at]
             const more = rows.length - shown.length
             const adds = canEdit && column.takesCards
             return (
-              <div key={column.key} role="row" data-column-key={column.key} style={{ width: COLUMN_WIDTH }} className="relative flex shrink-0 flex-col gap-1.5">
+              <div key={column.key} role="row" data-column-key={column.key} style={{ width: COLUMN_WIDTH }} className="relative flex shrink-0 flex-col gap-2 rounded-dialog bg-canvas-sunken p-2.5">
                 <div data-column-header className="group/column flex h-8 items-center gap-1.5 px-0.5">
                   <GroupLabel group={column.group} property={groupProperty} />
                   <span className="text-[13px] tabular-nums text-ink-3">{rows.length}</span>
@@ -287,7 +297,7 @@ export function BoardView({
                   )
                 })}
                 {drag?.place?.columnKey === column.key ? (
-                  <div aria-hidden data-drop-line={column.key} style={{ top: drag.place.lineTop - 1 }} className="pointer-events-none absolute inset-x-0 z-10 h-0.5 rounded-full bg-accent" />
+                  <div aria-hidden data-drop-line={column.key} style={{ top: drag.place.lineTop - 1 }} className="pointer-events-none absolute inset-x-2.5 z-10 h-0.5 rounded-full bg-accent" />
                 ) : null}
                 {more > 0 ? (
                   <button

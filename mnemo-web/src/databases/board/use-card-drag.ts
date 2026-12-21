@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPoi
 
 import { holdTouchScroll, TOUCH_HOLD_MS } from "../layout/touch-hold"
 import { autoScrollDelta } from "../table/row-drag"
-import { boardDropPlace, type BoardDropPlace, type ColumnBox } from "./board-drag"
+import { boardDropPlace, CARD_GAP, type BoardDropPlace, type ColumnBox } from "./board-drag"
 
 const THRESHOLD = 4
 
@@ -48,7 +48,7 @@ function measure(board: HTMLElement, takesCards: (key: string) => boolean): Colu
       const rect = card.getBoundingClientRect()
       return { id: card.dataset.rowId ?? "", top: rect.top, bottom: rect.bottom }
     })
-    return { key, left: box.left, right: box.right, top: box.top, bodyTop: header ? header.bottom + 6 : box.top, takesCards: takesCards(key), cards }
+    return { key, left: box.left, right: box.right, top: box.top, bodyTop: header ? header.bottom + CARD_GAP : box.top, takesCards: takesCards(key), cards }
   })
 }
 

@@ -35,6 +35,15 @@ function onBrowserHistory(event: Event): void {
 let watching = 0
 
 /**
+ * Blurs the note around a pressed view. Pressing a drag handle does not move focus. Undo after the drag
+ * would go to the note.
+ */
+export function blurAround(view: Element): void {
+  const focused = document.activeElement
+  if (focused instanceof HTMLElement && focused !== document.body && focused !== view && focused.contains(view)) focused.blur()
+}
+
+/**
  * Put `claim` on the view's capture handlers. They run after the document listeners and take the claim back.
  * `onKey` gets keys pressed while focus is on the body. `held` is false after any click outside the view.
  */

@@ -326,7 +326,7 @@ describe("undo and redo", () => {
       "d1",
       "Move",
       cellsPart(change("n1", "p1", null, text("a"))),
-      { kind: "row-moved", noteId: "n1", back: { afterRowId: "n0" }, forward: { afterRowId: "n2" }, sortKey: "k1" },
+      { kind: "row-moved", noteId: "n1", back: { afterRowId: "n0" }, forward: { afterRowId: "n2" }, fromKey: "k0", toKey: "k1" },
     )
     fake.moveRow.mockRejectedValueOnce(Object.assign(new Error("no"), { status: 409 }))
 
@@ -342,7 +342,7 @@ describe("undo and redo", () => {
       "d1",
       "Move",
       cellsPart(change("n1", "p1", null, text("a"))),
-      { kind: "row-moved", noteId: "n1", back: { afterRowId: "n0" }, forward: { afterRowId: "n2" }, sortKey: "k1" },
+      { kind: "row-moved", noteId: "n1", back: { afterRowId: "n0" }, forward: { afterRowId: "n2" }, fromKey: "k0", toKey: "k1" },
     )
     fake.moveRow.mockRejectedValueOnce(Object.assign(new Error("down"), { status: 503 }))
 
@@ -366,7 +366,7 @@ describe("undo and redo", () => {
   })
 
   it("does not move a row whose sort key is not the one the move left", async () => {
-    record("d1", "Move", { kind: "row-moved", noteId: "n1", back: { afterRowId: "n0" }, forward: { afterRowId: "n2" }, sortKey: "other" })
+    record("d1", "Move", { kind: "row-moved", noteId: "n1", back: { afterRowId: "n0" }, forward: { afterRowId: "n2" }, fromKey: "k0", toKey: "other" })
 
     expect(await undo("d1")).toBe(false)
 
@@ -374,7 +374,7 @@ describe("undo and redo", () => {
   })
 
   it("keeps a move whose row could not be looked up, so it can be undone later", async () => {
-    record("d1", "Move", { kind: "row-moved", noteId: "n1", back: { afterRowId: "n0" }, forward: { afterRowId: "n2" }, sortKey: "k1" })
+    record("d1", "Move", { kind: "row-moved", noteId: "n1", back: { afterRowId: "n0" }, forward: { afterRowId: "n2" }, fromKey: "k0", toKey: "k1" })
     fake.sortKeyOf.mockRejectedValueOnce(Object.assign(new Error("down"), { status: 503 }))
 
     expect(await undo("d1")).toBe(false)
@@ -383,14 +383,45 @@ describe("undo and redo", () => {
     expect(fake.moveRow).toHaveBeenCalledTimes(1)
   })
 
-  it("trashes created rows with the expected updated time and title, and restores them on redo", async () => {
-    record("d1", "Rows", { kind: "rows-created", rows: [{ noteId: "n1", updatedAt: "t1", title: "A" }], batchIds: [] })
+  it("trashes created rows that still hold what they were made with, and restores them on redo", async () => {
+    record("d1", "Rows", { kind: "rows-created", rows: [{ noteId: "n1", title: "A", values: { p1: text("a") } }], batchIds: [] })
 
     await undo("d1")
 
-    expect(fake.trash).toHaveBeenCalledWith("d1", ["n1"], { n1: { updatedAt: "t1", title: "A" } })
+    expect(fake.trash).toHaveBeenCalledWith("d1", ["n1"], { n1: { noteId: "n1", title: "A", values: { p1: text("a") } } })
     await redo("d1")
     expect(fake.restoreBatch).toHaveBeenCalledWith("b-new")
+  })
+
+  describe("a row dragged twice", () => {
+    let key = ""
+    let made = 0
+
+    beforeEach(() => {
+      key = "k2"
+      made = 0
+      fake.sortKeyOf.mockImplementation(async () => key)
+      fake.moveRow.mockImplementation(async () => ({ sortKey: (key = `new${++made}`) }) as DatabaseRow)
+      record("d1", "Move", { kind: "row-moved", noteId: "n1", back: { afterRowId: "a" }, forward: { afterRowId: "b" }, fromKey: "k0", toKey: "k1" })
+      record("d1", "Move", { kind: "row-moved", noteId: "n1", back: { afterRowId: "b" }, forward: { afterRowId: "c" }, fromKey: "k1", toKey: "k2" })
+    })
+
+    it("goes back both times, forward both times and back again", async () => {
+      const places = [undo, undo, redo, redo, undo, undo]
+      for (const step of places) expect(await step("d1")).toBe(true)
+
+      expect(fake.moveRow.mock.calls.map((call) => (call as unknown as [string, string, { afterRowId: string }])[2].afterRowId)).toEqual(["b", "a", "b", "c", "b", "a"])
+      expect(fake.said).toEqual([])
+    })
+
+    it("stays where another window put it between the two undos", async () => {
+      expect(await undo("d1")).toBe(true)
+      key = "elsewhere"
+
+      expect(await undo("d1")).toBe(false)
+      expect(fake.moveRow).toHaveBeenCalledTimes(1)
+      expect(fake.said).toEqual(["nothing"])
+    })
   })
 
   it("restores a trashed row on undo and trashes it again on redo with the new batch id", async () => {

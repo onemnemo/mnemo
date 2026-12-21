@@ -36,6 +36,13 @@ export interface RowPlace {
   readonly beforeRowId?: string
 }
 
+/** A row with the values it was created with. Undo skips the row if they have changed. */
+export interface CreatedRow {
+  readonly noteId: string
+  readonly title: string
+  readonly values: Readonly<Record<string, CellValue>>
+}
+
 export interface SchemaStep {
   readonly undo: SchemaRestoreChange
   readonly redo: SchemaRestoreChange
@@ -43,9 +50,10 @@ export interface SchemaStep {
 
 export type Part =
   | { readonly kind: "cells"; readonly cells: readonly CellChange[]; readonly titles: readonly TitleChange[] }
-  | { readonly kind: "rows-created"; readonly rows: readonly { noteId: string; updatedAt: string; title: string }[]; readonly batchIds: readonly string[] }
+  | { readonly kind: "rows-created"; readonly rows: readonly CreatedRow[]; readonly batchIds: readonly string[] }
   | { readonly kind: "rows-trashed"; readonly noteIds: readonly string[]; readonly batchIds: readonly string[] }
-  | { readonly kind: "row-moved"; readonly noteId: string; readonly back: RowPlace; readonly forward: RowPlace; readonly sortKey: string }
+  /** `fromKey` and `toKey` are the row's sort keys before and after the move. */
+  | { readonly kind: "row-moved"; readonly noteId: string; readonly back: RowPlace; readonly forward: RowPlace; readonly fromKey: string; readonly toKey: string }
   | { readonly kind: "schema"; readonly steps: readonly SchemaStep[] }
 
 export interface Entry {
@@ -64,7 +72,7 @@ export interface Entry {
 
 export interface HistoryApi {
   batch(databaseId: string, request: BatchRequest): Promise<BatchOutcome>
-  trash(databaseId: string, noteIds: readonly string[], expect?: Record<string, { updatedAt?: string; title?: string }>): Promise<TrashDatabaseRowsResultDto>
+  trash(databaseId: string, noteIds: readonly string[], expect?: Readonly<Record<string, CreatedRow>>): Promise<TrashDatabaseRowsResultDto>
   restoreBatch(batchId: string): Promise<{ pendingCount: number }>
   restoreSchema(databaseId: string, changes: readonly SchemaRestoreChange[]): Promise<SchemaRestoreResultDto>
   moveRow(databaseId: string, noteId: string, place: RowPlace): Promise<DatabaseRow>
@@ -193,7 +201,11 @@ function closeToast(entry: Entry): void {
 
 function changeCount(entry: Entry): number {
   let count = 0
-  for (const part of entry.parts) if (part.kind === "cells") count += part.cells.length + part.titles.length
+  for (const part of entry.parts) {
+    if (part.kind === "cells") count += part.cells.length + part.titles.length
+    else if (part.kind === "rows-created") for (const row of part.rows) count += Object.keys(row.values).length
+    else if (part.kind === "schema") for (const { undo } of part.steps) count += undo.kind === "cells" ? Object.keys(undo.set).length : 0
+  }
   return count
 }
 
@@ -306,6 +318,8 @@ interface PartRun {
   /** Some or all of the part was skipped because the data has changed since. */
   kept: boolean
   incomplete?: boolean
+  /** The row went back to a place it had before, under a new sort key. */
+  rekeyed?: { readonly noteId: string; readonly was: string; readonly now: string }
 }
 
 /** A 5xx, a network error or any other failure that is not a 4xx. */
@@ -460,7 +474,7 @@ async function runRowsTrashed(databaseId: string, part: Extract<Part, { kind: "r
 async function runRowsCreated(databaseId: string, part: Extract<Part, { kind: "rows-created" }>, direction: Direction): Promise<PartRun> {
   if (direction === "redo") return restoreBatches(part)
   try {
-    const expect = Object.fromEntries(part.rows.map((row) => [row.noteId, { updatedAt: row.updatedAt, title: row.title }]))
+    const expect = Object.fromEntries(part.rows.map((row) => [row.noteId, row]))
     const answer = await client().trash(databaseId, part.rows.map((row) => row.noteId), expect)
     const taken = new Set(answer.action.entries.map((entry) => entry.itemId))
     const rows = part.rows.filter((row) => taken.has(row.noteId))
@@ -473,12 +487,23 @@ async function runRowsCreated(databaseId: string, part: Extract<Part, { kind: "r
   }
 }
 
+/**
+ * A row put back in a place gets a new sort key there, so the other moves of the row that start or end at
+ * that place have to name the new key.
+ */
+function rekey(part: Part, { noteId, was, now }: NonNullable<PartRun["rekeyed"]>): Part {
+  if (part.kind !== "row-moved" || part.noteId !== noteId) return part
+  return { ...part, fromKey: part.fromKey === was ? now : part.fromKey, toKey: part.toKey === was ? now : part.toKey }
+}
+
 async function runRowMoved(databaseId: string, part: Extract<Part, { kind: "row-moved" }>, direction: Direction): Promise<PartRun> {
   try {
+    const [expected, target] = direction === "undo" ? [part.toKey, part.fromKey] : [part.fromKey, part.toKey]
     // A later move, here or elsewhere, wins over this undo.
-    if ((await client().sortKeyOf(databaseId, part.noteId)) !== part.sortKey) return { applied: null, remaining: null, kept: true }
-    const row = await client().moveRow(databaseId, part.noteId, direction === "undo" ? part.back : part.forward)
-    return { applied: { ...part, sortKey: row.sortKey }, remaining: null, kept: false }
+    if ((await client().sortKeyOf(databaseId, part.noteId)) !== expected) return { applied: null, remaining: null, kept: true }
+    const { sortKey } = await client().moveRow(databaseId, part.noteId, direction === "undo" ? part.back : part.forward)
+    const rekeyed = { noteId: part.noteId, was: target, now: sortKey }
+    return { applied: rekey(part, rekeyed), remaining: null, kept: false, rekeyed }
   } catch (error) {
     if (isClientError(error)) return { applied: null, remaining: null, kept: true }
     throw new TransientHistoryError({ applied: null, remaining: part, kept: false }, error)
@@ -554,8 +579,8 @@ async function run(databaseId: string, direction: Direction, entryId?: number): 
     return false
   }
   const alone = entryId !== undefined && found[from].at(-1) !== entry
-  const order = direction === "undo" ? [...entry.parts].reverse() : [...entry.parts]
-  const applied: Part[] = []
+  let order = direction === "undo" ? [...entry.parts].reverse() : [...entry.parts]
+  let applied: Part[] = []
   let kept = false
   let incomplete = false
   let rest: Part[] = []
@@ -563,6 +588,12 @@ async function run(databaseId: string, direction: Direction, entryId?: number): 
   for (let index = 0; index < order.length; index++) {
     try {
       const result = await runPart(databaseId, order[index], direction)
+      const { rekeyed } = result
+      if (rekeyed) {
+        for (const other of [...found.undo, ...found.redo]) other.parts = other.parts.map((part) => rekey(part, rekeyed))
+        order = order.map((part) => rekey(part, rekeyed))
+        applied = applied.map((part) => rekey(part, rekeyed))
+      }
       if (result.applied) applied.push(result.applied)
       kept ||= result.kept
       incomplete ||= result.incomplete === true

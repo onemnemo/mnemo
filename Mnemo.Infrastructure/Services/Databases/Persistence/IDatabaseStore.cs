@@ -61,7 +61,7 @@ public interface IDatabaseStore
     Task<DatabaseRecord?> UpdateWithRowsAsync(
         string id,
         Func<DatabaseRecord, DatabaseRecord?> change,
-        Func<IReadOnlyDictionary<string, CellValue>, IReadOnlyDictionary<string, CellValue>?>? changeValues,
+        Func<DatabaseRow, IReadOnlyDictionary<string, CellValue>?>? changeValues,
         CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -172,7 +172,7 @@ public interface IDatabaseStore
 /// </summary>
 public sealed record DatabaseRowsChange(
     DatabaseRecord? Record,
-    Func<IReadOnlyDictionary<string, CellValue>, IReadOnlyDictionary<string, CellValue>?>? ChangeValues);
+    Func<DatabaseRow, IReadOnlyDictionary<string, CellValue>?>? ChangeValues);
 
 /// <summary>
 /// A committed database write. A null id means it may have touched any database. A null origin means the writer is

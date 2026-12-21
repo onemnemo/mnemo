@@ -1,4 +1,4 @@
-/** The content of the Add property popover: a name field over the list of types. Choosing a type adds the property. */
+/** The content of the Add property popover: a name field over the types in two columns. Choosing a type adds the property. */
 
 import { useEffect, useRef, useState } from "react"
 
@@ -22,7 +22,7 @@ export function AddPropertyPanel({ onCreate }: { onCreate: (name: string, type: 
   }, [active])
 
   return (
-    <div className="w-[244px]">
+    <div className="w-[332px]">
       <label className="mx-0.5 mb-1 flex h-8 items-center rounded-md border border-line px-2 focus-within:border-accent">
         <input
           value={name}
@@ -45,7 +45,7 @@ export function AddPropertyPanel({ onCreate }: { onCreate: (name: string, type: 
         />
       </label>
       <PopoverGroupLabel>{t("NotesEditor", "DatabaseAddPropertyType")}</PopoverGroupLabel>
-      <ul ref={list} className="m-0 list-none p-0">
+      <ul ref={list} className="m-0 grid list-none grid-cols-2 p-0">
         {TYPE_CHOICES.map((type, index) => {
           const spec = specOf(type)
           return spec ? (
@@ -55,7 +55,7 @@ export function AddPropertyPanel({ onCreate }: { onCreate: (name: string, type: 
                 data-highlighted={index === active ? "" : undefined}
                 onPointerMove={() => setActive(index)}
                 onClick={() => onCreate(name.trim(), type)}
-                className={`${itemClass()} w-full text-left`}>
+                className={`${itemClass()} w-full min-w-0 text-left`}>
                 <AppIcon name={spec.icon} size={15} className={ICON_CLASS} />
                 <span className="flex-1 truncate">{t("NotesEditor", spec.labelKey)}</span>
               </button>

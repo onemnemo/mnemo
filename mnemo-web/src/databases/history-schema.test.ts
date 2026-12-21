@@ -46,6 +46,24 @@ describe("schemaSteps", () => {
     expect(steps[2].redo).toMatchObject({ set: { deleted: false } })
   })
 
+  it("keeps the options a type change made, since a cell can still name them", () => {
+    const after = database({
+      properties: [{ id: "p1", name: "S", type: "select", config: { options: [{ id: "o1", name: "x" }] } }] as never,
+    })
+    const steps = schemaSteps({ properties: [{ id: "p1", fields: { type: "text" } }], addedOptions: [{ propertyId: "p1", optionId: "o1" }] }, after)
+    expect(steps).toHaveLength(1)
+    expect(steps[0].undo).toMatchObject({ kind: "property", propertyId: "p1", expect: { type: "select" }, set: { type: "text" } })
+  })
+
+  it("puts back the cells a type change rewrote, for the type the property then has", () => {
+    const after = database({ properties: [{ id: "p1", name: "S", type: "select", config: {} }] as never })
+    const before = { r1: { t: "text", v: " x " } }
+    const now = { r1: { t: "select", v: "o1" } }
+    const steps = schemaSteps({ properties: [{ id: "p1", fields: { type: "text" } }], cells: [{ propertyId: "p1", before, after: now }] }, after)
+    expect(steps[1].undo).toEqual({ kind: "cells", propertyId: "p1", type: "text", expect: now, set: before })
+    expect(steps[1].redo).toEqual({ kind: "cells", propertyId: "p1", type: "select", expect: before, set: now })
+  })
+
   it("puts a removed view back at its index and removes an added one by name", () => {
     const view = { id: "v1", name: "Board", layout: "board" }
     const added = { id: "v2", name: "New", layout: "table" }
@@ -79,7 +97,7 @@ describe("one entry for several schema edits", () => {
     recordSchemaEdit("db", "View", viewEdit("B", "A"), { request })
     // Another request answered at the same time gets an entry of its own.
     recordSchemaEdit("db", "View", viewEdit("C", "B"), { request: { databaseId: "db" } })
-    recorder.add({ kind: "row-moved", noteId: "r1", back: {}, forward: {}, sortKey: "k" })
+    recorder.add({ kind: "row-moved", noteId: "r1", back: {}, forward: {}, fromKey: "k0", toKey: "k" })
     recorder.finish()
     const entries = entriesForTests("db").undo
     expect(entries.map((entry) => entry.label)).toEqual(["Move", "View"])

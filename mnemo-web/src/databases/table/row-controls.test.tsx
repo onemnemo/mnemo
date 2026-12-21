@@ -15,7 +15,9 @@ import { useDialogStore } from "@/stores/dialog"
 import { databaseKey, databaseRowsKey, rowFromDto } from "../api"
 import { entriesForTests, resetHistoryForTests } from "../history"
 import { resetRowsCacheForTests } from "../rows-cache"
+import { clearFresh, isFresh, markFresh } from "../fresh"
 import { DatabaseView } from "./DatabaseView"
+import { ROW_HEIGHT } from "./use-window"
 
 const hoisted = vi.hoisted(() => ({ undo: vi.fn(), peek: vi.fn(), page: vi.fn() }))
 vi.mock("@/trash/undo", () => ({ useUndoDelete: () => hoisted.undo }))
@@ -248,7 +250,7 @@ const shiftClick = (target: Element) =>
   })
 
 /** Y position of the line above an entry. Every entry is one row high. */
-const LINE = (entry: number) => entry * 34
+const LINE = (entry: number) => entry * ROW_HEIGHT
 
 function dragHandle(rowId: string, toEntry: number) {
   pointer(handle(rowId), "pointerdown", { clientX: 5, clientY: 5 })
@@ -285,7 +287,7 @@ describe("gutter", () => {
 
     const trash = writesTo(/\/rows\/trash$/)
     expect(trash).toHaveLength(1)
-    expect(trash[0].body).toMatchObject({ noteIds: ["n1"], expect: { n1: { updatedAt: created.updatedAt, title: "" } } })
+    expect(trash[0].body).toMatchObject({ noteIds: ["n1"], expect: { n1: { values: {}, title: "" } } })
 
     act(() => {
       grid.dispatchEvent(new KeyboardEvent("keydown", { key: "z", ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true }))
@@ -373,7 +375,7 @@ describe("drag", () => {
   it("writes one move with the rows on both sides and draws the line while dragging", async () => {
     mount(tableView)
     dragHandle("r1", 2)
-    expect(host.querySelector<HTMLElement>("[data-drop-line]")?.style.top).toBe("67px")
+    expect(host.querySelector<HTMLElement>("[data-drop-line]")?.style.top).toBe(`${String(LINE(2) - 1)}px`)
     expect(writes()).toHaveLength(0)
 
     pointer(window, "pointerup", { clientX: 5, clientY: LINE(2) })
@@ -776,6 +778,33 @@ describe("footer", () => {
   it("draws a footer under each group", () => {
     mount(groupedView, { rows: groupedRows })
     expect(host.querySelectorAll("[data-footer]")).toHaveLength(3)
+  })
+})
+
+describe("a database just made", () => {
+  const title = () => host.querySelector<HTMLInputElement>("input[placeholder='Untitled database']")
+
+  it("puts the caret in its title once", () => {
+    markFresh("db")
+    mount(tableView, { rows: [] })
+    expect(document.activeElement).toBe(title())
+    expect(isFresh("db")).toBe(false)
+  })
+
+  it("leaves the title alone when the view is read only", () => {
+    markFresh("db")
+    mount(tableView, { rows: [], editable: false })
+    expect(document.activeElement).not.toBe(title())
+    clearFresh("db")
+  })
+
+  it("does not take the focus from a field outside the note", () => {
+    const outside = document.body.appendChild(document.createElement("input"))
+    outside.focus()
+    markFresh("db")
+    mount(tableView, { rows: [] })
+    expect(document.activeElement).toBe(outside)
+    outside.remove()
   })
 })
 

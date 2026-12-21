@@ -20,13 +20,15 @@ export function useFieldFlush<T>(
   // Read at commit time so the effect runs once and still calls the latest commit.
   const write = useRef(commit)
   write.current = commit
+  const writing = useRef<void | Promise<unknown>>(undefined)
 
   const finish = useCallback((value: T | null): void | Promise<unknown> => {
     if (done.current) {
       return
     }
     done.current = true
-    return write.current(value)
+    writing.current = write.current(value)
+    return writing.current
   }, [])
 
   const queued = useRef<{ cancelled: boolean } | null>(null)
@@ -38,9 +40,12 @@ export function useFieldFlush<T>(
       queued.current = null
     }
 
-    // Native window close does not unmount React. Await the write before the shutdown handshake
-    // completes.
-    const unregister = onShutdown(async () => finish(latest.current))
+    // Native window close does not unmount React. Await the write before the shutdown handshake completes. This
+    // applies to a write a blur has already started too.
+    const unregister = onShutdown(async () => {
+      void finish(latest.current)
+      await writing.current
+    })
 
     return () => {
       unregister()

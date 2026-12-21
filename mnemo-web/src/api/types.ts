@@ -881,6 +881,8 @@ export interface SchemaPreviousDto {
   addedViews?: string[]
   addedProperties?: string[]
   addedOptions?: { propertyId: string; optionId: string }[]
+  /** The cells a type change rewrote, by note id. */
+  cells?: { propertyId: string; before: Record<string, unknown>; after: Record<string, unknown> }[]
 }
 
 /** One change of `POST /api/databases/{id}/schema/restore`. */
@@ -891,6 +893,8 @@ export type SchemaRestoreChange =
   | { kind: "view-insert"; view: unknown; index: number }
   | { kind: "view-remove"; viewId: string; expect: Record<string, unknown> }
   | { kind: "title"; expect: string; set: string }
+  /** `type` is the type the property has once the other changes are made. */
+  | { kind: "cells"; propertyId: string; type: string; expect: Record<string, unknown>; set: Record<string, unknown> }
 
 /** Mirrors SchemaRestoreResultDto. `skipped` carries the index of a change that was left alone and why. */
 export interface SchemaRestoreResultDto {
@@ -981,7 +985,7 @@ export interface DatabaseListItemDto {
 export interface TrashDatabaseRowsDto {
   noteIds: string[]
   /** A row whose cells or title differ is left alone and listed in `changed`. */
-  expect?: Record<string, { updatedAt?: string; title?: string }>
+  expect?: Record<string, { values?: Record<string, unknown>; title?: string }>
 }
 
 /**

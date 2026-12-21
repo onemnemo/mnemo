@@ -305,7 +305,7 @@ public sealed class DatabaseOptionsFromValuesTests
             seen = [.. all.Select(r => r.NoteId)];
             return new DatabaseRowsChange(
                 record with { Title = "Renamed" },
-                values => values.TryGetValue("k3m9x2ab", out var cell) ? new Dictionary<string, CellValue> { ["k3m9x2ab"] = new TextCell("text", ((TextCell)cell).Value.ToUpperInvariant()) } : null);
+                row => row.Values.TryGetValue("k3m9x2ab", out var cell) ? new Dictionary<string, CellValue> { ["k3m9x2ab"] = new TextCell("text", ((TextCell)cell).Value.ToUpperInvariant()) } : null);
         });
 
         Assert.Equal(["row-0", "row-1", "row-2"], seen);

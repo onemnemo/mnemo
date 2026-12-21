@@ -6,12 +6,12 @@ import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } 
 import { ApiError } from "@/api/client"
 import type { NoteSummaryDto } from "@/api/types"
 import { navigateTo } from "@/app/router"
+import { AppIcon } from "@/components/icon/AppIcon"
 import { Button } from "@/components/ui/button"
 import { IconButton } from "@/components/ui/icon-button"
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu"
 import { EmptyState } from "@/components/ui/empty-state"
 import { Skeleton } from "@/components/ui/skeleton"
-import { SplitButton } from "@/components/ui/split-button"
 import { Tabs } from "@/components/ui/tabs"
 import { intlLocale } from "@/i18n/intl-locale"
 import { useI18nStore } from "@/i18n/store"
@@ -51,7 +51,7 @@ import { groupLabelText } from "../layout/group-name"
 import { useDatabaseHistory } from "../use-history"
 import { useRowOrders } from "../row/row-order"
 import { useRowTitle } from "../use-row-title"
-import { useHistoryClaim } from "./history-claim"
+import { blurAround, useHistoryClaim } from "./history-claim"
 import { historyKey, isTextTarget, type HistoryKeyEvent } from "./history-keys"
 import { writeClipboard } from "./clipboard"
 import { planClear, rangeCopy, type PlanInput } from "./range-plan"
@@ -60,6 +60,7 @@ import { useColumnActions } from "./use-column-actions"
 import { useRowActions } from "./use-row-actions"
 import { useRowNotices } from "./use-row-notices"
 import { useAddView, useViewActions } from "./use-view-actions"
+import { clearFresh, isFresh } from "../fresh"
 import { ViewSettings } from "./ViewSettings"
 import { ViewToolbar } from "./ViewToolbar"
 
@@ -96,6 +97,12 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
   const [searchOpen, setSearchOpen] = useState(false)
   const [openPill, setOpenPill] = useState<OpenPill | null>(null)
   const [barHidden, setBarHidden] = useState(false)
+  // Focus the title of a new database for naming.
+  const [focusTitle, setFocusTitle] = useState(() => isFresh(databaseId))
+  const titleFocused = useCallback(() => {
+    clearFresh(databaseId)
+    setFocusTitle(false)
+  }, [databaseId])
   // Bulk edit of the selected rows. The row ids are fixed when the editor opens.
   const [bulk, setBulk] = useState<{ propertyId: string; rowIds: readonly string[]; collapsed: number; anchorId: string } | null>(null)
 
@@ -119,6 +126,10 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
     [editable, history],
   )
   const viewRef = useRef<HTMLDivElement>(null)
+  const onPress = () => {
+    keys.claim()
+    if (viewRef.current) blurAround(viewRef.current)
+  }
   const cellEditing = useMemo<CellEditing | null>(
     () => (editable && rows ? { databaseId, writes, rows } : null),
     [editable, rows, databaseId, writes],
@@ -452,7 +463,7 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
   if (state.status !== "success" || !database.data || !schema) {
     return (
       <div data-database-state="loading" role="status" aria-busy="true" aria-label={t("NotesEditor", "DatabaseLoading")}>
-        <Skeleton className="mb-2 h-5 w-40" />
+        <Skeleton className="mb-3 h-6 w-40" />
         <Skeleton data-database-tabs-placeholder className="mb-2.5 h-9 w-56" />
         <Skeleton className="h-6 w-full" />
         <Skeleton className="mt-1.5 h-6 w-full" />
@@ -487,12 +498,14 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
     ) : null
 
   return (
-    <div data-database-state="ready" data-database-layout={layout} data-database-editable={editable ? "" : undefined} className="group/database" ref={viewRef} onKeyDown={onViewKey} onPointerDownCapture={keys.claim} onFocusCapture={keys.claim}>
+    <div data-database-state="ready" data-database-layout={layout} data-database-editable={editable ? "" : undefined} className="group/database" ref={viewRef} onKeyDown={onViewKey} onPointerDownCapture={onPress} onFocusCapture={keys.claim}>
       {title !== null || selected ? (
         <div data-database-band>
           <DatabaseHeader
             title={title}
             onRename={editable && title !== null ? (next) => renameDatabase({ databaseId, title: next }) : undefined}
+            focusTitle={focusTitle && editable}
+            onTitleFocused={titleFocused}
             tools={
               selected ? (
                 editable && actions && viewActions && rowSelection.size > 0 && ops ? (
@@ -525,16 +538,17 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
                       ) : null}
                     </span>
                     {editable && actions && viewActions ? (
-                      <SplitButton
+                      <Button
                         size="sm"
-                        icon="plus"
-                        iconSize={13}
-                        label={t("NotesEditor", "DatabaseNewRow")}
+                        variant="solid"
+                        icon={<AppIcon name="plus" size={13} />}
                         onClick={() => {
                           const groupKey = newRowGroup()
                           if (groupKey !== null) createAndEdit(groupKey)
                         }}
-                      />
+                      >
+                        {t("NotesEditor", "DatabaseNewRow")}
+                      </Button>
                     ) : null}
                   </>
                 )
@@ -542,15 +556,14 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
             }
             viewTabs={
               selected && (
-                <div className="relative flex min-w-0 flex-1 items-center gap-0.5">
-                  {/* The tabs take only their own width, so the rule runs on under the add button. */}
-                  <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-line" />
+                <div className="flex min-w-0 flex-1 items-center gap-0.5">
                   <Tabs
                     className="min-w-0 shrink"
                     label={t("NotesEditor", "DatabaseViews")}
                     value={selected.id}
                     onChange={switchView}
                     panelId={panelId}
+                    variant="pill"
                     items={views.map((view) => ({
                       value: view.id,
                       label: viewLabel(view),
@@ -658,6 +671,7 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
               schema={schema}
               view={selected}
               groups={result.groups}
+              noMatches={result.total > 0 && result.shown === 0}
               label={selectedLabel}
               columns={columns}
               collapsed={collapsedHere}
