@@ -11,10 +11,8 @@ import {
   useAddDatabaseView,
   useAddViewFilter,
   useAddViewSort,
-  useDeleteDatabaseView,
   useDeleteViewFilter,
   useDeleteViewSort,
-  useDuplicateDatabaseView,
   useEditDatabaseView,
   useEditViewFilter,
   useEditViewSort,
@@ -55,15 +53,10 @@ export interface ViewActions {
   /** Hides or shows one board column, by its group key. */
   setColumnHidden: (groupKey: string, hidden: boolean) => void
   setOpenIn: (openIn: "peek" | "page") => void
-  /** A blank name is not stored. */
-  rename: (name: string) => void
   /** A switch to Board also groups by a property a board can use, when the view has none. */
   setLayout: (layout: Layout) => void
   /** Adds a Status property and groups the view by it, as one history entry. */
   addStatusGroup: () => Promise<void>
-  /** The id of the copy the host made, or null when it did not. */
-  duplicate: () => Promise<string | null>
-  remove: () => void
 }
 
 const hasId = (value: unknown, id: string) => isRecord(value) && value.id === id
@@ -87,8 +80,6 @@ export function useViewActions(
   const moveSort = useMoveViewSort(databaseId).mutate
   const deleteSort = useDeleteViewSort(databaseId).mutate
   const editView = useEditDatabaseView(databaseId).mutate
-  const duplicate = useDuplicateDatabaseView(databaseId).mutateAsync
-  const remove = useDeleteDatabaseView(databaseId).mutate
 
   return useMemo<ViewActions | null>(() => {
     if (!editable || !schema || !view) return null
@@ -213,12 +204,6 @@ export function useViewActions(
         patch((json) => ({ ...json, openIn }))
         editView({ databaseId, viewId, set: { openIn } }, { onError })
       },
-      rename: (name) => {
-        const next = name.trim()
-        if (next === "" || next === (view.name ?? "")) return
-        patch((json) => ({ ...json, name: next }))
-        editView({ databaseId, viewId, set: { name: next } }, { onError })
-      },
       setLayout: (layout) => {
         if (layout === view.layout) return
         const fallback = layout === "board" && !boardGroupProperty(view, schema) ? boardFallbackGroup(schema) : undefined
@@ -239,19 +224,8 @@ export function useViewActions(
           onError()
         }
       },
-      duplicate: async () => {
-        const before = new Set(orderedViews(schema).map((existing) => existing.id))
-        try {
-          const database = await duplicate({ databaseId, viewId })
-          return orderedViews(decodeSchema(database)).find((copy) => !before.has(copy.id))?.id ?? null
-        } catch {
-          void invalidateDatabase(client, databaseId)
-          return null
-        }
-      },
-      remove: () => remove({ databaseId, viewId }, { onError }),
     }
-  }, [editable, t, client, databaseId, schema, view, addProperty, editViewAsync, addFilter, editFilter, deleteFilter, addSort, editSort, moveSort, deleteSort, editView, duplicate, remove])
+  }, [editable, t, client, databaseId, schema, view, addProperty, editViewAsync, addFilter, editFilter, deleteFilter, addSort, editSort, moveSort, deleteSort, editView])
 }
 
 /**

@@ -15,9 +15,11 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs } from "@/components/ui/tabs"
 import { intlLocale } from "@/i18n/intl-locale"
 import { useI18nStore } from "@/i18n/store"
-import { tPlural } from "@/i18n/plural"
+import { formatCount, tPlural } from "@/i18n/plural"
+import { dialog } from "@/stores/dialog"
 import { toast } from "@/stores/toast"
 import { useT } from "@/i18n/useT"
+import { saveBeforeLeaving } from "@/lib/leaving"
 import { NoteEditableContext } from "@/lib/scroller-context"
 import { noteListKey } from "@/notes/api"
 import { DatabaseHeader } from "@/notes/editor/blocks/DatabaseBlock"
@@ -59,9 +61,11 @@ import { useCellWrites } from "./use-cell-writes"
 import { useColumnActions } from "./use-column-actions"
 import { useRowActions } from "./use-row-actions"
 import { useRowNotices } from "./use-row-notices"
+import { useTabActions } from "./use-tab-actions"
 import { useAddView, useViewActions } from "./use-view-actions"
 import { clearFresh, isFresh } from "../fresh"
 import { ViewSettings } from "./ViewSettings"
+import { ViewTabs } from "./ViewTabs"
 import { ViewToolbar } from "./ViewToolbar"
 
 const TABLE_LAYOUT = "table"
@@ -145,6 +149,7 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
 
   const actions = useColumnActions(databaseId, schema, selected)
   const viewActions = useViewActions(databaseId, schema, selected, editable)
+  const tabActions = useTabActions(databaseId, schema, editable)
   const addView = useAddView(databaseId, schema)
   const filterCount = itemsOf(selected?.filters).length
   const sortCount = itemsOf(selected?.sorts).length
@@ -181,6 +186,8 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
   }, [])
   const result = state.result
   const switchView = useCallback((viewId: string) => {
+    // An open cell editor hears of the press that switches only after the click, when it is gone.
+    saveBeforeLeaving()
     setChosenViewId(viewId)
     writeOpenView(databaseId, viewId)
     setRowSelection(NO_ROWS)
@@ -188,6 +195,26 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
     setOpenPill(null)
     setBarHidden(false)
   }, [databaseId])
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const openSettings = (viewId: string) => {
+    // The bar for ticked rows stands where the settings button is.
+    if (viewId === selected?.id) setRowSelection(NO_ROWS)
+    else switchView(viewId)
+    setSettingsOpen(true)
+  }
+  const deleteView = (viewId: string) => {
+    void dialog
+      .confirm({
+        title: t("NotesEditor", "DatabaseDeleteViewTitle"),
+        message: t("NotesEditor", "DatabaseDeleteViewBody"),
+        confirmLabel: t("NotesEditor", "DatabaseDeleteViewConfirm"),
+        cancelLabel: t("Common", "Cancel"),
+        destructive: true,
+      })
+      .then((ok) => {
+        if (ok) tabActions?.remove(viewId)
+      })
+  }
   const clearFilters = useCallback(() => viewActions?.clearFilters(), [viewActions])
   // A sort the engine skips (its property is gone) leaves the stored order showing.
   const sorted = selected !== undefined && result !== undefined && (selected.sorts?.length ?? 0) > result.inactiveSortIds.length
@@ -502,7 +529,7 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
   return (
     <div data-database-state="ready" data-database-layout={layout} data-database-editable={editable ? "" : undefined} className="group/database" ref={viewRef} onKeyDown={onViewKey} onPointerDownCapture={onPress} onFocusCapture={keys.claim}>
       {title !== null || selected ? (
-        <div data-database-band>
+        <div data-database-band className="@container">
           <DatabaseHeader
             title={title}
             onRename={editable && title !== null ? (next) => renameDatabase({ databaseId, title: next }) : undefined}
@@ -527,18 +554,29 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
                         onSearchOpen={toggleSearch}
                         onSearch={setSearch}
                       />
-                      {editable && actions && viewActions ? (
+                      {editable && actions && viewActions && tabActions ? (
                         <ViewSettings
                           schema={schema}
                           view={selected}
                           actions={actions}
                           viewActions={viewActions}
+                          tabActions={tabActions}
                           viewCount={views.length}
+                          open={settingsOpen}
+                          onOpenChange={setSettingsOpen}
                           onSwitchView={switchView}
+                          onDelete={deleteView}
                           onExportCsv={exportCsv}
                         />
                       ) : null}
                     </span>
+                    {result ? (
+                      <span data-row-count className="mx-1.5 text-[12.5px] whitespace-nowrap text-ink-3 tabular-nums @max-[480px]:hidden">
+                        {result.shown === result.total
+                          ? tPlural(t, "NotesEditor", "DatabaseCount", result.total)
+                          : tPlural(t, "NotesEditor", "DatabaseCountOf", result.total, { shown: formatCount(result.shown, language) })}
+                      </span>
+                    ) : null}
                     {editable && actions && viewActions ? (
                       <Button
                         size="sm"
@@ -559,19 +597,28 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
             viewTabs={
               selected && (
                 <div className="flex min-w-0 flex-1 items-center gap-0.5">
-                  <Tabs
-                    className="min-w-0 shrink"
-                    label={t("NotesEditor", "DatabaseViews")}
-                    value={selected.id}
-                    onChange={switchView}
-                    panelId={panelId}
-                    variant="pill"
-                    items={views.map((view) => ({
-                      value: view.id,
-                      label: viewLabel(view),
-                      icon: layoutInfo(view.layout)?.icon,
-                    }))}
-                  />
+                  {tabActions ? (
+                    <ViewTabs
+                      label={t("NotesEditor", "DatabaseViews")}
+                      value={selected.id}
+                      onChange={switchView}
+                      panelId={panelId}
+                      views={views.map((view) => ({ id: view.id, name: view.name ?? "", label: viewLabel(view), icon: layoutInfo(view.layout)?.icon }))}
+                      actions={tabActions}
+                      onSettings={openSettings}
+                      onDelete={deleteView}
+                    />
+                  ) : (
+                    <Tabs
+                      className="min-w-0 shrink"
+                      label={t("NotesEditor", "DatabaseViews")}
+                      value={selected.id}
+                      onChange={switchView}
+                      panelId={panelId}
+                      variant="pill"
+                      items={views.map((view) => ({ value: view.id, label: viewLabel(view), icon: layoutInfo(view.layout)?.icon }))}
+                    />
+                  )}
                   {editable && addView ? (
                     <Menu>
                       <MenuTrigger asChild>

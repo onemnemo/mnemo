@@ -213,6 +213,14 @@ describe("option menu", () => {
     expect(options()).toEqual(["Essay", "Createess"])
   })
 
+  it("names the highlighted option for a screen reader", () => {
+    mount()
+    click(cell("r2", "kind"))
+    press("ArrowDown", {}, search()!)
+    expect(document.getElementById(search()!.getAttribute("aria-activedescendant")!)?.textContent).toContain("Essay")
+    expect(document.getElementById(search()!.getAttribute("aria-controls")!)?.getAttribute("role")).toBe("listbox")
+  })
+
   it("sets a select on Return, closes and gives focus back to the grid", async () => {
     mount()
     click(cell("r2", "kind"))

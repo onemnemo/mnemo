@@ -1140,6 +1140,11 @@ export interface EditViewSortDto {
   clear?: never[]
 }
 
+/** Mirrors Mnemo.Host/Contracts/Databases/DatabaseViewDto.cs MoveDatabaseViewDto. */
+export interface MoveDatabaseViewDto {
+  afterViewId?: string | null
+}
+
 /** Mirrors Mnemo.Host/Contracts/Databases/DatabaseViewDto.cs MoveViewSortDto. */
 export interface MoveViewSortDto {
   afterSortId?: string | null

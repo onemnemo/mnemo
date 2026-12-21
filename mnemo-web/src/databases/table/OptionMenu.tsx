@@ -3,7 +3,7 @@
  * name no option has. Each option has a "..." menu to rename, delete, move and colour it.
  */
 
-import { type KeyboardEvent, type RefObject, useContext, useEffect, useLayoutEffect, useRef, useState } from "react"
+import { type KeyboardEvent, type RefObject, useContext, useId, useLayoutEffect, useRef, useState } from "react"
 
 import { AppIcon } from "@/components/icon/AppIcon"
 import { Menu, MenuCheckItem, MenuContent, MenuItem, MenuRadioGroup, MenuRadioItem, MenuSeparator, MenuSubMenu, MenuTrigger } from "@/components/ui/menu"
@@ -16,6 +16,7 @@ import { attachToast, newestEntryId, undo } from "../history"
 import { read } from "../model/registry"
 import { decodeSchema, propertyById, type Property, type SelectOption } from "../model/schema"
 import { EditorPanel } from "./EditorPanel"
+import { MenuNameField } from "./MenuNameField"
 import { OptionPill } from "./CellView"
 import { type CellEditorProps, CellEditingContext } from "./cell-editing"
 import { hueOf } from "./option-tint"
@@ -67,6 +68,8 @@ export function OptionMenu({ gridId, cellDomId, row, property, seed, beside, onC
   // The option whose "..." menu is open. ArrowRight opens it for the highlighted row.
   const [menuFor, setMenuFor] = useState<string | null>(null)
   const searchRef = useRef<HTMLInputElement>(null)
+  const listId = useId()
+  const optionDomId = (index: number) => `${listId}-${String(index)}`
   const rowId = row.noteId
   const propertyId = property.id
   const databaseId = editing?.databaseId ?? ""
@@ -181,6 +184,8 @@ export function OptionMenu({ gridId, cellDomId, row, property, seed, beside, onC
           value={query}
           placeholder={chosenLive.length === 0 ? t("NotesEditor", "DatabaseOptionSearch") : ""}
           label={t("NotesEditor", "DatabaseOptionSearch")}
+          listId={listId}
+          activeId={count > 0 ? optionDomId(at) : undefined}
           onChange={(value) => {
             setQuery(value)
             setHighlight(0)
@@ -188,7 +193,7 @@ export function OptionMenu({ gridId, cellDomId, row, property, seed, beside, onC
           onKeyDown={onKeyDown}
         />
       </div>
-      <div role="listbox" aria-label={property.name ?? ""} aria-multiselectable={multi || undefined} className="max-h-[320px] overflow-y-auto p-1">
+      <div id={listId} role="listbox" aria-label={property.name ?? ""} aria-multiselectable={multi || undefined} className="max-h-[320px] overflow-y-auto p-1">
         <div className="px-2 pb-1 pt-1.5 text-[12px] text-ink-3">
           {t("NotesEditor", status ? "DatabaseOptionHintStatus" : "DatabaseOptionHint")}
         </div>
@@ -200,6 +205,7 @@ export function OptionMenu({ gridId, cellDomId, row, property, seed, beside, onC
             <div key={option.id}>
               {heading && group ? <div className="px-2 pb-1 pt-2 text-[12px] font-medium text-ink-3">{t("NotesEditor", GROUP_LABEL[group])}</div> : null}
               <OptionRow
+                id={optionDomId(index)}
                 property={property}
                 option={option}
                 chosen={chosen.includes(option.id)}
@@ -217,6 +223,7 @@ export function OptionMenu({ gridId, cellDomId, row, property, seed, beside, onC
         {total > shown.length ? <div className="px-2 py-1 text-[12px] text-ink-3 tabular-nums">{`${String(shown.length)} / ${String(total)}`}</div> : null}
         {create !== null ? (
           <div
+            id={optionDomId(shown.length)}
             role="option"
             aria-selected={at === shown.length}
             onPointerMove={() => setHighlight(shown.length)}
@@ -253,6 +260,8 @@ function SearchInput({
   value,
   placeholder,
   label,
+  listId,
+  activeId,
   onChange,
   onKeyDown,
 }: {
@@ -260,6 +269,9 @@ function SearchInput({
   value: string
   placeholder: string
   label: string
+  listId: string
+  /** The highlighted option, which a screen reader reads while the field keeps focus. */
+  activeId: string | undefined
   onChange: (value: string) => void
   onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => void
 }) {
@@ -274,7 +286,12 @@ function SearchInput({
       ref={input}
       value={value}
       placeholder={placeholder}
+      role="combobox"
       aria-label={label}
+      aria-expanded
+      aria-autocomplete="list"
+      aria-controls={listId}
+      aria-activedescendant={activeId}
       spellCheck={false}
       onChange={(event) => onChange(event.target.value)}
       onKeyDown={onKeyDown}
@@ -284,6 +301,7 @@ function SearchInput({
 }
 
 function OptionRow({
+  id,
   property,
   option,
   chosen,
@@ -295,6 +313,7 @@ function OptionRow({
   onMenuOpenChange,
   onMenuClosed,
 }: {
+  id: string
   property: Property
   option: SelectOption
   chosen: boolean
@@ -311,6 +330,7 @@ function OptionRow({
   const t = useT()
   return (
     <div
+      id={id}
       role="option"
       aria-selected={chosen}
       // The "..." menu portals out but its events still bubble here through React, and are not the row's.
@@ -408,8 +428,9 @@ function OptionSettings({
         onClosed()
       }}
     >
-      <NameField
+      <MenuNameField
         initial={option.name ?? ""}
+        label={t("NotesEditor", "DatabaseOptionName")}
         onCommit={(name) => {
           if (name !== "" && name !== option.name) editOption.mutate({ ...ids, set: { name } })
         }}
@@ -462,54 +483,5 @@ function ColorSwatch({ color }: { color: string }) {
     <span className="block size-[14px] shrink-0 rounded-sm bg-frame-active" />
   ) : (
     <span className="tag-pill block size-[14px] shrink-0 rounded-sm" style={{ "--tag-hue": hue } as React.CSSProperties} />
-  )
-}
-
-function NameField({ initial, onCommit, onEnter }: { initial: string; onCommit: (name: string) => void; onEnter: () => void }) {
-  const t = useT()
-  const input = useRef<HTMLInputElement>(null)
-  const value = useRef(initial)
-  const sent = useRef(initial)
-  const commit = () => {
-    const name = value.current.trim()
-    if (name === sent.current) return
-    sent.current = name
-    onCommit(name)
-  }
-  // The menu puts focus on itself as it opens, after this field mounts.
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      input.current?.focus()
-      input.current?.select()
-    }, 0)
-    return () => window.clearTimeout(timer)
-  }, [])
-  // A press outside closes the menu and removes the field, and blur is not sure to fire on removal.
-  const commitRef = useRef(commit)
-  commitRef.current = commit
-  useEffect(() => () => commitRef.current(), [])
-  return (
-    <label className="mx-0.5 mb-1 flex h-8 items-center rounded-md border border-line px-2 focus-within:border-accent">
-      <input
-        ref={input}
-        defaultValue={initial}
-        maxLength={200}
-        aria-label={t("NotesEditor", "DatabaseOptionName")}
-        onChange={(event) => {
-          value.current = event.target.value
-        }}
-        onBlur={commit}
-        onKeyDown={(event) => {
-          // The menu would read typed letters as a search for an item and move focus onto it.
-          event.stopPropagation()
-          if (event.key === "Enter") {
-            event.preventDefault()
-            commit()
-            onEnter()
-          }
-        }}
-        className="min-w-0 flex-1 bg-transparent text-[13.5px] text-ink outline-none placeholder:text-ink-3"
-      />
-    </label>
   )
 }

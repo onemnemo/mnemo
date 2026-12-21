@@ -1,6 +1,6 @@
 /** The header row of a table: one cell per column with its menu, resize edge and drag, then the "+" that adds a column. */
 
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from "react"
+import { memo, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from "react"
 
 import { AppIcon } from "@/components/icon/AppIcon"
 import { IconButton } from "@/components/ui/icon-button"
@@ -18,6 +18,7 @@ import { AddPropertyPanel } from "./AddPropertyPanel"
 import { askChangeType } from "./ask-change-type"
 import { ADD_COLUMN_WIDTH, clampWidth, propertyLabel, reorderTarget, slotLeft, type InsertPlace } from "./column-edits"
 import { ColumnMenuContent } from "./ColumnMenu"
+import { capture, DRAG_THRESHOLD, useEscapeWatch } from "./escape-watch"
 import type { ColumnActions } from "./use-column-actions"
 
 /** What the header needs to write; absent when the table cannot be edited. */
@@ -34,40 +35,6 @@ interface DragState {
   readonly from: number
   readonly dx: number
   readonly target: number
-}
-
-/** Pointer movement under this many pixels is a click, not a drag. */
-const DRAG_THRESHOLD = 4
-
-/** A pointer capture keeps the move events coming off the cell; where there is none (a test) the events still arrive. */
-function capture(element: HTMLElement, pointerId: number) {
-  try {
-    element.setPointerCapture(pointerId)
-  } catch {
-    // Not supported here.
-  }
-}
-
-/** While a drag or resize is on, Escape (before anything else sees it) calls `cancel`. */
-function useEscapeWatch() {
-  const off = useRef<(() => void) | null>(null)
-  const stop = () => {
-    off.current?.()
-    off.current = null
-  }
-  const watch = (cancel: () => void) => {
-    stop()
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return
-      event.preventDefault()
-      event.stopPropagation()
-      cancel()
-    }
-    window.addEventListener("keydown", onKey, true)
-    off.current = () => window.removeEventListener("keydown", onKey, true)
-  }
-  useEffect(() => stop, [])
-  return { watch, stop }
 }
 
 function HeaderCell({
@@ -347,7 +314,7 @@ function AddColumn({ lastId, actions }: { lastId: string | null; actions: Column
   )
 }
 
-export function HeaderStrip({
+export const HeaderStrip = memo(function HeaderStrip({
   columns,
   widths,
   total,
@@ -397,4 +364,4 @@ export function HeaderStrip({
       ) : null}
     </div>
   )
-}
+})

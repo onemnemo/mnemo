@@ -105,6 +105,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  localStorage.clear()
   act(() => root?.unmount())
   root = null
   host.remove()
@@ -213,6 +214,15 @@ describe("the bar", () => {
   it("is not there while the view has no filter or sort", () => {
     mount([plainView])
     expect(host.querySelector("[data-database-bar]")).toBeNull()
+  })
+
+  it("counts the pages, and says how many a filter leaves", () => {
+    const count = () => host.querySelector("[data-row-count]")?.textContent
+    mount([plainView])
+    expect(count()).toBe("3 pages")
+    act(() => root!.unmount())
+    mount([{ ...plainView, filters: [pagesOver4] }])
+    expect(count()).toBe("1 of 3 pages")
   })
 
   it("reads a count once more than two sorts apply", () => {
@@ -730,6 +740,22 @@ describe("the settings list", () => {
     await settle()
     expect(writes()[0]).toMatchObject({ method: "POST" })
     expect(writes()[0].url).toMatch(/\/views\/v1\/duplicate$/)
+  })
+
+  it("opens on the list from a tab's menu, whatever panel was open last", async () => {
+    mount([plainView, { id: "v2", name: "Second", layout: "table", order: "b" }])
+    openSettings()
+    click(row("Group"))
+    expect(row("Layout")).toBeUndefined()
+    key(document.activeElement ?? document.body, "Escape")
+    await settle()
+
+    const second = [...host.querySelectorAll<HTMLElement>("[role='tab']")].find((el) => el.textContent === "Second")!
+    act(() => void second.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })))
+    click([...document.querySelectorAll<HTMLElement>("[role='menuitem']")].find((el) => el.textContent === "View settings")!)
+    await settle()
+    expect(row("Layout")).toBeDefined()
+    expect((byLabel("View name") as HTMLInputElement).value).toBe("Second")
   })
 
   it("deletes a view after the question", async () => {

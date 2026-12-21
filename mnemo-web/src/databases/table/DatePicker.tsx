@@ -128,6 +128,7 @@ export function DatePicker({ gridId, cellDomId, row, property, locale, seed, bes
   const weekdays = grid.slice(0, 7).map((cell) =>
     new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" }).format(new Date(`${cell.iso}T00:00:00Z`)),
   )
+  const fullDay = new Intl.DateTimeFormat(locale, { dateStyle: "full", timeZone: "UTC" })
   const inRange = (iso: string) => value?.end !== undefined && iso > dayOf(value.start) && iso < dayOf(value.end)
   const picked = (iso: string) => value !== null && (iso === dayOf(value.start) || (value.end !== undefined && iso === dayOf(value.end)))
   const hasTime = value !== null && timeOf(value.start) !== null
@@ -215,6 +216,7 @@ export function DatePicker({ gridId, cellDomId, row, property, locale, seed, bes
                 key={cell.iso}
                 type="button"
                 data-day={cell.iso}
+                aria-label={fullDay.format(new Date(`${cell.iso}T00:00:00Z`))}
                 tabIndex={cell.iso === cursor ? 0 : -1}
                 aria-pressed={isPicked}
                 aria-current={cell.iso === today ? "date" : undefined}

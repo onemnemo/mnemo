@@ -21,6 +21,7 @@ import type {
   EditViewSortDto,
   MoveDatabaseOptionDto,
   MoveDatabaseRowDto,
+  MoveDatabaseViewDto,
   MoveViewSortDto,
   NoteDto,
   SetDatabaseCellsDto,
@@ -426,7 +427,13 @@ export function deleteDatabaseView(id: string, viewId: string): Promise<Database
   return apiFetch<DatabaseDto>(viewPath(id, viewId), del)
 }
 
-/** Copies a view, its filters and its sorts to the end of the view list. */
+/** Moves a view right after `afterViewId`, or first when it is null. */
+export function moveDatabaseView(id: string, viewId: string, afterViewId: string | null): Promise<DatabaseDto> {
+  const body: MoveDatabaseViewDto = { afterViewId }
+  return apiFetch<DatabaseDto>(`${viewPath(id, viewId)}/position`, put(body))
+}
+
+/** Copies a view, its filters and its sorts, right after it. */
 export function duplicateDatabaseView(id: string, viewId: string): Promise<DatabaseDto> {
   return apiFetch<DatabaseDto>(`${viewPath(id, viewId)}/duplicate`, post({}))
 }
@@ -927,6 +934,14 @@ export function useEditDatabaseView(scopeId: string) {
 export function useDeleteDatabaseView(scopeId: string) {
   return useSchemaMutation(
     ({ databaseId, viewId }: { databaseId: string; viewId: string }) => deleteDatabaseView(databaseId, viewId),
+    scopeId,
+  )
+}
+
+export function useMoveDatabaseView(scopeId: string) {
+  return useSchemaMutation(
+    ({ databaseId, viewId, afterViewId }: { databaseId: string; viewId: string; afterViewId: string | null }) =>
+      moveDatabaseView(databaseId, viewId, afterViewId),
     scopeId,
   )
 }

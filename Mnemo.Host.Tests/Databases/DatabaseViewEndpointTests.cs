@@ -533,6 +533,101 @@ public sealed class DatabaseViewEndpointTests
 
     // ---- Duplicating a view ----------------------------------------------------------------------
 
+    /// <summary>The readable views as the tabs order them: by key, a missing one first.</summary>
+    private static string[] TabOrder(JsonElement database) =>
+        [.. database.GetProperty("views").EnumerateArray()
+            .Where(v => v.GetProperty("name").ValueKind == JsonValueKind.String)
+            .OrderBy(v => v.TryGetProperty("order", out var order) ? order.GetString() ?? "" : "", StringComparer.Ordinal)
+            .Select(v => v.GetProperty("id").GetString()!)];
+
+    private static Dictionary<string, string?> Orders(JsonElement database) =>
+        database.GetProperty("views").EnumerateArray()
+            .ToDictionary(v => v.GetProperty("id").GetString()!, v => v.TryGetProperty("order", out var order) ? order.GetString() : null);
+
+    [Fact]
+    public async Task Moving_a_view_changes_only_its_own_order()
+    {
+        await using var h = await SeedAsync();
+        var before = await GetAsync(h);
+
+        var after = await ReadAsync(await PutAsync(h, "/views/vw555555/position", """{"afterViewId":"vw111111"}"""));
+
+        Assert.Equal(["vw777777", "vw666666", "vw111111", "vw555555", "vw222222", "vw444444"], TabOrder(after));
+        Assert.Equal(ViewIds(before), ViewIds(after));
+        Assert.Equal(
+            Orders(before).Where(pair => pair.Key != "vw555555"),
+            Orders(after).Where(pair => pair.Key != "vw555555"));
+
+        var last = await ReadAsync(await PutAsync(h, "/views/vw111111/position", """{"afterViewId":"vw444444"}"""));
+        Assert.Equal(["vw777777", "vw666666", "vw555555", "vw222222", "vw444444", "vw111111"], TabOrder(last));
+        await AssertStoredAsync(h, last);
+    }
+
+    [Theory]
+    [InlineData("{}", new[] { "vw444444", "vw777777", "vw666666", "vw111111", "vw222222", "vw555555" })]
+    [InlineData("""{"afterViewId":"vw777777"}""", new[] { "vw777777", "vw444444", "vw666666", "vw111111", "vw222222", "vw555555" })]
+    [InlineData("""{"afterViewId":"vw666666"}""", new[] { "vw777777", "vw666666", "vw444444", "vw111111", "vw222222", "vw555555" })]
+    public async Task Moving_a_view_beside_one_with_no_usable_order_gives_every_readable_view_a_new_one(string body, string[] expected)
+    {
+        await using var h = await SeedAsync();
+        var before = await GetAsync(h);
+
+        var after = await ReadAsync(await PutAsync(h, "/views/vw444444/position", body));
+
+        Assert.Equal(expected, TabOrder(after));
+        Assert.All(Orders(after).Where(pair => pair.Key != "vw333333"), pair => Assert.True(SortKeys.IsValid(pair.Value)));
+        Assert.True(SameJson(View(before, "vw333333"), View(after, "vw333333")));
+        await AssertStoredAsync(h, after);
+    }
+
+    [Fact]
+    public async Task Moving_a_view_between_two_with_the_same_order_gives_them_new_ones()
+    {
+        await using var h = await SeedAsync("""
+            [
+              {"id":"vw111111","name":"A","layout":"table","order":"i"},
+              {"id":"vw222222","name":"B","layout":"table","order":"i"},
+              {"id":"vw333333","name":"C","layout":"table","order":"k"}
+            ]
+            """);
+
+        var after = await ReadAsync(await PutAsync(h, "/views/vw333333/position", """{"afterViewId":"vw111111"}"""));
+
+        Assert.Equal(["vw111111", "vw333333", "vw222222"], TabOrder(after));
+    }
+
+    [Fact]
+    public async Task Moving_a_view_refuses_itself_unknown_ids_and_views_this_version_cannot_read()
+    {
+        await using var h = await SeedAsync();
+        var before = await GetAsync(h);
+
+        await AssertErrorAsync(await PutAsync(h, "/views/vw111111/position", """{"afterViewId":"vw111111"}"""), HttpStatusCode.BadRequest, "invalid_request");
+        await AssertErrorAsync(await PutAsync(h, "/views/vw111111/position", """{"afterViewId":"nope1234"}"""), HttpStatusCode.NotFound, "unknown_view");
+        await AssertErrorAsync(await PutAsync(h, "/views/nope1234/position", "{}"), HttpStatusCode.NotFound, "unknown_view");
+        await AssertErrorAsync(await PutAsync(h, "/views/vw333333/position", "{}"), HttpStatusCode.BadRequest, "database_element_readonly");
+        await AssertErrorAsync(await PutAsync(h, "/views/vw111111/position", """{"afterViewId":"vw333333"}"""), HttpStatusCode.BadRequest, "database_element_readonly");
+        await AssertViewsUnchangedAsync(h, before);
+    }
+
+    [Fact]
+    public async Task Moving_a_view_answers_the_orders_it_replaced()
+    {
+        await using var h = await SeedAsync();
+
+        var after = await ReadAsync(await PutAsync(h, "/views/vw555555/position", """{"afterViewId":"vw111111"}"""));
+
+        var view = Assert.Single(after.GetProperty("previous").GetProperty("views").EnumerateArray());
+        Assert.Equal("vw555555", view.GetProperty("id").GetString());
+        Assert.Equal("""{"order":"zz9"}""", view.GetProperty("fields").GetRawText());
+
+        var order = View(after, "vw555555").GetProperty("order").GetString();
+        var undone = await ReadAsync(await PostAsync(h, "/schema/restore", $$$"""
+            {"changes":[{"kind":"view","viewId":"vw555555","expect":{"order":"{{{order}}}"},"set":{"order":"zz9"}}]}
+            """));
+        Assert.Equal("vw555555", TabOrder(undone.GetProperty("database"))[^1]);
+    }
+
     [Fact]
     public async Task Duplicating_a_view_copies_filters_and_sorts_under_new_ids_and_drops_the_owner_block()
     {
@@ -561,7 +656,7 @@ public sealed class DatabaseViewEndpointTests
         Assert.True(SameJson(copy.GetProperty("visible"), source.GetProperty("visible")));
         Assert.True(SameJson(copy.GetProperty("widths"), source.GetProperty("widths")));
         Assert.True(SameJson(copy.GetProperty("group"), source.GetProperty("group")));
-        Assert.True(string.CompareOrdinal(copy.GetProperty("order").GetString(), "zz9") > 0);
+        Assert.Equal(["vw777777", "vw666666", "vw111111", "cpyview1", "vw222222", "vw444444", "vw555555"], TabOrder(after));
 
         Assert.Equal(["newflt01", "newflt02", "newflt03"], ChildIds(copy, "filters"));
         Assert.Equal(["newsrt01", "newsrt02", "newsrt03"], ChildIds(copy, "sorts"));

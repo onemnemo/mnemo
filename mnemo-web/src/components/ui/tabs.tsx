@@ -1,11 +1,11 @@
-import { useEffect, useRef } from "react"
+import { useRef } from "react"
 
 import { AppIcon } from "@/components/icon/AppIcon"
 import type { IconName } from "@/components/icon/icon-registry"
 import { rovingIndex } from "@/lib/roving"
 import { cn } from "@/lib/utils"
 
-import { FOCUS_INSET } from "./interaction"
+import { tabClass, useTabWheel } from "./tab-list"
 
 export interface TabItem<T extends string> {
   value: T
@@ -42,20 +42,7 @@ export function Tabs<T extends string>({
   const pill = variant === "pill"
   const chosenIndex = items.findIndex((item) => item.value === value)
 
-  // React attaches wheel listeners as passive, which cannot cancel the page scroll.
-  useEffect(() => {
-    const el = list.current
-    if (!el) return undefined
-    const onWheel = (event: WheelEvent) => {
-      if (event.ctrlKey) return
-      if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return
-      const before = el.scrollLeft
-      el.scrollLeft += event.deltaY
-      if (el.scrollLeft !== before) event.preventDefault()
-    }
-    el.addEventListener("wheel", onWheel, { passive: false })
-    return () => el.removeEventListener("wheel", onWheel)
-  }, [])
+  useTabWheel(list)
 
   return (
     <div className={cn("relative h-9", className)}>
@@ -85,14 +72,7 @@ export function Tabs<T extends string>({
                 list.current?.querySelectorAll<HTMLElement>('[role="tab"]')[at]?.focus()
               }}
               onClick={() => onChange(item.value)}
-              className={cn(
-                "relative flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-[13.5px]",
-                "transition-[background-color,color] duration-[var(--duration-fast)]",
-                "hover:bg-frame-hover hover:text-ink active:bg-frame-active",
-                FOCUS_INSET,
-                on ? "font-medium text-ink" : "text-ink-3",
-                on && pill && "bg-frame-active hover:bg-frame-active",
-              )}
+              className={tabClass(on, variant)}
             >
               {item.icon ? <AppIcon name={item.icon} size={14} /> : null}
               <span className="max-w-[200px] truncate">{item.label}</span>
