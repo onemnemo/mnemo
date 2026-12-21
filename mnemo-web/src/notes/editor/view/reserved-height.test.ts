@@ -206,6 +206,8 @@ describe('keeping heights up to date', () => {
   it('keeps every remaining block and its height when one is deleted', () => {
     const { view } = mount([block('Heading1', [span('one')]), block('Text', [span('two')]), block('Heading2', [span('three')])]);
     const [, second, third] = topLevelElements(view);
+    // A block the caret moves into is redrawn with its new mark, so the caret stays clear of the deletion.
+    view.dispatch(view.state.tr.setSelection(TextSelection.atEnd(view.state.doc)));
 
     view.dispatch(view.state.tr.delete(0, view.state.doc.child(0).nodeSize));
 

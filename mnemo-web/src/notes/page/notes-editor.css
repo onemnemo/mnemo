@@ -37,6 +37,13 @@
 .notes-doc[data-render="full"] .ProseMirror > * {
   content-visibility: visible;
 }
+/* Typed text goes missing from a block that is skipped, so the one with the caret never is. The containment is what content-visibility gives a drawn block, so nothing moves when the caret does. */
+@media screen {
+  :where(:root[data-engine="chromium"]) .notes-doc:not([data-render="full"]) .ProseMirror:not([data-windowing]) > .notes-caret-block:not(.notes-table, .notes-database-block) {
+    content-visibility: visible;
+    contain: layout style paint;
+  }
+}
 @media print {
   .notes-doc .ProseMirror > * {
     content-visibility: visible;

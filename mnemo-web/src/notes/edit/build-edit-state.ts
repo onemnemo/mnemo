@@ -27,6 +27,7 @@ import { imageCaptionCaretPlugin } from '../editor/blocks/image-caption-caret';
 import { codeHighlightPlugin } from '../editor/code/highlight';
 import { codeKeymap } from '../editor/code/code-keymap';
 import { crossBlockRangePlugin } from '../editor/commands/range-delete';
+import { caretBlockDrawnPlugin } from '../editor/pipeline/caret-block-drawn';
 import { columnLanesPlugin } from '../editor/pipeline/column-lanes';
 import { slashHintPlugin } from '../editor/pipeline/slash-hint';
 import { syncConflictPlugin } from '../editor/pipeline/sync-conflict';
@@ -122,6 +123,7 @@ export function editorPlugins(
     // Decoration only, apart from its two buttons: the bar over a copy that sync kept because two
     // devices changed the same words. It claims no key.
     syncConflictPlugin(),
+    caretBlockDrawnPlugin(),
     columnLanesPlugin(),
     dragMarksPlugin(),
     findPlugin(),
