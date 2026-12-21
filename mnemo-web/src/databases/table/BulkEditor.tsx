@@ -3,9 +3,10 @@
  * bar's button, writing to all the rows as one batch.
  */
 
-import { useRef, useState } from "react"
+import { useLayoutEffect, useRef, useState } from "react"
 
 import { useT } from "@/i18n/useT"
+import { saveOnLeave } from "@/lib/leaving"
 import { toast } from "@/stores/toast"
 
 import type { DatabaseRow } from "../api"
@@ -79,6 +80,7 @@ export function BulkEditor({ editing, ...props }: BulkProps & { editing: CellEdi
     }
     onClose(how)
   }
+  useLayoutEffect(() => saveOnLeave(() => close("outside-grid")))
 
   if (editKindOf(property) === "field") return <BulkField {...props} />
   return (
@@ -123,6 +125,7 @@ function BulkField({ anchorId, property, rows, locale, onEdit, onClose }: BulkPr
     toast.warning(t("NotesEditor", "DatabaseBulkMisfit"))
     finish(how, null)
   }
+  useLayoutEffect(() => saveOnLeave(() => close("outside-grid")))
 
   return (
     <EditorPanel

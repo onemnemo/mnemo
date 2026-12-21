@@ -1,4 +1,5 @@
 import { apiSend } from "@/api/client"
+import { saveBeforeLeaving } from "@/lib/leaving"
 
 // A rejection is reported and otherwise ignored so a failed save cannot keep the window open.
 export type ShutdownParticipant = () => Promise<unknown>
@@ -87,8 +88,10 @@ export function isAnythingDirty(): boolean {
 
 // Concurrent because the grace period is shared.
 export async function runShutdown(): Promise<void> {
-  // Snapshotted so a participant added mid run does not change the iteration.
-  const running = [...participants].map(async (participant) => participant())
+  // Snapshotted first, since a field saved here can close and take its participant with it before the write is done.
+  const due = [...participants]
+  saveBeforeLeaving()
+  const running = due.map(async (participant) => participant())
   const results = await Promise.allSettled(running)
   for (const result of results) {
     if (result.status === "rejected") {

@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { DatabaseDto, DatabaseRowDto } from "@/api/types"
 import { useI18nStore } from "@/i18n/store"
+import { saveBeforeLeaving } from "@/lib/leaving"
 import { NoteScrollerContext } from "@/lib/scroller-context"
 import { useToastStore } from "@/stores/toast"
 
@@ -181,6 +182,27 @@ async function press(target: Element, key: string) {
   })
   await settle()
 }
+
+describe("leaving the page with the editor open", () => {
+  it("writes the text typed so far to every ticked row, once", async () => {
+    mount()
+    tick("r1", "r2")
+    await edit("Note")
+    type("both")
+
+    act(() => saveBeforeLeaving())
+    act(() => root!.unmount())
+    root = null
+    await settle()
+
+    expect(batches().map(({ writes }) => writes.map(({ noteId, set }) => [noteId, set]))).toEqual([
+      [
+        ["r1", { note: { t: "text", v: "both" } }],
+        ["r2", { note: { t: "text", v: "both" } }],
+      ],
+    ])
+  })
+})
 
 describe("ticked rows in a collapsed group", () => {
   it("are left out of the edit, and the toast says how many", async () => {
