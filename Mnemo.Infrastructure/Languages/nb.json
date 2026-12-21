@@ -860,6 +860,7 @@
     "DatabaseBoardAddCard": "Legg til en side i denne kolonnen",
     "DatabaseLoadMore": "Last inn flere",
     "DatabaseCardMovedHidden": "Flyttet til {column}. Et filter skjuler kortet.",
+    "DatabaseRowCreatedHidden": "Et filter skjuler den nye siden.",
     "DatabaseBoardColumnMenu": "Kolonnealternativer",
     "DatabaseBoardHideColumn": "Skjul kolonne",
     "DatabaseBoardHiddenColumns": "Skjulte kolonner",

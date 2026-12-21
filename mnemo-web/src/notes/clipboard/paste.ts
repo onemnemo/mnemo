@@ -5,6 +5,7 @@ import { TextSelection, type EditorState, type Transaction } from 'prosemirror-s
 import type { EditorView } from 'prosemirror-view';
 
 import type { BlockRegistry } from '../editor/registry/build';
+import { dispatchPastedBlocks } from '../editor/commands/database-change';
 import { asOwnUndoStep } from '../editor/history';
 import { createDocumentMapper } from '../editor/mapper/document';
 import { lineOf } from '../editor/blocks/shared';
@@ -17,10 +18,12 @@ import { parseExternalHtml } from './parse-html';
 import { inSourceLine, placePaste, type PasteShape } from './place-paste';
 import {
   collectStageablePaths,
+  remapAttr,
   remapImagePaths,
   stageImageAssets,
   type PasteAssetSupport,
 } from './stage-assets';
+import { pasteLanding } from './paste-landing';
 import { storePasteProgress, type PasteProgressReporter } from './paste-progress';
 import { readClipMeta } from './read-clipboard';
 import { isMultiCell, parseClipboardGrid } from './table-grid';
@@ -158,7 +161,8 @@ function placeInternal(
 
 function placeExternal(view: EditorView, slice: Slice, registry: BlockRegistry): boolean {
   try {
-    return dispatchPaste(view, placePaste(view.state, slice, externalShape(slice), registry));
+    const shape = externalShape(slice);
+    return landPaste(view, slice, (state, content) => placePaste(state, content, shape, registry));
   } catch {
     return false;
   }
@@ -226,9 +230,7 @@ function commitPaste(
   progress: PasteProgressReporter,
 ): boolean {
   const paths = collectStageablePaths(content.content, support);
-  if (paths.length === 0) {
-    return dispatchPaste(view, place(view.state, content));
-  }
+  if (paths.length === 0) return landPaste(view, content, place);
   // support is defined whenever paths is non-empty (collect returns [] without it).
   void runStagedPaste(view, content, place, paths, support as PasteAssetSupport, progress);
   return true;
@@ -250,7 +252,7 @@ async function runStagedPaste(
     );
     if (controller.signal.aborted || view.isDestroyed) return;
     const remapped = new Slice(remapImagePaths(content.content, staged), content.openStart, content.openEnd);
-    dispatchPaste(view, place(view.state, remapped));
+    landPaste(view, remapped, place);
   } catch {
   } finally {
     progress.end();
@@ -312,6 +314,19 @@ function tableCellUnderCaret(
     return cell ? { tablePos, node, row: cell.row, col: cell.col } : null;
   }
   return null;
+}
+
+/** Places content that can hold database blocks. A database still shown elsewhere is pasted as a copy. */
+function landPaste(view: EditorView, content: Slice, place: Placement): boolean {
+  const landing = pasteLanding(view);
+  return dispatchPastedBlocks(view, {
+    build: (state, copies) => {
+      const blocks = remapAttr(content.content, 'database', 'databaseId', copies);
+      return landing.build(state, (at) => place(at, new Slice(blocks, content.openStart, content.openEnd)));
+    },
+    send: landing.send,
+    hold: landing.hold,
+  });
 }
 
 function dispatchPaste(view: EditorView, tr: Transaction): boolean {

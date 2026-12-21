@@ -14,8 +14,11 @@ public sealed class DatabaseRowPlacementTests
         return kit;
     }
 
+    /// <summary>The one view of the databases these tests make.</summary>
+    private const string View = "p8w2n5qr";
+
     private static async Task<string[]> OrderAsync(NoteStoreKit kit, string databaseId = "db-1") =>
-        [.. (await kit.Databases.ListRowsAsync(databaseId)).Select(r => r.NoteId)];
+        [.. (await kit.Databases.ListRowsAsync(databaseId)).OrderBy(r => r.KeyIn(View), StringComparer.Ordinal).ThenBy(r => r.NoteId, StringComparer.Ordinal).Select(r => r.NoteId)];
 
     private static NewRow One(string id) => new(NewNote(id));
 
@@ -78,7 +81,6 @@ public sealed class DatabaseRowPlacementTests
         Assert.Equal(["row-0", "a", "b", "c", "row-1", "row-2"], await OrderAsync(kit));
     }
 
-    // ---- MoveRowAsync ---------------------------------------------------------------------------
 
     [Fact]
     public async Task Moving_a_row_mints_a_key_between_the_neighbours_and_leaves_the_edit_stamp()
@@ -88,15 +90,16 @@ public sealed class DatabaseRowPlacementTests
         var rows = await kit.Databases.ListRowsAsync("db-1");
         kit.Time.UtcNow = kit.Time.UtcNow.AddHours(1);
 
-        var result = await kit.Databases.MoveRowAsync("row-0", "row-1", "row-2");
+        var result = await kit.Databases.PlaceRowAsync("row-0", View, "row-1", "row-2");
 
         Assert.True(result.IsSuccess, result.ErrorMessage);
-        var moved = result.Value!;
-        Assert.True(string.CompareOrdinal(rows[1].SortKey, moved.SortKey) < 0);
-        Assert.True(string.CompareOrdinal(moved.SortKey, rows[2].SortKey) < 0);
+        var moved = result.Value!.Row.KeyIn(View);
+        Assert.True(string.CompareOrdinal(rows[1].SortKey, moved) < 0);
+        Assert.True(string.CompareOrdinal(moved, rows[2].SortKey) < 0);
         Assert.Equal(["row-1", "row-0", "row-2"], await OrderAsync(kit));
         var stored = (await kit.Databases.GetRowAsync("row-0"))!;
-        Assert.Equal(moved.SortKey, stored.SortKey);
+        Assert.Equal(moved, stored.KeyIn(View));
+        Assert.Equal(before.SortKey, stored.SortKey);
         Assert.Equal(before.UpdatedAt, stored.UpdatedAt);
         Assert.Equal(before.Values, stored.Values);
     }
@@ -106,16 +109,16 @@ public sealed class DatabaseRowPlacementTests
     {
         await using var kit = await KitWithRowsAsync();
 
-        Assert.True((await kit.Databases.MoveRowAsync("row-2", null, "row-0")).IsSuccess);
+        Assert.True((await kit.Databases.PlaceRowAsync("row-2", View, null, "row-0")).IsSuccess);
         Assert.Equal(["row-2", "row-0", "row-1"], await OrderAsync(kit));
 
-        Assert.True((await kit.Databases.MoveRowAsync("row-2", "row-0", null)).IsSuccess);
+        Assert.True((await kit.Databases.PlaceRowAsync("row-2", View, "row-0", null)).IsSuccess);
         Assert.Equal(["row-0", "row-2", "row-1"], await OrderAsync(kit));
 
-        Assert.True((await kit.Databases.MoveRowAsync("row-0", null, null)).IsSuccess);
+        Assert.True((await kit.Databases.PlaceRowAsync("row-0", View, null, null)).IsSuccess);
         Assert.Equal(["row-2", "row-1", "row-0"], await OrderAsync(kit));
 
-        Assert.True((await kit.Databases.MoveRowAsync("row-0", "row-2", null)).IsSuccess);
+        Assert.True((await kit.Databases.PlaceRowAsync("row-0", View, "row-2", null)).IsSuccess);
         Assert.Equal(["row-2", "row-0", "row-1"], await OrderAsync(kit));
     }
 
@@ -124,14 +127,14 @@ public sealed class DatabaseRowPlacementTests
     {
         await using var kit = await KitWithRowsAsync();
         await kit.Databases.CreateAsync(NewDatabase("host", "db-2"), null, [One("other-0")]);
-        var keys = (await kit.Databases.ListRowsAsync("db-1")).Select(r => r.SortKey).ToList();
+        var keys = (await kit.Databases.ListRowsAsync("db-1")).Select(r => r.KeyIn(View)).ToList();
 
-        var missing = await kit.Databases.MoveRowAsync("ghost", null, null);
-        var elsewhere = await kit.Databases.MoveRowAsync("row-0", "other-0", null);
-        var unknown = await kit.Databases.MoveRowAsync("row-0", null, "ghost");
-        var order = await kit.Databases.MoveRowAsync("row-0", "row-2", "row-1");
-        var itself = await kit.Databases.MoveRowAsync("row-0", "row-0", null);
-        var itselfBefore = await kit.Databases.MoveRowAsync("row-0", null, "row-0");
+        var missing = await kit.Databases.PlaceRowAsync("ghost", View, null, null);
+        var elsewhere = await kit.Databases.PlaceRowAsync("row-0", View, "other-0", null);
+        var unknown = await kit.Databases.PlaceRowAsync("row-0", View, null, "ghost");
+        var order = await kit.Databases.PlaceRowAsync("row-0", View, "row-2", "row-1");
+        var itself = await kit.Databases.PlaceRowAsync("row-0", View, "row-0", null);
+        var itselfBefore = await kit.Databases.PlaceRowAsync("row-0", View, null, "row-0");
 
         Assert.Equal(DatabaseFailureKind.RowMissing, missing.Failure!.Kind);
         Assert.Equal(DatabaseFailureKind.NeighbourNotInDatabase, elsewhere.Failure!.Kind);
@@ -139,7 +142,7 @@ public sealed class DatabaseRowPlacementTests
         Assert.Equal(DatabaseFailureKind.NeighboursOutOfOrder, order.Failure!.Kind);
         Assert.Equal(DatabaseFailureKind.NeighboursOutOfOrder, itself.Failure!.Kind);
         Assert.Equal(DatabaseFailureKind.NeighboursOutOfOrder, itselfBefore.Failure!.Kind);
-        Assert.Equal(keys, (await kit.Databases.ListRowsAsync("db-1")).Select(r => r.SortKey));
+        Assert.Equal(keys, (await kit.Databases.ListRowsAsync("db-1")).Select(r => r.KeyIn(View)));
     }
 
     [Fact]
@@ -148,11 +151,11 @@ public sealed class DatabaseRowPlacementTests
         await using var kit = await KitWithRowsAsync();
         await kit.Notes.CaptureNoteAsync("row-1", "entry-1");
 
-        var result = await kit.Databases.MoveRowAsync("row-2", "row-0", "row-1");
+        var result = await kit.Databases.PlaceRowAsync("row-2", View, "row-0", "row-1");
 
         Assert.True(result.IsSuccess, result.ErrorMessage);
         Assert.Equal(["row-0", "row-2"], await OrderAsync(kit));
         var stored = await kit.Databases.GetRowAsync("row-1");
-        Assert.True(string.CompareOrdinal(result.Value!.SortKey, stored!.SortKey) < 0);
+        Assert.True(string.CompareOrdinal(result.Value!.Row.KeyIn(View), stored!.KeyIn(View)) < 0);
     }
 }

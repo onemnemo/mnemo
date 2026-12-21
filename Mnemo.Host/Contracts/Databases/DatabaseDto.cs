@@ -62,7 +62,8 @@ public sealed record DatabaseRowDto(
     string SortKey,
     JsonElement Values,
     bool Held,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<CellPreviousDto>? Previous = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<CellPreviousDto>? Previous = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, string>? Orders = null)
 {
     public static DatabaseRowDto FromModel(DatabaseRow row, bool held) => new(
         row.NoteId,
@@ -73,7 +74,8 @@ public sealed record DatabaseRowDto(
         row.UpdatedAt,
         row.SortKey,
         DatabaseDto.ParseJson(CellValueCodec.EncodeValues(row.Values)),
-        held);
+        held,
+        Orders: row.Orders.Count > 0 ? row.Orders : null);
 }
 
 /// <summary>
@@ -87,7 +89,8 @@ public sealed record CreateDatabaseRowDto(
     string? AfterRowId,
     string? BeforeRowId,
     Dictionary<string, JsonElement>? Cells,
-    IReadOnlyList<string>? Clear = null);
+    IReadOnlyList<string>? Clear = null,
+    string? ViewId = null);
 
 /// <summary>
 /// Cell changes for one row. <c>Set</c> maps property id to the new cell and replaces what is stored. <c>Clear</c>
@@ -103,7 +106,18 @@ public sealed record SetDatabaseCellsDto(
 /// A new place for a row in the view <c>ViewId</c>, with the same meaning as on <see cref="CreateDatabaseRowDto"/>.
 /// The other views keep their order.
 /// </summary>
-public sealed record MoveDatabaseRowDto(string? AfterRowId, string? BeforeRowId);
+public sealed record MoveDatabaseRowDto(string? AfterRowId, string? BeforeRowId, string? ViewId = null);
+
+/// <summary>
+/// Restores a row's place in a view. <c>Set</c> is the key to write and null means no place of its own. Refused when
+/// the row's key there is not <c>Expect</c>.
+/// </summary>
+public sealed record RestoreRowPlaceDto(string? ViewId, string? Expect, string? Set);
+
+/// <summary>
+/// A row placed in a view. <c>PreviousKey</c> is the key it had there before. Null when it had none of its own.
+/// </summary>
+public sealed record DatabaseRowPlacedDto(DatabaseRowDto Row, string? PreviousKey);
 
 public sealed record RenameDatabaseDto(string? Title);
 
@@ -203,7 +217,7 @@ public sealed record DatabaseCopyDto(string Id);
 public sealed record BatchNewRowDto(string? Title, Dictionary<string, JsonElement>? Set, IReadOnlyList<string>? Clear = null);
 
 /// <summary>New rows placed after <c>AfterRowId</c>, or at the end. With <c>ViewId</c> that place is in the view alone.</summary>
-public sealed record BatchNewRowsDto(string? AfterRowId, IReadOnlyList<BatchNewRowDto>? Rows);
+public sealed record BatchNewRowsDto(string? AfterRowId, IReadOnlyList<BatchNewRowDto>? Rows, string? ViewId = null);
 
 /// <summary>An option to add to a select or multi property.</summary>
 public sealed record BatchNewOptionDto(string? Name, string? Color);

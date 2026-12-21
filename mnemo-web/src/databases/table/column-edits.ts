@@ -22,12 +22,6 @@ export function visibleIdsOf(view: View, schema: DatabaseSchema): string[] {
   return visiblePropertiesOf(view, schema).map((property) => property.id)
 }
 
-/** The live properties the view does not show, in schema order. */
-export function hiddenPropertiesOf(view: View, schema: DatabaseSchema): Property[] {
-  const shown = new Set(visibleIdsOf(view, schema))
-  return liveProperties(schema).filter((property) => !shown.has(property.id))
-}
-
 export function deletedPropertiesOf(schema: DatabaseSchema): Property[] {
   const live = new Set(liveProperties(schema).map((property) => property.id))
   const seen = new Set<string>()
@@ -115,9 +109,4 @@ export function calcLabelKey(calcId: string): string {
 
 export function calculationsFor(property: Property): readonly string[] {
   return specOf(property.type)?.calculations ?? []
-}
-
-/** The first filter condition of the property's type, or null for a type this build does not know. */
-export function firstCondition(property: Property): string | null {
-  return specOf(property.type)?.conditions[0] ?? null
 }

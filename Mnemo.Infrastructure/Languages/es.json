@@ -860,6 +860,7 @@
     "DatabaseBoardAddCard": "Añadir una página a esta columna",
     "DatabaseLoadMore": "Cargar más",
     "DatabaseCardMovedHidden": "Tarjeta movida a {column}. Un filtro la oculta.",
+    "DatabaseRowCreatedHidden": "Un filtro oculta la página nueva.",
     "DatabaseBoardColumnMenu": "Opciones de la columna",
     "DatabaseBoardHideColumn": "Ocultar columna",
     "DatabaseBoardHiddenColumns": "Columnas ocultas",

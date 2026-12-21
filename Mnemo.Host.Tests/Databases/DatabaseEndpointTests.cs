@@ -407,50 +407,57 @@ public sealed class DatabaseEndpointTests
     {
         await using var h = await SeedAsync();
         var stamp = (await h.Databases.GetRowAsync("r0"))!.UpdatedAt;
+        var put = (string row, string place) => h.Client.PutAsync($"/api/databases/db-1/rows/{row}/position", Body($$"""{"viewId":"p8w2n5qr"{{place}}}"""));
 
-        Assert.Equal(HttpStatusCode.OK, (await h.Client.PutAsync("/api/databases/db-1/rows/r0/position", Body("""{"afterRowId":"r2"}"""))).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await put("r0", ""","afterRowId":"r2" """)).StatusCode);
         Assert.Equal(["r1", "r2", "r0"], await OrderAsync(h));
 
-        Assert.Equal(HttpStatusCode.OK, (await h.Client.PutAsync("/api/databases/db-1/rows/r0/position", Body("""{"beforeRowId":"r1"}"""))).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await put("r0", ""","beforeRowId":"r1" """)).StatusCode);
         Assert.Equal(["r0", "r1", "r2"], await OrderAsync(h));
 
-        Assert.Equal(HttpStatusCode.OK, (await h.Client.PutAsync("/api/databases/db-1/rows/r2/position", Body("""{"afterRowId":"r0","beforeRowId":"r1"}"""))).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await put("r2", ""","afterRowId":"r0","beforeRowId":"r1" """)).StatusCode);
         Assert.Equal(["r0", "r2", "r1"], await OrderAsync(h));
 
-        Assert.Equal(HttpStatusCode.OK, (await h.Client.PutAsync("/api/databases/db-1/rows/r0/position", Body("{}"))).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await put("r0", "")).StatusCode);
         Assert.Equal(["r2", "r1", "r0"], await OrderAsync(h));
 
         Assert.Equal(stamp, (await h.Databases.GetRowAsync("r0"))!.UpdatedAt);
     }
 
     [Fact]
-    public async Task A_move_returns_the_row_with_its_new_key()
+    public async Task A_move_returns_the_row_with_its_new_key_in_the_view_and_leaves_its_sort_key()
     {
         await using var h = await SeedAsync();
-        var oldKey = (await h.Databases.GetRowAsync("r0"))!.SortKey;
+        var sortKey = (await h.Databases.GetRowAsync("r0"))!.SortKey;
 
-        var row = await ReadAsync(await h.Client.PutAsync("/api/databases/db-1/rows/r0/position", Body("""{"afterRowId":"r2"}""")));
+        var placed = await ReadAsync(await h.Client.PutAsync("/api/databases/db-1/rows/r0/position", Body("""{"afterRowId":"r2","viewId":"p8w2n5qr"}""")));
 
+        var row = placed.GetProperty("row");
         Assert.Equal("r0", row.GetProperty("noteId").GetString());
-        Assert.NotEqual(oldKey, row.GetProperty("sortKey").GetString());
-        Assert.Equal((await h.Databases.GetRowAsync("r0"))!.SortKey, row.GetProperty("sortKey").GetString());
+        Assert.Equal(sortKey, row.GetProperty("sortKey").GetString());
+        Assert.Equal((await h.Databases.GetRowAsync("r0"))!.Orders["p8w2n5qr"], row.GetProperty("orders").GetProperty("p8w2n5qr").GetString());
+        Assert.Equal(JsonValueKind.Null, placed.GetProperty("previousKey").ValueKind);
     }
 
     [Fact]
-    public async Task A_move_refuses_missing_rows_neighbours_out_of_order_and_a_row_next_to_itself()
+    public async Task A_move_refuses_missing_rows_views_neighbours_out_of_order_and_a_row_next_to_itself()
     {
         await using var h = await SeedAsync();
         var put = (string row, string json) => h.Client.PutAsync($"/api/databases/db-1/rows/{row}/position", Body(json));
+        const string View = "\"viewId\":\"p8w2n5qr\"";
 
-        await AssertErrorAsync(await h.Client.PutAsync("/api/databases/nope/rows/r0/position", Body("{}")), HttpStatusCode.NotFound, "unknown_database");
-        await AssertErrorAsync(await put("ghost", "{}"), HttpStatusCode.NotFound, "unknown_row");
-        await AssertErrorAsync(await put("r0", """{"afterRowId":"ghost"}"""), HttpStatusCode.BadRequest, "database_neighbour_missing");
-        await AssertErrorAsync(await put("r0", """{"afterRowId":"r2","beforeRowId":"r1"}"""), HttpStatusCode.BadRequest, "database_position_invalid");
-        await AssertErrorAsync(await put("r0", """{"afterRowId":"r0"}"""), HttpStatusCode.BadRequest, "database_position_invalid");
-        await AssertErrorAsync(await put("r0", """{"beforeRowId":"r0"}"""), HttpStatusCode.BadRequest, "database_position_invalid");
+        await AssertErrorAsync(await h.Client.PutAsync("/api/databases/nope/rows/r0/position", Body($"{{{View}}}")), HttpStatusCode.NotFound, "unknown_database");
+        await AssertErrorAsync(await put("ghost", $"{{{View}}}"), HttpStatusCode.NotFound, "unknown_row");
+        await AssertErrorAsync(await put("r0", "{}"), HttpStatusCode.BadRequest, "invalid_request");
+        await AssertErrorAsync(await put("r0", """{"viewId":"nope"}"""), HttpStatusCode.NotFound, "unknown_view");
+        await AssertErrorAsync(await put("r0", $$"""{"afterRowId":"ghost",{{View}}}"""), HttpStatusCode.BadRequest, "database_neighbour_missing");
+        await AssertErrorAsync(await put("r0", $$"""{"afterRowId":"r2","beforeRowId":"r1",{{View}}}"""), HttpStatusCode.BadRequest, "database_position_invalid");
+        await AssertErrorAsync(await put("r0", $$"""{"afterRowId":"r0",{{View}}}"""), HttpStatusCode.BadRequest, "database_position_invalid");
+        await AssertErrorAsync(await put("r0", $$"""{"beforeRowId":"r0",{{View}}}"""), HttpStatusCode.BadRequest, "database_position_invalid");
         Assert.Equal(["r0", "r1", "r2"], await OrderAsync(h));
     }
 
+    // ---- Database title ----------------------------------------------------------------------------
 
     [Fact]
     public async Task An_inline_database_renames_and_a_page_database_does_not()

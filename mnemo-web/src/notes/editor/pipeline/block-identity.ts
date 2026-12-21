@@ -1,4 +1,4 @@
-import { Plugin, PluginKey, Selection } from 'prosemirror-state';
+import { Plugin, PluginKey, Selection, type Transaction } from 'prosemirror-state';
 import { Fragment, type Node as PMNode } from 'prosemirror-model';
 import type { BlockRegistry } from '../registry/build';
 import { changedChildren, childrenOf } from './changed-children';
@@ -234,6 +234,14 @@ function blocksRepeating(
   return found.sort((a, b) => a - b);
 }
 
+/**
+ * True for the change that only gives blocks their ids. Every position stays valid through it although its mapping
+ * moves them.
+ */
+export function onlyNamesBlocks(tr: Transaction): boolean {
+  return tr.getMeta(identityKey) === true;
+}
+
 // A split clones attrs so both halves can share a sid and the server would mint a new sid on each save.
 export function blockIdentityPlugin(
   registry: BlockRegistry,
@@ -293,8 +301,8 @@ export function blockIdentityPlugin(
       const selection = newState.selection;
       tr.setSelection(Selection.fromJSON(tr.doc, selection.toJSON()));
 
-      // No self-tag guard is needed since the second pass finds nothing to change.
-      return tr;
+      // The second pass finds nothing to change. No loop guard is needed here.
+      return tr.setMeta(identityKey, true);
     },
   });
 }

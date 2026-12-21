@@ -70,6 +70,50 @@ public sealed class DatabasePackageTests
         Assert.Equal(3, (await profile.Databases.ListRowsAsync(database.Id)).Count);
     }
 
+    private const string View = "p8w2n5qr";
+
+    private static async Task<List<string>> TitlesAsync(Profile profile, string databaseId) =>
+        [.. (await profile.Databases.ListRowsAsync(databaseId)).OrderBy(r => r.KeyIn(View), StringComparer.Ordinal).Select(r => r.Title)];
+
+    [Fact]
+    public async Task The_order_of_a_view_travels_and_a_replace_puts_it_back()
+    {
+        await using var profile = await Profile.CreateAsync();
+        var (host, database) = await profile.SeedAsync();
+        await profile.Databases.PlaceRowAsync("row-2", View, null, "row-0");
+        await using var package = new PackageFile();
+        await profile.ExportAsync(package, host.NoteId);
+
+        await profile.ImportAsync(package, ImportConflictPolicy.KeepBoth);
+        var copy = Assert.Single(await profile.Databases.ListAsync(), d => d.Id != database.Id);
+        Assert.Equal(["Row 2", "Row 0", "Row 1"], await TitlesAsync(profile, copy.Id));
+
+        await profile.Databases.PlaceRowAsync("row-0", View, null, null);
+        await profile.Databases.PlaceRowAsync("row-2", View, null, null);
+        await profile.ImportAsync(package, ImportConflictPolicy.Replace);
+        Assert.Equal(["Row 2", "Row 0", "Row 1"], await TitlesAsync(profile, database.Id));
+        Assert.Empty((await profile.Databases.GetRowAsync("row-0"))!.Orders);
+    }
+
+    [Fact]
+    public async Task A_place_that_cannot_be_used_is_dropped_and_the_row_still_arrives()
+    {
+        await using var profile = await Profile.CreateAsync();
+        var (_, database) = await profile.SeedAsync();
+        var rows = (await profile.Databases.ListRowsAsync(database.Id))
+            .Select(r => new AttachedRow(r.NoteId, r.SortKey, r.Values, r.UpdatedAt)
+            {
+                Orders = new Dictionary<string, string> { [View] = r.NoteId == "row-2" ? "001" : "BAD", ["gone1111"] = "k" },
+            })
+            .ToList();
+
+        var attached = await profile.Databases.AttachAsync(database, rows);
+
+        Assert.Equal(3, attached.Value!.Attached);
+        Assert.Equal(["Row 2", "Row 0", "Row 1"], await TitlesAsync(profile, database.Id));
+        Assert.Equal([0, 0, 1], (await profile.Databases.ListRowsAsync(database.Id)).Select(r => r.Orders.Count));
+    }
+
     [Fact]
     public async Task Replace_puts_the_package_cells_back_in_place()
     {

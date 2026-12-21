@@ -50,6 +50,7 @@ export function viewOf(schema: DatabaseSchema): View {
 export interface RowSpec {
   title?: string;
   sortKey?: string;
+  orders?: Record<string, string>;
   values?: Record<string, unknown>;
   held?: boolean;
   createdAt?: string | null;
@@ -69,6 +70,7 @@ export function makeRow(noteId: string, spec: RowSpec = {}): DatabaseRow {
     modifiedAt: spec.modifiedAt === undefined ? '2026-01-01T00:00:00.000Z' : spec.modifiedAt,
     updatedAt: spec.updatedAt ?? '2026-01-01T00:00:00.000Z',
     sortKey: spec.sortKey ?? noteId,
+    orders: spec.orders ?? {},
     values,
     held: spec.held ?? false,
   };

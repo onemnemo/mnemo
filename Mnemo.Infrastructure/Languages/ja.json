@@ -850,6 +850,7 @@
     "DatabaseBoardAddCard": "この列にページを追加",
     "DatabaseLoadMore": "さらに読み込む",
     "DatabaseCardMovedHidden": "{column} に移動しました。フィルターによりカードは表示されていません。",
+    "DatabaseRowCreatedHidden": "フィルターにより新しいページは表示されていません。",
     "DatabaseBoardColumnMenu": "列のオプション",
     "DatabaseBoardHideColumn": "列を非表示",
     "DatabaseBoardHiddenColumns": "非表示の列",

@@ -25,6 +25,7 @@ public sealed partial class DatabaseStore
         try
         {
             await InitializeAsync(cancellationToken).ConfigureAwait(false);
+            await SweepOrdersAsync(cancellationToken).ConfigureAwait(false);
 
             var any = await _notes.ReadSharedAsync(
                 (conn, ct) => SqliteCommands.ScalarAsync(conn, null, "SELECT COUNT(*) FROM Databases;", ct),

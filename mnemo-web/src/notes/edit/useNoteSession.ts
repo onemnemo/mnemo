@@ -76,7 +76,6 @@ export function useNoteSession(options: UseNoteSessionOptions): UseNoteSessionRe
     const cancelIdleStart = whenIdle(registerAssetSession, { timeoutMs: 1000, fallbackMs: 0 });
 
     return () => {
-      unregisterSave();
       unregister();
       unregisterDirty();
       unsubscribe();
@@ -88,6 +87,8 @@ export function useNoteSession(options: UseNoteSessionOptions): UseNoteSessionRe
       // The asset session closes after the final save so its sweep reads the saved references.
       void session
         .close()
+        // Until then a save asked for from outside joins the closing one.
+        .finally(unregisterSave)
         .then(
           (result) => reportLostSave(options.noteId, result, 'close'),
           () => undefined,

@@ -15,6 +15,7 @@ import { DialogHost } from "@/components/shell/DialogHost"
 import { getTopLayer } from "@/components/shell/top-layer"
 import { useI18nStore } from "@/i18n/store"
 import { useDialogStore } from "@/stores/dialog"
+import { useToastStore } from "@/stores/toast"
 
 import { databaseKey, databaseRowsKey, rowFromDto } from "../api"
 import { resetRowsCacheForTests } from "../rows-cache"
@@ -98,6 +99,7 @@ let host: HTMLElement
 let fetchMock: ReturnType<typeof vi.fn>
 
 beforeEach(() => {
+  useToastStore.setState({ toasts: [] })
   useI18nStore.setState({ language: "en", bundle: EN_BUNDLE })
   client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity, gcTime: Infinity } } })
   host = document.createElement("div")
@@ -621,6 +623,39 @@ describe("search", () => {
     expect(byLabel("Search rows")).toBeNull()
     expect(rowIds()).toEqual(["r1", "r2", "r3"])
     expect(writes()).toHaveLength(0)
+  })
+
+  const answerNewRow = (call: Call) => (/\/rows$/.test(call.url) ? (rowDto(9) as unknown as DatabaseDto) : null)
+
+  it("ends when a new page is made, so the page shows and its name can be typed", async () => {
+    mount([plainView], { answer: answerNewRow })
+    click(byLabel("Search"))
+    type(byLabel("Search rows") as HTMLInputElement, "Row 2")
+    await wait(250)
+    expect(rowIds()).toEqual(["r2"])
+
+    click(button("New"))
+    await settle()
+    expect(byLabel("Search rows")).toBeNull()
+    expect(rowIds()).toContain("r9")
+    expect(host.querySelector('[data-row-id="r9"] textarea, [data-row-id="r9"] input:not([type="checkbox"])')).not.toBeNull()
+    expect(useToastStore.getState().toasts).toHaveLength(0)
+  })
+
+  it("ends for a new page that a filter hides too, and a toast opens the page", async () => {
+    mount([{ ...plainView, openIn: "page", filters: [pagesOver4] }], { answer: answerNewRow })
+    click(byLabel("Search"))
+    type(byLabel("Search rows") as HTMLInputElement, "Row")
+    await wait(250)
+
+    click(button("New"))
+    await settle()
+    expect(byLabel("Search rows")).toBeNull()
+    expect(rowIds()).toEqual(["r2"])
+    const shown = useToastStore.getState().toasts.find((toast) => toast.title === "The new page is hidden by a filter.")
+    expect(shown?.primary?.label).toBe("Open")
+    act(() => shown!.primary!.onClick())
+    expect(window.location.hash).toBe("#/notes/r9")
   })
 
   it("stays in a read only table, which has no other tool", () => {

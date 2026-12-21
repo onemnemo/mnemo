@@ -50,7 +50,8 @@ export interface BatchNewRow {
 
 export interface BatchRequest {
   readonly writes: readonly BatchWrite[]
-  readonly newRows?: { readonly afterRowId?: string; readonly rows: readonly BatchNewRow[] }
+  /** With `viewId`, `afterRowId` is a position in that view. Other views get the rows at the end. */
+  readonly newRows?: { readonly afterRowId?: string; readonly viewId?: string; readonly rows: readonly BatchNewRow[] }
   readonly newOptions?: Readonly<Record<string, readonly { name: string; color?: string }[]>>
   readonly guarded?: boolean
 }
@@ -121,6 +122,7 @@ export function batchToWire(request: BatchRequest): DatabaseBatchDto {
   if (request.newRows) {
     dto.newRows = {
       afterRowId: request.newRows.afterRowId ?? null,
+      ...(request.newRows.viewId === undefined ? {} : { viewId: request.newRows.viewId }),
       rows: request.newRows.rows.map((row) => ({
         ...(row.title !== undefined ? { title: row.title } : {}),
         ...(row.set ? { set: setToWire(row.set) } : {}),

@@ -404,6 +404,21 @@ internal sealed class DatabaseNoteParticipant : INoteWriteParticipant
         await ExecuteAsync(
             connection,
             transaction,
+            "DELETE FROM DatabaseRowOrders WHERE (DatabaseId, NoteId) IN (SELECT DatabaseId, NoteId FROM DatabaseRows WHERE NoteId IN (SELECT value FROM json_each($ids)));",
+            [("$ids", rowOwners)],
+            cancellationToken).ConfigureAwait(false);
+        await ExecuteAsync(
+            connection,
+            transaction,
+            "DELETE FROM DatabaseRowOrders WHERE DatabaseId IN (SELECT value FROM json_each($databases));",
+            [("$databases", databasesJson)],
+            cancellationToken).ConfigureAwait(false);
+
+        // The projection of a row whose database goes with its host is dropped too. A row whose note was already gone
+        // then leaves nothing behind.
+        await ExecuteAsync(
+            connection,
+            transaction,
             "DELETE FROM DatabaseRows WHERE NoteId IN (SELECT value FROM json_each($ids)) OR DatabaseId IN (SELECT value FROM json_each($databases));",
             [("$ids", rowOwners), ("$databases", databasesJson)],
             cancellationToken).ConfigureAwait(false);

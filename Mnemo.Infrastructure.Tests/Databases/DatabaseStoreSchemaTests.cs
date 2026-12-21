@@ -16,7 +16,7 @@ namespace Mnemo.Infrastructure.Tests.Databases;
 
 public sealed class DatabaseStoreSchemaTests
 {
-    private static readonly string[] DatabaseTables = ["DatabaseRows", "DatabaseSchemaVersion", "Databases"];
+    private static readonly string[] DatabaseTables = ["DatabaseRowOrders", "DatabaseRows", "DatabaseSchemaVersion", "Databases"];
 
     private static async Task<List<string>> TablesAsync(string path)
     {
@@ -41,7 +41,7 @@ public sealed class DatabaseStoreSchemaTests
         await connection.OpenAsync();
         foreach (var table in await TablesAsync(path))
         {
-            if (table is "Databases" or "DatabaseRows" or "DatabaseSchemaVersion")
+            if (DatabaseTables.Contains(table))
                 continue;
 
             snapshot.Append('#').Append(table).Append('\n');
@@ -60,7 +60,7 @@ public sealed class DatabaseStoreSchemaTests
     }
 
     [Fact]
-    public async Task A_fresh_file_gets_three_tables_and_version_one()
+    public async Task A_fresh_file_gets_the_tables_and_version_two()
     {
         await using var kit = new NoteStoreKit();
 
@@ -68,7 +68,7 @@ public sealed class DatabaseStoreSchemaTests
 
         var tables = await TablesAsync(kit.DatabasePath);
         Assert.All(DatabaseTables, table => Assert.Contains(table, tables));
-        Assert.Equal("1", await kit.TextAsync("SELECT MAX(Version) FROM DatabaseSchemaVersion"));
+        Assert.Equal("2", await kit.TextAsync("SELECT MAX(Version) FROM DatabaseSchemaVersion"));
         Assert.Equal("1", await kit.TextAsync("SELECT COUNT(*) FROM DatabaseSchemaVersion"));
         Assert.Equal("2026-12-02T08:00:00.0000000+00:00", await kit.TextAsync("SELECT AppliedAt FROM DatabaseSchemaVersion"));
         Assert.Equal("0", await kit.TextAsync("SELECT COUNT(*) FROM Databases"));
@@ -153,7 +153,7 @@ public sealed class DatabaseStoreSchemaTests
         await kit.Notes.PutAsync(NewNote("host"));
         Assert.True((await kit.Databases.CreateAsync(NewDatabase("host", "db-1"), null, NewRows(2))).IsSuccess);
         await kit.ExecAsync("ALTER TABLE Databases ADD COLUMN Flag TEXT NULL");
-        await kit.ExecAsync("INSERT INTO DatabaseSchemaVersion (Version, AppliedAt) VALUES (2, '2026-12-03T00:00:00.0000000+00:00')");
+        await kit.ExecAsync("INSERT INTO DatabaseSchemaVersion (Version, AppliedAt) VALUES (3, '2026-12-03T00:00:00.0000000+00:00')");
         await kit.ExecAsync("DROP TABLE DatabaseRows");
 
         var older = new DatabaseStore(kit.Notes, kit.Logger, kit.Time);

@@ -181,6 +181,11 @@ export interface DatabaseBlockServices {
    */
   returned(): Promise<void>;
   /**
+   * Which of the databases are shown by a note other than the open one. A failure is shown to the user and then
+   * rejects.
+   */
+  shownElsewhere(databaseIds: readonly string[]): Promise<ReadonlySet<string>>;
+  /**
    * Copies the databases and their rows into the open note. A database that no longer exists keeps its id. A
    * failure is shown to the user and then rejects.
    */

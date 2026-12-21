@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EditorState, Selection, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { Fragment, Slice, type Node as PMNode } from 'prosemirror-model';
@@ -8,6 +8,7 @@ import type { Plugin } from 'prosemirror-state';
 import { createEditorSchema } from '../editor/schema';
 import { blockIdentityPlugin } from '../editor/pipeline/block-identity';
 import { blockSelectionKey, blockSelectionPlugin } from '../selection/block-selection-plugin';
+import { databaseBlocksPlugin } from '../editor/commands/database-change';
 import { clipboardPlugin } from './clipboard-plugin';
 import { clearStashedSlice, readStashedSlice } from './internal-buffer';
 import { silentPasteProgress, type PasteProgressReporter } from './paste-progress';
@@ -762,6 +763,39 @@ describe('clipboardPlugin paste image staging', () => {
 
     await flush();
     expect(imagePaths(view)).toEqual(['staged-image.png']);
+  });
+
+  it('restages the image and copies the database of one paste', async () => {
+    const copy = vi.fn(() => Promise.resolve(new Map([['db', 'db-copy']])));
+    const staging = clipboardPlugin(registry, inline, stagingSupport(), silentPasteProgress);
+    const services = {
+      copy,
+      shownElsewhere: () => Promise.resolve(new Set(['db'])),
+      returned: () => Promise.resolve(),
+      confirmDelete: () => Promise.resolve(true),
+      moveToTrash: () => Promise.resolve(),
+    };
+    const view = new EditorView(document.body.appendChild(document.createElement('div')), {
+      state: EditorState.create({
+        schema,
+        doc: docOf(para('', 's1')),
+        plugins: [blockIdentityPlugin(registry), blockSelectionPlugin(registry), staging, databaseBlocksPlugin(services)],
+      }),
+    });
+    views.push(view);
+    const image = schema.nodes.image.createAndFill({ path: 'old.png' })!;
+    const database = schema.nodes.database.create({ databaseId: 'db' }, line());
+    const data = fakeClipboard();
+    const slice = new Slice(Fragment.fromArray([image, database]), 0, 0).toJSON();
+    data.setData(MNEMO_CLIPBOARD_MIME, JSON.stringify({ v: 1, nonce: 'gone', mode: 'blocks', slice }));
+
+    expect(firePasteOn(view, staging, data)).toBe(true);
+    await flush();
+    await flush();
+    const databases: string[] = [];
+    view.state.doc.descendants((node) => void (node.type.name === 'database' && databases.push(String(node.attrs.databaseId))));
+    expect([imagePaths(view), databases]).toEqual([['staged-image.png'], ['db-copy']]);
+    expect(copy).toHaveBeenCalledOnce();
   });
 
   it('keeps the original reference when the re-upload fails', async () => {

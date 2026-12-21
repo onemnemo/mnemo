@@ -1,6 +1,5 @@
 /** The writes the row controls make: add, duplicate, trash and move, each with the view and schema it was drawn from. */
 
-import { useQueryClient } from "@tanstack/react-query"
 import { useMemo } from "react"
 
 import { useT } from "@/i18n/useT"
@@ -9,7 +8,6 @@ import { toast } from "@/stores/toast"
 
 import {
   type DatabaseRow,
-  databaseRowsKey,
   useCreateDatabaseRow,
   useDuplicateDatabaseRow,
   useEditDatabaseView,
@@ -30,7 +28,7 @@ export interface RowActions {
    * Adds a row with the cells the view and group give it. It goes after `afterRowId`, before `beforeRowId` or at the end.
    * Returns null when the host refused.
    */
-  create: (groupKey: string, afterRowId?: string, beforeRowId?: string) => Promise<string | null>
+  create: (groupKey: string, afterRowId?: string, beforeRowId?: string) => Promise<{ rowId: string; entryId: number } | null>
   duplicate: (rowId: string) => void
   /** Copies each row below itself as one history entry. */
   duplicateMany: (rowIds: readonly string[]) => Promise<void>
@@ -47,7 +45,6 @@ export function useRowActions(
   sorted: boolean,
 ): RowActions | null {
   const t = useT()
-  const client = useQueryClient()
   const createRow = useCreateDatabaseRow().mutateAsync
   const duplicateRow = useDuplicateDatabaseRow().mutateAsync
   const verbs = useRowVerbs()
@@ -67,12 +64,13 @@ export function useRowActions(
             databaseId,
             ...(afterRowId === undefined ? {} : { afterRowId }),
             ...(beforeRowId === undefined || afterRowId !== undefined ? {} : { beforeRowId }),
+            viewId: view.id,
             ...(Object.keys(cells).length === 0 ? {} : { cells }),
             ...(clear.length === 0 ? {} : { clear }),
           })
           recorder.add(createdPart([row]))
           recorder.finish()
-          return row.noteId
+          return { rowId: row.noteId, entryId: recorder.entryId }
         } catch {
           recorder.cancel()
           return null
@@ -119,12 +117,6 @@ export function useRowActions(
           if (answer === null || (!answer && !change)) return null
           unsort = answer
         }
-        const rows = client.getQueryData<DatabaseRow[]>(databaseRowsKey(databaseId))
-        const at = rows?.findIndex((row) => row.noteId === rowId) ?? -1
-        const above = at > 0 ? rows?.[at - 1]?.noteId : undefined
-        const below = at >= 0 ? rows?.[at + 1]?.noteId : undefined
-        // One neighbour is enough to put the row back, and fewer anchors means fewer ways for the undo to be refused.
-        const back = at < 0 ? null : above !== undefined ? { afterRowId: above } : below !== undefined ? { beforeRowId: below } : {}
         // The neighbours come from the sorted order and the view's manual order can differ. Anchor the row to only one.
         const where = sorted
           ? place.afterRowId === undefined
@@ -146,8 +138,9 @@ export function useRowActions(
             if (changes.length > 0) recorder.add({ kind: "cells", cells: changes, titles: [] })
           }
           if (!sorted || unsort) {
-            const moved = await moveRow({ databaseId, noteId: rowId, ...where })
-            if (back && rows) recorder.add({ kind: "row-moved", noteId: rowId, back, forward: where, fromKey: rows[at].sortKey, toKey: moved.sortKey })
+            const moved = await moveRow({ databaseId, noteId: rowId, viewId: view.id, ...where })
+            // Use the previous key from the host because the cached one may be stale.
+            recorder.add({ kind: "row-moved", noteId: rowId, viewId: view.id, before: moved.previousKey, after: moved.row.orders[view.id] ?? null })
           }
         } catch {
           // Writes made before the failure stay recorded.
@@ -156,5 +149,5 @@ export function useRowActions(
         return recorder.entryId
       },
     }
-  }, [t, client, verbs, schema, view, sorted, databaseId, createRow, duplicateRow, setCells, moveRow, editView])
+  }, [t, verbs, schema, view, sorted, databaseId, createRow, duplicateRow, setCells, moveRow, editView])
 }

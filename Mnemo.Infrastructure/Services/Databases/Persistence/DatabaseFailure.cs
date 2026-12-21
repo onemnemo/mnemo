@@ -21,6 +21,12 @@ public enum DatabaseFailureKind
     /// <summary>The row to move is not in the database.</summary>
     RowMissing,
 
+    /// <summary>The view to place a row in is not in the database, or this version cannot read it.</summary>
+    ViewMissing,
+
+    /// <summary>The row no longer has the place in the view that the caller expected.</summary>
+    RowMoved,
+
     /// <summary>A neighbour row is not in the database.</summary>
     NeighbourNotInDatabase,
 

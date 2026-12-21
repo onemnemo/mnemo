@@ -525,6 +525,7 @@ public sealed partial class DatabaseStore
             {
                 _ct.ThrowIfCancellationRequested();
                 var chunk = noteIds.Skip(offset).Take(BatchReadChunk).ToList();
+                var orders = await ReadOrdersAsync(_write.Connection, _write.Transaction, _databaseId, chunk, _ct).ConfigureAwait(false);
                 await using var cmd = _write.Connection.CreateCommand();
                 cmd.Transaction = _write.Transaction;
                 cmd.CommandText = $"SELECT {DatabaseSqlMap.RowColumns} FROM DatabaseRows WHERE NoteId IN (SELECT value FROM json_each($ids))";
@@ -533,7 +534,7 @@ public sealed partial class DatabaseStore
                 while (await reader.ReadAsync(_ct).ConfigureAwait(false))
                 {
                     var row = DatabaseSqlMap.ReadRow(reader);
-                    rows[row.Row.NoteId] = row;
+                    rows[row.Row.NoteId] = row with { Row = WithOrders(row.Row, orders) };
                 }
             }
 
@@ -542,7 +543,10 @@ public sealed partial class DatabaseStore
 
         private async Task<IReadOnlyList<DatabaseRow>> CreateRowsAsync(DatabaseRecord record, Note host, BatchNewRows newRows, DateTimeOffset now)
         {
-            var slot = await ResolveSlotAsync(_write, _databaseId, newRows.AfterRowId, null, null).ConfigureAwait(false);
+            if (newRows.ViewId is { } viewId && !HasView(record, viewId))
+                throw new BatchRefused(DatabaseFailureKind.ViewMissing, $"View {viewId} is not in database {_databaseId}.", "unknown_view");
+
+            var slot = await ResolveSlotAsync(_write, _databaseId, newRows.AfterRowId, null, null, newRows.ViewId).ConfigureAwait(false);
             if (slot.Failure is { } failure)
                 throw new BatchRefused(failure.Kind, failure.Message, "database_neighbour_missing");
 
@@ -577,7 +581,7 @@ public sealed partial class DatabaseStore
             if (!created.IsSuccess)
                 throw new BatchRefused(DatabaseFailureKind.Other, created.ErrorMessage ?? "The notes could not be created.", "database_failed");
 
-            var made = await InsertRowsAsync(_write, _databaseId, rows, slot.Lower, slot.Upper, now).ConfigureAwait(false);
+            var made = await InsertRowsAsync(_write, _databaseId, rows, slot, newRows.ViewId, now).ConfigureAwait(false);
             return made;
         }
     }

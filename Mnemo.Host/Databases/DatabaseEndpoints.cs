@@ -12,6 +12,7 @@ using Mnemo.Host.Contracts.Databases;
 using Mnemo.Host.Library;
 using Mnemo.Host.Notes;
 using Mnemo.Host.Trash;
+using Mnemo.Infrastructure.Services.Databases.Export;
 using Mnemo.Infrastructure.Services.Databases.Model;
 using Mnemo.Infrastructure.Services.Databases.Persistence;
 using Mnemo.Infrastructure.Services.Notes.Persistence;
@@ -98,10 +99,10 @@ public static class DatabaseEndpoints
                 return Results.BadRequest(new ErrorDto("invalid_limit", $"The limit must be a whole number from 1 to {MaxRowLimit}."));
             }
 
-            if (await databases.GetAsync(id, cancellationToken).ConfigureAwait(false) is null)
+            if (await databases.GetAsync(id, cancellationToken).ConfigureAwait(false) is not { } record)
                 return UnknownDatabase(id);
 
-            var rows = await databases.ListRowsAsync(id, cancellationToken).ConfigureAwait(false);
+            var rows = DatabaseTables.InFirstViewOrder(record, await databases.ListRowsAsync(id, cancellationToken).ConfigureAwait(false));
             http.Response.Headers[TotalCountHeader] = rows.Count.ToString(CultureInfo.InvariantCulture);
             return Results.Ok(rows.Take(limit).Select(row => DatabaseRowDto.FromModel(row, held: false)).ToList());
         }).RequireNotesMigrated().RequireLibraryReady();
@@ -150,7 +151,7 @@ public static class DatabaseEndpoints
 
             var note = new Note { Title = string.Empty };
             var result = await databases
-                .CreateRowsAsync(id, [new NewRow(note, cells)], Blank(body.AfterRowId), Blank(body.BeforeRowId), cancellationToken: cancellationToken)
+                .CreateRowsAsync(id, [new NewRow(note, cells)], Blank(body.AfterRowId), Blank(body.BeforeRowId), Blank(body.ViewId), cancellationToken: cancellationToken)
                 .ConfigureAwait(false);
             return result.IsSuccess
                 ? Results.Ok(DatabaseRowDto.FromModel(result.Value![0], held: false))
@@ -237,6 +238,9 @@ public static class DatabaseEndpoints
             INoteTrashStore trash,
             CancellationToken cancellationToken) =>
         {
+            if (Blank(body.ViewId) is not { } viewId)
+                return Results.BadRequest(new ErrorDto("invalid_request", "A view id is needed."));
+
             if (await databases.GetAsync(id, cancellationToken).ConfigureAwait(false) is null)
                 return UnknownDatabase(id);
 
@@ -244,12 +248,31 @@ public static class DatabaseEndpoints
             if (stored is null || stored.DatabaseId != id)
                 return UnknownRow(noteId);
 
-            var result = await databases
-                .MoveRowAsync(noteId, Blank(body.AfterRowId), Blank(body.BeforeRowId), cancellationToken)
+            var placed = await databases
+                .PlaceRowAsync(noteId, viewId, Blank(body.AfterRowId), Blank(body.BeforeRowId), cancellationToken)
                 .ConfigureAwait(false);
-            return result.IsSuccess
-                ? Results.Ok(await ToDtoAsync(result.Value!, trash, cancellationToken).ConfigureAwait(false))
-                : Refuse(result.Failure!, id);
+            return await AnswerPlacedAsync(placed, id, trash, cancellationToken).ConfigureAwait(false);
+        }).RequireNotesMigrated().RequireLibraryReady();
+
+        endpoints.MapPut("/api/databases/{id}/rows/{noteId}/position/restore", async (
+            string id,
+            string noteId,
+            RestoreRowPlaceDto body,
+            IDatabaseStore databases,
+            INoteTrashStore trash,
+            CancellationToken cancellationToken) =>
+        {
+            if (Blank(body.ViewId) is not { } viewId)
+                return Results.BadRequest(new ErrorDto("invalid_request", "A view id is needed."));
+            if (body.Set is not null && !SortKeys.IsValid(body.Set))
+                return Results.BadRequest(new ErrorDto("database_position_invalid", "The place to put back is not a valid key."));
+            if (await databases.GetAsync(id, cancellationToken).ConfigureAwait(false) is null)
+                return UnknownDatabase(id);
+            if (await databases.GetRowDatabaseIdAsync(noteId, cancellationToken).ConfigureAwait(false) != id)
+                return UnknownRow(noteId);
+
+            var placed = await databases.RestoreRowPlaceAsync(noteId, viewId, body.Expect, body.Set, cancellationToken).ConfigureAwait(false);
+            return await AnswerPlacedAsync(placed, id, trash, cancellationToken).ConfigureAwait(false);
         }).RequireNotesMigrated().RequireLibraryReady();
 
         endpoints.MapPost("/api/databases/{id}/duplicate", DuplicateAsync)
@@ -567,6 +590,8 @@ public static class DatabaseEndpoints
         DatabaseFailureKind.BatchInvalid => Results.BadRequest(new ErrorDto(failure.Code ?? "invalid_request", failure.Message)),
         DatabaseFailureKind.DatabaseMissing => UnknownDatabase(databaseId),
         DatabaseFailureKind.RowMissing => Results.NotFound(new ErrorDto("unknown_row", failure.Message)),
+        DatabaseFailureKind.ViewMissing => Results.NotFound(new ErrorDto("unknown_view", failure.Message)),
+        DatabaseFailureKind.RowMoved => Results.Conflict(new ErrorDto("database_row_moved", failure.Message)),
         DatabaseFailureKind.IdTaken => Results.Conflict(new ErrorDto("database_exists", failure.Message)),
         DatabaseFailureKind.ParentUnavailable => Results.BadRequest(new ErrorDto("unknown_note", failure.Message)),
         DatabaseFailureKind.HostUnavailable => Results.Conflict(new ErrorDto("database_host_unavailable", "The page that holds this database is missing or in the trash.")),
@@ -594,6 +619,11 @@ public static class DatabaseEndpoints
         var held = await trash.HeldNoteIdsAsync(cancellationToken).ConfigureAwait(false);
         return DatabaseRowDto.FromModel(row, held.ContainsKey(row.NoteId));
     }
+
+    private static async Task<IResult> AnswerPlacedAsync(DatabaseResult<RowPlaced> placed, string id, INoteTrashStore trash, CancellationToken cancellationToken) =>
+        placed.IsSuccess
+            ? Results.Ok(new DatabaseRowPlacedDto(await ToDtoAsync(placed.Value!.Row, trash, cancellationToken).ConfigureAwait(false), placed.Value.PreviousKey))
+            : Refuse(placed.Failure!, id);
 
     /// <summary>
     /// The cells a request names, checked against their properties. Null when one is refused or when there are none.

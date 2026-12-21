@@ -63,14 +63,28 @@ public interface IDatabaseStore
     Task<DatabaseRecord?> UpdateAsync(string id, Func<DatabaseRecord, DatabaseRecord?> change, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Like <see cref="UpdateAsync"/> and also rewrites the cells of every row with
-    /// <see cref="DatabaseRowsChange.ChangeValues"/> in the same transaction. The edit times of the rows do not
-    /// change.
+    /// Like <see cref="UpdateAsync"/>, and when <paramref name="change"/> returns a changed record it also
+    /// passes every row of the database, whether or not the row's note is here or held, to
+    /// <paramref name="changeValues"/> (when it is not null). A null from <paramref name="changeValues"/> keeps the row. Rows are
+    /// stored in the same transaction as the record, and a row's <see cref="DatabaseRow.UpdatedAt"/> is
+    /// left as it was. Cells are written as they come back: a ref or raw cell that <paramref name="changeValues"/>
+    /// passes through is kept exactly. Returns null when there is no such database. Both callbacks run
+    /// inside the write gate, so they must not call back into a store.
     /// </summary>
     Task<DatabaseRecord?> UpdateWithRowsAsync(
         string id,
         Func<DatabaseRecord, DatabaseRecord?> change,
         Func<DatabaseRow, IReadOnlyDictionary<string, CellValue>?>? changeValues,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Like <see cref="UpdateAsync"/> and also rewrites the cells of every row with
+    /// <see cref="DatabaseRowsChange.ChangeValues"/> in the same transaction. The edit times of the rows do not
+    /// change.
+    /// </summary>
+    Task<DatabaseRecord?> UpdateWithChangeAsync(
+        string id,
+        Func<DatabaseRecord, DatabaseRowsChange?> change,
         CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -118,6 +132,7 @@ public interface IDatabaseStore
         IReadOnlyList<NewRow> rows,
         string? afterRowId,
         string? beforeRowId = null,
+        string? viewId = null,
         IProgress<int>? progress = null,
         CancellationToken cancellationToken = default);
 
@@ -125,10 +140,23 @@ public interface IDatabaseStore
     /// Moves a row in one view. The neighbours work as in <see cref="CreateRowsAsync"/>. Its place in the other views
     /// and its edit time do not change.
     /// </summary>
-    Task<DatabaseResult<DatabaseRow>> MoveRowAsync(
+    Task<DatabaseResult<RowPlaced>> PlaceRowAsync(
         string noteId,
+        string viewId,
         string? afterRowId,
         string? beforeRowId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Restores the key a row had in a view for an undo or a redo of <see cref="PlaceRowAsync"/>. A null key is a row
+    /// with no place of its own there. Refused as <see cref="DatabaseFailureKind.RowMoved"/> when the key in the view
+    /// is not <paramref name="expect"/>. Throws when <paramref name="set"/> is malformed.
+    /// </summary>
+    Task<DatabaseResult<RowPlaced>> RestoreRowPlaceAsync(
+        string noteId,
+        string viewId,
+        string? expect,
+        string? set,
         CancellationToken cancellationToken = default);
 
     /// <summary>The rows of a database by sort key and then note id. Leaves out a row whose note is in the trash or not on this device.</summary>
@@ -207,7 +235,11 @@ public interface IDatabaseStore
 /// </summary>
 public sealed record DatabaseRowsChange(
     DatabaseRecord? Record,
-    Func<DatabaseRow, IReadOnlyDictionary<string, CellValue>?>? ChangeValues);
+    Func<DatabaseRow, IReadOnlyDictionary<string, CellValue>?>? ChangeValues)
+{
+    /// <summary>The view to give another view's row order, or null.</summary>
+    public ViewOrderCopy? Order { get; init; }
+}
 
 /// <summary>
 /// A committed database write. A null id means it may have touched any database. A null origin means the writer is

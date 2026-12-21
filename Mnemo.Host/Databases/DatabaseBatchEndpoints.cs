@@ -187,7 +187,7 @@ public static class DatabaseBatchEndpoints
 
             if (rows.Count > MaxNewRows)
                 return Invalid($"A batch creates at most {MaxNewRows} rows.");
-            newRows = new BatchNewRows(Blank(requested.AfterRowId), rows);
+            newRows = new BatchNewRows(Blank(requested.AfterRowId), rows, Blank(requested.ViewId));
         }
 
         Dictionary<string, IReadOnlyList<BatchNewOption>>? newOptions = null;

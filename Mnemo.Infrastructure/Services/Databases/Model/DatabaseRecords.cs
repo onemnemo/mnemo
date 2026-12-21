@@ -32,6 +32,21 @@ public sealed record DatabaseRow(
     IReadOnlyDictionary<string, CellValue> Values,
     DateTimeOffset UpdatedAt)
 {
+    private static readonly IReadOnlyDictionary<string, string> NoOrders = new Dictionary<string, string>();
+
+    /// <summary>The key of the row by view id, for the views it was placed in.</summary>
+    public IReadOnlyDictionary<string, string> Orders { get; init; } = NoOrders;
+
+    /// <summary>
+    /// The key that places the row in a view. A null id is for a database without views and gives
+    /// <see cref="SortKey"/>.
+    /// </summary>
+    public string KeyIn(string? viewId) => viewId is not null && Orders.TryGetValue(viewId, out var key) ? key : SortKey;
+
+    /// <summary>The entries of <see cref="Orders"/> for the given views.</summary>
+    public IReadOnlyDictionary<string, string> OrdersIn(IReadOnlySet<string> viewIds) =>
+        Orders.Where(entry => viewIds.Contains(entry.Key)).ToDictionary(entry => entry.Key, entry => entry.Value, StringComparer.Ordinal);
+
     public string Title { get; init; } = string.Empty;
 
     public string? Emoji { get; init; }
@@ -47,6 +62,15 @@ public sealed record DatabaseRow(
 /// A row to create with its note and cells. The store sets the note's parent and folder from the host.
 /// </summary>
 public sealed record NewRow(Note Note, IReadOnlyDictionary<string, CellValue>? Values = null);
+
+/// <summary>
+/// A row put in a place of one view and the key it had there before. <see cref="PreviousKey"/> is null when it had
+/// none of its own.
+/// </summary>
+public sealed record RowPlaced(DatabaseRow Row, string? PreviousKey);
+
+/// <summary>Gives the view <paramref name="ToViewId"/> the row order of the view <paramref name="FromViewId"/>.</summary>
+public sealed record ViewOrderCopy(string FromViewId, string ToViewId);
 
 /// <summary>What creating a database made.</summary>
 public sealed record DatabaseCreated(DatabaseRecord Database, IReadOnlyList<DatabaseRow> Rows);

@@ -2,7 +2,7 @@
 
 /** The row cache, the pending-edit overlay and the hooks over them, against a fake host. */
 
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query"
 import { act, StrictMode } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -13,12 +13,14 @@ import { useI18nStore } from "@/i18n/store"
 import {
   databaseKey,
   databaseRowKey,
+  databaseRowQueryOptions,
   databaseRowsKey,
   databasesKey,
   useCreateDatabaseRow,
   useDeleteDatabaseProperty,
   useDuplicateDatabaseRow,
-  useDatabaseRowQuery,
+  useAddDatabaseView,
+  useDuplicateDatabaseView,
   useMoveDatabaseRow,
   useSetDatabaseCells,
   type WritableCell,
@@ -32,7 +34,7 @@ vi.mock("./view/engine", async (original) => {
   return { ...actual, runView: vi.fn(actual.runView) }
 })
 
-import { runView } from "./view/engine"
+import { compareRowOrder, runView } from "./view/engine"
 
 interface Hold {
   release: () => void
@@ -131,13 +133,18 @@ function installHost(initial: DatabaseRowDto[]): FakeHost {
           response = json(200, row)
         } else if (position && method === "PUT") {
           const row = host.rows.find((candidate) => candidate.noteId === decodeURIComponent(position[1]))!
-          row.sortKey = body.beforeRowId === "n2" ? "b" : body.beforeRowId ? "d" : "m"
-          response = json(200, row)
+          const previousKey = row.orders?.[body.viewId as string] ?? null
+          row.orders = { ...row.orders, [body.viewId as string]: body.beforeRowId === "n2" ? "b" : body.beforeRowId ? "d" : "m" }
+          response = json(200, { row, previousKey })
         } else if (duplicate && method === "POST") {
           const source = host.rows.find((candidate) => candidate.noteId === decodeURIComponent(duplicate[1]))!
           const row = { ...structuredClone(source), noteId: `copy${++created}`, sortKey: "b", updatedAt: stamp() }
           host.rows.push(row)
           response = json(200, row)
+        } else if ((/\/views\/v1\/duplicate$/.test(url) || /\/views$/.test(url)) && method === "POST") {
+          const from = url.endsWith("/duplicate") ? "v1" : (body.orderFromViewId as string | undefined)
+          for (const row of host.rows) if (from && row.orders?.[from]) row.orders = { ...row.orders, v2: row.orders[from] }
+          response = json(200, { ...databaseDto, views: [...databaseDto.views, { id: "v2", name: "All", layout: "table", order: "b" }], updatedAt: stamp() })
         } else if (/\/properties\/[^/]+$/.test(url) && method === "DELETE") {
           const propertyId = decodeURIComponent(url.split("/").at(-1)!)
           for (const row of host.rows) delete row.values[propertyId]
@@ -210,7 +217,7 @@ let peeked: string | undefined
 
 function useAll() {
   return {
-    row: useDatabaseRowQuery("d1", peeked),
+    row: useQuery(databaseRowQueryOptions("d1", peeked)),
     view: useDatabaseRows("d1"),
     set: useSetDatabaseCells(),
     create: useCreateDatabaseRow(),
@@ -226,7 +233,9 @@ const cell = (screen: Screen, noteId: string, propertyId = "p1") => {
   const value = screen.current?.view.rows?.find((row) => row.noteId === noteId)?.values[propertyId]
   return value && value.kind === "text" ? value.value : undefined
 }
-const ids = (screen: Screen) => screen.current?.view.rows?.map((row) => row.noteId)
+/** Order in view v1. Every move here is made in it. */
+const ids = (screen: Screen) =>
+  screen.current?.view.rows && [...screen.current.view.rows].sort((a, b) => compareRowOrder(a, b, "v1")).map((row) => row.noteId)
 
 async function mountLoaded(): Promise<Screen> {
   const screen = mount(useAll)
@@ -418,7 +427,7 @@ describe("create and move", () => {
     expect(ids(screen)).toEqual(["n1", "new1", "n2"])
 
     await act(async () => {
-      screen.current!.move.mutate({ databaseId: "d1", noteId: "n1" })
+      screen.current!.move.mutate({ databaseId: "d1", noteId: "n1", viewId: "v1" })
     })
     await until(() => ids(screen)?.[2] === "n1")
     expect(ids(screen)).toEqual(["new1", "n2", "n1"])
@@ -446,7 +455,7 @@ describe("create and move", () => {
     await until(() => host.count("GET rows") === 2)
 
     await act(async () => {
-      screen.current!.move.mutate({ databaseId: "d1", noteId: "n1" })
+      screen.current!.move.mutate({ databaseId: "d1", noteId: "n1", viewId: "v1" })
     })
     await until(() => ids(screen)?.[1] === "n1")
     expect(ids(screen)).toEqual(["n2", "n1"])
@@ -542,15 +551,35 @@ describe("sort key ownership", () => {
     await edit(screen, "changed")
     await until(() => host.count("PUT cells") === 1)
     await act(async () => {
-      screen.current!.move.mutate({ databaseId: "d1", noteId: "n1" })
+      screen.current!.move.mutate({ databaseId: "d1", noteId: "n1", viewId: "v1" })
     })
     await until(() => ids(screen)?.[1] === "n1")
-    expect(screen.current!.view.rows!.find((row) => row.noteId === "n1")!.sortKey).toBe("m")
+    expect(screen.current!.view.rows!.find((row) => row.noteId === "n1")!.orders.v1).toBe("m")
 
     slowPut.release()
     await until(() => getPending("d1").length === 0)
     expect(ids(screen)).toEqual(["n2", "n1"])
     expect(cell(screen, "n1")).toBe("changed")
+  })
+
+  it("keeps the place in each view when moves of a row in two views are answered in reverse order", async () => {
+    const host = installHost([rowDto("n1", "a"), rowDto("n2", "c")])
+    const first = host.hold("PUT position")
+    const second = host.hold("PUT position")
+    const screen = await mountLoaded()
+
+    await act(async () => {
+      screen.current!.move.mutate({ databaseId: "d1", noteId: "n1", viewId: "v1" })
+      screen.current!.move.mutate({ databaseId: "d1", noteId: "n1", viewId: "v2", beforeRowId: "n3" })
+    })
+    await until(() => host.count("PUT position") === 2)
+    second.release()
+    await tick()
+    first.release()
+    await until(() => screen.current!.view.rows!.find((row) => row.noteId === "n1")!.orders.v1 === "m")
+
+    expect(screen.current!.view.rows!.find((row) => row.noteId === "n1")!.orders).toEqual({ v1: "m", v2: "d" })
+    expect(rowsCacheEntriesForTests()).toBe(0)
   })
 
   it("ignores the answer of a move when a later move of the row was sent", async () => {
@@ -560,8 +589,8 @@ describe("sort key ownership", () => {
     const screen = await mountLoaded()
 
     await act(async () => {
-      screen.current!.move.mutate({ databaseId: "d1", noteId: "n1" })
-      screen.current!.move.mutate({ databaseId: "d1", noteId: "n1", beforeRowId: "n3" })
+      screen.current!.move.mutate({ databaseId: "d1", noteId: "n1", viewId: "v1" })
+      screen.current!.move.mutate({ databaseId: "d1", noteId: "n1", viewId: "v1", beforeRowId: "n3" })
     })
     await until(() => host.count("PUT position") === 2)
     secondMove.release()
@@ -580,16 +609,16 @@ describe("sort key ownership", () => {
     const screen = await mountLoaded()
 
     await act(async () => {
-      screen.current!.move.mutate({ databaseId: "d1", noteId: "n1" })
+      screen.current!.move.mutate({ databaseId: "d1", noteId: "n1", viewId: "v1" })
     })
     await until(() => host.count("PUT position") === 1)
     await act(async () => {
-      screen.current!.move.mutate({ databaseId: "d1", noteId: "n1", beforeRowId: "n3" })
+      screen.current!.move.mutate({ databaseId: "d1", noteId: "n1", viewId: "v1", beforeRowId: "n3" })
     })
     await until(() => ids(screen)?.[1] === "n1")
     const moveC = host.hold("PUT position")
     await act(async () => {
-      screen.current!.move.mutate({ databaseId: "d1", noteId: "n1", beforeRowId: "n2" })
+      screen.current!.move.mutate({ databaseId: "d1", noteId: "n1", viewId: "v1", beforeRowId: "n2" })
     })
     await until(() => host.count("PUT position") === 3)
 
@@ -634,7 +663,7 @@ describe("sort key ownership", () => {
     host.rows[0].updatedAt = "2026-12-05T09:00:00.0000000+00:00"
 
     await act(async () => {
-      screen.current!.move.mutate({ databaseId: "d1", noteId: "n1" })
+      screen.current!.move.mutate({ databaseId: "d1", noteId: "n1", viewId: "v1" })
     })
     await until(() => ids(screen)?.[1] === "n1")
     host.rows[0].updatedAt = "2026-12-05T11:00:00.0000000+00:00"
@@ -642,6 +671,56 @@ describe("sort key ownership", () => {
     await until(() => host.count("GET rows") === 3)
     await until(() => client.getQueryState(databaseRowsKey("d1"))?.fetchStatus === "idle")
     expect(ids(screen)).toEqual(["n2", "n1"])
+  })
+})
+
+describe("a new view", () => {
+  const orderIn = (screen: { current: ReturnType<typeof useAll> | undefined }, viewId: string) =>
+    [...screen.current!.view.rows!].sort((a, b) => compareRowOrder(a, b, viewId)).map((row) => row.noteId)
+
+  async function mountMoved() {
+    const host = installHost([rowDto("n1", "a"), rowDto("n2", "c")])
+    client.setQueryData(databaseKey("d1"), databaseDto)
+    const screen = mount(() => ({ ...useAll(), add: useAddDatabaseView(), duplicateView: useDuplicateDatabaseView("d1") }))
+    await until(() => screen.current?.view.rows !== undefined)
+    await act(async () => {
+      screen.current!.move.mutate({ databaseId: "d1", noteId: "n1", viewId: "v1" })
+    })
+    await until(() => ids(screen)?.[1] === "n1")
+    return { host, screen }
+  }
+
+  it("shows the order of the view it copies at once, and keeps it when a read from before the copy lands", async () => {
+    const { host, screen } = await mountMoved()
+    const stale = host.hold("GET rows")
+    await act(async () => {
+      void client.invalidateQueries({ queryKey: databaseRowsKey("d1"), exact: true })
+    })
+    await until(() => host.count("GET rows") === 2)
+    const fresh = host.hold("GET rows", { late: true })
+
+    await act(async () => {
+      await screen.current!.duplicateView.mutateAsync({ databaseId: "d1", viewId: "v1" })
+    })
+    expect(orderIn(screen, "v2")).toEqual(["n2", "n1"])
+
+    stale.release()
+    fresh.release()
+    await until(() => host.count("GET rows") === 3)
+    await tick()
+    expect(orderIn(screen, "v2")).toEqual(["n2", "n1"])
+    expect(screen.current!.view.rows!.find((row) => row.noteId === "n1")!.orders).toEqual({ v1: "m", v2: "m" })
+  })
+
+  it("sends the open view and copies its order when a view is added", async () => {
+    const { host, screen } = await mountMoved()
+
+    await act(async () => {
+      await screen.current!.add.mutateAsync({ databaseId: "d1", name: "Table", layout: "table", orderFromViewId: "v1" })
+    })
+
+    expect(orderIn(screen, "v2")).toEqual(["n2", "n1"])
+    await until(() => host.count("GET rows") === 2)
   })
 })
 

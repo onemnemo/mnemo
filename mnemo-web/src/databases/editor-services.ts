@@ -1,6 +1,7 @@
 // Database services for note blocks. The block module uses these and never imports the database api.
 
 import { ApiError } from "@/api/client"
+import type { DatabaseDto } from "@/api/types"
 import { queryClient } from "@/app/query-client"
 import { EventType, type LibraryChangedEventData, type NoteChangedEventData } from "@/events/types"
 import { onAppEvent } from "@/events/subscribers"
@@ -135,6 +136,16 @@ async function titleOfLoss(databaseId: string, hostNoteId: string): Promise<stri
   }
 }
 
+/** Null if the database no longer exists. */
+async function findDatabase(databaseId: string): Promise<DatabaseDto | null> {
+  try {
+    return await fetchDatabase(databaseId)
+  } catch (error) {
+    if (isMissing(error)) return null
+    throw error
+  }
+}
+
 export function createDatabaseBlockServices(hostNoteId: string): DatabaseBlockServices {
   const refresh = () => invalidateTrash(queryClient)
   const returned = async () => {
@@ -181,10 +192,36 @@ export function createDatabaseBlockServices(hostNoteId: string): DatabaseBlockSe
       offerUndoDelete(translate(), refresh, gone, blocks.putBack)
     },
 
+    async shownElsewhere(databaseIds) {
+      try {
+        const shown = new Set<string>()
+        for (const id of databaseIds) {
+          const database = await findDatabase(id)
+          if (!database || database.hostNoteId === hostNoteId) continue
+          // The block may have been cut or added there without that note being saved yet.
+          await saveOpenNote(database.hostNoteId)
+          const stored = await findDatabase(id)
+          if (stored?.isLive && stored.hostNoteId !== hostNoteId) shown.add(id)
+        }
+        return shown
+      } catch (error) {
+        reportRefusal(error)
+        throw error
+      }
+    },
+
     async copy(databaseIds) {
       try {
         const copies = new Map<string, string>()
-        for (const id of databaseIds) copies.set(id, await duplicateDatabase(id, hostNoteId))
+        for (const id of databaseIds) {
+          copies.set(
+            id,
+            await duplicateDatabase(id, hostNoteId).catch((error: unknown) => {
+              if (isMissing(error)) return id
+              throw error
+            }),
+          )
+        }
         invalidateLibrary(queryClient)
         void invalidateNoteLibrary(queryClient)
         return copies

@@ -43,8 +43,8 @@ const CARD = 80
 
 let harness: ViewHarness
 
-/** Lays the board out as a browser would: columns 284 px apart, cards 80 px apart under a 40 px header. */
-function layOut() {
+/** Fakes the layout. Columns are 284 px apart and cards 80 px apart under a 40 px header. */
+function layOut(boardWidth = 1400) {
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
     const rect = (x: number, y: number, width: number, height: number) => ({ x, y, left: x, top: y, width, height, right: x + width, bottom: y + height, toJSON: () => ({}) }) as DOMRect
     const column = this.closest("[data-column-key]")
@@ -52,6 +52,7 @@ function layOut() {
     if (this.matches("[data-column-key]")) return rect(left, 0, 272, 2000)
     if (this.matches("[data-column-header]")) return rect(left, 0, 272, 34)
     if (this.matches("[data-row-id]") && column) return rect(left, 40 + [...column.querySelectorAll("[data-row-id]")].indexOf(this) * CARD, 272, 74)
+    if (this.matches("[data-database-board]")) return rect(0, 0, boardWidth, 800)
     return rect(0, 0, 1400, 800)
   })
 }
@@ -77,9 +78,9 @@ const drop = () => pointer(window, "pointerup", { clientX: 0, clientY: 0 })
 /** The drag computes the drop place in an animation frame. */
 const frame = () => act(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())))
 
-function mountBoard(view: object = boardView) {
+function mountBoard(view: object = boardView, boardWidth?: number) {
   harness.mount([view], { rows, props: properties })
-  layOut()
+  layOut(boardWidth)
 }
 
 describe("dragging a card", () => {
@@ -97,7 +98,7 @@ describe("dragging a card", () => {
     await act(() => undo("db"))
     await settle()
     expect(JSON.stringify(harness.writesTo(/\/cells\/batch$/).at(-1)?.body)).toContain('"v":"todo"')
-    expect(harness.writesTo(/\/rows\/r1\/position$/)).toHaveLength(2)
+    expect(harness.writesTo(/\/rows\/r1\/position\/restore$/).map((call) => call.body)).toEqual([{ viewId: "v1", expect: "000001m", set: null }])
     expect(entriesForTests("db").undo).toHaveLength(0)
     expect(entriesForTests("db").redo).toHaveLength(1)
   })
@@ -118,6 +119,40 @@ describe("dragging a card", () => {
     drop()
     await settle()
     expect(harness.writes()).toEqual([])
+  })
+
+  it.each([
+    ["to the left of", -200, 300],
+    ["below", columnX(1), 1000],
+  ])("moves nothing when the card is let go %s the board", async (_where, x, y) => {
+    mountBoard()
+    dragTo("r3", columnX(1), 300)
+    await frame()
+    expect(harness.host.querySelector("[data-drop-line]")).not.toBeNull()
+    pointer(window, "pointermove", { clientX: x, clientY: y, buttons: 1 })
+    await frame()
+    expect(harness.host.querySelector("[data-drop-line]")).toBeNull()
+    drop()
+    await settle()
+    expect(harness.writes()).toEqual([])
+  })
+
+  it("takes a card on a column of a wide board that runs past the text column", async () => {
+    mountBoard(boardView, 400)
+    dragTo("r1", columnX(2), 300)
+    await frame()
+    expect(harness.host.querySelector("[data-drop-line='opt:done']")).not.toBeNull()
+    drop()
+    await settle()
+    expect(harness.writesTo(/\/rows\/r1\/cells$/).map((call) => call.body)).toEqual([{ set: { s: { t: "status", v: "done" } } }])
+  })
+
+  it("takes a card let go between two columns", async () => {
+    mountBoard()
+    dragTo("r1", COLUMN - 2, 300)
+    drop()
+    await settle()
+    expect(harness.writesTo(/\/rows\/r1\/cells$/)).toHaveLength(1)
   })
 
   it("stops on Escape and writes nothing", async () => {
@@ -160,7 +195,7 @@ describe("dragging a card", () => {
       key(view, "z", { ...primary, shiftKey: true })
       await settle()
       expect(JSON.stringify(harness.writesTo(/\/cells\/batch$/).at(-1)?.body)).toContain('"v":"doing"')
-      expect(harness.writesTo(/\/rows\/r1\/position$/)).toHaveLength(3)
+      expect(harness.writesTo(/\/rows\/r1\/position\/restore$/).map((call) => (call.body as { set: unknown }).set)).toEqual([null, "000001m"])
       expect(entriesForTests("db").undo).toHaveLength(1)
     } finally {
       hoisted.mac = false
@@ -184,7 +219,7 @@ describe("dragging a card", () => {
       { changes: [expect.objectContaining({ kind: "view", viewId: "v1", set: { sorts: sortedView.sorts } })] },
     ])
     expect(JSON.stringify(harness.writesTo(/\/cells\/batch$/).at(-1)?.body)).toContain('"v":"todo"')
-    expect(harness.writesTo(/\/rows\/r1\/position$/)).toHaveLength(2)
+    expect(harness.writesTo(/\/rows\/r1\/position\/restore$/)).toHaveLength(1)
     expect(entriesForTests("db").undo).toHaveLength(0)
   })
 

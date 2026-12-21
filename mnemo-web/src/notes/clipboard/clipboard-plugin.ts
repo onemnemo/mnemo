@@ -13,6 +13,7 @@ import { getBlockSelection } from '../selection/block-selection-plugin';
 import { buildCopySlice } from './copy';
 import { stashSlice } from './internal-buffer';
 import { handleInternalPaste } from './paste';
+import { pastePlaces, pastePlacesKey } from './paste-landing';
 import { storePasteProgress, type PasteProgressReporter } from './paste-progress';
 import type { PasteAssetSupport } from './stage-assets';
 import { writeSliceToClipboard } from './write-clipboard';
@@ -43,6 +44,8 @@ export function clipboardPlugin(
   }
 
   return new Plugin({
+    key: pastePlacesKey,
+    state: pastePlaces,
     props: {
       handlePaste(view, event) {
         return handleInternalPaste(view, event.clipboardData, registry, support, progress);

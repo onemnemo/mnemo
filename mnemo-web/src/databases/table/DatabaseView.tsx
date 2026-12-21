@@ -114,7 +114,6 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
   const schemaQuery = useDatabaseSchema(databaseId)
   const { rows } = useDatabaseRows(databaseId)
   useRowNotices(databaseId, rows)
-  const writes = useCellWrites(databaseId, rows)
   const history = useDatabaseHistory(databaseId)
   // The history keys stop here with or without something to undo, so they never change the note around the table.
   const runHistoryKey = useCallback(
@@ -134,14 +133,15 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
     keys.claim()
     if (viewRef.current) blurAround(viewRef.current)
   }
-  const cellEditing = useMemo<CellEditing | null>(
-    () => (editable && rows ? { databaseId, writes, rows } : null),
-    [editable, rows, databaseId, writes],
-  )
 
   const schema = schemaQuery.data
   const views = useMemo(() => (schema ? orderedViews(schema) : []), [schema])
   const selected = views.find((view) => view.id === chosenViewId) ?? views[0]
+  const writes = useCellWrites(databaseId, rows, selected?.id)
+  const cellEditing = useMemo<CellEditing | null>(
+    () => (editable && rows ? { databaseId, writes, rows } : null),
+    [editable, rows, databaseId, writes],
+  )
   const calcs = useMemo(() => (selected?.calcs), [selected])
   const isBoard = selected?.layout === BOARD_LAYOUT
   // Boards show empty columns by default because cards can be dropped there.
@@ -150,7 +150,7 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
   const actions = useColumnActions(databaseId, schema, selected)
   const viewActions = useViewActions(databaseId, schema, selected, editable)
   const tabActions = useTabActions(databaseId, schema, editable)
-  const addView = useAddView(databaseId, schema)
+  const addView = useAddView(databaseId, schema, selected?.id)
   const filterCount = itemsOf(selected?.filters).length
   const sortCount = itemsOf(selected?.sorts).length
   const hasBarContent = filterCount > 0 || sortCount > 0
@@ -299,21 +299,33 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
     attachToast(databaseId, movedAway.entryId, toastId)
   }, [movedAway, shownIds, rows, schema, selected, t, databaseId])
 
+  // A filter can hide a new row. Show a toast that opens it.
+  const createdEntry = useRef<{ rowId: string; entryId: number } | null>(null)
   useEffect(() => {
-    if (pendingEdit !== null && rows?.some((row) => row.noteId === pendingEdit) && !shownIds.has(pendingEdit)) setPendingEdit(null)
-  }, [pendingEdit, rows, shownIds])
+    if (pendingEdit === null || shownIds.has(pendingEdit) || !rows?.some((row) => row.noteId === pendingEdit)) return
+    setPendingEdit(null)
+    const made = createdEntry.current
+    if (made?.rowId !== pendingEdit) return
+    createdEntry.current = null
+    const toastId = toast.action(t("NotesEditor", "DatabaseRowCreatedHidden"), { primary: { label: t("NotesEditor", "DatabaseRowOpen"), onClick: () => openRow(made.rowId) } })
+    attachToast(databaseId, made.entryId, toastId)
+  }, [pendingEdit, rows, shownIds, t, openRow, databaseId])
 
   const createAndEdit = useCallback(
     (groupKey: string, afterRowId?: string, beforeRowId?: string) => {
       if (collapsedHere.has(groupKey)) toggleGroup(groupKey)
       if (!rowActions) return
       setAwaitingRow(true)
-      void rowActions.create(groupKey, afterRowId, beforeRowId).then((id) => {
+      void rowActions.create(groupKey, afterRowId, beforeRowId).then((made) => {
         setAwaitingRow(false)
-        if (id !== null) setPendingEdit(id)
+        if (made === null) return
+        createdEntry.current = made
+        // Clear the search because it would hide the empty row.
+        toggleSearch(false)
+        setPendingEdit(made.rowId)
       })
     },
-    [rowActions, collapsedHere, toggleGroup],
+    [rowActions, collapsedHere, toggleGroup, toggleSearch],
   )
   const editStarted = useCallback(() => setPendingEdit(null), [])
   const openRowOther = useCallback(

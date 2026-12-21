@@ -86,6 +86,30 @@ export function dropPlace(
   return { slot: at, groupKey, ...(afterRowId === undefined ? {} : { afterRowId }), ...(beforeRowId === undefined ? {} : { beforeRowId }) }
 }
 
+export interface DropBox {
+  readonly left: number
+  readonly right: number
+  readonly top: number
+  readonly bottom: number
+}
+
+/** A drop this close outside the rows or the board still counts. */
+const DROP_REACH = 48
+
+/** Only the visible part of `area` counts. `clips` are the boxes of its scroll containers. */
+export function overDropArea(x: number, y: number, area: DropBox, clips: readonly (DropBox | undefined)[]): boolean {
+  let { left, right, top, bottom } = area
+  for (const clip of clips) {
+    if (!clip) continue
+    left = Math.max(left, clip.left)
+    right = Math.min(right, clip.right)
+    top = Math.max(top, clip.top)
+    bottom = Math.min(bottom, clip.bottom)
+  }
+  if (right < left || bottom < top) return false
+  return x >= left - DROP_REACH && x <= right + DROP_REACH && y >= top - DROP_REACH && y <= bottom + DROP_REACH
+}
+
 /** Scroll speed in px per frame while dragging near an edge. Negative is up. */
 export function autoScrollDelta(pointer: number, top: number, bottom: number, edge = 56, step = 18): number {
   if (pointer < top + edge) return -Math.ceil((step * Math.min(top + edge - pointer, edge)) / edge)

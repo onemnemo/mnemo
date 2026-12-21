@@ -860,6 +860,7 @@
     "DatabaseBoardAddCard": "Seite zu dieser Spalte hinzufügen",
     "DatabaseLoadMore": "Mehr laden",
     "DatabaseCardMovedHidden": "In „{column}“ verschoben. Ein Filter blendet die Karte aus.",
+    "DatabaseRowCreatedHidden": "Ein Filter blendet die neue Seite aus.",
     "DatabaseBoardColumnMenu": "Spaltenoptionen",
     "DatabaseBoardHideColumn": "Spalte ausblenden",
     "DatabaseBoardHiddenColumns": "Ausgeblendete Spalten",

@@ -187,7 +187,12 @@ function mount(view: object, options: { editable?: boolean; rows?: DatabaseRowDt
       const previous = Object.keys(set).map((propertyId) => ({ noteId: row.noteId, propertyId, value: row.values[propertyId] ?? null }))
       return Promise.resolve(json({ ...row, values: { ...row.values, ...set }, previous }))
     }
-    if (rowPath) return Promise.resolve(json(rowPath[2] === "duplicate" ? { ...rowDto(8), noteId: "copy1" } : rows.find((row) => row.noteId === rowPath[1])))
+    if (rowPath?.[2] === "position") {
+      const row = rows.find((each) => each.noteId === rowPath[1])!
+      const viewId = (JSON.parse(String(init?.body)) as { viewId: string }).viewId
+      return Promise.resolve(json({ row: { ...row, orders: { ...row.orders, [viewId]: `${row.sortKey}m` } }, previousKey: row.orders?.[viewId] ?? null }))
+    }
+    if (rowPath) return Promise.resolve(json({ ...rowDto(8), noteId: "copy1" }))
     // Like the host, return the old values of cleared view fields. The history records them.
     const viewPath = /\/views\/([^/]+)$/.exec(target)
     const cleared = viewPath ? ((JSON.parse(String(init?.body ?? "{}")) as { clear?: string[] }).clear ?? []) : []
@@ -264,7 +269,7 @@ describe("gutter", () => {
     await settle()
 
     expect(writes()).toHaveLength(1)
-    expect(writes()[0]).toMatchObject({ method: "POST", body: { afterRowId: "r1" } })
+    expect(writes()[0]).toMatchObject({ method: "POST", body: { afterRowId: "r1", viewId: "v1" } })
     expect(writes()[0].url).toMatch(/\/databases\/db\/rows$/)
     expect(rowIds()).toEqual(["r1", "n1", "r2", "r3"])
     expect(titleInput()).not.toBeNull()
@@ -371,7 +376,42 @@ describe("row menu", () => {
   })
 })
 
+/** jsdom has no layout. This puts the rows in an 800 by 600 px box at the top left. */
+function layOutRows() {
+  const original = HTMLElement.prototype.getBoundingClientRect
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+    if (!this.matches("[data-database-body]") && !this.querySelector(":scope > [data-database-body]")) return original.call(this)
+    return { x: 0, y: 0, left: 0, top: 0, width: 800, height: 600, right: 800, bottom: 600, toJSON: () => ({}) }
+  })
+}
+
 describe("drag", () => {
+  beforeEach(layOutRows)
+
+  it.each([
+    ["to the right of", 1200, LINE(2)],
+    ["below", 5, 900],
+    ["to the left of", -300, LINE(2)],
+  ])("moves nothing when the row is let go %s the table", async (_where, x, y) => {
+    mount(tableView)
+    dragHandle("r1", 2)
+    expect(host.querySelector("[data-drop-line]")).not.toBeNull()
+    pointer(window, "pointermove", { clientX: x, clientY: y, buttons: 1 })
+    expect(host.querySelector("[data-drop-line]")).toBeNull()
+    pointer(window, "pointerup", { clientX: x, clientY: y })
+    await settle()
+    expect(writes()).toHaveLength(0)
+  })
+
+  it("still takes a drop from the margin the handles hang in", async () => {
+    mount(tableView)
+    dragHandle("r1", 2)
+    pointer(window, "pointermove", { clientX: -60, clientY: LINE(2), buttons: 1 })
+    pointer(window, "pointerup", { clientX: -60, clientY: LINE(2) })
+    await settle()
+    expect(writes()).toHaveLength(1)
+  })
+
   it("writes one move with the rows on both sides and draws the line while dragging", async () => {
     mount(tableView)
     dragHandle("r1", 2)
@@ -383,7 +423,7 @@ describe("drag", () => {
 
     expect(host.querySelector("[data-drop-line]")).toBeNull()
     expect(writes()).toHaveLength(1)
-    expect(writes()[0]).toMatchObject({ method: "PUT", body: { afterRowId: "r2", beforeRowId: "r3" } })
+    expect(writes()[0]).toMatchObject({ method: "PUT", body: { afterRowId: "r2", beforeRowId: "r3", viewId: "v1" } })
     expect(writes()[0].url).toMatch(/\/databases\/db\/rows\/r1\/position$/)
   })
 
@@ -835,7 +875,7 @@ describe("groups and new rows", () => {
     await settle()
 
     expect(writes()).toHaveLength(1)
-    expect(writes()[0]).toMatchObject({ method: "POST", body: { afterRowId: null, beforeRowId: null } })
+    expect(writes()[0]).toMatchObject({ method: "POST", body: { afterRowId: null, beforeRowId: null, viewId: "v1" } })
     expect(titleInput()).not.toBeNull()
   })
 

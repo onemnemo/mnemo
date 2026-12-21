@@ -7,8 +7,6 @@ import {
   clampWidth,
   copyName,
   deletedPropertiesOf,
-  firstCondition,
-  hiddenPropertiesOf,
   moveAfter,
   moveId,
   reorderTarget,
@@ -35,8 +33,7 @@ describe("column order", () => {
     expect(visibleIdsOf({ id: "v", visible: ["d", "title", "c", "zz"] }, schema)).toEqual(["d", "title"])
   })
 
-  it("finds the live properties a view leaves out and the deleted ones", () => {
-    expect(hiddenPropertiesOf({ id: "v", visible: ["title", "a"] }, schema).map((p) => p.id)).toEqual(["b", "d"])
+  it("finds the deleted properties", () => {
     expect(deletedPropertiesOf(schema).map((p) => p.id)).toEqual(["c"])
   })
 
@@ -85,13 +82,11 @@ describe("labels and types", () => {
     expect(calcLabelKey("sum")).toBe("DatabaseCalcSum")
   })
 
-  it("reads the calculations and first condition of a type", () => {
+  it("reads the calculations of a type", () => {
     const number: Property = { id: "n", type: "number" }
     const check: Property = { id: "c", type: "check" }
     expect(calculationsFor(number)).toContain("sum")
     expect(calculationsFor(check)).toEqual(["count_all", "checked", "unchecked", "percent_checked"])
-    expect(firstCondition(number)).toBe("is")
-    expect(firstCondition({ id: "x", type: "from-the-future" })).toBeNull()
   })
 
   it("numbers a copy with the first free number", () => {

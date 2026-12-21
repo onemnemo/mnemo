@@ -918,6 +918,8 @@ export interface DatabaseRowDto {
   /** When the row's cells last changed. */
   updatedAt: string
   sortKey: string
+  /** The row's key by view id, for the views it was placed in. Left out when there are none. */
+  orders?: Record<string, string>
   values: Record<string, unknown>
   held: boolean
   /** What the changed cells held before. Set only by a cell write. */
@@ -948,7 +950,7 @@ export interface BatchWriteDto {
 
 export interface DatabaseBatchDto {
   writes?: BatchWriteDto[]
-  newRows?: { afterRowId?: string | null; rows: { title?: string; set?: Record<string, unknown>; clear?: string[] }[] }
+  newRows?: { afterRowId?: string | null; viewId?: string | null; rows: { title?: string; set?: Record<string, unknown>; clear?: string[] }[] }
   newOptions?: Record<string, { name: string; color?: string | null }[]>
   guarded?: boolean
 }
@@ -1009,6 +1011,8 @@ export interface DatabaseCreatedDto {
 export interface CreateDatabaseRowDto {
   afterRowId?: string | null
   beforeRowId?: string | null
+  /** The view the neighbours are in. The row goes to the end of the other views. */
+  viewId?: string | null
   cells?: Record<string, unknown>
   /** Property ids that start empty. A status in this list does not get its default option. */
   clear?: string[]
@@ -1022,6 +1026,18 @@ export interface SetDatabaseCellsDto {
 export interface MoveDatabaseRowDto {
   afterRowId?: string | null
   beforeRowId?: string | null
+  viewId: string
+}
+
+export interface RestoreRowPlaceDto {
+  viewId: string
+  expect: string | null
+  set: string | null
+}
+
+export interface DatabaseRowPlacedDto {
+  row: DatabaseRowDto
+  previousKey: string | null
 }
 
 /** `group` is for status options only. */
@@ -1082,6 +1098,8 @@ export interface MoveDatabaseOptionDto {
 export interface AddDatabaseViewDto {
   name: string
   layout: "table" | "board" | "list"
+  /** The view whose row order the new one starts with. */
+  orderFromViewId?: string | null
 }
 
 /** `widths` and `calcs` merge. `group` replaces the whole group. `clear` of `sorts` or `filters` empties that list. */

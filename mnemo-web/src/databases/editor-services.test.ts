@@ -290,6 +290,46 @@ describe("deleting and copying with the block", () => {
     await expect(services.copy(["a"])).rejects.toBeInstanceOf(ApiError)
     expect(toastTitles()).toEqual(["Sync is on."])
   })
+
+  it("keeps the id of a database that no longer exists", async () => {
+    vi.mocked(apiFetch).mockRejectedValue(new ApiError("gone", 404, "unknown_database"))
+    expect([...(await services.copy(["a"]))]).toEqual([["a", "a"]])
+    expect(toastTitles()).toEqual([])
+  })
+
+  it("finds a database another note shows, and not one held here, dropped or gone", async () => {
+    databases = {
+      other: databaseDto({ hostNoteId: "note-2" }),
+      here: databaseDto({ hostNoteId: "note-1" }),
+      dropped: databaseDto({ hostNoteId: "note-2", isLive: false }),
+    }
+    expect([...(await services.shownElsewhere(["other", "here", "dropped", "gone"]))]).toEqual(["other"])
+    expect(calls).toEqual([])
+  })
+
+  it("saves the note that holds a database before it decides, since the block may just have been cut there", async () => {
+    databases = { a: databaseDto({ hostNoteId: "note-2" }) }
+    const stopOther = registerOpenNote("note-2", async () => {
+      databases = { a: databaseDto({ hostNoteId: "note-2", isLive: false }) }
+    })
+    expect([...(await services.shownElsewhere(["a"]))]).toEqual([])
+    stopOther()
+  })
+
+  it("saves it also when its stored body has no block yet, since the block may just have been added", async () => {
+    databases = { a: databaseDto({ hostNoteId: "note-2", isLive: false }) }
+    const stopOther = registerOpenNote("note-2", async () => {
+      databases = { a: databaseDto({ hostNoteId: "note-2" }) }
+    })
+    expect([...(await services.shownElsewhere(["a"]))]).toEqual(["a"])
+    stopOther()
+  })
+
+  it("says so when it cannot tell whether a database is shown", async () => {
+    vi.mocked(apiFetch).mockRejectedValue(new ApiError("boom", 500, "database_failed"))
+    await expect(services.shownElsewhere(["a"])).rejects.toBeInstanceOf(ApiError)
+    expect(toastTitles()).toEqual(["That change could not be saved"])
+  })
 })
 
 describe("a refused create through the slash row", () => {

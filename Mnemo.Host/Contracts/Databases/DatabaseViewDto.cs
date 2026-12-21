@@ -7,7 +7,7 @@ namespace Mnemo.Host.Contracts.Databases;
 /// starts with the row order of the view <c>OrderFromViewId</c>. Without one it starts with the order the rows were
 /// added in.
 /// </summary>
-public sealed record AddDatabaseViewDto(string? Name, string? Layout);
+public sealed record AddDatabaseViewDto(string? Name, string? Layout, string? OrderFromViewId = null);
 
 /// <summary>
 /// Changes to one view. The <c>Set</c> keys are <c>name</c>, <c>layout</c>, <c>openIn</c>, <c>visible</c>,

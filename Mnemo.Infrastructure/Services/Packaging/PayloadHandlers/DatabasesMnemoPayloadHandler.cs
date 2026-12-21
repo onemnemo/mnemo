@@ -50,10 +50,11 @@ public sealed class DatabasesMnemoPayloadHandler : IMnemoPayloadHandler
         {
             cancellationToken.ThrowIfCancellationRequested();
             var rows = await _databases.ListRowsAsync(database.Id, cancellationToken).ConfigureAwait(false);
+            var views = DatabaseSchemaCodec.CollectIds([], database.Views);
             payload.Databases.Add(PackagedDatabase.Of(database));
             payload.Rows.AddRange(rows
                 .Where(r => selected is null || selected.Contains(r.NoteId))
-                .Select(PackagedRow.Of));
+                .Select(r => PackagedRow.Of(r, views)));
         }
 
         // A package without databases has no payload. An older version then does not list it as unknown content.
@@ -228,17 +229,21 @@ public sealed class DatabasesMnemoPayloadHandler : IMnemoPayloadHandler
 
         public string SortKey { get; set; } = string.Empty;
 
+        /// <summary>The row's keys by view id. Left out when it has none. An older version ignores it.</summary>
+        public JsonElement? Orders { get; set; }
+
         public JsonElement Values { get; set; }
 
         public JsonElement? Extra { get; set; }
 
         public DateTimeOffset UpdatedAt { get; set; }
 
-        public static PackagedRow Of(DatabaseRow row) => new()
+        public static PackagedRow Of(DatabaseRow row, IReadOnlySet<string> views) => new()
         {
             NoteId = row.NoteId,
             DatabaseId = row.DatabaseId,
             SortKey = row.SortKey,
+            Orders = row.OrdersIn(views) is { Count: > 0 } orders ? JsonSerializer.SerializeToElement(orders) : null,
             Values = Parse(CellValueCodec.EncodeValues(row.Values)),
             Extra = DatabaseSchemaCodec.EncodeExtra(row.Extra) is { } extra ? Parse(extra) : null,
             UpdatedAt = row.UpdatedAt,
@@ -248,7 +253,24 @@ public sealed class DatabasesMnemoPayloadHandler : IMnemoPayloadHandler
             new(noteId, SortKey, CellValueCodec.DecodeValues(Values.ValueKind == JsonValueKind.Undefined ? "{}" : Values.GetRawText()), UpdatedAt)
             {
                 Extra = DatabaseSchemaCodec.DecodeExtra(Extra?.GetRawText()),
+                Orders = ReadOrders(),
             };
+
+        /// <summary>The keys that are text. The store drops the ones it cannot use.</summary>
+        private Dictionary<string, string>? ReadOrders()
+        {
+            if (Orders is not { ValueKind: JsonValueKind.Object } orders)
+                return null;
+
+            var read = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var entry in orders.EnumerateObject())
+            {
+                if (entry.Value.ValueKind == JsonValueKind.String)
+                    read[entry.Name] = entry.Value.GetString()!;
+            }
+
+            return read;
+        }
     }
 
     private static JsonElement Parse(string json)
