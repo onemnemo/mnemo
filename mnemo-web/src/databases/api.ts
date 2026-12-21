@@ -31,6 +31,7 @@ import type {
 } from "@/api/types"
 import { invalidateLibrary } from "@/library/keys"
 import { invalidateNote, invalidateNoteLibrary, noteKey } from "@/notes/api"
+import type { TrashActionDto } from "@/trash/types"
 
 import { decodeCell, encodeCell, type CellValue } from "./model/cell"
 import { fetchRowMerged, fetchRowsMerged, finishMove, isLaterStamp, startMove, writeRowToCaches, writeRowsToCaches } from "./rows-cache"
@@ -125,6 +126,11 @@ const rowPath = (id: string, noteId: string) => `${path(id)}/rows/${encodeURICom
 
 export function fetchDatabase(id: string): Promise<DatabaseDto> {
   return apiFetch<DatabaseDto>(path(id))
+}
+
+/** Moves a database no block shows any more to Trash. No entries when its page still shows it, or nothing was ever put in it. */
+export function trashDatabase(id: string): Promise<TrashActionDto> {
+  return apiFetch<TrashActionDto>(`${path(id)}/trash`, { method: "POST" })
 }
 
 /**

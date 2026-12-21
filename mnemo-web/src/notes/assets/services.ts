@@ -1,7 +1,7 @@
 // Block modules never import a store or client. This file supplies app data to them.
 
 import { createHoverWarm } from "@/app/hover-warm"
-import { createDatabaseCreateServices, databaseReadServices } from "@/databases/editor-services"
+import { createDatabaseBlockServices, createDatabaseCreateServices, databaseReadServices } from "@/databases/editor-services"
 import { useI18nStore } from "@/i18n/store"
 import { createTranslate } from "@/i18n/translate"
 import { toast } from "@/stores/toast"
@@ -46,6 +46,7 @@ export function createNoteAssetServices(hostNoteId?: string): Partial<EditorServ
     },
     databases: databaseReadServices,
     databaseCreation: createDatabaseCreateServices(host),
+    databaseBlocks: createDatabaseBlockServices(host),
     assetUrl: noteAssetRequestPath,
     assetFault: noteAssetFault,
     uploadAsset: (file) => uploadNoteAsset(file).then((asset) => asset.assetId),

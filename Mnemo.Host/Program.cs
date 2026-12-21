@@ -426,8 +426,9 @@ public static class Program
         // In the background since a large database takes a while to copy. Notes keep their old format until it is done.
         if (app.Services.GetRequiredService<INoteSidMigrator>().IsComplete)
             _ = Task.Run(() => app.Services.GetRequiredService<NoteCommitStore>().EnableBlockRowsAsync());
-        // Waits for nothing: it runs only after both migrations finished, and the notes stay usable meanwhile.
-        _ = HostComposition.StartDatabaseRepair(app.Services, app.Lifetime.ApplicationStopping);
+        // In the background. Skipped until both migrations have finished.
+        if (HostComposition.StartDatabaseRepair(app.Services, app.Lifetime.ApplicationStopping) is { } repaired)
+            _ = DatabaseTrash.SweepAsync(app.Services, repaired, DateTimeOffset.UtcNow, app.Lifetime.ApplicationStopping);
 
         var apiBaseUrl = ResolveBoundAddress(app);
         logger.Info(CrashLog.Category, $"API listening on {apiBaseUrl}");

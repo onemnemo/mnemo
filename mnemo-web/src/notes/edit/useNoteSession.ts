@@ -8,6 +8,7 @@ import { whenIdle } from '@/lib/idle';
 import type { NoteStatus, SaveResult, SaveState } from '../authority/authority';
 import { closeNoteAssetSession, openNoteAssetSession } from '../assets/api';
 import { flushForExit, reportLostSave } from '../save/lost-exit';
+import { registerOpenNote } from '../save/open-note';
 import { createNoteSession, type NoteSession, type NoteSessionOptions } from './session';
 
 export type UseNoteSessionOptions = Omit<NoteSessionOptions, 'mount'>;
@@ -52,6 +53,7 @@ export function useNoteSession(options: UseNoteSessionOptions): UseNoteSessionRe
       setSaveState(snapshot.saveState);
     });
     // Closing the window unmounts nothing. Cleanup therefore never runs and the host waits on this.
+    const unregisterSave = registerOpenNote(options.noteId, () => session.flush());
     const unregister = onShutdown(async () => {
       const result = await flushForExit(() => session.flush());
       await reportLostSave(options.noteId, result, 'shutdown');
@@ -75,6 +77,7 @@ export function useNoteSession(options: UseNoteSessionOptions): UseNoteSessionRe
     const cancelIdleStart = whenIdle(registerAssetSession, { timeoutMs: 1000, fallbackMs: 0 });
 
     return () => {
+      unregisterSave();
       unregister();
       unregisterDirty();
       unsubscribe();

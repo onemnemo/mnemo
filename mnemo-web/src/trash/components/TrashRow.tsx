@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils"
 import { SelectStrip, STRIP_HOVER } from "@/components/ui/select-strip"
 import { kindIcon, kindLabel } from "@/trash/kinds"
 import { expiresSoon, formatExpiresIn } from "@/trash/retention"
+import { trashTitle } from "@/trash/title"
 import type { TrashEntryDto } from "@/trash/types"
 import { DestinationMenu } from "./DestinationMenu"
 import { FOLDS_NARROW, SHOWS_ON_HOVER, TRASH_GRID } from "./grid"
@@ -41,7 +42,7 @@ export const TrashRow = memo(function TrashRow({
   const t = useT()
   // now is the start of the current minute. Time left counts from its end, so a row deleted this minute reads its full retention.
   const endOfMinute = now + 60_000
-  const title = entry.title || t("Notes", "Untitled")
+  const title = trashTitle(t, entry.title)
   const language = useI18nStore((state) => state.language)
   const reasonId = useId()
 

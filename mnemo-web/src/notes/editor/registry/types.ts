@@ -77,6 +77,8 @@ export interface EditorServices {
   readonly databases?: DatabaseReadServices;
   /** Makes databases for the slash rows. Only the writable pane has it, so a peek never creates one. */
   readonly databaseCreation?: DatabaseCreateServices;
+  /** Deletes databases with their blocks. Only the writable pane has it. */
+  readonly databaseBlocks?: DatabaseBlockServices;
   assetUrl(path: string): string | null;
   assetFault(path: string): Promise<AssetFault>;
   uploadAsset(file: File): Promise<string>;
@@ -153,6 +155,24 @@ export interface DatabaseCreateServices {
   createInline(): Promise<string>;
   /** Makes a database page under the open note and resolves to that new note's id. */
   createPage(): Promise<string>;
+}
+
+/** The blocks a delete took out of a note, for as long as the delete can be undone. */
+export interface DeletedDatabaseBlocks {
+  /** Returns the blocks to the note. False when the note is closed. */
+  putBack(): boolean;
+  /** Whether the block of this database is in the note again, by an undo or a paste. */
+  isBack(databaseId: string): boolean;
+}
+
+/** What the app does with a database when its last block is deleted. */
+export interface DatabaseBlockServices {
+  /** Asks before a delete. True at once when the databases hold nothing, or belong to another note. */
+  confirmDelete(databaseIds: readonly string[]): Promise<boolean>;
+  /** Saves the open note, moves the databases it no longer shows to Trash and offers to undo that. */
+  moveToTrash(databaseIds: readonly string[], blocks: DeletedDatabaseBlocks): Promise<void>;
+  /** A block of a database that was moved to Trash is in the note again. Saving the note takes the database back. */
+  returned(): Promise<void>;
 }
 
 // A write under view.dom outside a transaction makes ProseMirror rebuild nearby NodeViews.

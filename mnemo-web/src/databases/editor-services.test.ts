@@ -7,16 +7,18 @@ import { EventType } from "@/events/types"
 import { notifySubscribers, resetSubscribersForTests } from "@/events/subscribers"
 import { useI18nStore } from "@/i18n/store"
 import { useSettingsStore } from "@/settings/store"
+import { useDialogStore } from "@/stores/dialog"
 import { useToastStore } from "@/stores/toast"
 
 import { EditorState, TextSelection } from "prosemirror-state"
 
 import { createEditorSchema } from "@/notes/editor/schema"
 import { insertDatabaseInline } from "@/notes/editor/blocks/slash-insert"
+import { registerOpenNote } from "@/notes/save/open-note"
 import { resolveServices } from "@/notes/editor/view/nodeviews"
 
 import * as api from "./api"
-import { createDatabaseCreateServices, databaseReadServices } from "./editor-services"
+import { createDatabaseBlockServices, createDatabaseCreateServices, databaseReadServices } from "./editor-services"
 import { clearFresh, isFresh } from "./fresh"
 
 vi.mock("./api", async (importOriginal) => ({
@@ -34,7 +36,11 @@ vi.mock("@/api/client", async (importOriginal) => ({
 const EN = {
   NotesEditor: {
     DatabaseSyncOnToast: "Sync is on.",
+    DatabaseUntitled: "Untitled database",
+    DatabaseDeleteTitle: "Delete {name}?",
+    DatabasesDeleteTitle: "Delete {count} databases?",
   },
+  Trash: { DeletedOneFormat: "Moved {0} to the trash", DeletedManyFormat: "Moved {0} items to the trash" },
   App: { MutationErrorTitle: "That change could not be saved" },
 }
 
@@ -119,6 +125,144 @@ describe("creation", () => {
     await expect(createDatabaseCreateServices("note-1").createInline()).rejects.toBeInstanceOf(ApiError)
     expect(toastTitles()).toEqual(["That change could not be saved"])
   })
+})
+
+describe("deleting with the block", () => {
+  const services = createDatabaseBlockServices("note-1")
+  const calls: string[] = []
+  let databases: Record<string, unknown>
+  let trash: (id: string) => Promise<unknown>
+  let stop: () => void
+
+  const text = { id: "p", name: "Notes", type: "text" }
+  const taken = (id: string) => ({ batchId: `batch-${id}`, entries: [{ id: `e-${id}`, title: id }], skippedCount: 0 })
+
+  beforeEach(() => {
+    calls.length = 0
+    databases = {}
+    trash = (id) => Promise.resolve(taken(id))
+    useDialogStore.setState({ queue: [] })
+    stop = registerOpenNote("note-1", async () => void calls.push("save"))
+    vi.mocked(apiFetch).mockImplementation(async (path, init) => {
+      const [, , id, verb] = path.split("/")
+      if (init?.method !== "POST") {
+        if (!(id in databases)) throw new ApiError("gone", 404, "unknown_database")
+        return databases[id] as never
+      }
+      calls.push(`${verb} ${id}`)
+      if (path.startsWith("/trash/batches/")) return { pendingCount: 0 } as never
+      if (verb === "duplicate") return { id: `${id}-copy` } as never
+      return (await trash(id)) as never
+    })
+  })
+
+  afterEach(() => stop())
+
+  const blocks = (putBack: () => boolean = () => true, isBack: (id: string) => boolean = () => false) => ({ putBack, isBack })
+
+  /** The title of the question, answered with yes, or null when none was asked. */
+  async function ask(...ids: string[]): Promise<string | null> {
+    const answer = services.confirmDelete(ids)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    const [request] = useDialogStore.getState().queue
+    if (request) useDialogStore.getState().settle(request.id, true)
+    expect(await answer).toBe(true)
+    return request?.title ?? null
+  }
+
+  it("asks by name, and once for several", async () => {
+    databases = {
+      a: databaseDto({ id: "a", hostNoteId: "note-1", properties: [text] }),
+      b: databaseDto({ id: "b", hostNoteId: "note-1", title: "", properties: [text] }),
+    }
+    expect(await ask("a")).toBe("Delete Books?")
+    expect(await ask("b")).toBe("Delete Untitled database?")
+    expect(await ask("a", "b")).toBe("Delete 2 databases?")
+  })
+
+  it("does not ask about a database with nothing in it, one held by another note, or one that is gone", async () => {
+    databases = {
+      empty: databaseDto({ hostNoteId: "note-1", properties: [{ ...text, type: "title" }, { ...text, id: "q", deleted: true }] }),
+      other: databaseDto({ hostNoteId: "note-2", properties: [text] }),
+    }
+    vi.mocked(apiFetchResponse).mockImplementation(async () => rowsResponse([rowDto("r", "")], 1))
+    expect(await ask("empty", "other", "gone")).toBeNull()
+
+    vi.mocked(apiFetchResponse).mockImplementation(async () => rowsResponse([rowDto("r", ""), rowDto("s", "Dune")], 2))
+    expect(await ask("empty")).toBe("Delete Books?")
+  })
+
+  it("asks when the database cannot be read", async () => {
+    vi.mocked(apiFetch).mockRejectedValue(new ApiError("boom", 500, "database_failed"))
+    expect(await ask("a")).toBe("Delete Untitled database?")
+  })
+
+  it("saves the note before it moves the databases, and offers one undo", async () => {
+    await services.moveToTrash(["a", "b"], blocks())
+    expect(calls).toEqual(["save", "trash a", "trash b"])
+    expect(toastTitles()).toEqual(["Moved 2 items to the trash"])
+  })
+
+  it("undoes by putting the blocks back, not by restoring from Trash", async () => {
+    const putBack = vi.fn(() => true)
+    await services.moveToTrash(["a"], blocks(putBack))
+    calls.length = 0
+    useToastStore.getState().toasts[0].primary!.onClick()
+    expect(putBack).toHaveBeenCalledOnce()
+    expect(calls).toEqual([])
+  })
+
+  it("saves the note and reads the lists again when a block is back", async () => {
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries")
+    await services.returned()
+    expect(calls).toEqual(["save"])
+    expect(invalidate).toHaveBeenCalled()
+    invalidate.mockRestore()
+  })
+
+  it("saves again and offers no undo when every block came back on the way", async () => {
+    let back = false
+    trash = (id) => {
+      back = true
+      return Promise.resolve(taken(id))
+    }
+    await services.moveToTrash(["a", "b"], blocks(undefined, () => back))
+    expect(calls).toEqual(["save", "trash a", "save"])
+    expect(toastTitles()).toEqual([])
+  })
+
+  it("still takes the others when one block came back on the way", async () => {
+    await services.moveToTrash(["a", "b", "c"], blocks(undefined, (id) => id === "b"))
+    expect(calls).toEqual(["save", "trash a", "trash c", "save"])
+    expect(toastTitles()).toHaveLength(1)
+  })
+
+  it("restores from Trash instead when the note is closed", async () => {
+    await services.moveToTrash(["a"], blocks(() => false))
+    calls.length = 0
+    useToastStore.getState().toasts[0].primary!.onClick()
+    await vi.waitFor(() => expect(calls).toEqual(["batch-a batches"]))
+  })
+
+  it("says nothing when the host had nothing to take, and carries on past a database that is gone", async () => {
+    trash = async (id) => {
+      if (id === "gone") throw new ApiError("gone", 404, "unknown_database")
+      return id === "empty" ? { batchId: "", entries: [], skippedCount: 0 } : taken(id)
+    }
+    await services.moveToTrash(["empty"], blocks())
+    expect(toastTitles()).toEqual([])
+    await services.moveToTrash(["gone", "a"], blocks())
+    expect(toastTitles()).toEqual(["Moved a to the trash"])
+  })
+
+  it("puts the blocks back when a database could not be moved", async () => {
+    trash = () => Promise.reject(new ApiError("boom", 500, "database_failed"))
+    const putBack = vi.fn(() => true)
+    await services.moveToTrash(["a", "b"], blocks(putBack))
+    expect(putBack).toHaveBeenCalledOnce()
+    expect(toastTitles()).toEqual(["That change could not be saved"])
+  })
+
 })
 
 describe("a refused create through the slash row", () => {

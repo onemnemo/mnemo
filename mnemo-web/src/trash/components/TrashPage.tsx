@@ -24,6 +24,7 @@ import {
 } from "@/trash/api"
 import { purgeMany } from "@/trash/purge-many"
 import { DEFAULT_RETENTION_DAYS, retentionDays } from "@/trash/retention"
+import { trashTitle } from "@/trash/title"
 import type { TrashEntryDto, TrashRestoreResultDto } from "@/trash/types"
 import { TrashArt } from "./TrashArt"
 import { TrashHeader } from "./TrashHeader"
@@ -134,7 +135,8 @@ export function TrashPage() {
   // Only a single blocker gets a title since a count reads better for more.
   function blockerTitle(ids: readonly string[]): string {
     if (ids.length !== 1) return ""
-    return entries.find((entry) => entry.id === ids[0])?.title ?? ""
+    const blocker = entries.find((entry) => entry.id === ids[0])
+    return blocker ? trashTitle(t, blocker.title) : ""
   }
 
   async function restoreEntry(entry: TrashEntryDto, destinationId?: string) {
@@ -156,7 +158,7 @@ export function TrashPage() {
   async function purgeEntry(entry: TrashEntryDto): Promise<boolean> {
     const confirmed = await confirmForever(
       t("Trash", "DeleteForeverTitle"),
-      t("Trash", "DeleteForeverConfirmFormat", { 0: entry.title }),
+      t("Trash", "DeleteForeverConfirmFormat", { 0: trashTitle(t, entry.title) }),
       t("Trash", "DeleteForever"),
     )
     if (!confirmed) return false
@@ -164,7 +166,7 @@ export function TrashPage() {
     try {
       const result = await purge.mutateAsync(entry.id)
       if (result.purged) {
-        toast.success(t("Trash", "PurgedFormat", { 0: entry.title }))
+        toast.success(t("Trash", "PurgedFormat", { 0: trashTitle(t, entry.title) }))
         return true
       }
       const holding = blockerTitle(result.blockingEntryIds)
@@ -372,10 +374,10 @@ export function TrashPage() {
 function reportRestore(result: TrashRestoreResultDto, t: ReturnType<typeof useT>) {
   switch (result.outcome) {
     case "restored":
-      toast.success(t("Trash", "RestoredFormat", { 0: result.title }))
+      toast.success(t("Trash", "RestoredFormat", { 0: trashTitle(t, result.title) }))
       return
     case "rooted":
-      toast.info(t("Trash", "RestoredToRootFormat", { 0: result.title }))
+      toast.info(t("Trash", "RestoredToRootFormat", { 0: trashTitle(t, result.title) }))
       return
     case "container_held":
       toast.warning(t("Trash", "RestoreContainerHeld"))

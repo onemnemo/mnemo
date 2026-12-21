@@ -19,8 +19,10 @@ public static class NoteExportScope
         var picked = noteIds.Where(known.Contains)
             .Concat(notes.Where(n => n.FolderId is { } folder && subtree.Contains(folder)).Select(n => n.NoteId));
 
+        // A row keeps the note its database was made in as its parent, so it is not followed as a child page.
+        var rows = rowsByHost?.SelectMany(group => group).ToHashSet(StringComparer.Ordinal) ?? [];
         var childPages = notes
-            .Where(n => !string.IsNullOrWhiteSpace(n.ParentNoteId))
+            .Where(n => !string.IsNullOrWhiteSpace(n.ParentNoteId) && !rows.Contains(n.NoteId))
             .ToLookup(n => n.ParentNoteId!, StringComparer.Ordinal);
         var result = new List<string>();
         var seen = new HashSet<string>(StringComparer.Ordinal);

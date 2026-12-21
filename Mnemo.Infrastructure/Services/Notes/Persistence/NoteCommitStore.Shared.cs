@@ -90,14 +90,7 @@ public sealed partial class NoteCommitStore
         internal List<(string NoteId, long Ver)> Renamed { get; } = [];
 
         /// <summary>The stored note with its blocks, or null when there is none. A held note is returned too.</summary>
-        public async Task<Note?> GetNoteAsync(string noteId)
-        {
-            var stored = await ReadStoredAsync(Connection, Transaction, noteId, CancellationToken).ConfigureAwait(false);
-            if (stored is null)
-                return null;
-            await FillBlocksAsync(Connection, Transaction, noteId, stored, CancellationToken).ConfigureAwait(false);
-            return stored.Note;
-        }
+        public Task<Note?> GetNoteAsync(string noteId) => ReadNoteAsync(Connection, Transaction, noteId, CancellationToken);
 
         /// <summary>The stored note for what is beside its body. The blocks of a note with block rows are not read. A held note is returned too.</summary>
         public async Task<Note?> GetHeadAsync(string noteId) =>

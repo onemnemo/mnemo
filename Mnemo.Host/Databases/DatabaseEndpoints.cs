@@ -259,6 +259,11 @@ public static class DatabaseEndpoints
                 : Refuse(result.Failure!, id);
         }).RequireNotesMigrated().RequireLibraryReady();
 
+        endpoints.MapPost("/api/databases/{id}/trash", TrashAsync)
+            .RequireNotesMigrated()
+            .RequireLibraryReady()
+            .RequireTrash();
+
         endpoints.MapPost("/api/databases/{id}/rows/trash", TrashRowsAsync)
             .RequireNotesMigrated()
             .RequireLibraryReady()
@@ -328,6 +333,19 @@ public static class DatabaseEndpoints
         return result.IsSuccess
             ? Results.Ok(DatabaseRowDto.FromModel(result.Value![0], held: false))
             : Refuse(result.Failure!, id);
+    }
+
+    /// <summary>
+    /// Moves a database to the trash once its block is out of its note. The answer has no entries when the note
+    /// still has the block, or when nothing was ever put in the database.
+    /// </summary>
+    private static async Task<IResult> TrashAsync(string id, IDatabaseStore databases, ITrashService trash, CancellationToken cancellationToken)
+    {
+        if (await databases.GetAsync(id, cancellationToken).ConfigureAwait(false) is null)
+            return UnknownDatabase(id);
+
+        var action = await DatabaseTrash.TakeAsync(databases, trash, id).ConfigureAwait(false);
+        return Results.Ok(action is null ? new TrashActionDto(string.Empty, [], 0) : TrashActionDto.FromModel(action));
     }
 
     private static async Task<IResult> ListAsync(

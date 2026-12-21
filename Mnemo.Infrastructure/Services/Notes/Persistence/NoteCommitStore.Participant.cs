@@ -149,6 +149,16 @@ public sealed partial class NoteCommitStore
         public bool Expanded => Destroyed.Count > Requested;
     }
 
+    /// <summary>The stored note with its blocks, or null when there is none. A held note is returned too.</summary>
+    internal static async Task<Note?> ReadNoteAsync(SqliteConnection conn, SqliteTransaction tx, string noteId, CancellationToken ct)
+    {
+        var stored = await ReadStoredAsync(conn, tx, noteId, ct).ConfigureAwait(false);
+        if (stored is null)
+            return null;
+        await FillBlocksAsync(conn, tx, noteId, stored, ct).ConfigureAwait(false);
+        return stored.Note;
+    }
+
     /// <summary>Deletes storage rows by key in one statement.</summary>
     private static async Task DeleteKeysAsync(SqliteConnection conn, SqliteTransaction tx, IReadOnlyCollection<string> keys, CancellationToken ct)
     {

@@ -124,7 +124,7 @@ public sealed class NotesMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPaylo
         var packageNoteIds = new HashSet<string>(snapshot.Notes.Select(n => n.NoteId), StringComparer.Ordinal);
         var planned = new List<(Note Source, Note Imported)>(snapshot.Notes.Count);
         var noteIdMap = new Dictionary<string, string>(StringComparer.Ordinal);
-        var hosts = await DatabaseHostsAsync(cancellationToken).ConfigureAwait(false);
+        var hosts = await DatabaseHostsAsync(policy == ImportConflictPolicy.Replace ? heldNoteIds : null, cancellationToken).ConfigureAwait(false);
         // A copy of a row lands in a copy of its database, where its name clashes with nothing, so it keeps
         // its title. That holds only while the package's databases come in and the row travels with its host.
         var rowsHere = hosts is not null
@@ -235,13 +235,19 @@ public sealed class NotesMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPaylo
         return evidence;
     }
 
-    /// <summary>Database id to host note id for every database here, or null when there is no database store.</summary>
-    private async Task<IReadOnlyDictionary<string, string>?> DatabaseHostsAsync(CancellationToken cancellationToken)
+    /// <summary>
+    /// Database id to host note id for every database here, or null when there is no database store. A database
+    /// deleted on its own is left out when its page is in <paramref name="heldNoteIds"/>, so a replace takes it
+    /// back out of the trash.
+    /// </summary>
+    private async Task<IReadOnlyDictionary<string, string>?> DatabaseHostsAsync(IReadOnlyDictionary<string, string>? heldNoteIds, CancellationToken cancellationToken)
     {
         if (_databases is null)
             return null;
         var all = await _databases.ListAsync(cancellationToken).ConfigureAwait(false);
-        return all.ToDictionary(d => d.Id, d => d.HostNoteId, StringComparer.Ordinal);
+        return all
+            .Where(d => !DatabaseHolder.IsHolder(d.HostNoteId) || heldNoteIds?.ContainsKey(d.HostNoteId) != true)
+            .ToDictionary(d => d.Id, d => d.HostNoteId, StringComparer.Ordinal);
     }
 
     /// <summary>

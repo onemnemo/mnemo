@@ -2,6 +2,7 @@ import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } 
 import type { EditorView } from 'prosemirror-view';
 import type { Node as PMNode } from 'prosemirror-model';
 
+import { dispatchBlockChange } from '../editor/commands/database-change';
 import type { BlockRegistry } from '../editor/registry/build';
 import { lineIsCaretTarget, lineOf } from '../editor/blocks/shared';
 import { inCaretlessLine } from '../editor/pipeline/container-caret';
@@ -114,14 +115,13 @@ export function blockSelectionPlugin(registry: BlockRegistry): Plugin<BlockSelec
             return true;
           }
           if (event.key === 'Backspace' || event.key === 'Delete') {
-            const tr = buildDeleteSelected(view.state, registry, selection.selected);
-            if (tr) {
-              view.dispatch(tr);
-              view.focus();
-              return true;
-            }
+            const deleted = dispatchBlockChange(
+              view,
+              (state) => buildDeleteSelected(state, registry, selection.selected),
+              () => view.focus(),
+            );
             // The selection ends so Backspace cannot delete a character out of sight.
-            clearBlockSelection(view);
+            if (!deleted) clearBlockSelection(view);
             return true;
           }
           if (event.key === 'Enter') {

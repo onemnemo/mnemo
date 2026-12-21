@@ -203,6 +203,16 @@ public interface IDatabaseStore
     Task<DatabaseResult<DatabaseBatchResult>> ApplyBatchAsync(string databaseId, DatabaseBatch batch, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Gives a database whose block is gone from its note a page of its own, so the trash can take that page.
+    /// Answers the page's id. Null, with nothing written, when there is no such database, when its note still
+    /// has the block, or when nothing was ever put in it.
+    /// </summary>
+    Task<string?> MoveToHolderAsync(string id, CancellationToken cancellationToken = default);
+
+    /// <summary>The databases made before the time whose note no longer has their block, in id order.</summary>
+    Task<IReadOnlyList<string>> ListDroppedAsync(DateTimeOffset createdBefore, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Brings <c>InHostBody</c> and every row's projection back in step with the stored notes, in batches
     /// of 500, writing only what differs. A database whose host is gone is left as it is. When it finishes
     /// the repair flag is cleared. A failure is logged and ends the pass, to be tried again at the next

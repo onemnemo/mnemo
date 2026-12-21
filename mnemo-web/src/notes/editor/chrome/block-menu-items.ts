@@ -11,6 +11,7 @@ import { sidsWithin } from '../../selection/block-selection';
 import { getBlockSelection } from '../../selection/block-selection-plugin';
 import { buildDeleteSelected } from '../../selection/delete-selected';
 import type { BlockRegistry } from '../registry/build';
+import { dispatchBlockChange } from '../commands/database-change';
 import { isListItem, lineText } from '../blocks/shared';
 import {
   canIndent,
@@ -284,20 +285,28 @@ export function blockMenuItems({
   return entries;
 }
 
-/** Locates the block again since the snapshot position may be stale. */
+/**
+ * Locates the block again since the snapshot position may be stale. `done` runs once the change is in the
+ * note, which is later than this returns when a database is deleted with its block.
+ */
 export function runBlockVerb(
   view: EditorView,
   registry: BlockRegistry,
   target: { pos: number; sid: string },
   verb: BlockMenuVerb,
+  done?: () => void,
 ): boolean {
-  const loc = locateBlock(view.state, registry, target.pos, target.sid);
-  if (!loc) return false;
-  const tr = verb.build(view.state, loc);
-  if (!tr) return false;
-  view.dispatch(tr);
-  view.focus();
-  return true;
+  return dispatchBlockChange(
+    view,
+    (state) => {
+      const loc = locateBlock(state, registry, target.pos, target.sid);
+      return loc && verb.build(state, loc);
+    },
+    () => {
+      view.focus();
+      done?.();
+    },
+  );
 }
 
 /** The work is not awaited since nothing the menu does afterwards depends on it. */
