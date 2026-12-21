@@ -26,6 +26,8 @@ export interface HeaderEditing {
   actions: ColumnActions
   /** Adds a filter on the property and opens it. */
   onFilter?: (property: Property) => void
+  /** Null removes the grouping. */
+  onGroup?: (propertyId: string | null) => void
 }
 
 interface DragState {
@@ -69,6 +71,7 @@ function HeaderCell({
   const width = widths[index]
   const named = (property.name ?? "").trim() !== ""
   const name = propertyLabel(property, t)
+  const about = property.description?.trim() || undefined
 
   const [open, setOpen] = useState(false)
   // Text in the menu's name field, previewed in the header.
@@ -99,22 +102,25 @@ function HeaderCell({
 
   if (!editing) {
     return (
-      <div
-        role="columnheader"
-        data-column-id={property.id}
-        style={{ width }}
-        onMouseDown={(event) => {
-          if (!event.shiftKey || event.button !== 0 || !onSelectColumn) return
-          event.preventDefault()
-          onSelectColumn(property.id)
-        }}
-        className={cellClass}
-      >
-        {label}
-      </div>
+      <Tooltip label={about ? name : ""} detail={about} side="bottom">
+        <div
+          role="columnheader"
+          data-column-id={property.id}
+          aria-description={about}
+          style={{ width }}
+          onMouseDown={(event) => {
+            if (!event.shiftKey || event.button !== 0 || !onSelectColumn) return
+            event.preventDefault()
+            onSelectColumn(property.id)
+          }}
+          className={cellClass}
+        >
+          {label}
+        </div>
+      </Tooltip>
     )
   }
-  const { actions, view, rows, onFilter } = editing
+  const { actions, view, rows, onFilter, onGroup } = editing
 
   const commitName = () => {
     const next = draft.current
@@ -212,10 +218,8 @@ function HeaderCell({
     const current = resizing.current
     resizing.current = null
     escape.stop()
-    if (!current) return
-    // The live width stays until the host answers, so the column does not jump back first.
-    if (current.width === current.startWidth) onLiveWidths(null)
-    else actions.resize(fixed(current.width), () => onLiveWidths(null))
+    if (current && current.width !== current.startWidth) actions.resize(fixed(current.width))
+    onLiveWidths(null)
   }
 
   return (
@@ -231,19 +235,22 @@ function HeaderCell({
             className={cellClass}
           >
             <Menu open={open} onOpenChange={onOpenChange}>
-              <MenuTrigger asChild>
-                <button
-                  type="button"
-                  onPointerDown={onPointerDown}
-                  onPointerMove={onPointerMove}
-                  onPointerUp={onPointerUp}
-                  onPointerCancel={cancelPress}
-                  onLostPointerCapture={cancelPress}
-                  className="flex h-full min-w-0 flex-1 touch-none items-center gap-1.5 text-left outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
-                >
-                  {label}
-                </button>
-              </MenuTrigger>
+              <Tooltip label={about ? name : ""} detail={about} side="bottom">
+                <MenuTrigger asChild>
+                  <button
+                    type="button"
+                    aria-description={about}
+                    onPointerDown={onPointerDown}
+                    onPointerMove={onPointerMove}
+                    onPointerUp={onPointerUp}
+                    onPointerCancel={cancelPress}
+                    onLostPointerCapture={cancelPress}
+                    className="flex h-full min-w-0 flex-1 touch-none items-center gap-1.5 text-left outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+                  >
+                    {label}
+                  </button>
+                </MenuTrigger>
+              </Tooltip>
               <ColumnMenuContent
                 property={property}
                 view={view}
@@ -254,6 +261,7 @@ function HeaderCell({
                 onNameEnter={commitName}
                 onChangeType={changeType}
                 onInsert={setInsert}
+                onGroup={onGroup}
                 onFilter={onFilter ? () => onFilter(property) : undefined}
                 opensField={opensField}
               />

@@ -699,6 +699,10 @@ export function TableGrid({
           return
         }
       }
+      // With rows selected the view handles Delete.
+      if (selectionRef.current.size > 0 && !keyInput.primary && !keyInput.other && !keyInput.shift && (event.key === "Delete" || event.key === "Backspace")) return
+      // Holding Delete after trashing rows must not clear the active cell.
+      if (event.repeat && (event.key === "Delete" || event.key === "Backspace")) return
       const action = cellKeyAction(property, keyInput, layoutRef.current.editable && cellEditingRef.current !== null)
       if (action && runCellAction(action, idle.active.rowId, idle.active.columnId)) {
         event.preventDefault()

@@ -1,6 +1,7 @@
 /** Date logic for the date picker. The locale and today are passed in. */
 
 import type { DateValue } from "../model/date"
+import { perLocale } from "./format"
 
 /** The time set when Include time is turned on. */
 export const DEFAULT_TIME = "09:00"
@@ -87,18 +88,17 @@ function validDay(year: number, month: number, day: number): string | null {
   return isoDay(year, month, day)
 }
 
-/** The order the locale writes a numeric date in, such as ["day", "month", "year"]. */
-function numericOrder(locale: string): ("day" | "month" | "year")[] {
+const numericOrder = perLocale((locale): ("day" | "month" | "year")[] => {
   const parts = new Intl.DateTimeFormat(locale, { year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date(2001, 10, 22))
   return parts.flatMap((part) => (part.type === "day" || part.type === "month" || part.type === "year" ? [part.type] : []))
-}
+})
 
 const TIME = /^(\d{1,2})(?::(\d{2}))?\s*([ap]\.?\s*m\.?)?$/i
 
 const plain = (text: string) => text.toLowerCase().replace(/[\s.]/g, "")
 
-/** The locale's mark for a time before noon and after it, as Intl writes them: "AM", "p. m.", "午後". */
-function dayPeriods(locale: string): { am: string; pm: string } {
+/** The locale's AM and PM text from Intl, such as "p. m." or "午後". */
+const dayPeriods = perLocale((locale) => {
   const mark = (hour: number) => {
     try {
       const parts = new Intl.DateTimeFormat(locale, { hour: "numeric", hour12: true, timeZone: "UTC" }).formatToParts(new Date(Date.UTC(2026, 0, 1, hour)))
@@ -108,7 +108,7 @@ function dayPeriods(locale: string): { am: string; pm: string } {
     }
   }
   return { am: mark(9), pm: mark(21) }
-}
+})
 
 /** Returns HH:mm or null. Accepts 24 hour times and 12 hour times. */
 export function parseTypedTime(text: string, locale = "en"): string | null {
@@ -135,12 +135,8 @@ export function parseTypedTime(text: string, locale = "en"): string | null {
   return `${pad(hour)}:${pad(minute)}`
 }
 
-const monthsByLocale = new Map<string, ReadonlyMap<string, number>>()
-
 /** Includes the English month names for every locale. */
-function monthNames(locale: string): ReadonlyMap<string, number> {
-  let names = monthsByLocale.get(locale)
-  if (names) return names
+const monthNames = perLocale((locale): ReadonlyMap<string, number> => {
   const found = new Map<string, number>()
   for (const each of ["en", locale]) {
     for (const month of ["short", "long"] as const) {
@@ -154,9 +150,8 @@ function monthNames(locale: string): ReadonlyMap<string, number> {
       }
     }
   }
-  monthsByLocale.set(locale, found)
   return found
-}
+})
 
 const MONTH_FIRST = /^(\p{L}+)\.?\s+(\d{1,2}),?\s+(\d{4})(?:[\s,]+(.+))?$/u
 const DAY_FIRST = /^(\d{1,2})\.?\s+(?:de\s+)?(\p{L}+)\.?,?\s+(?:de\s+)?(\d{4})(?:[\s,]+(.+))?$/u
@@ -172,6 +167,12 @@ function namedMonthDate(text: string, locale: string): { day: string | null; res
   return { day: validDay(Number(match[3]), month, Number(first ? match[2] : match[1])), rest: match[4]?.replace(/^at\s+/i, "") }
 }
 
+/** Parses dates like 2026年12月22日. */
+function kanjiDate(text: string): { day: string | null; rest: string | undefined } | null {
+  const match = /^(\d{4})年(\d{1,2})月(\d{1,2})日(?:\s*(.+))?$/.exec(text)
+  return match && { day: validDay(Number(match[1]), Number(match[2]), Number(match[3])), rest: match[4] }
+}
+
 /**
  * Accepts ISO dates, the locale's numeric dates and dates with a month name, with an optional time.
  * Numeric dates with dots such as 05.12.2026 are always day first.
@@ -180,7 +181,7 @@ export function parseTypedDate(text: string, locale: string): { day: string; tim
   const trimmed = text.trim()
   const iso = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:[T\s,]+(.+))?$/.exec(trimmed)
   const numeric = /^(\d{1,4})[./\-\s]+(\d{1,2})[./\-\s]+(\d{1,4})\.?(?:[\s,]+(.+))?$/.exec(trimmed)
-  const named = namedMonthDate(trimmed, locale)
+  const named = namedMonthDate(trimmed, locale) ?? kanjiDate(trimmed)
   let day: string | null = null
   let rest: string | undefined
   if (named) {

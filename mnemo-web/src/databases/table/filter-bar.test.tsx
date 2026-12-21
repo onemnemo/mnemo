@@ -307,6 +307,25 @@ describe("a filter popover", () => {
     expect(writes()[0]).toMatchObject({ method: "PUT", body: { set: { value: 12 } } })
   })
 
+  it("opens and reads a number the way the German table does", async () => {
+    useI18nStore.setState({ language: "de", bundle: EN_BUNDLE })
+    mount([{ ...barView, filters: [{ ...pagesOver4, value: 1.234 }] }])
+    expect(pill("f1")!.textContent).toContain("1,234")
+    click(pill("f1"))
+    const field = byLabel("Value") as HTMLInputElement
+    expect(field.value).toBe("1,234")
+
+    // The shown text parses back to the same number.
+    type(field, "1,2345")
+    type(field, "1,234")
+    await wait(400)
+    expect(writes()[0]).toMatchObject({ body: { set: { value: 1.234 } } })
+
+    type(byLabel("Value") as HTMLInputElement, "1.234,5")
+    await wait(400)
+    expect(writes()[1]).toMatchObject({ body: { set: { value: 1234.5 } } })
+  })
+
   it("writes a pending value when the popover closes", async () => {
     mount([barView])
     click(pill("f1"))

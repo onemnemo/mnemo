@@ -220,6 +220,64 @@
       "valid": false
     },
     {
+      "name": "description is text",
+      "json": {
+        "id": "p1",
+        "type": "number",
+        "description": "Hours, not days"
+      },
+      "valid": true,
+      "id": "p1",
+      "description": "Hours, not days"
+    },
+    {
+      "name": "description is not text",
+      "json": {
+        "id": "p1",
+        "type": "number",
+        "description": ["Hours"]
+      },
+      "valid": false
+    },
+    {
+      "name": "config currency and unit are text",
+      "json": {
+        "id": "p1",
+        "type": "number",
+        "config": {
+          "format": "currency",
+          "currency": "NOK",
+          "unit": "km"
+        }
+      },
+      "valid": true,
+      "id": "p1",
+      "currency": "NOK",
+      "unit": "km"
+    },
+    {
+      "name": "config currency is not text",
+      "json": {
+        "id": "p1",
+        "type": "number",
+        "config": {
+          "currency": 578
+        }
+      },
+      "valid": false
+    },
+    {
+      "name": "config unit is not text",
+      "json": {
+        "id": "p1",
+        "type": "number",
+        "config": {
+          "unit": null
+        }
+      },
+      "valid": false
+    },
+    {
       "name": "config hour12 is not a boolean",
       "json": {
         "id": "p1",

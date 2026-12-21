@@ -291,7 +291,6 @@ public static class DatabaseSchemaCodec
         writer.WriteEndObject();
     }
 
-    // ---- Properties ------------------------------------------------------------------------------
 
     private static bool TryDecodeConfig(JsonElement element, out PropertyConfig config)
     {
@@ -302,6 +301,8 @@ public static class DatabaseSchemaCodec
         string? format = null;
         string? defaultOption = null;
         int? decimals = null;
+        string? currency = null;
+        string? unit = null;
         bool? hour12 = null;
         IReadOnlyList<Element<SelectOption>>? options = null;
         Dictionary<string, JsonElement>? extra = null;
@@ -324,6 +325,16 @@ public static class DatabaseSchemaCodec
                         return false;
                     decimals = places;
                     break;
+                case "currency":
+                    if (!DatabaseJson.TryString(property.Value, out var c))
+                        return false;
+                    currency = c;
+                    break;
+                case "unit":
+                    if (!DatabaseJson.TryString(property.Value, out var u))
+                        return false;
+                    unit = u;
+                    break;
                 case "hour12":
                     if (!DatabaseJson.TryBool(property.Value, out var h))
                         return false;
@@ -345,6 +356,8 @@ public static class DatabaseSchemaCodec
             Format = format,
             Default = defaultOption,
             Decimals = decimals,
+            Currency = currency,
+            Unit = unit,
             Hour12 = hour12,
             Options = options,
             Extra = DatabaseJson.FreezeExtra(extra),
@@ -359,6 +372,10 @@ public static class DatabaseSchemaCodec
             writer.WriteString("format", config.Format);
         if (config.Decimals is { } decimals)
             writer.WriteNumber("decimals", decimals);
+        if (config.Currency is not null)
+            writer.WriteString("currency", config.Currency);
+        if (config.Unit is not null)
+            writer.WriteString("unit", config.Unit);
         if (config.Hour12 is { } hour12)
             writer.WriteBoolean("hour12", hour12);
         if (config.Default is not null)
@@ -382,6 +399,7 @@ public static class DatabaseSchemaCodec
 
         string? id = null;
         string? name = null;
+        string? description = null;
         string? type = null;
         PropertyConfig? config = null;
         bool? deleted = null;
@@ -405,6 +423,11 @@ public static class DatabaseSchemaCodec
                         return false;
                     type = t;
                     break;
+                case "description":
+                    if (!DatabaseJson.TryString(entry.Value, out var about))
+                        return false;
+                    description = about;
+                    break;
                 case "config":
                     if (!TryDecodeConfig(entry.Value, out var cfg))
                         return false;
@@ -427,6 +450,7 @@ public static class DatabaseSchemaCodec
         property = new DatabaseProperty(id)
         {
             Name = name,
+            Description = description,
             Type = type,
             Config = config,
             Deleted = deleted,
@@ -441,6 +465,8 @@ public static class DatabaseSchemaCodec
         writer.WriteString("id", property.Id);
         if (property.Name is not null)
             writer.WriteString("name", property.Name);
+        if (property.Description is not null)
+            writer.WriteString("description", property.Description);
         if (property.Type is not null)
             writer.WriteString("type", property.Type);
         if (property.Config is { } config)
@@ -455,6 +481,7 @@ public static class DatabaseSchemaCodec
         writer.WriteEndObject();
     }
 
+    // ---- Filters and sorts -----------------------------------------------------------------------
 
     private static bool TryDecodeFilter(JsonElement element, out ViewFilter filter)
     {

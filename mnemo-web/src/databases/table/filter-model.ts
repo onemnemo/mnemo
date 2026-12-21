@@ -4,8 +4,10 @@ import type { TranslateFn } from "@/i18n/types"
 
 import { isValidDateValue, parseDateValue } from "../model/date"
 import { specOf } from "../model/registry"
-import { liveProperties, propertyById, type DatabaseSchema, type Property, type SchemaElement, type SelectOption, type ViewFilter, type ViewSort } from "../model/schema"
+import { liveProperties, propertyById, type DatabaseSchema, type Property, type SchemaElement, type ViewFilter, type ViewSort } from "../model/schema"
 import { propertyLabel } from "./column-edits"
+import { editableNumber } from "./number-input"
+import { liveOptions } from "./option-list"
 
 export type ValueKind = "none" | "text" | "number" | "options" | "day" | "range" | "check"
 
@@ -53,7 +55,8 @@ export function carryValue(property: Property, from: string | undefined, to: str
 
 export const textValueOf = (value: unknown): string => (typeof value === "string" ? value : "")
 
-export const numberTextOf = (value: unknown): string => (typeof value === "number" && Number.isFinite(value) ? String(value) : "")
+export const numberTextOf = (value: unknown, locale: string): string =>
+  typeof value === "number" && Number.isFinite(value) ? editableNumber(value, locale) : ""
 
 export function optionIdsOf(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : []
@@ -62,29 +65,6 @@ export function optionIdsOf(value: unknown): string[] {
 export function daysOf(value: unknown): { start: string; end: string } {
   const parsed = parseDateValue(value)
   return { start: parsed?.start ?? "", end: parsed?.end ?? "" }
-}
-
-/** A comma followed by groups of three digits, as in 1,000 or 12,345,678. A leading zero group, as in 0,123, is a decimal. */
-const GROUPED = /^[+-]?(?!0,)\d{1,3}(,\d{3})+$/
-
-/**
- * The number a typed field holds, or null while it is empty or not a number. A single comma with no
- * dot is a decimal comma (`1,5`) unless the digits read as thousands (`1,000`); other commas group.
- */
-export function parseNumberText(text: string): number | null {
-  const trimmed = text.trim()
-  if (trimmed === "") return null
-  const commas = trimmed.split(",").length - 1
-  const normal = commas === 1 && !trimmed.includes(".") && !GROUPED.test(trimmed) ? trimmed.replace(",", ".") : trimmed.replaceAll(",", "")
-  const parsed = Number(normal)
-  return Number.isFinite(parsed) ? parsed : null
-}
-
-/** The day `offset` days from `now` as YYYY-MM-DD in local time. */
-export function dayOffsetText(offset: number, now: Date = new Date()): string {
-  const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset)
-  const pad = (value: number, width: number) => String(value).padStart(width, "0")
-  return `${pad(day.getFullYear(), 4)}-${pad(day.getMonth() + 1, 2)}-${pad(day.getDate(), 2)}`
 }
 
 /** Expects YYYY-MM-DD. Null if it is not a real date. */
@@ -110,21 +90,17 @@ export function itemsOf<T extends { id: string }>(elements: readonly SchemaEleme
   return (elements ?? []).flatMap((element) => (element.kind === "item" ? [element.item] : []))
 }
 
-export function liveOptionsOf(property: Property): SelectOption[] {
-  return itemsOf(property.config?.options).filter((option) => option.deleted !== true)
-}
-
 /** For example `Reading, Done`. Empty if the filter has no value yet. */
-export function valueSummary(property: Property, filter: ViewFilter, t: TranslateFn): string {
+export function valueSummary(property: Property, filter: ViewFilter, t: TranslateFn, locale: string): string {
   const kind = valueKindOf(property, filter.condition)
   switch (kind) {
     case "text":
       return textValueOf(filter.value)
     case "number":
-      return numberTextOf(filter.value)
+      return numberTextOf(filter.value, locale)
     case "options": {
       const wanted = new Set(optionIdsOf(filter.value))
-      return liveOptionsOf(property)
+      return liveOptions(property)
         .filter((option) => wanted.has(option.id))
         .map((option) => ((option.name ?? "").trim() === "" ? t("NotesEditor", "DatabaseOptionUnnamed") : (option.name ?? "")))
         .join(", ")
@@ -143,8 +119,8 @@ export function valueSummary(property: Property, filter: ViewFilter, t: Translat
 }
 
 /** The pill text after the property name. */
-export function filterSummary(property: Property, filter: ViewFilter, t: TranslateFn): string {
-  const value = valueSummary(property, filter, t)
+export function filterSummary(property: Property, filter: ViewFilter, t: TranslateFn, locale: string): string {
+  const value = valueSummary(property, filter, t, locale)
   const condition = filter.condition === undefined ? "" : t("NotesEditor", conditionLabelKey(filter.condition)).toLocaleLowerCase()
   return value === "" ? condition : `${condition} ${value}`.trim()
 }

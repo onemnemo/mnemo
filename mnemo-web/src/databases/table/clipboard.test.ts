@@ -5,6 +5,7 @@ import { readRepoText } from "@/i18n/test-bundle"
 import { intlLocale } from "@/i18n/intl-locale"
 
 import type { DatabaseRow } from "../api"
+import { DATE_FORMATS } from "./format"
 import type { Property } from "../model/schema"
 
 describe("tab-separated text", () => {
@@ -143,7 +144,7 @@ describe("the shown text read back", () => {
       { start: day, end: "2027-01-31" },
       { start: `${day}T09:00`, end: "2027-01-31T17:45" },
     ])
-    for (const format of ["medium", "iso"]) {
+    for (const format of DATE_FORMATS) {
       for (const hour12 of [undefined, true, false]) {
         const property = { id: "p", type: "date", config: { format, hour12 } } as Property
         for (const value of values) {

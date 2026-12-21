@@ -25,7 +25,7 @@ import type { Layout } from "../layout/layouts"
 import { decodeSchema, liveProperties, orderedViews, viewById, type DatabaseSchema, type Property, type View } from "../model/schema"
 import { itemsOf, newFilterOf } from "./filter-model"
 import { defaultStatusOptions } from "./status-options"
-import { isRecord, patchCachedView } from "./view-cache"
+import { isRecord, patchCachedView, type ViewFields, writeViewFields } from "./view-cache"
 
 export interface FilterChange {
   condition?: string
@@ -82,7 +82,7 @@ export function useViewActions(
   return useMemo<ViewActions | null>(() => {
     if (!editable || !schema || !view) return null
     const viewId = view.id
-    const onError = () => void invalidateDatabase(client, databaseId)
+    const write = (set: ViewFields) => writeViewFields(client, editView, databaseId, viewId, set)
     const patch = (apply: (json: Record<string, unknown>) => Record<string, unknown>) => patchCachedView(client, databaseId, viewId, apply)
     const patchList = (key: "filters" | "sorts", apply: (list: unknown[]) => unknown[]) =>
       patch((json) => {
@@ -114,22 +114,19 @@ export function useViewActions(
             return next
           }),
         )
-        editFilter(
-          {
-            databaseId,
-            viewId,
-            filterId,
-            ...(change.condition !== undefined || change.value !== undefined
-              ? { set: { ...(change.condition !== undefined ? { condition: change.condition } : {}), ...(change.value !== undefined ? { value: change.value } : {}) } }
-              : {}),
-            ...(change.clearValue ? { clear: ["value" as const] } : {}),
-          },
-          { onError },
-        )
+        editFilter({
+          databaseId,
+          viewId,
+          filterId,
+          ...(change.condition !== undefined || change.value !== undefined
+            ? { set: { ...(change.condition !== undefined ? { condition: change.condition } : {}), ...(change.value !== undefined ? { value: change.value } : {}) } }
+            : {}),
+          ...(change.clearValue ? { clear: ["value" as const] } : {}),
+        })
       },
       deleteFilter: (filterId) => {
         patchList("filters", (list) => list.filter((item) => !hasId(item, filterId)))
-        deleteFilter({ databaseId, viewId, filterId }, { onError })
+        deleteFilter({ databaseId, viewId, filterId })
       },
       addSort: (propertyId) =>
         addSort({ databaseId, viewId, propertyId, direction: "asc" }).then(
@@ -138,7 +135,7 @@ export function useViewActions(
         ),
       editSort: (sortId, set) => {
         patchList("sorts", (list) => list.map((item) => (hasId(item, sortId) && isRecord(item) ? { ...item, ...set } : item)))
-        editSort({ databaseId, viewId, sortId, set }, { onError })
+        editSort({ databaseId, viewId, sortId, set })
       },
       moveSort: (sortId, afterSortId) => {
         patchList("sorts", (list) => {
@@ -148,19 +145,19 @@ export function useViewActions(
           const at = afterSortId === null ? -1 : rest.findIndex((item) => hasId(item, afterSortId))
           return [...rest.slice(0, at + 1), moved, ...rest.slice(at + 1)]
         })
-        moveSort({ databaseId, viewId, sortId, ...(afterSortId === null ? {} : { afterSortId }) }, { onError })
+        moveSort({ databaseId, viewId, sortId, ...(afterSortId === null ? {} : { afterSortId }) })
       },
       deleteSort: (sortId) => {
         patchList("sorts", (list) => list.filter((item) => !hasId(item, sortId)))
-        deleteSort({ databaseId, viewId, sortId }, { onError })
+        deleteSort({ databaseId, viewId, sortId })
       },
       clearSorts: () => {
         patchList("sorts", () => [])
-        editView({ databaseId, viewId, clear: ["sorts"] }, { onError })
+        editView({ databaseId, viewId, clear: ["sorts"] })
       },
       clearFilters: () => {
         patchList("filters", () => [])
-        editView({ databaseId, viewId, clear: ["filters"] }, { onError })
+        editView({ databaseId, viewId, clear: ["filters"] })
       },
       setGroup: (propertyId) => {
         if (propertyId === null) {
@@ -169,20 +166,18 @@ export function useViewActions(
             delete next.group
             return next
           })
-          editView({ databaseId, viewId, clear: ["group"] }, { onError })
+          editView({ databaseId, viewId, clear: ["group"] })
           return
         }
         // Hidden columns are keys of the property's own values, so they stay only when the property does.
         const hidden = view.group?.propertyId === propertyId ? view.group.hidden : undefined
         const group = { propertyId, ...(view.group?.hideEmpty === undefined ? {} : { hideEmpty: view.group.hideEmpty }), ...(hidden ? { hidden: [...hidden] } : {}) }
-        patch((json) => ({ ...json, group }))
-        editView({ databaseId, viewId, set: { group } }, { onError })
+        write({ group })
       },
       setHideEmpty: (on) => {
         if (!view.group) return
         const group = { propertyId: view.group.propertyId, hideEmpty: on, ...(view.group.hidden ? { hidden: [...view.group.hidden] } : {}) }
-        patch((json) => ({ ...json, group }))
-        editView({ databaseId, viewId, set: { group } }, { onError })
+        write({ group })
       },
       setColumnHidden: (groupKey, hidden) => {
         if (!view.group) return
@@ -195,19 +190,16 @@ export function useViewActions(
           ...(view.group.hideEmpty === undefined ? {} : { hideEmpty: view.group.hideEmpty }),
           ...(keys.length > 0 ? { hidden: keys } : {}),
         }
-        patch((json) => ({ ...json, group }))
-        editView({ databaseId, viewId, set: { group } }, { onError })
+        write({ group })
       },
       setOpenIn: (openIn) => {
-        patch((json) => ({ ...json, openIn }))
-        editView({ databaseId, viewId, set: { openIn } }, { onError })
+        write({ openIn })
       },
       setLayout: (layout) => {
         if (layout === view.layout) return
         const fallback = layout === "board" && !boardGroupProperty(view, schema) ? boardFallbackGroup(schema) : undefined
         const set = { layout, ...(fallback ? { group: { propertyId: fallback.id } } : {}) }
-        patch((json) => ({ ...json, ...set }))
-        editView({ databaseId, viewId, set }, { onError })
+        write(set)
       },
       addStatusGroup: async () => {
         const before = new Set(liveProperties(schema).map((property) => property.id))
@@ -219,7 +211,8 @@ export function useViewActions(
             await editViewAsync(intoEntry({ databaseId, viewId, set: { group: { propertyId: added.id } } }, entry))
           })
         } catch {
-          onError()
+          // The undo of what did get through may have crossed the read a failed write starts.
+          void invalidateDatabase(client, databaseId)
         }
       },
     }

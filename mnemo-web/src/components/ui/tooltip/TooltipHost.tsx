@@ -246,7 +246,7 @@ export function TooltipHost() {
       {shown.detail ? (
         <span className="flex flex-col whitespace-nowrap">
           <span>{shown.label}</span>
-          <span className="font-normal opacity-62">{shown.detail}</span>
+          <span className="max-w-[260px] whitespace-normal font-normal opacity-62 [overflow-wrap:anywhere]">{shown.detail}</span>
         </span>
       ) : (
         <span className="whitespace-nowrap">{shown.label}</span>

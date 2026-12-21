@@ -1041,18 +1041,26 @@ export interface AddDatabasePropertyDto {
   options?: NewDatabaseOptionDto[]
 }
 
+export interface DuplicateDatabasePropertyDto {
+  name: string
+  viewId?: string | null
+}
+
 export interface EditDatabasePropertyDto {
   set?: {
     name?: string
     type?: string
     deleted?: boolean
     options?: NewDatabaseOptionDto[]
+    description?: string
     format?: string
     decimals?: number
+    currency?: string
+    unit?: string
     hour12?: boolean
     default?: string
   }
-  clear?: ("format" | "decimals" | "hour12" | "default")[]
+  clear?: ("description" | "format" | "decimals" | "currency" | "unit" | "hour12" | "default")[]
 }
 
 export interface AddDatabaseOptionDto {

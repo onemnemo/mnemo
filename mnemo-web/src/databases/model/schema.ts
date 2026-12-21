@@ -20,6 +20,10 @@ export interface SelectOption {
 export interface PropertyConfig {
   readonly format?: string;
   readonly decimals?: number;
+  /** An ISO 4217 code, shown while the format is currency. */
+  readonly currency?: string;
+  /** Shown after the number while the format is unit. */
+  readonly unit?: string;
   readonly hour12?: boolean;
   readonly default?: string;
   readonly options?: readonly SchemaElement<SelectOption>[];
@@ -28,6 +32,8 @@ export interface PropertyConfig {
 export interface Property {
   readonly id: string;
   readonly name?: string;
+  /** One line about what the property is for. */
+  readonly description?: string;
   /** Can be a type from a newer version. */
   readonly type?: string;
   readonly config?: PropertyConfig;
@@ -168,15 +174,19 @@ function decodeConfig(json: unknown): PropertyConfig | null {
   const format = field(json, 'format', isString);
   const defaultOption = field(json, 'default', isString);
   const decimals = field(json, 'decimals', isInt32);
+  const currency = field(json, 'currency', isString);
+  const unit = field(json, 'unit', isString);
   const hour12 = field(json, 'hour12', isBool);
   const options = field(json, 'options', isArray);
-  if (format === BAD || defaultOption === BAD || decimals === BAD || hour12 === BAD || options === BAD) {
+  if (format === BAD || defaultOption === BAD || decimals === BAD || currency === BAD || unit === BAD || hour12 === BAD || options === BAD) {
     return null;
   }
   return {
     format,
     default: defaultOption,
     decimals,
+    currency,
+    unit,
     hour12,
     options: options === undefined ? undefined : decodeElements(options, decodeOption),
   };
@@ -188,13 +198,14 @@ function decodeProperty(json: unknown): Property | null {
   }
   const id = field(json, 'id', isId);
   const name = field(json, 'name', isString);
+  const description = field(json, 'description', isString);
   const type = field(json, 'type', isString);
   const deleted = field(json, 'deleted', isBool);
   const config = Object.hasOwn(json, 'config') ? decodeConfig(json.config) : undefined;
-  if (id === undefined || id === BAD || name === BAD || type === BAD || deleted === BAD || config === null) {
+  if (id === undefined || id === BAD || name === BAD || description === BAD || type === BAD || deleted === BAD || config === null) {
     return null;
   }
-  return { id, name, type, config, deleted };
+  return { id, name, description, type, config, deleted };
 }
 
 function decodeFilter(json: unknown): ViewFilter | null {

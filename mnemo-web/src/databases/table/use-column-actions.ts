@@ -5,7 +5,6 @@ import { useMemo } from "react"
 import { useT } from "@/i18n/useT"
 
 import {
-  invalidateDatabase,
   useAddDatabaseProperty,
   useAddViewSort,
   useDeleteDatabaseProperty,
@@ -13,16 +12,14 @@ import {
   useEditDatabaseView,
   useEditViewSort,
 } from "../api"
-import { decodeSchema, liveProperties, type DatabaseSchema, type Property, type View } from "../model/schema"
-import { clampWidth, insertId, moveAfter, moveId, sortOn, visibleIdsOf, type InsertPlace } from "./column-edits"
+import { type DatabaseSchema, type View } from "../model/schema"
+import { clampWidth, moveAfter, moveId, sortOn, visibleIdsOf, type InsertPlace } from "./column-edits"
 import { defaultStatusOptions } from "./status-options"
 import { usePropertyActions, type PropertyActions } from "./use-property-actions"
-import { isRecord, patchCachedView } from "./view-cache"
+import { isRecord, patchCachedView, writeViewFields } from "./view-cache"
 
 export interface ColumnActions extends PropertyActions {
   sort: (propertyId: string, direction: "asc" | "desc") => void
-  /** Groups by the property, or lifts the grouping when the view already groups by it. */
-  group: (property: Property) => void
   /** Null clears the footer cell. */
   calculate: (propertyId: string, calcId: string | null) => void
   hide: (propertyId: string) => void
@@ -30,8 +27,7 @@ export interface ColumnActions extends PropertyActions {
   insert: (place: InsertPlace, name: string, type: string) => void
   restore: (propertyId: string) => void
   removeForGood: (propertyId: string) => void
-  /** Stores the width of every column given. `onSettled` runs when the host has answered, whether or not it took them. */
-  resize: (widths: Readonly<Record<string, number>>, onSettled?: () => void) => void
+  resize: (widths: Readonly<Record<string, number>>) => void
   /** Clears stored widths so the columns share the space again. */
   resetWidths: () => void
   reorder: (propertyId: string, to: number) => void
@@ -45,7 +41,7 @@ export function useColumnActions(databaseId: string, schema: DatabaseSchema | un
   const propertyActions = usePropertyActions(databaseId, schema)
   const editProperty = useEditDatabaseProperty().mutate
   const editView = useEditDatabaseView(databaseId).mutate
-  const addProperty = useAddDatabaseProperty().mutateAsync
+  const addProperty = useAddDatabaseProperty().mutate
   const deleteProperty = useDeleteDatabaseProperty().mutate
   const addSort = useAddViewSort(databaseId).mutate
   const editSort = useEditViewSort(databaseId).mutate
@@ -54,11 +50,7 @@ export function useColumnActions(databaseId: string, schema: DatabaseSchema | un
     if (!schema || !view) return null
     const viewId = view.id
     const patch = (apply: (json: Record<string, unknown>) => Record<string, unknown>) => patchCachedView(client, databaseId, viewId, apply)
-    const onError = () => void invalidateDatabase(client, databaseId)
-    const setVisible = (visible: string[]) => {
-      patch((json) => ({ ...json, visible }))
-      editView({ databaseId, viewId, set: { visible } }, { onError })
-    }
+    const setVisible = (visible: string[]) => writeViewFields(client, editView, databaseId, viewId, { visible })
     // The stored visible list can include deleted or unreadable ids.
     const stored = (): string[] => (view.visible ? [...view.visible] : visibleIdsOf(view, schema))
 
@@ -68,14 +60,6 @@ export function useColumnActions(databaseId: string, schema: DatabaseSchema | un
         const existing = sortOn(view, propertyId)
         if (!existing) addSort({ databaseId, viewId, propertyId, direction })
         else if (existing.direction !== direction) editSort({ databaseId, viewId, sortId: existing.id, set: { direction } })
-      },
-      group: (property) => {
-        if (view.group?.propertyId === property.id) {
-          editView({ databaseId, viewId, clear: ["group"] })
-          return
-        }
-        const hideEmpty = view.group?.hideEmpty
-        editView({ databaseId, viewId, set: { group: { propertyId: property.id, ...(hideEmpty === undefined ? {} : { hideEmpty }) } } })
       },
       calculate: (propertyId, calcId) => {
         if (calcId !== null) {
@@ -89,10 +73,7 @@ export function useColumnActions(databaseId: string, schema: DatabaseSchema | un
       },
       hide: (propertyId) => setVisible(stored().filter((id) => id !== propertyId)),
       show: (propertyId) => setVisible([...stored().filter((id) => id !== propertyId), propertyId]),
-      insert: (place, name, type) => {
-        const before = new Set(liveProperties(schema).map((property) => property.id))
-        const shown = visibleIdsOf(view, schema)
-        const atEnd = "afterPropertyId" in place && shown[shown.length - 1] === place.afterPropertyId
+      insert: (place, name, type) =>
         addProperty({
           databaseId,
           name,
@@ -100,36 +81,24 @@ export function useColumnActions(databaseId: string, schema: DatabaseSchema | un
           viewId,
           ...("atStart" in place ? { atStart: true } : { afterPropertyId: place.afterPropertyId }),
           ...(type === "status" ? { options: defaultStatusOptions(t) } : {}),
-        })
-          .then((database) => {
-            // A view without its own list shows the new column last; a place before that needs a list.
-            if (view.visible !== undefined || atEnd || "atStart" in place) return
-            const created = liveProperties(decodeSchema(database)).find((property) => !before.has(property.id))
-            if (!created) return
-            setVisible(insertId([...visibleIdsOf(view, schema), created.id], created.id, place))
-          })
-          .catch(() => undefined)
-      },
+        }),
       restore: (propertyId) => editProperty({ databaseId, propertyId, set: { deleted: false } }),
       removeForGood: (propertyId) => deleteProperty({ databaseId, propertyId }),
-      resize: (widths, onSettled) => {
+      resize: (widths) => {
         const next = Object.fromEntries(Object.entries(widths).map(([id, width]) => [id, clampWidth(width)]))
         patch((json) => ({ ...json, widths: { ...(isRecord(json.widths) ? json.widths : {}), ...next } }))
-        editView({ databaseId, viewId, set: { widths: next } }, { onSettled, onError })
+        editView({ databaseId, viewId, set: { widths: next } })
       },
       resetWidths: () => {
         patch(({ widths: _widths, ...json }) => json)
-        editView({ databaseId, viewId, clear: ["widths"] }, { onError })
+        editView({ databaseId, viewId, clear: ["widths"] })
       },
       reorder: (propertyId, to) => {
         const shown = moveId(visibleIdsOf(view, schema), propertyId, to)
         const at = shown.indexOf(propertyId)
         setVisible(view.visible ? moveAfter(stored(), propertyId, at > 0 ? shown[at - 1] : null) : shown)
       },
-      setShowIcon: (on) => {
-        patch((json) => ({ ...json, showIcon: on }))
-        editView({ databaseId, viewId, set: { showIcon: on } }, { onError })
-      },
+      setShowIcon: (on) => writeViewFields(client, editView, databaseId, viewId, { showIcon: on }),
     }
   }, [t, client, databaseId, schema, view, propertyActions, editProperty, editView, addProperty, deleteProperty, addSort, editSort])
 }

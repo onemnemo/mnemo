@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { addDays, addMonths, monthGrid, parseTypedDate, parseTypedTime, shiftMonth, weekStartOf, withDay, withEnd, withTime, withTyped } from "./date-edit"
+import { addDays, addMonths, monthGrid, parseTypedDate, parseTypedTime, shiftMonth, todayOf, weekStartOf, withDay, withEnd, withTime, withTyped } from "./date-edit"
 import { formatDateCell } from "./format"
 
 describe("monthGrid", () => {
@@ -18,6 +18,7 @@ describe("monthGrid", () => {
   it("moves months across years", () => {
     expect(shiftMonth(2026, 12, 1)).toEqual({ year: 2027, month: 1 })
     expect(shiftMonth(2026, 1, -1)).toEqual({ year: 2025, month: 12 })
+    expect(todayOf(new Date(2026, 11, 31, 23, 30))).toBe("2026-12-31")
     expect(addDays("2026-12-31", 1)).toBe("2027-01-01")
     expect(addDays("2024-03-01", -1)).toBe("2024-02-29")
     expect(addMonths("2026-01-31", 1)).toBe("2026-02-28")

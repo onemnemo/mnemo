@@ -11,17 +11,31 @@ import { cn } from "@/lib/utils"
 
 import { databaseRowsQueryOptions } from "../api"
 import { specOf } from "../model/registry"
-import type { Property } from "../model/schema"
+import type { DatabaseSchema, Property } from "../model/schema"
 import { askChangeType } from "../table/ask-change-type"
 import { propertyLabel } from "../table/column-edits"
 import { NameField, TypeItems } from "../table/ColumnMenu"
+import { lastViewId } from "../table/open-view"
 import type { PropertyActions } from "../table/use-property-actions"
 import { emptyAfterConversion } from "../view/newRow"
+import { PropertyTip } from "./PropertyTip"
 
 /** Cached rows this recent are good enough for the count. */
 const COUNT_STALE_MS = 60_000
 
-export function PropertyLabel({ id, databaseId, property, actions }: { id: string; databaseId: string; property: Property; actions: PropertyActions | null }) {
+export function PropertyLabel({
+  id,
+  databaseId,
+  schema,
+  property,
+  actions,
+}: {
+  id: string
+  databaseId: string
+  schema: DatabaseSchema
+  property: Property
+  actions: PropertyActions | null
+}) {
   const t = useT()
   const client = useQueryClient()
   const [open, setOpen] = useState(false)
@@ -38,11 +52,14 @@ export function PropertyLabel({ id, databaseId, property, actions }: { id: strin
       <span className="truncate">{typedName === "" ? propertyLabel(property, t) : typedName}</span>
     </>
   )
-  const shape = "flex h-[34px] w-full min-w-0 items-center gap-2 rounded-md px-2 text-left text-[14px] text-ink-3"
+  const shape = "flex h-[34px] min-w-0 items-center gap-2 rounded-md px-2 text-left text-[14px] text-ink-3"
   if (!actions) {
     return (
-      <div id={id} className={shape}>
-        {content}
+      <div className="flex items-center gap-1">
+        <div id={id} className={shape}>
+          {content}
+        </div>
+        <PropertyTip property={property} />
       </div>
     )
   }
@@ -67,45 +84,51 @@ export function PropertyLabel({ id, databaseId, property, actions }: { id: strin
   }
 
   return (
-    <Menu
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next)
-        setTyped(null)
-        if (next) opensDialog.current = false
-        else commitName()
-      }}
-    >
-      <MenuTrigger asChild>
-        <button id={id} ref={trigger} type="button" className={cn(shape, "transition-colors duration-[var(--duration-fast)] hover:bg-frame-hover hover:text-ink data-[state=open]:bg-frame-hover", FOCUS)}>
-          {content}
-        </button>
-      </MenuTrigger>
-      <MenuContent
-        className="w-[244px]"
-        opensDialog={() => opensDialog.current}
-        onEscapeKeyDown={() => {
-          draft.current = null
+    <div className="flex items-center gap-1">
+      <Menu
+        open={open}
+        onOpenChange={(next) => {
+          setOpen(next)
+          setTyped(null)
+          if (next) opensDialog.current = false
+          else commitName()
         }}
       >
-        <NameField property={property} draft={draft} onType={setTyped} onBlur={commitName} onEnter={close} />
-        {spec ? (
-          <>
-            <TypeItems
-              property={property}
-              onChangeType={(type) => {
-                opensDialog.current = true
-                void changeType(type)
-              }}
-              onSettings={(change) => actions.settings(property.id, change)}
-            />
-            <MenuSeparator />
-          </>
-        ) : null}
-        <MenuItem icon="trash-2" danger onSelect={() => actions.remove(property.id)}>
-          {t("NotesEditor", "DatabaseColumnDelete")}
-        </MenuItem>
-      </MenuContent>
-    </Menu>
+        <MenuTrigger asChild>
+          <button id={id} ref={trigger} type="button" className={cn(shape, "flex-1 transition-colors duration-[var(--duration-fast)] hover:bg-frame-hover hover:text-ink data-[state=open]:bg-frame-hover", FOCUS)}>
+            {content}
+          </button>
+        </MenuTrigger>
+        <MenuContent
+          className="w-[244px]"
+          opensDialog={() => opensDialog.current}
+          onEscapeKeyDown={() => {
+            draft.current = null
+          }}
+        >
+          <NameField property={property} draft={draft} onType={setTyped} onBlur={commitName} onEnter={close} />
+          {spec ? (
+            <>
+              <TypeItems
+                property={property}
+                onChangeType={(type) => {
+                  opensDialog.current = true
+                  void changeType(type)
+                }}
+                onSettings={(change) => actions.settings(property.id, change)}
+              />
+              <MenuSeparator />
+              <MenuItem icon="copy" onSelect={() => actions.duplicate(property.id, lastViewId(databaseId, schema))}>
+                {t("NotesEditor", "DatabaseRowDuplicate")}
+              </MenuItem>
+            </>
+          ) : null}
+          <MenuItem icon="trash-2" danger onSelect={() => actions.remove(property.id)}>
+            {t("NotesEditor", "DatabaseColumnDelete")}
+          </MenuItem>
+        </MenuContent>
+      </Menu>
+      <PropertyTip property={property} />
+    </div>
   )
 }

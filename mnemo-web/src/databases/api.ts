@@ -15,6 +15,7 @@ import type {
   DatabaseDto,
   DatabaseRowDto,
   EditDatabaseOptionDto,
+  DuplicateDatabasePropertyDto,
   EditDatabasePropertyDto,
   EditDatabaseViewDto,
   EditViewFilterDto,
@@ -340,6 +341,11 @@ export function addDatabaseProperty(id: string, request: AddDatabasePropertyDto)
     options: request.options,
   }
   return apiFetch<DatabaseDto>(`${path(id)}/properties`, post(body))
+}
+
+/** Copies settings and values. The copy goes right after the original and is shown in one view only. */
+export function duplicateDatabaseProperty(id: string, propertyId: string, request: DuplicateDatabasePropertyDto): Promise<DatabaseDto> {
+  return apiFetch<DatabaseDto>(`${path(id)}/properties/${encodeURIComponent(propertyId)}/duplicate`, post(request))
 }
 
 /** Only the named keys change. A type change keeps the config keys. */
@@ -823,13 +829,31 @@ function useSchemaMutation<TArgs extends { databaseId: string }>(
       }
       writeDatabaseIfNewer(client, database)
     },
+    // Refetch. The cache may show the failed edit or lack the answer of an earlier one that was skipped.
+    onError: (_error, args) => void invalidateDatabase(client, args.databaseId),
   })
 }
 
 export function useAddDatabaseProperty() {
-  return useSchemaMutation(({ databaseId, ...request }: { databaseId: string } & AddDatabasePropertyDto) =>
-    addDatabaseProperty(databaseId, request),
+  return useSchemaMutation(
+    ({ databaseId, ...request }: { databaseId: string } & AddDatabasePropertyDto) => addDatabaseProperty(databaseId, request),
+    undefined,
+    "Property",
   )
+}
+
+/** Rows are refetched because they get the copied values. */
+export function useDuplicateDatabaseProperty() {
+  const client = useQueryClient()
+  return useMutation<DatabaseDto, ApiError, { databaseId: string; propertyId: string } & DuplicateDatabasePropertyDto>({
+    mutationFn: ({ databaseId, propertyId, ...request }) => duplicateDatabaseProperty(databaseId, propertyId, request),
+    onSuccess: (database) => {
+      recordSchemaEdit(database.id, "Property", database)
+      writeDatabaseIfNewer(client, database)
+      void client.invalidateQueries({ queryKey: databaseRowsKey(database.id) })
+      void client.invalidateQueries({ queryKey: [...databaseKey(database.id), "row"] })
+    },
+  })
 }
 
 export function useDeleteDatabaseProperty() {

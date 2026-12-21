@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils"
 
 import { useAddDatabaseProperty, type DatabaseRow } from "../api"
 import { read } from "../model/registry"
-import { decodeSchema, liveProperties, orderedViews, type DatabaseSchema, type Property } from "../model/schema"
+import { decodeSchema, liveProperties, type DatabaseSchema, type Property } from "../model/schema"
 import { AddPropertyPanel } from "../table/AddPropertyPanel"
 import { CellEditingContext, type CellEditing, type EditorClose, type EditorCommit } from "../table/cell-editing"
 import { cellKeyAction, editKindOf, keyInputOf } from "../table/cell-keys"
@@ -25,7 +25,7 @@ import { CellEditor } from "../table/CellEditor"
 import { propertyLabel } from "../table/column-edits"
 import { useHistoryClaim } from "../table/history-claim"
 import { historyKey, type HistoryKeyEvent } from "../table/history-keys"
-import { readOpenView } from "../table/open-view"
+import { lastViewId } from "../table/open-view"
 import { defaultStatusOptions } from "../table/status-options"
 import { useCellWrites } from "../table/use-cell-writes"
 import { usePropertyActions } from "../table/use-property-actions"
@@ -181,7 +181,7 @@ function PropertyList({ databaseId, row, schema, editable }: { databaseId: strin
           return (
             <div key={property.id} data-row-property={property.id} className="group/property flex items-start">
               <div className="w-40 shrink-0 max-[480px]:w-28">
-                <PropertyLabel id={labelId} databaseId={databaseId} property={property} actions={editable ? actions : null} />
+                <PropertyLabel id={labelId} databaseId={databaseId} schema={schema} property={property} actions={editable ? actions : null} />
               </div>
               <div id={valueId} className="relative flex min-w-0 flex-1 items-start">
                 {/* The editor opens over this first line and grows down, even for tall values. */}
@@ -274,11 +274,7 @@ function AddProperty({ databaseId, schema, onAdded }: { databaseId: string; sche
   const create = (name: string, type: string) => {
     setOpen(false)
     const before = new Set(liveProperties(schema).map((property) => property.id))
-    // The view that was open last shows the new property, as it would had it been added there.
-    const views = orderedViews(schema)
-    const last = readOpenView(databaseId)
-    const viewId = (views.find((view) => view.id === last) ?? views[0])?.id
-    addProperty({ databaseId, name, type, viewId, ...(type === "status" ? { options: defaultStatusOptions(t) } : {}) })
+    addProperty({ databaseId, name, type, viewId: lastViewId(databaseId, schema), ...(type === "status" ? { options: defaultStatusOptions(t) } : {}) })
       .then((database) => {
         const made = liveProperties(decodeSchema(database)).find((property) => !before.has(property.id))
         if (made) onAdded(made.id)

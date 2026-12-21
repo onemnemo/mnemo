@@ -54,14 +54,6 @@ export function moveAfter(stored: readonly string[], id: string, afterId: string
   return [...rest.slice(0, at + 1), id, ...rest.slice(at + 1)]
 }
 
-/** `ids` with `id` placed after `afterId`, or first, or last when `afterId` is not in the list. */
-export function insertId(ids: readonly string[], id: string, place: InsertPlace): string[] {
-  const rest = ids.filter((other) => other !== id)
-  if ("atStart" in place) return [id, ...rest]
-  const at = rest.indexOf(place.afterPropertyId)
-  return at === -1 ? [...rest, id] : [...rest.slice(0, at + 1), id, ...rest.slice(at + 1)]
-}
-
 /** The new index of a column dragged to `x` in strip coordinates. `floor` is the lowest allowed index, used for a pinned column. */
 export function reorderTarget(widths: readonly number[], from: number, x: number, floor: number): number {
   let left = 0
@@ -91,6 +83,19 @@ export function propertyLabel(property: Property, t: TranslateFn): string {
   if ((property.name ?? "").trim() !== "") return property.name ?? ""
   const spec = specOf(property.type)
   return spec ? t("NotesEditor", spec.labelKey) : ""
+}
+
+const MAX_NAME = 200
+
+/** Adds the first free number, like "Budget (1)". */
+export function copyName(name: string, taken: readonly string[]): string {
+  const used = new Set(taken.map((other) => other.trim().toLocaleLowerCase()))
+  const stem = name.trim().replace(/ \(\d{1,2}\)$/, "")
+  for (let n = 1; ; n += 1) {
+    const end = ` (${String(n)})`
+    const copy = stem.slice(0, MAX_NAME - end.length) + end
+    if (!used.has(copy.toLocaleLowerCase())) return copy
+  }
 }
 
 export function sortOn(view: View, propertyId: string): ViewSort | undefined {

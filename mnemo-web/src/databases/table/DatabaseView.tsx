@@ -359,19 +359,35 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
     else setBulk({ propertyId: property.id, rowIds: openTicked, collapsed: hidden, anchorId })
   }
 
+  const duplicateTicked = () => {
+    const hidden = rowSelection.size - openTicked.length
+    if (hidden > 0) toast.info(tPlural(t, "NotesEditor", "DatabaseBulkCollapsed", hidden))
+    void rowActions?.duplicateMany(openTicked)
+  }
+
   // Ctrl+D duplicates the selected rows even if the focus is elsewhere in the view.
-  const duplicateTicked = (event: HistoryKeyEvent) => {
+  const onDuplicateKey = (event: HistoryKeyEvent) => {
     const primary = isMac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey
     if (!primary || event.shiftKey || event.altKey || event.defaultPrevented || event.key.toLowerCase() !== "d") return
     if (!editable || !rowActions || openTicked.length === 0 || isTextTarget(event.target)) return
     event.preventDefault()
     event.stopPropagation()
-    const hidden = rowSelection.size - openTicked.length
-    if (hidden > 0) toast.info(tPlural(t, "NotesEditor", "DatabaseBulkCollapsed", hidden))
-    void rowActions.duplicateMany(openTicked)
+    duplicateTicked()
+  }
+  // Keys from an open menu also bubble here. Only delete for keys from the rows, the selection bar or the body.
+  const onTrashKey = (event: HistoryKeyEvent) => {
+    if ((event.key !== "Delete" && event.key !== "Backspace") || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return
+    if (event.defaultPrevented || !editable || !rowActions || rowSelection.size === 0 || isTextTarget(event.target)) return
+    const target = event.target instanceof Element ? event.target : null
+    const onRows = target?.closest('[role="tabpanel"], [data-selection-bar]')
+    if (target !== document.body && !(onRows && viewRef.current?.contains(onRows))) return
+    event.preventDefault()
+    event.stopPropagation()
+    trashRows([...rowSelection])
   }
   const onViewKey = (event: HistoryKeyEvent) => {
-    duplicateTicked(event)
+    onDuplicateKey(event)
+    onTrashKey(event)
     runHistoryKey(event)
   }
   const keys = useHistoryClaim(onViewKey)
@@ -514,7 +530,7 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
   }
   const selectionBar = (buttonId: string, announce: boolean) =>
     editable && actions && viewActions && rowSelection.size > 0 && ops ? (
-      <SelectionBar count={rowSelection.size} announce={announce} onDelete={() => ops.trash([...rowSelection])} onClear={() => setRowSelection(NO_ROWS)}>
+      <SelectionBar count={rowSelection.size} announce={announce} onDuplicate={openTicked.length > 0 ? duplicateTicked : null} onDelete={() => ops.trash([...rowSelection])} onClear={() => setRowSelection(NO_ROWS)}>
         <BulkEditMenu
           id={buttonId}
           properties={editableColumns.filter((property) => property.type !== "title")}
@@ -729,7 +745,7 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
               onSetTitle={setRowTitle}
               onOpenRow={openRow}
               peeked={peeked}
-              headerEditing={editable && actions ? { view: selected, rows: rows ?? [], actions, onFilter: filterColumn } : null}
+              headerEditing={editable && actions ? { view: selected, rows: rows ?? [], actions, onFilter: filterColumn, onGroup: viewActions?.setGroup } : null}
               ops={ops}
               selection={rowSelection}
               onSelectionChange={setRowSelection}

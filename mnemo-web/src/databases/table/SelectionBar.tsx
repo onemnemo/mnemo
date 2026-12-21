@@ -1,4 +1,4 @@
-/** Takes the tool side of the tab bar while rows are ticked: the count, Delete and a way out. */
+/** Takes the tool side of the tab bar while rows are ticked: the count, what can be done with the rows and a way out. */
 
 import type { ReactNode } from "react"
 
@@ -11,6 +11,7 @@ import { useT } from "@/i18n/useT"
 export function SelectionBar({
   count,
   announce,
+  onDuplicate,
   onDelete,
   onClear,
   children,
@@ -18,6 +19,8 @@ export function SelectionBar({
   count: number
   /** False on a second copy of the bar to avoid announcing the count twice. */
   announce: boolean
+  /** Null if all selected rows are in collapsed groups. */
+  onDuplicate: (() => void) | null
   onDelete: () => void
   onClear: () => void
   children?: ReactNode
@@ -29,6 +32,9 @@ export function SelectionBar({
         {tPlural(t, "NotesEditor", "DatabaseSelected", count)}
       </span>
       {children}
+      <Button variant="ghost" size="sm" icon={<AppIcon name="copy" size={14} />} disabled={onDuplicate === null} onClick={onDuplicate ?? undefined}>
+        {t("NotesEditor", "DatabaseRowDuplicate")}
+      </Button>
       <Button variant="danger" size="sm" icon={<AppIcon name="trash-2" size={14} />} onClick={onDelete}>
         {t("NotesEditor", "DatabaseSelectedDelete")}
       </Button>

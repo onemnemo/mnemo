@@ -10,8 +10,12 @@ import { useT } from "@/i18n/useT"
 import { specOf } from "../model/registry"
 import type { Property, View } from "../model/schema"
 import { calcLabelKey, calculationsFor, TYPE_CHOICES } from "./column-edits"
+import { MenuTextField } from "./MenuTextField"
 import { PropertySettingsMenu } from "./PropertySettings"
 import type { ColumnActions } from "./use-column-actions"
+
+/** The longest description the host accepts. */
+const MAX_DESCRIPTION = 280
 
 /** The typed name, or null when there is nothing to save. The header reads it when the menu closes. */
 export type NameDraft = RefObject<string | null>
@@ -100,6 +104,17 @@ export function TypeItems({
         })}
       </MenuSubMenu>
       <PropertySettingsMenu property={property} onEdit={onSettings} />
+      <MenuSubMenu label={t("NotesEditor", "DatabasePropertyDescription")} icon="info">
+        <div className="w-[280px]">
+          <MenuTextField
+            initial={property.description ?? ""}
+            label={t("NotesEditor", "DatabasePropertyDescription")}
+            placeholder={t("NotesEditor", "DatabasePropertyDescriptionExample")}
+            maxLength={MAX_DESCRIPTION}
+            onCommit={(text) => onSettings(text === "" ? { clear: ["description"] } : { set: { description: text } })}
+          />
+        </div>
+      </MenuSubMenu>
     </>
   )
 }
@@ -115,6 +130,7 @@ export function ColumnMenuContent({
   onChangeType,
   onInsert,
   onFilter,
+  onGroup,
   opensField,
 }: {
   property: Property
@@ -131,6 +147,7 @@ export function ColumnMenuContent({
   onInsert: (side: "left" | "right") => void
   /** Missing if this view cannot add a filter. */
   onFilter?: () => void
+  onGroup?: (propertyId: string | null) => void
   /** Set when the chosen item opens a dialog. */
   opensField: RefObject<boolean>
 }) {
@@ -177,8 +194,8 @@ export function ColumnMenuContent({
       <MenuItem icon="arrow-down" onSelect={() => actions.sort(property.id, "desc")}>
         {label("DatabaseColumnSortDescending")}
       </MenuItem>
-      {spec?.groupable ? (
-        <MenuItem icon="layers" onSelect={() => actions.group(property)}>
+      {spec?.groupable && onGroup ? (
+        <MenuItem icon="layers" onSelect={() => onGroup(grouped ? null : property.id)}>
           {label(grouped ? "DatabaseColumnUngroup" : "DatabaseColumnGroup")}
         </MenuItem>
       ) : null}
@@ -209,6 +226,11 @@ export function ColumnMenuContent({
       {!isTitle ? (
         <>
           <MenuSeparator />
+          {spec ? (
+            <MenuItem icon="copy" onSelect={() => actions.duplicate(property.id, view.id)}>
+              {label("DatabaseRowDuplicate")}
+            </MenuItem>
+          ) : null}
           <MenuItem icon="trash-2" danger onSelect={() => actions.remove(property.id)}>
             {label("DatabaseColumnDelete")}
           </MenuItem>

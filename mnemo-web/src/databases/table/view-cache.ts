@@ -2,7 +2,7 @@
 
 import type { QueryClient } from "@tanstack/react-query"
 
-import type { DatabaseDto } from "@/api/types"
+import type { DatabaseDto, EditDatabaseViewDto } from "@/api/types"
 
 import { databaseKey } from "../api"
 
@@ -21,4 +21,18 @@ export function patchCachedView(
       ? { ...cached, views: cached.views.map((json: unknown) => (isRecord(json) && json.id === viewId ? apply(json) : json)) }
       : cached,
   )
+}
+
+export type ViewFields = NonNullable<EditDatabaseViewDto["set"]>
+
+/** Updates the cache first and then the host. */
+export function writeViewFields(
+  client: QueryClient,
+  editView: (args: { databaseId: string; viewId: string; set: ViewFields }) => void,
+  databaseId: string,
+  viewId: string,
+  set: ViewFields,
+) {
+  patchCachedView(client, databaseId, viewId, (json) => ({ ...json, ...set }))
+  editView({ databaseId, viewId, set })
 }

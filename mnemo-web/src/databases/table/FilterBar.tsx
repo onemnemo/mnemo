@@ -5,7 +5,9 @@ import type { ReactNode } from "react"
 import { AppIcon } from "@/components/icon/AppIcon"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { intlLocale } from "@/i18n/intl-locale"
 import { tPlural } from "@/i18n/plural"
+import { useI18nStore } from "@/i18n/store"
 import { useT } from "@/i18n/useT"
 import { cn } from "@/lib/utils"
 
@@ -110,6 +112,7 @@ function FilterPill({
   onOpenChange: (open: boolean) => void
 }) {
   const t = useT()
+  const locale = intlLocale(useI18nStore((state) => state.language))
   const property = usablePropertyOf(schema, filter.propertyId)
   return (
     <Popover open={editable && open} onOpenChange={onOpenChange}>
@@ -117,7 +120,7 @@ function FilterPill({
         {property ? (
           <>
             <span className="truncate font-medium">{propertyLabel(property, t)}</span>{" "}
-            <span className="truncate text-ink-2">{filterSummary(property, filter, t)}</span>
+            <span className="truncate text-ink-2">{filterSummary(property, filter, t, locale)}</span>
           </>
         ) : (
           <span className="truncate">{t("NotesEditor", "DatabasePropertyUnavailable")}</span>

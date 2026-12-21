@@ -20,7 +20,7 @@ import { normalizeCell } from "../batch"
 import { beginEntry, type CellChange } from "../history"
 import { intoEntry } from "../history-schema"
 import type { DatabaseSchema, View } from "../model/schema"
-import { createdPart, TRASH_CHUNK, useRowVerbs } from "../use-row-verbs"
+import { createdPart, showWhileBusy, TRASH_CHUNK, useRowVerbs } from "../use-row-verbs"
 import { groupPropertyOf } from "../view/engine"
 import { newRowCells, newRowClear } from "../view/newRow"
 import { groupCellChange, type RowMove } from "./row-drag"
@@ -89,11 +89,13 @@ export function useRowActions(
         }
         const made: DatabaseRow[] = []
         const recorder = beginEntry(databaseId, "Rows")
+        const endBusy = noteIds.length > 1 ? showWhileBusy(t("NotesEditor", "DatabaseRowsDuplicating", { count: noteIds.length })) : undefined
         try {
           for (const noteId of noteIds) made.push(await duplicateRow({ databaseId, noteId }))
         } catch {
           // The app reports failed writes itself.
         }
+        endBusy?.()
         if (made.length > 0) recorder.add(createdPart(made))
         recorder.finish()
       },

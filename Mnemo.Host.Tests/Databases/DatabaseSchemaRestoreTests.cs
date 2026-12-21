@@ -35,7 +35,7 @@ public sealed class DatabaseSchemaRestoreTests
         ]
         """;
 
-    private static async Task<DatabaseHttpHarness> SeedAsync(string placement = DatabaseNames.PlacementPage)
+    private static async Task<DatabaseHttpHarness> SeedAsync(string placement = DatabaseNames.PlacementPage, string properties = Properties)
     {
         var h = new DatabaseHttpHarness();
         await h.StartAsync();
@@ -50,7 +50,7 @@ public sealed class DatabaseSchemaRestoreTests
             "host",
             placement,
             placement == DatabaseNames.PlacementInline ? "Old title" : string.Empty,
-            DatabaseSchemaCodec.DecodeProperties(Properties),
+            DatabaseSchemaCodec.DecodeProperties(properties),
             DatabaseSchemaCodec.DecodeViews(Views),
             default,
             default);
@@ -164,7 +164,6 @@ public sealed class DatabaseSchemaRestoreTests
         Assert.Equal(4, OptionIds(option).Length);
     }
 
-    // ---- restore -----------------------------------------------------------------------------------
 
     [Fact]
     public async Task Restoring_a_property_puts_the_named_fields_back_and_leaves_every_other_key()
@@ -179,6 +178,57 @@ public sealed class DatabaseSchemaRestoreTests
         Assert.Equal("Count", property.GetProperty("name").GetString());
         Assert.Equal("plain", property.GetProperty("config").GetProperty("format").GetString());
         Assert.Equal(3, property.GetProperty("zzz").GetProperty("keep").GetInt32());
+    }
+
+    [Theory]
+    [InlineData("currency", "USD")]
+    [InlineData("unit", "km")]
+    public async Task A_currency_and_a_unit_are_taken_back_and_put_back(string field, string value)
+    {
+        await using var h = await SeedAsync();
+        var edited = await ReadAsync(await PutAsync(h, "/properties/num11111", $$"""{"set":{"format":"{{field}}","{{field}}":"{{value}}"} }"""));
+        var before = edited.GetProperty("previous").GetProperty("properties").EnumerateArray().Single().GetProperty("fields");
+        Assert.Equal(JsonValueKind.Null, before.GetProperty(field).ValueKind);
+
+        var undone = await ReadAsync(await RestoreAsync(h, $$"""[{"kind":"property","propertyId":"num11111","expect":{"format":"{{field}}","{{field}}":"{{value}}"},"set":{"format":"plain"},"clear":["{{field}}"]}]"""));
+        var config = Prop(undone.GetProperty("database"), "num11111").GetProperty("config");
+        Assert.Equal("plain", config.GetProperty("format").GetString());
+        Assert.False(config.TryGetProperty(field, out _));
+
+        var redone = await ReadAsync(await RestoreAsync(h, $$"""[{"kind":"property","propertyId":"num11111","expect":{"format":"plain","{{field}}":null},"set":{"format":"{{field}}","{{field}}":"{{value}}"} }]"""));
+        Assert.Equal(value, Prop(redone.GetProperty("database"), "num11111").GetProperty("config").GetProperty(field).GetString());
+    }
+
+    [Fact]
+    public async Task A_description_is_taken_back_and_put_back()
+    {
+        await using var h = await SeedAsync();
+        var edited = await ReadAsync(await PutAsync(h, "/properties/num11111", """{"set":{"description":"Hours"}}"""));
+        var before = edited.GetProperty("previous").GetProperty("properties").EnumerateArray().Single().GetProperty("fields");
+        Assert.Equal(JsonValueKind.Null, before.GetProperty("description").ValueKind);
+
+        var undone = await ReadAsync(await RestoreAsync(h, """[{"kind":"property","propertyId":"num11111","expect":{"description":"Hours"},"set":{},"clear":["description"]}]"""));
+        Assert.False(Prop(undone.GetProperty("database"), "num11111").TryGetProperty("description", out _));
+
+        var redone = await ReadAsync(await RestoreAsync(h, """[{"kind":"property","propertyId":"num11111","expect":{"description":null},"set":{"description":"Hours"}}]"""));
+        Assert.Equal("Hours", Prop(redone.GetProperty("database"), "num11111").GetProperty("description").GetString());
+
+        var tooLong = await ReadAsync(await RestoreAsync(h, $$"""[{"kind":"property","propertyId":"num11111","expect":{"description":"Hours"},"set":{"description":"{{new string('a', 281)}}"} }]"""));
+        Assert.Empty(tooLong.GetProperty("applied").EnumerateArray());
+    }
+
+    [Fact]
+    public async Task A_description_longer_than_this_build_writes_does_not_stop_other_fields()
+    {
+        var longText = new string('a', 300);
+        await using var h = await SeedAsync(properties: Properties.Replace("\"name\":\"Count\"", $"\"name\":\"Count\",\"description\":\"{longText}\"", StringComparison.Ordinal));
+        await ReadAsync(await PutAsync(h, "/properties/num11111", """{"set":{"name":"Total"}}"""));
+
+        var undone = await ReadAsync(await RestoreAsync(h, """[{"kind":"property","propertyId":"num11111","expect":{"name":"Total"},"set":{"name":"Count"}}]"""));
+
+        var property = Prop(undone.GetProperty("database"), "num11111");
+        Assert.Equal("Count", property.GetProperty("name").GetString());
+        Assert.Equal(longText, property.GetProperty("description").GetString());
     }
 
     [Fact]

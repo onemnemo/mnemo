@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 
-import { formatDateCell, formatNumberCell } from "./format"
+import type { PropertyConfig } from "../model/schema"
+import { dateFormatChoices, formatDateCell, formatNumberCell } from "./format"
 
 describe("formatNumberCell", () => {
   it("writes a plain number and a formatted one", () => {
@@ -27,6 +28,26 @@ describe("formatNumberCell", () => {
     expect(formatNumberCell(50, { format: "percent" }, "en")).toBe("50%")
   })
 
+  it("writes a currency with its usual decimals, or the ones set", () => {
+    const text = (value: number, config: PropertyConfig, locale = "en") => formatNumberCell(value, { format: "currency", ...config }, locale).replace(/\s/g, " ")
+    expect(text(1250, { currency: "USD" })).toBe("$1,250.00")
+    expect(text(-1250.5, { currency: "USD" })).toBe("-$1,250.50")
+    expect(text(1250, { currency: "USD", decimals: 0 })).toBe("$1,250")
+    expect(text(1250, { currency: "JPY" })).toBe("\u00a51,250")
+    expect(text(1250.5, { currency: "EUR" }, "de")).toBe("1.250,50 \u20ac")
+  })
+
+  it("writes a unit after the number", () => {
+    expect(formatNumberCell(1250.5, { format: "unit", unit: "h" }, "en")).toBe("1,250.5\u00a0h")
+    expect(formatNumberCell(12, { format: "unit", unit: "km", decimals: 1 }, "nb")).toBe("12,0\u00a0km")
+  })
+
+  it("reads a currency or a unit that is missing or broken as plain", () => {
+    expect(formatNumberCell(1250.5, { format: "currency" }, "en")).toBe("1250.5")
+    expect(formatNumberCell(1250.5, { format: "currency", currency: "nope" }, "en")).toBe("1250.5")
+    for (const unit of [" ", "0", "5th", "-h", ",5"]) expect(formatNumberCell(1250.5, { format: "unit", unit }, "en")).toBe("1250.5")
+  })
+
   it("uses the decimal places with the default format", () => {
     expect(formatNumberCell(3, { decimals: 2 }, "en")).toBe("3.00")
     expect(formatNumberCell(3.14159, { decimals: 1 }, "nb")).toBe("3,1")
@@ -37,6 +58,30 @@ describe("formatDateCell", () => {
   it("writes year, month and day in the ISO format, with the time", () => {
     expect(formatDateCell({ start: "2026-12-24" }, "en", undefined, "iso")).toBe("2026-12-24")
     expect(formatDateCell({ start: "2026-12-24T18:30" }, "en", false, "iso")).toBe("2026-12-24 18:30")
+  })
+
+  it("writes the long and the short date, with the time after a space", () => {
+    const text = (format: "long" | "short", locale: string, start = "2026-12-24") => formatDateCell({ start }, locale, false, format)
+    expect([text("long", "en"), text("long", "de"), text("long", "ja")]).toEqual(["December 24, 2026", "24. Dezember 2026", "2026\u5e7412\u670824\u65e5"])
+    expect([text("short", "en"), text("short", "nb"), text("short", "ja")]).toEqual(["12/24/2026", "24.12.2026", "2026/12/24"])
+    expect(text("long", "en", "2026-12-24T18:30")).toBe("December 24, 2026 18:30")
+    expect(formatDateCell({ start: "2026-12-24", end: "2027-01-03" }, "en", undefined, "long", 2026)).toBe("December 24 \u2192 January 3, 2027")
+    expect(formatDateCell({ start: "2026-12-24" }, "en", undefined, "short", 2026)).toBe("12/24/2026")
+  })
+
+  it("offers each way of writing a date once", () => {
+    expect(dateFormatChoices("en", 2026, "iso").map((choice) => [choice.text, choice.chosen])).toEqual([
+      ["Dec 22, 2026", false],
+      ["December 22, 2026", false],
+      ["12/22/2026", false],
+      ["2026-12-22", true],
+    ])
+    // The German medium date is all digits. Including the short one would show it twice.
+    expect(dateFormatChoices("de", 2026, "short").map((choice) => [choice.format, choice.text, choice.chosen])).toEqual([
+      ["medium", "22.12.2026", true],
+      ["long", "22. Dezember 2026", false],
+      ["iso", "2026-12-22", false],
+    ])
   })
 
   it("writes the medium date and a range", () => {

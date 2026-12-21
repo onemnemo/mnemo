@@ -7,18 +7,34 @@ import type { PropertyConfig } from "../model/schema"
 const WALL = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?$/
 
 /** Stored by the host. Only add to the end. Unknown values read as plain. */
-export const NUMBER_FORMATS = ["plain", "separators", "percent"] as const
+export const NUMBER_FORMATS = ["plain", "separators", "percent", "currency", "unit"] as const
 export type NumberFormat = (typeof NUMBER_FORMATS)[number]
-export const DATE_FORMATS = ["medium", "iso"] as const
+export const DATE_FORMATS = ["medium", "long", "short", "iso"] as const
 export type DateFormat = (typeof DATE_FORMATS)[number]
 
 export function numberFormatOf(config: PropertyConfig | undefined): NumberFormat {
   const format = config?.format
+  if (format === "currency") return currencyOf(config) === undefined ? "plain" : format
+  if (format === "unit") return unitOf(config) === undefined ? "plain" : format
   return (NUMBER_FORMATS as readonly string[]).includes(format ?? "") ? (format as NumberFormat) : "plain"
 }
 
+/** The currency code if it has a form `Intl` accepts. */
+export function currencyOf(config: PropertyConfig | undefined): string | undefined {
+  return /^[A-Z]{3}$/.test(config?.currency ?? "") ? config?.currency : undefined
+}
+
+/** A unit cannot start with these. They would read as part of the number. */
+export const NOT_A_UNIT_START = /^[\p{Nd}+\-\u2212.,\s]+/u
+
+export function unitOf(config: PropertyConfig | undefined): string | undefined {
+  const unit = config?.unit ?? ""
+  return unit === "" || NOT_A_UNIT_START.test(unit) ? undefined : unit
+}
+
 export function dateFormatOf(config: PropertyConfig | undefined): DateFormat {
-  return config?.format === "iso" ? "iso" : "medium"
+  const format = config?.format
+  return (DATE_FORMATS as readonly string[]).includes(format ?? "") ? (format as DateFormat) : "medium"
 }
 
 /** Undefined unless the property sets 0 to 5 decimals. The number then shows as stored. */
@@ -35,18 +51,43 @@ export function tidyNumber(value: number): number {
   return Number.isInteger(value) ? value : Number(value.toPrecision(15))
 }
 
+/** Caches `make` per locale. Building formatters is slow and a paste reads every value. */
+export function perLocale<T>(make: (locale: string) => T): (locale: string) => T {
+  const made = new Map<string, T>()
+  return (locale) => {
+    let found = made.get(locale)
+    if (found === undefined) {
+      found = make(locale)
+      made.set(locale, found)
+    }
+    return found
+  }
+}
+
+const numberFormatters = new Map<string, Intl.NumberFormat>()
+
+/** Building a formatter costs far more than using one, and every number cell asks for one as it mounts. */
+export function numberFormatter(locale: string, options: Intl.NumberFormatOptions): Intl.NumberFormat {
+  const key = `${locale} ${JSON.stringify(options)}`
+  let made = numberFormatters.get(key)
+  if (!made) {
+    made = new Intl.NumberFormat(locale, options)
+    numberFormatters.set(key, made)
+  }
+  return made
+}
+
 /** Percent does not multiply. 50 shows as 50%. A currency without set decimals uses its usual ones. */
 export function formatNumberCell(value: number, config: PropertyConfig | undefined, locale: string): string {
   const decimals = decimalsOf(config)
   const format = numberFormatOf(config)
-  const percent = format === "percent" ? "%" : ""
   const shown = tidyNumber(value)
   if (decimals === undefined && format === "plain") return formatNumber(shown)
-  const text = new Intl.NumberFormat(locale, {
-    ...(decimals === undefined ? { maximumFractionDigits: 20 } : { minimumFractionDigits: decimals, maximumFractionDigits: decimals }),
-    useGrouping: format === "separators",
-  }).format(shown)
-  return text + percent
+  const places = decimals === undefined ? undefined : { minimumFractionDigits: decimals, maximumFractionDigits: decimals }
+  if (format === "currency") return numberFormatter(locale, { style: "currency", currency: currencyOf(config), ...places }).format(shown)
+  const text = numberFormatter(locale, { ...(places ?? { maximumFractionDigits: 20 }), useGrouping: format === "separators" || format === "unit" }).format(shown)
+  if (format === "percent") return `${text}%`
+  return format === "unit" ? `${text}\u00a0${unitOf(config)}` : text
 }
 
 const dateFormatters = new Map<string, Intl.DateTimeFormat>()
@@ -90,10 +131,15 @@ function compactDate(date: Date, year: number, hasTime: boolean, locale: string,
 function formatWall(text: string, locale: string, hour12: boolean | undefined, format: DateFormat, thisYear?: number): string {
   const wall = wallDate(text)
   if (!wall) return text
-  if (format === "iso") {
-    if (!wall.hasTime) return text.slice(0, 10)
-    const time = dateFormatter(locale, { timeStyle: "short", hour12, timeZone: "UTC" }).format(wall.date)
-    return `${text.slice(0, 10)} ${time}`
+  if (format !== "medium") {
+    const year = format === "long" && wall.date.getUTCFullYear() === thisYear ? undefined : "numeric"
+    const day =
+      format === "iso"
+        ? text.slice(0, 10)
+        : dateFormatter(locale, { year, month: format === "long" ? "long" : "numeric", day: "numeric", timeZone: "UTC" }).format(wall.date)
+    if (!wall.hasTime) return day
+    // Joined by hand. Intl puts a word between a long date and its time that paste would have to parse.
+    return `${day} ${dateFormatter(locale, { timeStyle: "short", hour12, timeZone: "UTC" }).format(wall.date)}`
   }
   if (thisYear !== undefined) return compactDate(wall.date, wall.date.getUTCFullYear(), wall.hasTime, locale, hour12, thisYear, "UTC")
   return dateFormatter(locale, {
@@ -111,6 +157,13 @@ function formatWall(text: string, locale: string, hour12: boolean | undefined, f
 export function formatDateCell(value: DateValue, locale: string, hour12?: boolean, format: DateFormat = "medium", thisYear?: number): string {
   const start = formatWall(value.start, locale, hour12, format, thisYear)
   return value.end === undefined ? start : `${start} \u2192 ${formatWall(value.end, locale, hour12, format, thisYear)}`
+}
+
+/** Each date format with an example date in `year`. Formats that look the same as an earlier one are left out. */
+export function dateFormatChoices(locale: string, year: number, current: DateFormat): { format: DateFormat; text: string; chosen: boolean }[] {
+  const write = (format: DateFormat) => formatDateCell({ start: `${String(year)}-12-22` }, locale, undefined, format)
+  const texts = [...new Set(DATE_FORMATS.map(write))]
+  return texts.map((text) => ({ format: DATE_FORMATS.find((format) => write(format) === text)!, text, chosen: write(current) === text }))
 }
 
 /** A moment in the viewer's time zone. With `thisYear` it is short and leaves out that year. */

@@ -1,30 +1,33 @@
-/** The name field at the top of a menu. It takes the caret as the menu opens and writes what is in it when the menu closes, however it closes. */
+/** A text field in a menu. It is focused when the menu opens and saved however the menu closes. */
 
 import { useEffect, useRef } from "react"
 
-export function MenuNameField({
+export function MenuTextField({
   initial,
   label,
   placeholder,
+  maxLength = 200,
   onCommit,
   onEnter,
 }: {
   initial: string
   label: string
   placeholder?: string
-  onCommit: (name: string) => void
-  onEnter: () => void
+  maxLength?: number
+  onCommit: (text: string) => void
+  onEnter?: () => void
 }) {
   const input = useRef<HTMLInputElement>(null)
   const value = useRef(initial)
   const sent = useRef(initial)
   const commit = () => {
-    const name = value.current.trim()
-    if (name === sent.current) return
-    sent.current = name
-    onCommit(name)
+    // The host only accepts one line without control characters. A pasted tab is a control character.
+    const text = value.current.replace(/\p{Cc}+/gu, " ").trim()
+    if (text === sent.current) return
+    sent.current = text
+    onCommit(text)
   }
-  // The menu puts focus on itself as it opens, after this field mounts.
+  // Wait because the menu focuses itself after this field mounts.
   useEffect(() => {
     const timer = window.setTimeout(() => {
       input.current?.focus()
@@ -32,7 +35,7 @@ export function MenuNameField({
     }, 0)
     return () => window.clearTimeout(timer)
   }, [])
-  // A press outside closes the menu and removes the field, and blur is not sure to fire on removal.
+  // Save on unmount. A click outside removes the field and blur may not fire.
   const commitRef = useRef(commit)
   commitRef.current = commit
   useEffect(() => () => commitRef.current(), [])
@@ -41,7 +44,7 @@ export function MenuNameField({
       <input
         ref={input}
         defaultValue={initial}
-        maxLength={200}
+        maxLength={maxLength}
         aria-label={label}
         placeholder={placeholder}
         onChange={(event) => {
@@ -49,13 +52,13 @@ export function MenuNameField({
         }}
         onBlur={commit}
         onKeyDown={(event) => {
-          // The menu would read typed letters as a search for an item and move focus onto it.
+          // Otherwise the menu treats typing as item search and moves focus.
           event.stopPropagation()
           if (event.nativeEvent.isComposing) return
           if (event.key === "Enter") {
             event.preventDefault()
             commit()
-            onEnter()
+            onEnter?.()
           } else if (event.key === "ArrowDown") {
             event.preventDefault()
             event.currentTarget.closest<HTMLElement>("[role='menu']")?.querySelector<HTMLElement>("[role^='menuitem']")?.focus()

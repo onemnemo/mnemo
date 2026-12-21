@@ -16,6 +16,7 @@ const RETENTION_KEYS = ["ExpiresSoon", "ExpiresHour", "ExpiresHours", "ExpiresDa
 const UNDO_KEYS = [
   "DeletedOneFormat",
   "DeletedManyFormat",
+  "MovingManyFormat",
   "KeptForDays_one",
   "KeptForDays_other",
   "Undo",

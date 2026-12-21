@@ -30,7 +30,7 @@ import {
   withTime,
   withTyped,
 } from "./date-edit"
-import { dateFormatOf, type DateFormat } from "./format"
+import { dateFormatChoices, dateFormatOf, type DateFormat } from "./format"
 
 type End = "start" | "end"
 
@@ -58,6 +58,7 @@ export function DatePicker({ gridId, cellDomId, row, property, locale, seed, bes
   const propertyId = property.id
   const databaseId = editing?.databaseId ?? ""
   const format = dateFormatOf(property.config)
+  const formats = useMemo(() => dateFormatChoices(locale, new Date().getFullYear(), format), [locale, format])
   const hour12 = property.config?.hour12
 
   const stored = read(row, property)
@@ -236,11 +237,8 @@ export function DatePicker({ gridId, cellDomId, row, property, locale, seed, bes
         <SwitchRow label={t("NotesEditor", "DatabaseDateEndSwitch")} checked={value?.end !== undefined} disabled={value === null} onChange={(on) => value && write(withEnd(value, on))} />
         <ChoiceRow
           label={t("NotesEditor", "DatabaseDateFormat")}
-          value={format}
-          choices={[
-            { id: "medium", label: t("NotesEditor", "DatabaseDateFormatMedium") },
-            { id: "iso", label: t("NotesEditor", "DatabaseDateFormatIso") },
-          ]}
+          value={formats.find((choice) => choice.chosen)?.format ?? format}
+          choices={formats.map((choice) => ({ id: choice.format, label: choice.text }))}
           onChange={(next) => editProperty.mutate({ databaseId, propertyId, set: { format: next } })}
         />
         <SwitchRow label={t("NotesEditor", "DatabaseDateIncludeTime")} checked={hasTime} disabled={value === null} onChange={(on) => value && write(withTime(value, on))} />

@@ -5,6 +5,7 @@
 
 import type { WritableCell } from "../api"
 import type { Property } from "../model/schema"
+import { cellFromGroup } from "../view/newRow"
 
 export type DragItem =
   | { readonly kind: "group"; readonly key: string }
@@ -97,17 +98,11 @@ export function groupCellChange(
   property: Property | undefined,
   groupKey: string,
 ): { set?: Record<string, WritableCell>; clear?: string[] } | null {
-  if (!property) return null
-  if (property.type === "check") {
-    return groupKey === "check:true" || groupKey === "check:false" ? { set: { [property.id]: { kind: "check", value: groupKey === "check:true" } } } : null
-  }
-  if (property.type !== "select" && property.type !== "status") return null
-  if (groupKey === "none") return { clear: [property.id] }
-  if (!groupKey.startsWith("opt:")) return null
-  const optionId = groupKey.slice(4)
-  // A deleted or unknown option keeps the rows it holds, but takes no new ones.
-  const live = (property.config?.options ?? []).some((element) => element.kind === "item" && element.item.id === optionId && element.item.deleted !== true)
-  return live ? { set: { [property.id]: { kind: "option", tag: property.type, optionId } } } : null
+  if (!property || !groupAcceptsDrops(property)) return null
+  if (groupKey === "none" && property.type !== "check") return { clear: [property.id] }
+  // Rows cannot be dropped into the group of a deleted or unknown option.
+  const cell = cellFromGroup(property, groupKey)
+  return cell && { set: { [property.id]: cell } }
 }
 
 export function groupAcceptsDrops(property: Property | undefined): boolean {

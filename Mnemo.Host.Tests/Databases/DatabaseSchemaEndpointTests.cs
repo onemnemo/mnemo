@@ -249,6 +249,18 @@ public sealed class DatabaseSchemaEndpointTests
         Assert.Equal(["title", "txt11111"], View(after, "vw111111").GetProperty("visible").EnumerateArray().Select(v => v.GetString()));
     }
 
+    [Fact]
+    public async Task After_a_property_in_a_view_with_no_visible_list_writes_one_with_the_new_property_there()
+    {
+        await using var h = await SeedAsync();
+
+        await ReadAsync(await PostAsync(h, "/properties", """{"name":"Due","type":"date","viewId":"vw222222","afterPropertyId":"txt11111"}"""));
+
+        var after = await GetAsync(h);
+        var added = PropertyIds(after)[^1];
+        Assert.Equal(["title", "txt11111", added, "sel11111", "sta11111", "fut11111"], View(after, "vw222222").GetProperty("visible").EnumerateArray().Select(v => v.GetString()));
+    }
+
     [Theory]
     [InlineData("""{"name":"X","type":"text","viewId":"vw111111","atStart":true,"afterPropertyId":"title"}""")]
     [InlineData("""{"name":"X","type":"text","atStart":true}""")]
