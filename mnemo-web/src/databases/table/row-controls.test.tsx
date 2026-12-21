@@ -372,7 +372,42 @@ describe("row menu", () => {
   })
 })
 
+/** The rows take up 800 by 600 px at the top left, which jsdom does not lay out itself. */
+function layOutRows() {
+  const original = HTMLElement.prototype.getBoundingClientRect
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+    if (!this.matches("[data-database-body]") && !this.querySelector(":scope > [data-database-body]")) return original.call(this)
+    return { x: 0, y: 0, left: 0, top: 0, width: 800, height: 600, right: 800, bottom: 600, toJSON: () => ({}) }
+  })
+}
+
 describe("drag", () => {
+  beforeEach(layOutRows)
+
+  it.each([
+    ["to the right of", 1200, LINE(2)],
+    ["below", 5, 900],
+    ["to the left of", -300, LINE(2)],
+  ])("moves nothing when the row is let go %s the table", async (_where, x, y) => {
+    mount(tableView)
+    dragHandle("r1", 2)
+    expect(host.querySelector("[data-drop-line]")).not.toBeNull()
+    pointer(window, "pointermove", { clientX: x, clientY: y, buttons: 1 })
+    expect(host.querySelector("[data-drop-line]")).toBeNull()
+    pointer(window, "pointerup", { clientX: x, clientY: y })
+    await settle()
+    expect(writes()).toHaveLength(0)
+  })
+
+  it("still takes a drop from the margin the handles hang in", async () => {
+    mount(tableView)
+    dragHandle("r1", 2)
+    pointer(window, "pointermove", { clientX: -60, clientY: LINE(2), buttons: 1 })
+    pointer(window, "pointerup", { clientX: -60, clientY: LINE(2) })
+    await settle()
+    expect(writes()).toHaveLength(1)
+  })
+
   it("writes one move with the rows on both sides and draws the line while dragging", async () => {
     mount(tableView)
     dragHandle("r1", 2)

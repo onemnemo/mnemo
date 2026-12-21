@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { autoScrollDelta, dropPlace, groupAcceptsDrops, groupCellChange, slotAt, type DragItem } from "./row-drag"
+import { autoScrollDelta, dropPlace, groupAcceptsDrops, groupCellChange, overDropArea, slotAt, type DragItem } from "./row-drag"
 
 const row = (id: string, groupKey = "all"): DragItem => ({ kind: "row", id, groupKey })
 const edge: DragItem = { kind: "edge" }
@@ -95,6 +95,24 @@ describe("autoScrollDelta", () => {
 
   it("goes faster the closer the pointer is to the edge", () => {
     expect(Math.abs(autoScrollDelta(0, 0, 500))).toBeGreaterThan(Math.abs(autoScrollDelta(40, 0, 500)))
+  })
+})
+
+describe("overDropArea", () => {
+  const area = { left: 100, right: 900, top: 100, bottom: 2000 }
+  it("takes the area and a little around it", () => {
+    expect(overDropArea(500, 500, area, [])).toBe(true)
+    expect(overDropArea(930, 500, area, [])).toBe(true)
+    expect(overDropArea(1000, 500, area, [])).toBe(false)
+    expect(overDropArea(500, 40, area, [])).toBe(false)
+  })
+
+  it("leaves out what the scrollers hide", () => {
+    const clip = { left: 0, right: 600, top: 0, bottom: 700 }
+    expect(overDropArea(620, 500, area, [undefined, clip])).toBe(true)
+    expect(overDropArea(800, 500, area, [undefined, clip])).toBe(false)
+    expect(overDropArea(500, 800, area, [clip])).toBe(false)
+    expect(overDropArea(500, 80, area, [{ ...clip, bottom: 90 }])).toBe(false)
   })
 })
 

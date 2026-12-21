@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from "react"
 
 import { holdTouchScroll, TOUCH_HOLD_MS } from "../layout/touch-hold"
-import { autoScrollDelta } from "../table/row-drag"
+import { autoScrollDelta, overDropArea } from "../table/row-drag"
 import { boardDropPlace, CARD_GAP, type BoardDropPlace, type ColumnBox } from "./board-drag"
 
 const THRESHOLD = 4
@@ -109,7 +109,10 @@ export function useCardDrag({
         session.stale = false
         const board = boardRef.current
         if (!board) return
-        const place = boardDropPlace(measure(board, live.current.takesCards), session.x, session.y, { id: rowId, columnKey })
+        // The scroller of the columns, since a wide board reaches past the text column the board sits in.
+        const columns = sideScrollerRef.current ?? board
+        const over = overDropArea(session.x, session.y, columns.getBoundingClientRect(), [live.current.scroller()?.getBoundingClientRect()])
+        const place = over ? boardDropPlace(measure(board, live.current.takesCards), session.x, session.y, { id: rowId, columnKey }) : null
         session.place = place
         setDrag((current) => {
           if (!current) return current

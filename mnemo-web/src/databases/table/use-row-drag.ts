@@ -7,11 +7,10 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from "react"
 
 import { holdTouchScroll, TOUCH_HOLD_MS } from "../layout/touch-hold"
-import { autoScrollDelta, dropPlace, slotAt, type DragItem, type DropOptions, type DropPlace, type RowMove } from "./row-drag"
+import { DRAG_THRESHOLD } from "./escape-watch"
+import { autoScrollDelta, dropPlace, overDropArea, slotAt, type DragItem, type DropOptions, type DropPlace, type RowMove } from "./row-drag"
+import { GUTTER_WIDTH } from "./RowGutter"
 import { ROW_HEIGHT } from "./use-window"
-
-/** Pixels the pointer travels before a press becomes a drag. */
-const THRESHOLD = 4
 
 export interface RowDrag {
   readonly id: string
@@ -75,8 +74,12 @@ export function useRowDrag({
         const body = bodyRef.current
         if (!body) return
         const { items: list, options: drop } = live.current
-        const slot = slotAt(session.y - body.getBoundingClientRect().top, list.length, ROW_HEIGHT)
-        const place = dropPlace(list, slot, rowId, drop, groupKey)
+        const box = body.getBoundingClientRect()
+        const shown = body.parentElement?.getBoundingClientRect() ?? box
+        // The handles hang in the margin left of the rows, and a drag straight down stays there.
+        const area = { left: Math.max(box.left, shown.left) - GUTTER_WIDTH, right: Math.min(box.right, shown.right), top: box.top, bottom: box.bottom }
+        const over = overDropArea(session.x, session.y, area, [live.current.scroller()?.getBoundingClientRect()])
+        const place = over ? dropPlace(list, slotAt(session.y - box.top, list.length, ROW_HEIGHT), rowId, drop, groupKey) : null
         session.place = place
         setDrag((current) =>
           current && current.place?.slot === place?.slot && current.place?.groupKey === place?.groupKey && current.place?.afterRowId === place?.afterRowId
@@ -107,7 +110,7 @@ export function useRowDrag({
         session.x = move.clientX
         session.y = move.clientY
         if (!session.started) {
-          if (Math.hypot(session.x - session.startX, session.y - session.startY) < THRESHOLD) return
+          if (Math.hypot(session.x - session.startX, session.y - session.startY) < DRAG_THRESHOLD) return
           if (!session.armed) {
             finish()
             return

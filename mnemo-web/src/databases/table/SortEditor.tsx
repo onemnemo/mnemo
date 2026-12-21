@@ -1,6 +1,6 @@
 /** The popover of the sort pill: each sort with its property and direction, reorder by drag, add and delete. */
 
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react"
+import { useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react"
 
 import { AppIcon } from "@/components/icon/AppIcon"
 import { Button } from "@/components/ui/button"
@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils"
 import { specOf } from "../model/registry"
 import type { DatabaseSchema, ViewSort } from "../model/schema"
 import { moveId, propertyLabel } from "./column-edits"
+import { capture, DRAG_THRESHOLD, useEscapeWatch } from "./escape-watch"
 import { afterIdFor, pickableProperties, sortDropIndex, usablePropertyOf } from "./filter-model"
 import { PropertyMenu } from "./PropertyMenu"
 import type { ViewActions } from "./use-view-actions"
@@ -19,14 +20,6 @@ import type { ViewActions } from "./use-view-actions"
 interface Drag {
   readonly id: string
   readonly target: number
-}
-
-function capture(element: HTMLElement, pointerId: number) {
-  try {
-    element.setPointerCapture(pointerId)
-  } catch {
-    // Not supported here.
-  }
 }
 
 function SortRow({
@@ -151,33 +144,23 @@ export function SortEditor({
   const byId = new Map(sorts.map((sort) => [sort.id, sort]))
   const taken = new Set(sorts.flatMap((sort) => (sort.propertyId === undefined ? [] : [sort.propertyId])))
 
-  const stop = useRef<(() => void) | null>(null)
+  const escape = useEscapeWatch()
   const endPress = () => {
     press.current = null
-    stop.current?.()
-    stop.current = null
+    escape.stop()
     setDrag(null)
   }
-  useEffect(() => () => stop.current?.(), [])
 
   const onGripDown = (event: ReactPointerEvent<HTMLButtonElement>, id: string) => {
     if (event.button !== 0) return
     capture(event.currentTarget, event.pointerId)
     press.current = { id, from: ids.indexOf(id), moved: false, startY: event.clientY }
-    // Escape ends the drag before the popover sees it, so the panel stays open.
-    const onKey = (key: KeyboardEvent) => {
-      if (key.key !== "Escape") return
-      key.preventDefault()
-      key.stopPropagation()
-      endPress()
-    }
-    window.addEventListener("keydown", onKey, true)
-    stop.current = () => window.removeEventListener("keydown", onKey, true)
+    escape.watch(endPress)
   }
   const onGripMove = (event: ReactPointerEvent<HTMLButtonElement>) => {
     const current = press.current
     if (!current || (event.buttons & 1) === 0) return
-    if (!current.moved && Math.abs(event.clientY - current.startY) < 4) return
+    if (!current.moved && Math.abs(event.clientY - current.startY) < DRAG_THRESHOLD) return
     current.moved = true
     const middles = ids.map((id) => {
       const box = rows.current.get(id)?.getBoundingClientRect()
