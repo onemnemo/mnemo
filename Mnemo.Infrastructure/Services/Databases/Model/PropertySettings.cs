@@ -20,6 +20,7 @@ public static class PropertySettings
     public const int MinDecimals = 0;
     public const int MaxDecimals = 5;
     public const int MaxUnit = 12;
+    public const int MaxDescription = 280;
 
     /// <summary>Whether <paramref name="format"/> is in the vocabulary of the type: number or date. Any other type has none.</summary>
     public static bool IsKnownFormat(string? type, string? format) => type switch

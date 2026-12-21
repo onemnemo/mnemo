@@ -35,6 +35,20 @@ describe("schemaSteps", () => {
     expect(step.redo).toMatchObject({ kind: "property", propertyId: "p1", expect: { name: "A", format: null }, set: { name: "B", format: "percent" } })
   })
 
+  it("puts a unit and a description back as they were, both ways", () => {
+    const after = database({ properties: [{ id: "p1", name: "Budget", description: "Without tax", type: "number", config: { format: "currency", currency: "NOK", unit: "h" } }] as never })
+    const [step] = schemaSteps({ properties: [{ id: "p1", fields: { description: null, format: "unit", currency: null, unit: "km" } }] }, after)
+    expect(step.undo).toMatchObject({
+      expect: { description: "Without tax", format: "currency", currency: "NOK", unit: "h" },
+      set: { format: "unit", unit: "km" },
+      clear: ["description", "currency"],
+    })
+    expect(step.redo).toMatchObject({
+      expect: { description: null, format: "unit", currency: null, unit: "km" },
+      set: { description: "Without tax", format: "currency", currency: "NOK", unit: "h" },
+    })
+  })
+
   it("expects the option's predecessor for a move and deletes what an edit added", () => {
     const after = database({
       properties: [{ id: "p1", name: "S", type: "select", config: { options: [{ id: "o1", name: "x" }, { id: "o2", name: "y" }] } }] as never,

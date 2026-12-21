@@ -147,7 +147,7 @@ public sealed class DatabaseCodecTests
             {"id":"opt11111","name":"Not started","color":"grey","group":"todo"},
             {"id":"opt22222","name":"Done","color":"green","group":"done","deleted":true,"later":1}
           ],"default":"opt11111","newKey":{"a":1}},"deleted":false,"nextField":[1,2]},
-          {"id":"n5r8t2wq","name":"Cost","type":"number","config":{"format":"currency","decimals":0,"currency":"NOK","unit":"km"}}
+          {"id":"n5r8t2wq","name":"Cost","description":"With tax","type":"number","config":{"format":"currency","decimals":0,"currency":"NOK","unit":"km"}}
         ]
         """;
 

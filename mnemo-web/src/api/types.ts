@@ -1073,6 +1073,7 @@ export interface EditDatabasePropertyDto {
     type?: string
     deleted?: boolean
     options?: NewDatabaseOptionDto[]
+    description?: string
     format?: string
     decimals?: number
     currency?: string
@@ -1080,7 +1081,7 @@ export interface EditDatabasePropertyDto {
     hour12?: boolean
     default?: string
   }
-  clear?: ("format" | "decimals" | "currency" | "unit" | "hour12" | "default")[]
+  clear?: ("description" | "format" | "decimals" | "currency" | "unit" | "hour12" | "default")[]
 }
 
 /** Mirrors Mnemo.Host/Contracts/Databases/DatabaseSchemaDto.cs AddDatabaseOptionDto. */

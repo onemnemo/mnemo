@@ -1304,6 +1304,8 @@
     "DatabaseNumberPercent": "Porcentaje",
     "DatabaseNumberUnit": "Unidad",
     "DatabaseNumberUnitExample": "h, kg, km",
+    "DatabasePropertyDescription": "Descripción",
+    "DatabasePropertyDescriptionExample": "Para qué sirve esta propiedad",
     "DatabaseDecimals": "Decimales",
     "DatabaseDecimalsDefault": "Predeterminado",
     "DatabaseDefaultStatus": "Estado predeterminado"

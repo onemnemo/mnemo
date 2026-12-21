@@ -58,6 +58,14 @@ const type = (text: string) =>
   })
 
 describe("values on a row's page", () => {
+  it.each([true, false])("shows a property's description beside its name, editable %s", (editable) => {
+    const described = properties.map((property) => (property.id === "qty" ? { ...property, description: "Without the index" } : property))
+    harness.mount([view], { rows, props: described, ui: <RowProperties databaseId="db" noteId="r1" editable={editable} /> })
+    const tip = line("qty").querySelector('button[aria-label="Description"]')!
+    expect(document.getElementById(tip.getAttribute("aria-describedby")!)!.textContent).toBe("Without the index")
+    expect(line("note").querySelector('button[aria-label="Description"]')).toBeNull()
+  })
+
   it("lists every property but the title and deleted ones, with the full text of a value", () => {
     mount()
     expect([...harness.host.querySelectorAll<HTMLElement>("[data-row-property]")].map((el) => el.dataset.rowProperty)).toEqual(["qty", "note", "st", "own", "web"])

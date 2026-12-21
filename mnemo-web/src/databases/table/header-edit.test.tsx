@@ -43,6 +43,7 @@ const EN = {
   DatabaseNumberFormat: "Number format",
   DatabaseNumberPercent: "Percent",
   DatabaseNumberUnit: "Unit",
+  DatabasePropertyDescription: "Description",
   DatabaseDecimals: "Decimal places",
   DatabaseDecimalsDefault: "Default",
   DatabaseTimeFormat: "Time format",
@@ -241,6 +242,7 @@ describe("column menu", () => {
     expect(labels).toEqual([
       "Change type",
       "Edit property",
+      "Description",
       "Filter",
       "Sort ascending",
       "Sort descending",
@@ -424,6 +426,28 @@ describe("column menu", () => {
       { set: { format: "unit", unit: "km" } },
       { set: { format: "plain" }, clear: ["unit"] },
     ])
+  })
+
+  it("writes a description, shows it in the header's hint and lifts an emptied one", async () => {
+    const described = properties.map((property) => (property.id === "qty" ? { ...property, description: "Without the index" } : property))
+    mount([tableView], { props: described })
+    const hinted = [...host.querySelectorAll<HTMLElement>("[data-tooltip-detail]")]
+    expect(hinted.map((el) => [el.closest<HTMLElement>("[data-column-id]")?.dataset.columnId, el.dataset.tooltip, el.dataset.tooltipDetail])).toEqual([["qty", "Pages", "Without the index"]])
+    expect(hinted[0].getAttribute("aria-description")).toBe("Without the index")
+
+    openMenu("qty")
+    act(() => item("Description").click())
+    const field = () => document.querySelector<HTMLInputElement>('input[aria-label="Description"]')!
+    expect(field().value).toBe("Without the index")
+    type(field(), " Pages\tyou read ")
+    key(field(), "Enter")
+    type(field(), " ")
+    key(field(), "Enter")
+    await settle()
+    expect(writes().map((write) => write.body)).toEqual([{ set: { description: "Pages you read" } }, { clear: ["description"] }])
+
+    openMenu("title")
+    expect(item("Description")).toBeUndefined()
   })
 
   it("copies a column into this view, reads the rows again and takes the copy back on undo", async () => {

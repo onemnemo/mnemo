@@ -25,6 +25,8 @@ public sealed class SchemaVectorsTests
             Assert.Equal(type.GetString(), property.Type);
         if (vector.Expect.TryGetProperty("deleted", out var deleted))
             Assert.Equal(deleted.GetBoolean(), property.Deleted);
+        if (vector.Expect.TryGetProperty("description", out var description))
+            Assert.Equal(description.GetString(), property.Description);
         if (vector.Expect.TryGetProperty("decimals", out var decimals))
             Assert.Equal(decimals.GetInt32(), property.Config?.Decimals);
         if (vector.Expect.TryGetProperty("currency", out var currency))

@@ -33,9 +33,9 @@ public sealed record DuplicateDatabasePropertyDto(string? Name, string? ViewId);
 
 /// <summary>
 /// Changes to one property. The <c>Set</c> keys are <c>name</c>, <c>type</c>, <c>deleted</c>,
-/// <c>options</c>, which holds new options to append, <c>format</c>, <c>decimals</c>,
-/// <c>currency</c>, <c>unit</c>, <c>hour12</c> and <c>default</c>. <c>Clear</c> takes the last six.
-/// Only the named keys change, and a key in both ends up set.
+/// <c>options</c>, which holds new options to append, <c>description</c>, <c>format</c>,
+/// <c>decimals</c>, <c>currency</c>, <c>unit</c>, <c>hour12</c> and <c>default</c>. <c>Clear</c> takes the
+/// last seven. Only the named keys change, and a key in both ends up set.
 /// </summary>
 public sealed record EditDatabasePropertyDto(
     Dictionary<string, JsonElement>? Set,

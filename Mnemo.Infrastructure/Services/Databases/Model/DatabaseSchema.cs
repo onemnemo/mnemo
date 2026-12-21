@@ -83,6 +83,9 @@ public sealed record DatabaseProperty(string Id)
 {
     public string? Name { get; init; }
 
+    /// <summary>One line about what the property is for, shown as a tip beside its name.</summary>
+    public string? Description { get; init; }
+
     public string? Type { get; init; }
 
     public PropertyConfig? Config { get; init; }

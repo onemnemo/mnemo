@@ -1304,6 +1304,8 @@
     "DatabaseNumberPercent": "Prosent",
     "DatabaseNumberUnit": "Enhet",
     "DatabaseNumberUnitExample": "t, kg, km",
+    "DatabasePropertyDescription": "Beskrivelse",
+    "DatabasePropertyDescriptionExample": "Hva egenskapen brukes til",
     "DatabaseDecimals": "Desimaler",
     "DatabaseDecimalsDefault": "Standard",
     "DatabaseDefaultStatus": "Standardstatus"

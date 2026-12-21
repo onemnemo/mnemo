@@ -570,13 +570,15 @@ public static partial class DatabaseSchemaEndpoints
 
     /// <summary>
     /// Changes one property. <c>set</c> takes <c>name</c>, <c>type</c>, <c>deleted</c>, <c>options</c> (to
-    /// append), <c>format</c>, <c>decimals</c>, <c>currency</c>, <c>unit</c>, <c>hour12</c> and
-    /// <c>default</c>; <c>clear</c> takes the last six. A format must be in the vocabulary of the property's
-    /// type after the edit (number: plain, separators, percent, currency, unit; date: medium, iso, long, short), decimals
-    /// is 0 to 5, a currency is a three letter code, and a default must name a live option of a status
-    /// property. The formats currency and unit need the setting of the same name, given or already stored. A change to select, multi or status turns the property's text, number and date
-    /// cells into options in the same write (see <see cref="OptionsFromValues"/>); row edit times stay as they
-    /// were, as for the permanent delete, because the change is to the column, not to a row.
+    /// append), <c>description</c>, <c>format</c>, <c>decimals</c>, <c>currency</c>, <c>unit</c>,
+    /// <c>hour12</c> and <c>default</c>; <c>clear</c> takes the last seven. A description is one line of at
+    /// most 280 characters, on any property but the title. A format must be in the vocabulary of the property's
+    /// type after the edit (number: plain, separators, percent, currency, unit; date: medium, iso, long,
+    /// short), decimals is 0 to 5, a currency is a three letter code, and a default must name a live option of
+    /// a status property. The formats currency and unit need the setting of the same name, given or already
+    /// stored. A change to select, multi or status turns the property's text, number and date cells into
+    /// options in the same write (see <see cref="OptionsFromValues"/>); row edit times stay as they were, as
+    /// for the permanent delete, because the change is to the column, not to a row.
     /// </summary>
     private static async Task<IResult> EditPropertyAsync(
         string id,
@@ -587,7 +589,7 @@ public static partial class DatabaseSchemaEndpoints
         CancellationToken cancellationToken)
     {
         string[] settingKeys = ["format", "decimals", "currency", "unit", "hour12", "default"];
-        if (CheckKeys(body.Set, body.Clear, ["name", "type", "deleted", "options", .. settingKeys], settingKeys) is { } keys)
+        if (CheckKeys(body.Set, body.Clear, ["name", "type", "deleted", "options", "description", .. settingKeys], ["description", .. settingKeys]) is { } keys)
             return keys;
         if (ReadText(body.Set, "name", MaxName, out var name) is { } nameRefusal)
             return nameRefusal;
@@ -603,6 +605,10 @@ public static partial class DatabaseSchemaEndpoints
             return deletedRefusal;
         if (ReadNewOptions(body.Set, out var newOptions) is { } optionsRefusal)
             return optionsRefusal;
+        if (ReadText(body.Set, "description", PropertySettings.MaxDescription, out var description) is { } descriptionRefusal)
+            return descriptionRefusal;
+        if (description?.Any(char.IsControl) == true)
+            return Invalid("A description is one line.");
         if (ReadText(body.Set, "format", MaxName, out var format) is { } formatRefusal)
             return formatRefusal;
         if (ReadDecimals(body.Set, out var decimals) is { } decimalsRefusal)
@@ -634,6 +640,8 @@ public static partial class DatabaseSchemaEndpoints
             var property = record.Properties[found.Index].Item!;
             if (property.Id == TitlePropertyId && (type is not null || deleted == true))
                 return Outcome.Refused(Reserved());
+            if (property.Id == TitlePropertyId && description is not null)
+                return Outcome.Refused(Invalid("The title has no description."));
             var knownType = PropertyTypes.IsKnown(property.Type);
             if (!knownType && (type is not null || newOptions is not null || touchesSettings))
                 return Outcome.Refused(ReadOnlyElement(propertyId));
@@ -642,6 +650,7 @@ public static partial class DatabaseSchemaEndpoints
             var updated = property with
             {
                 Name = name ?? property.Name,
+                Description = description is not null ? Blank(description) : clear.Contains("description") ? null : property.Description,
                 Type = resultType,
                 Deleted = deleted ?? property.Deleted,
             };

@@ -220,6 +220,26 @@
       "valid": false
     },
     {
+      "name": "description is text",
+      "json": {
+        "id": "p1",
+        "type": "number",
+        "description": "Hours, not days"
+      },
+      "valid": true,
+      "id": "p1",
+      "description": "Hours, not days"
+    },
+    {
+      "name": "description is not text",
+      "json": {
+        "id": "p1",
+        "type": "number",
+        "description": ["Hours"]
+      },
+      "valid": false
+    },
+    {
       "name": "config currency and unit are text",
       "json": {
         "id": "p1",

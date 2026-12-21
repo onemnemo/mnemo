@@ -35,6 +35,8 @@ export interface PropertyConfig {
 export interface Property {
   readonly id: string;
   readonly name?: string;
+  /** One line about what the property is for. */
+  readonly description?: string;
   /** May name a type a newer build added. */
   readonly type?: string;
   readonly config?: PropertyConfig;
@@ -199,13 +201,14 @@ function decodeProperty(json: unknown): Property | null {
   }
   const id = field(json, 'id', isId);
   const name = field(json, 'name', isString);
+  const description = field(json, 'description', isString);
   const type = field(json, 'type', isString);
   const deleted = field(json, 'deleted', isBool);
   const config = Object.hasOwn(json, 'config') ? decodeConfig(json.config) : undefined;
-  if (id === undefined || id === BAD || name === BAD || type === BAD || deleted === BAD || config === null) {
+  if (id === undefined || id === BAD || name === BAD || description === BAD || type === BAD || deleted === BAD || config === null) {
     return null;
   }
-  return { id, name, type, config, deleted };
+  return { id, name, description, type, config, deleted };
 }
 
 function decodeFilter(json: unknown): ViewFilter | null {

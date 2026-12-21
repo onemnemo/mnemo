@@ -404,6 +404,7 @@ public static class DatabaseSchemaCodec
 
         string? id = null;
         string? name = null;
+        string? description = null;
         string? type = null;
         PropertyConfig? config = null;
         bool? deleted = null;
@@ -427,6 +428,11 @@ public static class DatabaseSchemaCodec
                         return false;
                     type = t;
                     break;
+                case "description":
+                    if (!DatabaseJson.TryString(entry.Value, out var about))
+                        return false;
+                    description = about;
+                    break;
                 case "config":
                     if (!TryDecodeConfig(entry.Value, out var cfg))
                         return false;
@@ -449,6 +455,7 @@ public static class DatabaseSchemaCodec
         property = new DatabaseProperty(id)
         {
             Name = name,
+            Description = description,
             Type = type,
             Config = config,
             Deleted = deleted,
@@ -463,6 +470,8 @@ public static class DatabaseSchemaCodec
         writer.WriteString("id", property.Id);
         if (property.Name is not null)
             writer.WriteString("name", property.Name);
+        if (property.Description is not null)
+            writer.WriteString("description", property.Description);
         if (property.Type is not null)
             writer.WriteString("type", property.Type);
         if (property.Config is { } config)

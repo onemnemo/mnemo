@@ -30,7 +30,7 @@ public static class DatabaseSchemaRestoreEndpoints
     private const int MaxColor = 32;
 
     private static readonly string[] ConfigFields = ["format", "decimals", "currency", "unit", "hour12", "default"];
-    private static readonly string[] PropertyFields = ["name", "type", "deleted", .. ConfigFields];
+    private static readonly string[] PropertyFields = ["name", "description", "type", "deleted", .. ConfigFields];
     private static readonly string[] OptionFields = ["name", "color", "group", "deleted", SchemaPrevious.AfterOptionId];
 
     public static void MapDatabaseSchemaRestore(this IEndpointRouteBuilder endpoints)
@@ -259,16 +259,18 @@ public static class DatabaseSchemaRestoreEndpoints
         foreach (var field in clear)
             SetPropertyField(copy, field, null);
 
-        if (!ValidProperty(copy, set.ContainsKey("default") || clear.Contains("default")))
+        if (!ValidProperty(copy, set.ContainsKey("default") || clear.Contains("default"), set.ContainsKey("description")))
             return "invalid";
 
         Replace(properties, property, copy);
         return null;
     }
 
-    private static bool ValidProperty(JsonObject property, bool checkDefault)
+    private static bool ValidProperty(JsonObject property, bool checkDefault, bool checkDescription)
     {
         if (property["name"] is { } name && !IsText(name, MaxName))
+            return false;
+        if (checkDescription && property["description"] is { } description && !IsText(description, PropertySettings.MaxDescription))
             return false;
         if (property["type"] is not JsonValue type || !type.TryGetValue<string>(out var typeName) || typeName == PropertyTypes.Title || !PropertyTypes.IsKnown(typeName))
             return false;

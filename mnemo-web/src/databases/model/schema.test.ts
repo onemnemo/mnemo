@@ -45,6 +45,9 @@ describe('property vectors', () => {
     if ('decimals' in vector) {
       expect(item.config?.decimals).toBe(vector.decimals);
     }
+    if ('description' in vector) {
+      expect(item.description).toBe(vector.description);
+    }
     if ('currency' in vector) {
       expect(item.config?.currency).toBe(vector.currency);
       expect(item.config?.unit).toBe(vector.unit);

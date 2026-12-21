@@ -10,8 +10,12 @@ import { useT } from "@/i18n/useT"
 import { specOf } from "../model/registry"
 import type { Property, View } from "../model/schema"
 import { calcLabelKey, calculationsFor, TYPE_CHOICES } from "./column-edits"
+import { MenuTextField } from "./MenuTextField"
 import { PropertySettingsMenu } from "./PropertySettings"
 import type { ColumnActions } from "./use-column-actions"
+
+/** The longest description the host takes. */
+const MAX_DESCRIPTION = 280
 
 /** The draft of the name field, or null when there is nothing to write. The header reads it as the menu closes. */
 export type NameDraft = RefObject<string | null>
@@ -70,7 +74,7 @@ export function NameField({
   )
 }
 
-/** The type list and the settings of the type the property has. */
+/** The type list, the settings of the type the property has, and its description. */
 export function TypeItems({
   property,
   onChangeType,
@@ -101,6 +105,17 @@ export function TypeItems({
         })}
       </MenuSubMenu>
       <PropertySettingsMenu property={property} onEdit={onSettings} />
+      <MenuSubMenu label={t("NotesEditor", "DatabasePropertyDescription")} icon="info">
+        <div className="w-[280px]">
+          <MenuTextField
+            initial={property.description ?? ""}
+            label={t("NotesEditor", "DatabasePropertyDescription")}
+            placeholder={t("NotesEditor", "DatabasePropertyDescriptionExample")}
+            maxLength={MAX_DESCRIPTION}
+            onCommit={(text) => onSettings(text === "" ? { clear: ["description"] } : { set: { description: text } })}
+          />
+        </div>
+      </MenuSubMenu>
     </>
   )
 }

@@ -1276,6 +1276,8 @@
     "DatabaseNumberPercent": "パーセント",
     "DatabaseNumberUnit": "単位",
     "DatabaseNumberUnitExample": "h, kg, km",
+    "DatabasePropertyDescription": "説明",
+    "DatabasePropertyDescriptionExample": "このプロパティの用途",
     "DatabaseDecimals": "小数点以下の桁数",
     "DatabaseDecimalsDefault": "デフォルト",
     "DatabaseDefaultStatus": "デフォルトのステータス"

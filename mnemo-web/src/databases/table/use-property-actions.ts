@@ -13,7 +13,7 @@ import { defaultStatusOptions, hasLiveOptions } from "./status-options"
 export interface PropertyActions {
   rename: (propertyId: string, name: string) => void
   changeType: (propertyId: string, type: string) => void
-  /** Changes the property's settings: number and date formats, decimals, the default status. */
+  /** Changes the property's settings: its description, number and date formats, decimals, the default status. */
   settings: (propertyId: string, change: Pick<EditDatabasePropertyDto, "set" | "clear">) => void
   /** Copies the property with its values. The copy shows in one view only, as a new property does. */
   duplicate: (propertyId: string, viewId: string | undefined) => void

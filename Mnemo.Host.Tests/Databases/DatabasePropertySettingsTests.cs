@@ -129,6 +129,17 @@ public sealed class DatabasePropertySettingsTests
         Assert.Equal(format, Config(after, "num11111").GetProperty("format").GetString());
     }
 
+    [Fact]
+    public async Task A_description_is_stored_on_any_type_and_cleared_when_empty()
+    {
+        await using var h = await SeedAsync();
+        Assert.Equal("Hours, not days", Prop(await ReadAsync(await EditAsync(h, "num11111", """{"set":{"description":"Hours, not days"}}""")), "num11111").GetProperty("description").GetString());
+        Assert.Equal("When it is due", Prop(await ReadAsync(await EditAsync(h, "dat11111", """{"set":{"description":"When it is due"}}""")), "dat11111").GetProperty("description").GetString());
+
+        Assert.False(Prop(await ReadAsync(await EditAsync(h, "num11111", """{"set":{"description":"  "}}""")), "num11111").TryGetProperty("description", out _));
+        Assert.False(Prop(await ReadAsync(await EditAsync(h, "dat11111", """{"clear":["description"]}""")), "dat11111").TryGetProperty("description", out _));
+    }
+
     [Theory]
     [InlineData("medium")]
     [InlineData("iso")]
@@ -228,6 +239,7 @@ public sealed class DatabasePropertySettingsTests
     [InlineData("dat11111", """{"set":{"format":"unit"}}""")]
     [InlineData("txt11111", """{"set":{"format":"plain"}}""")]
     [InlineData("title", """{"set":{"format":"plain"}}""")]
+    [InlineData("title", """{"set":{"description":"The name"}}""")]
     [InlineData("num11111", """{"set":{"decimals":6}}""")]
     [InlineData("num11111", """{"set":{"decimals":-1}}""")]
     [InlineData("num11111", """{"set":{"decimals":1.5}}""")]
@@ -236,6 +248,8 @@ public sealed class DatabasePropertySettingsTests
     [InlineData("num11111", """{"set":{"format":"unit"}}""")]
     [InlineData("num11111", """{"set":{"currency":"usd"}}""")]
     [InlineData("num11111", """{"set":{"currency":"EURO"}}""")]
+    [InlineData("num11111", """{"set":{"description":7}}""")]
+    [InlineData("num11111", """{"set":{"description":"two\nlines"}}""")]
     [InlineData("num11111", """{"set":{"unit":""}}""")]
     [InlineData("num11111", """{"set":{"unit":" h"}}""")]
     [InlineData("num11111", """{"set":{"unit":"2x"}}""")]
