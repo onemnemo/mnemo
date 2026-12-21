@@ -94,10 +94,10 @@ public static class LibraryTreeEndpoints
             CancellationToken cancellationToken) =>
         {
             var items = new List<LibraryItemDto>();
-            var rowDatabases = await DatabaseRowIds.ReadAsync(databases, logger, cancellationToken).ConfigureAwait(false);
+            var ids = await NoteDatabaseIds.ReadAsync(databases, logger, cancellationToken).ConfigureAwait(false);
 
             foreach (var note in await notes.GetAllNoteSummariesAsync().ConfigureAwait(false))
-                items.Add(new LibraryItemDto(note.NoteId, "note", note.Title, note.FolderId, note.Order, note.ParentNoteId, note.Emoji, note.IsEmpty, rowDatabases.GetValueOrDefault(note.NoteId)));
+                items.Add(new LibraryItemDto(note.NoteId, "note", note.Title, note.FolderId, note.Order, note.ParentNoteId, note.Emoji, note.IsEmpty, ids.Rows.GetValueOrDefault(note.NoteId), ids.Pages.GetValueOrDefault(note.NoteId)));
 
             foreach (var deck in await decks.ListDeckHeadersAsync(cancellationToken).ConfigureAwait(false))
                 items.Add(new LibraryItemDto(deck.Id, "deck", deck.Name, deck.FolderId, deck.SortOrder, null, null));

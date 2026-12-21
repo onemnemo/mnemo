@@ -922,6 +922,7 @@
     "DatabaseAddProperty": "Legg til egenskap",
     "DatabaseAddPropertyType": "Type",
     "DatabaseViewSettings": "Visningsinnstillinger",
+    "DatabaseResetWidths": "Tilbakestill kolonnebredder",
     "DatabaseEditProperties": "Rediger egenskaper",
     "DatabaseShowPageIcon": "Vis sideikon",
     "DatabasePropertiesShown_one": "{count} vist",

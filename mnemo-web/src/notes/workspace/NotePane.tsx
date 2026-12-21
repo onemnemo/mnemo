@@ -12,15 +12,17 @@ import { createNoteAssetServices } from '../assets/services';
 import { parseBlocks } from '../model/wire';
 import { buildNoteEditState } from '../edit/build-edit-state';
 import { dropBuilt, readBuilt, writeBuilt } from '../edit/built-note-cache';
+import { NoteColumn } from './NoteColumn';
 import { NoteSurface } from './NoteSurface';
-import { useEditorMeasure } from './useEditorMeasure';
+import { usePageFill } from './page-fill';
 
 export function NotePane({ noteId }: { noteId: string }) {
   const t = useT();
   const nt = (key: string, params?: Record<string, string | number>) => t('Notes', key, params);
   const query = useNoteQuery(noteId);
   const note = query.data;
-  const { maxWidth } = useEditorMeasure();
+  const fill = usePageFill(noteId, note);
+  const filled = fill?.filled === true;
 
   const [reloadNonce, setReloadNonce] = useState(0);
 
@@ -65,12 +67,12 @@ export function NotePane({ noteId }: { noteId: string }) {
   if (query.isPending || behind) {
     return (
       <div className="flex h-full min-h-0 flex-col">
-        <div className="mx-auto w-full px-14 pt-9" style={{ maxWidth }}>
+        <NoteColumn filled={filled} className="pt-9">
           <Skeleton className="h-8 w-1/2" />
           <Skeleton className="mt-4 h-4 w-full" />
           <Skeleton className="mt-2 h-4 w-11/12" />
           <Skeleton className="mt-2 h-4 w-4/5" />
-        </div>
+        </NoteColumn>
       </div>
     );
   }
@@ -105,11 +107,11 @@ export function NotePane({ noteId }: { noteId: string }) {
   if (!loaded || loaded.legacyOnly) {
     return (
       <div className="flex h-full min-h-0 flex-col">
-        <div className="mx-auto w-full px-14 pt-9" style={{ maxWidth }}>
+        <NoteColumn filled={filled} className="pt-9">
           <h1 className="text-heading-2 font-semibold text-ink">{title}</h1>
           {properties}
           <p className="mt-6 whitespace-pre-wrap text-body-medium text-ink">{note.content}</p>
-        </div>
+        </NoteColumn>
       </div>
     );
   }
@@ -118,7 +120,7 @@ export function NotePane({ noteId }: { noteId: string }) {
   if (loaded.edit && !loaded.edit.ok) {
     return (
       <div className="flex h-full min-h-0 flex-col">
-        <div className="mx-auto w-full px-14 pt-9" style={{ maxWidth }}>
+        <NoteColumn filled={filled} className="pt-9">
           <h1 className="text-heading-2 font-semibold text-ink">{title}</h1>
           {properties}
           <EmptyState
@@ -127,7 +129,7 @@ export function NotePane({ noteId }: { noteId: string }) {
             title={nt('QuarantineTitle')}
             description={nt('QuarantineDescription')}
           />
-        </div>
+        </NoteColumn>
       </div>
     );
   }
@@ -155,6 +157,7 @@ export function NotePane({ noteId }: { noteId: string }) {
       onRefetch={() => query.refetch()}
       onRemount={() => setReloadNonce((n) => n + 1)}
       note={note}
+      fill={fill}
     />
   ) : null;
 }

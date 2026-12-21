@@ -1,10 +1,11 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs } from '@/components/ui/tabs';
 import { tPlural } from '@/i18n/plural';
 import { useT } from '@/i18n/useT';
+import { FillingDatabaseContext } from '@/lib/scroller-context';
 import { cn } from '@/lib/utils';
 
 import type { DatabaseReadServices, DatabaseRowSummary, DatabaseSnapshot } from '../registry/types';
@@ -255,8 +256,12 @@ export function DatabaseBlock({
   editable?: boolean;
 }) {
   const View = services.View;
-  if (View) return <View databaseId={databaseId} editable={editable} />;
-  return <DatabaseFallbackBlock services={services} databaseId={databaseId} />;
+  const fills = useContext(FillingDatabaseContext) === databaseId;
+  return (
+    <div data-fills-page={fills ? '' : undefined}>
+      {View ? <View databaseId={databaseId} editable={editable} /> : <DatabaseFallbackBlock services={services} databaseId={databaseId} />}
+    </div>
+  );
 }
 
 function DatabaseFallbackBlock({ services, databaseId }: { services: DatabaseReadServices; databaseId: string }) {

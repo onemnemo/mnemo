@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
-import { StrictMode, act } from 'react';
-import type { ReactNode } from 'react';
+import { StrictMode, act, cloneElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { QueryClient, QueryClientProvider, QueryObserver } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -11,11 +11,13 @@ import { queryClient } from '@/app/query-client';
 import { notifySubscribers } from '@/events/subscribers';
 import { EventType } from '@/events/types';
 import { useImageEditorStore } from '@/components/ui/image-editor/store';
+import { GUTTER_WIDTH } from '@/databases/table/RowGutter';
 import { useSettingsStore } from '@/settings/store';
 import { useToastStore } from '@/stores/toast';
 import { noteKey, refreshNotesAfterImport } from '../api';
 import { buildNoteEditState, type NoteEditState } from '../edit/build-edit-state';
 import { block, span } from '../editor/mapper/fixtures';
+import type { EditorServices } from '../editor/registry/types';
 import { proofingStatusOf } from '../proofing/fixtures';
 import { PROOFING_STATUS_KEY } from '../proofing/status';
 import type { ProofingStatus } from '../proofing/types';
@@ -23,6 +25,7 @@ import { COVER_BANNER_HEIGHT } from './CoverBanner';
 import { PageBar } from '@/components/shell/pagebar/PageBar';
 
 import { NoteSurface } from './NoteSurface';
+import type { PageFill } from './page-fill';
 
 const mocks = vi.hoisted(() => ({ commit: vi.fn(), restore: vi.fn() }));
 
@@ -52,7 +55,7 @@ const note: NoteSummaryDto = {
 
 const remount = vi.fn();
 
-function surfaceOf(over: Partial<NoteSummaryDto>, blocks: Parameters<typeof buildNoteEditState>[0]): ReactNode {
+function surfaceOf(over: Partial<NoteSummaryDto>, blocks: Parameters<typeof buildNoteEditState>[0], fill: PageFill | null = null): ReactNode {
   const built = editStateOf(...blocks);
   return (
     <NoteSurface
@@ -66,6 +69,7 @@ function surfaceOf(over: Partial<NoteSummaryDto>, blocks: Parameters<typeof buil
       onRefetch={() => Promise.resolve()}
       onRemount={remount}
       note={{ ...note, ...over }}
+      fill={fill}
     />
   );
 }
@@ -138,7 +142,7 @@ function proseMirror(): HTMLElement {
 }
 
 function headerPadding(): string {
-  const head = container.querySelector('div.px-14 > [data-note-head]') as HTMLElement;
+  const head = container.querySelector('div.px-14 > div > [data-note-head]') as HTMLElement;
   return head.classList.contains('pt-0') ? 'pt-0' : 'pt-10';
 }
 
@@ -198,6 +202,49 @@ describe('NoteSurface', () => {
   it('takes the same branch for an uploaded cover as for a preset', () => {
     render(surfaceOf({ cover: 'asset:abcd.png' }, [block('Text', [span('x')])]));
     expect(headerPadding()).toBe('pt-0');
+  });
+});
+
+describe('the page of a database', () => {
+  it('spans the pane while the text keeps the note width, and is a note again without remounting the editor', () => {
+    const blocks = [block('Text', [span('hello')])];
+    const node = surfaceOf({}, blocks, { databaseId: 'db', filled: true, toggle: () => undefined }) as ReactElement<{ fill: PageFill }>;
+    const draw = (fill: PageFill) => act(() => root.render(withClient(cloneElement(node, { fill }), queryClient)));
+
+    draw({ databaseId: 'db', filled: true, toggle: () => undefined });
+    const doc = container.querySelector<HTMLElement>('.notes-doc')!;
+    const text = doc.closest<HTMLElement>('div[style*="max-width"]')!;
+    expect(text.style.maxWidth).toBe('720px');
+    expect(text.parentElement!.style.maxWidth).toBe('');
+
+    // The controls beside the rows are drawn in the margin.
+    expect(text.parentElement!.classList.contains('px-19')).toBe(true);
+    expect(19 * 4).toBeGreaterThanOrEqual(GUTTER_WIDTH);
+
+    draw({ databaseId: 'db', filled: false, toggle: () => undefined });
+    expect(text.parentElement!.style.maxWidth).toBe('832px');
+    expect(container.querySelector('.notes-doc')).toBe(doc);
+  });
+
+  it('widens only the block of that database', async () => {
+    const database = (databaseId: string) => block('Database', [span('')], { kind: 'database', databaseId });
+    const databases = { View: () => null } as unknown as EditorServices['databases'];
+    const node = surfaceOf({}, [database('db'), database('other')], null) as ReactElement<{ fill: PageFill | null; services: Partial<EditorServices> }>;
+    const draw = (fill: PageFill | null) =>
+      act(async () => {
+        root.render(withClient(cloneElement(node, { fill, services: { databases } }), queryClient));
+        await Promise.resolve();
+      });
+    // The same path as the rule in notes-editor.css.
+    const wide = () =>
+      [...container.querySelectorAll('.notes-doc .ProseMirror > .notes-database-block')].map(
+        (el) => el.querySelector(':scope > * > [data-fills-page]') !== null,
+      );
+
+    await draw({ databaseId: 'db', filled: true, toggle: () => undefined });
+    expect(wide()).toEqual([true, false]);
+    await draw({ databaseId: 'db', filled: false, toggle: () => undefined });
+    expect(wide()).toEqual([false, false]);
   });
 });
 

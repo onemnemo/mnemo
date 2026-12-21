@@ -3,7 +3,7 @@ import '../editor/marks/inline-marks.css';
 import '../page/notes-editor.css';
 import '../proofing/proofing.css';
 
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Selection, type EditorState } from 'prosemirror-state';
 
@@ -13,7 +13,7 @@ import { useT } from '@/i18n/useT';
 import { PageBarSlot } from '@/components/shell/pagebar/page-bar-slots';
 import { whenIdle } from '@/lib/idle';
 import { useAfterPaint } from '@/lib/useAfterPaint';
-import { NoteEditableContext, NoteScrollerContext } from '@/lib/scroller-context';
+import { FillingDatabaseContext, NoteEditableContext, NoteOverhangContext, NoteScrollerContext } from '@/lib/scroller-context';
 import { cn } from '@/lib/utils';
 import { formatRelative } from '@/lib/relative-date';
 import { useSettingValue } from '@/settings/store';
@@ -31,6 +31,7 @@ import { COVER_BANNER_HEIGHT, CoverBanner } from './CoverBanner';
 import { NoteIcon } from './NoteIcon';
 import { NoteTags } from '@/notes/tags/NoteTags';
 import { NoteTitle } from './NoteTitle';
+import { overhangOf } from './overhang';
 import { PasteProgressOverlay } from '../clipboard/PasteProgressOverlay';
 import { windowingOf } from '../editor/windowing/live-plugin';
 import type { DocumentMapper } from '../editor/mapper/document';
@@ -63,6 +64,8 @@ import { toast } from '@/stores/toast';
 import { NoteRemoteBanner } from './NoteRemoteBanner';
 import { PaneActions } from './PaneActions';
 import { SaveStateIndicator } from './SaveStateIndicator';
+import { NoteColumn } from './NoteColumn';
+import { useWiderThan, type PageFill } from './page-fill';
 import { useEditorMeasure } from './useEditorMeasure';
 import { NoteIndex } from './NoteIndex';
 import { NodeViewPortals } from '../editor/view/NodeViewPortal';
@@ -81,6 +84,7 @@ export function NoteSurface({
   onRefetch,
   onRemount,
   note,
+  fill,
 }: {
   noteId: string;
   sid: string;
@@ -93,6 +97,8 @@ export function NoteSurface({
   onRefetch: () => Promise<unknown>;
   onRemount: () => void;
   note: NoteSummaryDto;
+  /** How wide the page of a database is. Null on any other note, which keeps the note width. */
+  fill: PageFill | null;
 }) {
   const t = useT();
   const nt = (key: string, params?: Record<string, string | number>) => t('Notes', key, params);
@@ -240,8 +246,9 @@ export function NoteSurface({
   useEffect(() => whenIdle(refreshWordCount, { fallbackMs: 0 }), [refreshWordCount]);
 
   const coverSet = hasCover(note.cover);
-  const { maxWidth } = useEditorMeasure();
-  const overhang = useOverhang(scrollRef, maxWidth);
+  const { measure, maxWidth } = useEditorMeasure();
+  const overhang = useOverhang(scrollRef, measure, fill?.filled === true);
+  const roomToFill = useWiderThan(scrollRef, maxWidth, fill !== null);
   // Takes the view because reading the session state drains a chunked mount.
   const proofing = useProofing({ view, registry, noteId });
   useProofingPausedToast(noteId, proofing.paused);
@@ -266,7 +273,13 @@ export function NoteSurface({
         </span>
       </PageBarSlot>
       <PageBarSlot slot="actions">
-        <PaneActions note={note} wordCount={wordCount} onMenuOpen={refreshWordCount} measureBandAspect={measureBandAspect} />
+        <PaneActions
+          note={note}
+          wordCount={wordCount}
+          onMenuOpen={refreshWordCount}
+          measureBandAspect={measureBandAspect}
+          fill={roomToFill ? fill : null}
+        />
       </PageBarSlot>
       <NoteRemoteBanner remote={live.remote} onShowNewer={live.showNewer} onCopyText={() => void copyText()} onRestore={restore} />
       <div ref={scrollRef} className="scroll-thin relative min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]">
@@ -274,7 +287,7 @@ export function NoteSurface({
         <div ref={coverHeadRef} data-note-head>
           <CoverBanner token={note.cover} crop={note.coverCrop} onBandWidth={setBannerWidth} />
         </div>
-        <div className="mx-auto w-full px-14" style={{ maxWidth, '--note-overhang': `${String(overhang)}px` } as CSSProperties}>
+        <NoteColumn filled={fill?.filled === true} overhang={overhang}>
           <div ref={titleHeadRef} data-note-head className={coverSet ? 'pt-0' : 'pt-10'}>
             {note.emoji ? (
               <div className={cn('relative z-10', coverSet ? '-mt-[46px]' : 'mt-2')}>
@@ -326,7 +339,7 @@ export function NoteSurface({
               spellCheck={spellCheck}
             />
           </EditorContextMenu>
-        </div>
+        </NoteColumn>
       </div>
       {view ? (
         <>
@@ -338,14 +351,18 @@ export function NoteSurface({
         <>
           <NoteIndex view={chromeView} registry={registry} scrollRef={scrollRef} paneRef={paneRef} subscribe={subscribe} />
           <BlockSelectionOverlay view={chromeView} registry={registry} paneRef={paneRef} scrollRef={scrollRef} />
-          <SelectionBands view={chromeView} registry={registry} scrollRef={scrollRef} />
+          <SelectionBands key={fill?.filled ? 'filled' : 'note'} view={chromeView} registry={registry} scrollRef={scrollRef} />
           <BlockSelectionAnnouncer view={chromeView} />
           <BlockGutter view={chromeView} registry={registry} scrollRef={scrollRef} />
         </>
       ) : null}
       <NoteScrollerContext value={scrollRef}>
         <NoteEditableContext value={!deleted}>
-          <NodeViewPortals registry={portals} />
+          <FillingDatabaseContext value={fill?.filled ? fill.databaseId : null}>
+            <NoteOverhangContext value={overhang}>
+              <NodeViewPortals registry={portals} />
+            </NoteOverhangContext>
+          </FillingDatabaseContext>
         </NoteEditableContext>
       </NoteScrollerContext>
       <PasteProgressOverlay />
@@ -353,23 +370,17 @@ export function NoteSurface({
   );
 }
 
-const COLUMN_PADDING = 56;
-const EDGE_MARGIN = 32;
-
-/** Clear space between the text column's right edge and the pane's, kept off the scrollbar. A wide database grows into it. */
-function useOverhang(scrollRef: RefObject<HTMLDivElement | null>, maxWidth: number): number {
+/** How far a wide database may grow past the text, kept off the scrollbar. */
+function useOverhang(scrollRef: RefObject<HTMLDivElement | null>, measure: number, filled: boolean): number {
   const [overhang, setOverhang] = useState(0);
   useEffect(() => {
     const scroller = scrollRef.current;
     if (!scroller) return undefined;
-    const measure = () => {
-      const width = scroller.clientWidth;
-      setOverhang(Math.max(0, Math.round((width - Math.min(width, maxWidth)) / 2 + COLUMN_PADDING - EDGE_MARGIN)));
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
+    const read = () => setOverhang(overhangOf(scroller.clientWidth, measure, filled));
+    read();
+    const observer = new ResizeObserver(read);
     observer.observe(scroller);
     return () => observer.disconnect();
-  }, [scrollRef, maxWidth]);
+  }, [scrollRef, measure, filled]);
   return overhang;
 }

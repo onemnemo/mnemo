@@ -195,11 +195,21 @@ public sealed partial class DatabaseStore : IDatabaseStore
 
     /// <inheritdoc />
     public Task<IReadOnlyDictionary<string, string>> ListRowDatabaseIdsAsync(CancellationToken cancellationToken = default) =>
+        ReadIdPairsAsync("SELECT NoteId, DatabaseId FROM DatabaseRows", cancellationToken);
+
+    /// <inheritdoc />
+    public Task<IReadOnlyDictionary<string, string>> ListPageDatabaseIdsAsync(CancellationToken cancellationToken = default) =>
+        // The last one read is kept, so the oldest comes last.
+        ReadIdPairsAsync($"SELECT HostNoteId, Id FROM Databases WHERE {IsPage} ORDER BY CreatedAt DESC, Id DESC", cancellationToken);
+
+    private const string IsPage = $"Placement = '{DatabaseNames.PlacementPage}' AND InHostBody = 1";
+
+    private Task<IReadOnlyDictionary<string, string>> ReadIdPairsAsync(string sql, CancellationToken cancellationToken) =>
         // No InitializeAsync, so a failed start-up init never puts a write behind a note list read.
         _notes.ReadSharedAsync(async (conn, ct) =>
         {
             await using var cmd = conn.CreateCommand();
-            cmd.CommandText = "SELECT NoteId, DatabaseId FROM DatabaseRows";
+            cmd.CommandText = sql;
             var map = new Dictionary<string, string>(StringComparer.Ordinal);
             await using var reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
             while (await reader.ReadAsync(ct).ConfigureAwait(false))
@@ -250,6 +260,21 @@ public sealed partial class DatabaseStore : IDatabaseStore
         {
             await using var cmd = conn.CreateCommand();
             cmd.CommandText = "SELECT DatabaseId FROM DatabaseRows WHERE NoteId = $note";
+            cmd.Parameters.AddWithValue("$note", noteId);
+            return await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false) as string;
+        }, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public async Task<string?> GetPageDatabaseIdAsync(string noteId, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(noteId);
+        await InitializeAsync(cancellationToken).ConfigureAwait(false);
+
+        return await _notes.ReadSharedAsync(async (conn, ct) =>
+        {
+            await using var cmd = conn.CreateCommand();
+            cmd.CommandText = $"SELECT Id FROM Databases WHERE HostNoteId = $note AND {IsPage} ORDER BY CreatedAt, Id LIMIT 1";
             cmd.Parameters.AddWithValue("$note", noteId);
             return await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false) as string;
         }, cancellationToken).ConfigureAwait(false);

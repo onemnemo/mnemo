@@ -20,7 +20,8 @@ public sealed record NoteSummaryDto(
     string? CoverCrop,
     IReadOnlyList<string> Tags,
     bool IsEmpty,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? DatabaseId = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? DatabaseId = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? PageDatabaseId = null)
 {
     public static NoteSummaryDto FromSummary(NoteSummary model) => new(
         model.NoteId,
@@ -58,7 +59,8 @@ public sealed record NoteDto(
     string? Cover,
     string? CoverCrop,
     IReadOnlyList<string> Tags,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? DatabaseId = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? DatabaseId = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? PageDatabaseId = null)
 {
     public static NoteDto FromModel(Note model) => new(
         model.NoteId,

@@ -910,6 +910,7 @@
     "DatabaseAddProperty": "プロパティを追加",
     "DatabaseAddPropertyType": "種類",
     "DatabaseViewSettings": "ビューの設定",
+    "DatabaseResetWidths": "列の幅をリセット",
     "DatabaseEditProperties": "プロパティを編集",
     "DatabaseShowPageIcon": "ページのアイコンを表示",
     "DatabasePropertiesShown_other": "{count} 件を表示中",

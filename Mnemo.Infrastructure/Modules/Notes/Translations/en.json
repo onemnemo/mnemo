@@ -141,6 +141,8 @@
     "ExpandChildren": "Show subpages",
     "CollapseChildren": "Hide subpages",
     "NoteActions": "Page actions",
+    "FullWidth": "Full width",
+    "NoteWidth": "Note width",
     "Rename": "Rename",
     "Favourite": "Add to favourites",
     "Unfavourite": "Remove from favourites",

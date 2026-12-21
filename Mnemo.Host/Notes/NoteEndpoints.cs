@@ -33,8 +33,12 @@ public static class NoteEndpoints
             CancellationToken cancellationToken) =>
         {
             var all = await notes.GetAllNoteSummariesAsync().ConfigureAwait(false);
-            var rowDatabases = await DatabaseRowIds.ReadAsync(databases, logger, cancellationToken).ConfigureAwait(false);
-            return all.Select(note => NoteSummaryDto.FromSummary(note) with { DatabaseId = rowDatabases.GetValueOrDefault(note.NoteId) }).ToList();
+            var ids = await NoteDatabaseIds.ReadAsync(databases, logger, cancellationToken).ConfigureAwait(false);
+            return all.Select(note => NoteSummaryDto.FromSummary(note) with
+            {
+                DatabaseId = ids.Rows.GetValueOrDefault(note.NoteId),
+                PageDatabaseId = ids.Pages.GetValueOrDefault(note.NoteId),
+            }).ToList();
         }).RequireNotesMigrated();
 
         endpoints.MapGet("/api/notes/{id}", async (
@@ -48,8 +52,8 @@ public static class NoteEndpoints
             if (note is null)
                 return Results.NotFound(new ErrorDto("unknown_note", $"No note '{id}'."));
 
-            var databaseId = await DatabaseRowIds.ReadOneAsync(databases, logger, id, cancellationToken).ConfigureAwait(false);
-            return Results.Ok(NoteDto.FromModel(note) with { DatabaseId = databaseId });
+            var (row, page) = await NoteDatabaseIds.ReadOneAsync(databases, logger, id, cancellationToken).ConfigureAwait(false);
+            return Results.Ok(NoteDto.FromModel(note) with { DatabaseId = row, PageDatabaseId = page });
         }).RequireNotesMigrated();
 
         endpoints.MapPost("/api/notes", async (
@@ -87,6 +91,7 @@ public static class NoteEndpoints
             INoteService notes,
             [FromServices] IDatabaseStore databases,
             [FromServices] ISyncEnabled sync,
+            [FromServices] ILoggerService? logger,
             CancellationToken cancellationToken) =>
         {
             if (await notes.GetNoteAsync(id).ConfigureAwait(false) is not { } source)
@@ -98,9 +103,11 @@ public static class NoteEndpoints
             var copy = await databases
                 .CopyNoteAsync(id, body.Title?.Trim() ?? source.Title, NoteTree.NextNoteOrder(existing, source.FolderId), cancellationToken)
                 .ConfigureAwait(false);
-            return copy is null
-                ? Results.NotFound(new ErrorDto("unknown_note", $"No note '{id}'."))
-                : Results.Ok(NoteDto.FromModel(copy));
+            if (copy is null)
+                return Results.NotFound(new ErrorDto("unknown_note", $"No note '{id}'."));
+
+            var (row, page) = await NoteDatabaseIds.ReadOneAsync(databases, logger, copy.NoteId, cancellationToken).ConfigureAwait(false);
+            return Results.Ok(NoteDto.FromModel(copy) with { DatabaseId = row, PageDatabaseId = page });
         }).RequireNotesMigrated();
 
         endpoints.MapPut("/api/notes/{id}/metadata", async (

@@ -9,7 +9,7 @@ const api = vi.hoisted(() => ({ apiFetch: vi.fn(), apiSend: vi.fn(), apiFetchExp
 vi.mock("@/api/client", async (importOriginal) => ({ ...(await importOriginal<object>()), ...api }))
 
 const { queryClient } = await import("@/app/query-client")
-const { noteKey, noteQueryOptions, useNoteChangeCommitter, useNoteContentCommitter } = await import("@/notes/api")
+const { noteKey, noteListKey, noteQueryOptions, useNoteChangeCommitter, useNoteContentCommitter } = await import("@/notes/api")
 const { useLibraryData } = await import("@/library/api")
 const { invalidateLibrary } = await import("@/library/keys")
 const { deckQueryOptions } = await import("@/flashcards/deck/api")
@@ -187,6 +187,28 @@ describe("an autosave of only the changed blocks", () => {
   it("puts them in their place in the cached note", async () => {
     const state = await saveChange(3, { outcome: "Applied", ver: 4 })
     expect(state).toMatchObject({ isInvalidated: false, data: { ver: 4, blocks: [{ id: "a" }, { id: "x" }, { id: "y" }, { id: "c" }] } })
+  })
+
+  it("reads the note list again when the note gained or lost a database, and not otherwise", async () => {
+    const database = { type: "Database", payload: { kind: "database", databaseId: "db" } }
+    const list = () => queryClient.getQueryState(noteListKey)?.isInvalidated
+    const saveOver = async (second: object, saved: object[]) => {
+      api.apiFetchExpecting.mockResolvedValue({ status: 200, data: { outcome: "Applied", ver: 4 } })
+      queryClient.setQueryData(noteListKey, [])
+      queryClient.setQueryData(noteKey("n1"), { id: "n1", ver: 3, blocks: [{ id: "a" }, second, { id: "c" }] })
+      let commit: ReturnType<typeof useNoteChangeCommitter> | undefined
+      await visit(function useCapture() {
+        commit = useNoteChangeCommitter()
+      })
+      await commit!("n1", { ...change, count: 2 + saved.length, blocks: saved })
+    }
+
+    await saveOver(database, [{ id: "x" }])
+    expect(list()).toBe(true)
+    await saveOver({ id: "b" }, [{ id: "column", children: [database] }])
+    expect(list()).toBe(true)
+    await saveOver(database, [database, { id: "x" }])
+    expect(list()).toBe(false)
   })
 
   it.each([

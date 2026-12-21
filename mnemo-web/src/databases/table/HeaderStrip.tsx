@@ -79,7 +79,7 @@ function HeaderCell({
   rowRef,
   drag,
   onDrag,
-  onLiveWidth,
+  onLiveWidths,
   tinted,
   onSelectColumn,
   endRule,
@@ -96,7 +96,7 @@ function HeaderCell({
   rowRef: RefObject<HTMLDivElement | null>
   drag: DragState | null
   onDrag: (next: DragState | null) => void
-  onLiveWidth: (next: { id: string; width: number } | null) => void
+  onLiveWidths: (next: Readonly<Record<string, number>> | null) => void
 }) {
   const t = useT()
   const spec = specOf(property.type)
@@ -222,6 +222,9 @@ function HeaderCell({
     }
   }
 
+  /** Every column's width with this one at `own`, so the others keep theirs once the columns stop sharing the room. */
+  const fixed = (own: number) => Object.fromEntries(columns.map((column, at) => [column.id, at === index ? own : widths[at]]))
+
   const onResizeDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return
     event.preventDefault()
@@ -233,13 +236,13 @@ function HeaderCell({
   const cancelResize = () => {
     resizing.current = null
     escape.stop()
-    onLiveWidth(null)
+    onLiveWidths(null)
   }
   const onResizeMove = (event: ReactPointerEvent<HTMLDivElement>) => {
     const current = resizing.current
     if (!current || (event.buttons & 1) === 0) return
     current.width = clampWidth(current.startWidth + event.clientX - current.startX)
-    onLiveWidth({ id: property.id, width: current.width })
+    onLiveWidths(fixed(current.width))
   }
   const onResizeUp = () => {
     const current = resizing.current
@@ -247,8 +250,8 @@ function HeaderCell({
     escape.stop()
     if (!current) return
     // The live width stays until the host answers, so the column does not jump back first.
-    if (current.width === current.startWidth) onLiveWidth(null)
-    else actions.resize(property.id, current.width, () => onLiveWidth(null))
+    if (current.width === current.startWidth) onLiveWidths(null)
+    else actions.resize(fixed(current.width), () => onLiveWidths(null))
   }
 
   return (
@@ -350,7 +353,7 @@ export function HeaderStrip({
   total,
   fill = 0,
   editing,
-  onLiveWidth,
+  onLiveWidths,
   tinted,
   onSelectColumn,
 }: {
@@ -363,7 +366,7 @@ export function HeaderStrip({
   /** Empty width after the add column, so the header rule runs to the table block's edge. */
   fill?: number
   editing: HeaderEditing | null
-  onLiveWidth: (next: { id: string; width: number } | null) => void
+  onLiveWidths: (next: Readonly<Record<string, number>> | null) => void
 }) {
   const rowRef = useRef<HTMLDivElement>(null)
   const [drag, setDrag] = useState<DragState | null>(null)
@@ -383,7 +386,7 @@ export function HeaderStrip({
           onDrag={setDrag}
           tinted={tinted?.has(property.id) === true}
           onSelectColumn={onSelectColumn}
-          onLiveWidth={onLiveWidth}
+          onLiveWidths={onLiveWidths}
           endRule={editing !== null || fill > 0}
         />
       ))}

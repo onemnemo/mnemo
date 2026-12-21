@@ -252,6 +252,8 @@ public sealed class LibraryTreeEndpointTests
         JsonElement Find(string id) => items.EnumerateArray().Single(i => i.GetProperty("id").GetString() == id);
         Assert.Equal("db-1", Find("r0").GetProperty("databaseId").GetString());
         Assert.False(Find("host").TryGetProperty("databaseId", out _));
+        Assert.Equal("db-1", Find("host").GetProperty("pageDatabaseId").GetString());
+        Assert.False(Find("r0").TryGetProperty("pageDatabaseId", out _));
         Assert.False(Find("plain").TryGetProperty("databaseId", out _));
         Assert.False(Find(deck.Id).TryGetProperty("databaseId", out _));
     }

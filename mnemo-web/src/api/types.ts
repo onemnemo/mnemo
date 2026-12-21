@@ -676,6 +676,8 @@ export interface NoteSummaryDto {
   isEmpty?: boolean
   /** The database this note is a row of. Absent for any other note, which reads as null. */
   databaseId?: string | null
+  /** The database this note is the page of. Absent for any other note, which reads as null. */
+  pageDatabaseId?: string | null
 }
 
 export interface NoteDto extends NoteSummaryDto {

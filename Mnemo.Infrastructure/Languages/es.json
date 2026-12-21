@@ -922,6 +922,7 @@
     "DatabaseAddProperty": "Añadir propiedad",
     "DatabaseAddPropertyType": "Tipo",
     "DatabaseViewSettings": "Ajustes de la vista",
+    "DatabaseResetWidths": "Restablecer anchos de columna",
     "DatabaseEditProperties": "Editar propiedades",
     "DatabaseShowPageIcon": "Mostrar el icono de la página",
     "DatabasePropertiesShown_one": "{count} visible",

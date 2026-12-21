@@ -20,6 +20,8 @@ export interface LibraryItem {
   isEmpty?: boolean
   /** The database a note is a row of. Absent for any other item, which reads as null. */
   databaseId?: string | null
+  /** The database a note is the page of. Absent for any other item, which reads as null. */
+  pageDatabaseId?: string | null
 }
 
 export type LibraryFilter = "all" | LibraryKind | readonly LibraryKind[]

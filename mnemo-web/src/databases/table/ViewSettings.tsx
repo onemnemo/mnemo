@@ -267,6 +267,19 @@ export function ViewSettings({
                   </button>
                 ),
               )}
+              {view.layout === "table" && Object.keys(view.widths ?? {}).length > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpen(false)
+                    actions.resetWidths()
+                  }}
+                  className={`${itemClass()} ${HOVER} w-full`}
+                >
+                  <AppIcon name="notes/width" size={15} className={ICON_CLASS} />
+                  <span className="flex-1 truncate text-left">{t("NotesEditor", "DatabaseResetWidths")}</span>
+                </button>
+              ) : null}
               <div role="separator" className={SEPARATOR_CLASS} />
               <button
                 type="button"

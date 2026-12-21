@@ -179,3 +179,37 @@ it('fills the star in amber for a favourite note', () => {
   expect(star?.className).toContain('text-tone-amber');
   expect(star?.title).toBe('Unfavourite');
 });
+
+it('switches the page of a database between the two widths, and hides the width submenu while it is filled', () => {
+  const toggle = vi.fn();
+  const draw = (filled: boolean | null) =>
+    act(() =>
+      root.render(
+        <QueryClientProvider client={new QueryClient()}>
+          <PaneActions
+            note={NOTE}
+            wordCount={1}
+            measureBandAspect={() => 1}
+            fill={filled === null ? null : { databaseId: 'db', filled, toggle }}
+          />
+        </QueryClientProvider>,
+      ),
+    );
+  const button = () => container.querySelector<HTMLButtonElement>('button[aria-label="FullWidth"]');
+  const widthRow = () => [...document.querySelectorAll("[role^='menuitem']")].some((row) => row.textContent === 'EditorWidth');
+
+  draw(null);
+  expect(button()).toBeNull();
+  draw(true);
+  expect([button()!.getAttribute('aria-pressed'), button()!.title]).toEqual(['true', 'NoteWidth']);
+  act(() => button()!.click());
+  expect(toggle).toHaveBeenCalledOnce();
+
+  act(() => {
+    container.querySelector('button[aria-label="NoteActions"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  });
+  expect(widthRow()).toBe(false);
+  draw(false);
+  expect(widthRow()).toBe(true);
+  expect(button()!.title).toBe('FullWidth');
+});

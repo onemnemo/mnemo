@@ -32,6 +32,7 @@ import { hasCover } from './covers';
 import { NoteLanguageMenu } from './NoteLanguageMenu';
 import { ProofingIgnoresDialog } from './ProofingIgnoresDialog';
 import { CoverPicker } from './CoverPicker';
+import type { PageFill } from './page-fill';
 import { EDITOR_WIDTH_KEY, useEditorMeasure, useEditorWidthOptions } from './useEditorMeasure';
 
 export function PaneActions({
@@ -39,12 +40,15 @@ export function PaneActions({
   wordCount,
   onMenuOpen,
   measureBandAspect,
+  fill = null,
 }: {
   note: NoteSummaryDto;
   wordCount: number;
   onMenuOpen?: () => void;
   /** Read fresh on each call because the banner width changes with the layout. */
   measureBandAspect: () => number;
+  /** Null where the page of a database and a note would be equally wide, and on any other note. */
+  fill?: PageFill | null;
 }) {
   const t = useT();
   const nt = (key: string, params?: Record<string, string | number>) => t('Notes', key, params);
@@ -112,6 +116,18 @@ export function PaneActions({
 
   return (
     <div className="relative flex items-center gap-0.5">
+      {fill ? (
+        <button
+          type="button"
+          aria-label={nt('FullWidth')}
+          title={fill.filled ? nt('NoteWidth') : nt('FullWidth')}
+          aria-pressed={fill.filled}
+          onClick={fill.toggle}
+          className={barIconButton()}
+        >
+          <AppIcon name="notes/width" size={16} />
+        </button>
+      ) : null}
       <button
         type="button"
         aria-label={nt('Favourite')}
@@ -162,15 +178,17 @@ export function PaneActions({
             {verbs.duplicate.label}
           </MenuItem>
           <MenuSeparator />
-          <MenuSubMenu label={t('Settings', 'EditorWidth')} icon="notes/width">
-            <MenuRadioGroup value={width} onValueChange={(next) => void setSetting(EDITOR_WIDTH_KEY, next)}>
-              {widthOptions.map((option) => (
-                <MenuRadioItem key={option.value} value={option.value}>
-                  {option.value}
-                </MenuRadioItem>
-              ))}
-            </MenuRadioGroup>
-          </MenuSubMenu>
+          {fill?.filled ? null : (
+            <MenuSubMenu label={t('Settings', 'EditorWidth')} icon="notes/width">
+              <MenuRadioGroup value={width} onValueChange={(next) => void setSetting(EDITOR_WIDTH_KEY, next)}>
+                {widthOptions.map((option) => (
+                  <MenuRadioItem key={option.value} value={option.value}>
+                    {option.value}
+                  </MenuRadioItem>
+                ))}
+              </MenuRadioGroup>
+            </MenuSubMenu>
+          )}
           <NoteLanguageMenu noteId={note.id} onManageIgnores={() => setPending('ignores')} />
           <MenuSeparator />
           <MenuItem icon={verbs.export.icon} onSelect={verbs.export.run}>
