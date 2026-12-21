@@ -39,6 +39,8 @@ public static partial class DatabaseSchemaEndpoints
     {
         endpoints.MapPost("/api/databases/{id}/properties", AddPropertyAsync)
             .RequireNotesMigrated().RequireLibraryReady();
+        endpoints.MapPost("/api/databases/{id}/properties/{propertyId}/duplicate", DuplicatePropertyAsync)
+            .RequireNotesMigrated().RequireLibraryReady();
         endpoints.MapPut("/api/databases/{id}/properties/{propertyId}", EditPropertyAsync)
             .RequireNotesMigrated().RequireLibraryReady();
         endpoints.MapDelete("/api/databases/{id}/properties/{propertyId}", DeletePropertyAsync)
@@ -383,6 +385,34 @@ public static partial class DatabaseSchemaEndpoints
         return [.. live.Where(i => i == TitlePropertyId), .. live.Where(i => i != TitlePropertyId)];
     }
 
+    /// <summary>The views once a new property shows in one of them, right after another property, first or last, and in no other.</summary>
+    private static List<Element<DatabaseView>> ShownOnlyIn(DatabaseRecord record, string viewId, string propertyId, string? afterId, bool atStart)
+    {
+        var views = new List<Element<DatabaseView>>(record.Views);
+        var index = Find(record.Views, viewId, v => v.Id).Index;
+
+        // A view with no visible list shows every property, so the others pin what they showed.
+        var shownBefore = ShownWithoutList(record.Properties);
+        for (var i = 0; i < views.Count; i++)
+        {
+            if (i != index && views[i].Item is { Visible: null } other)
+                views[i] = Element<DatabaseView>.Of(other with { Visible = shownBefore });
+        }
+
+        var view = record.Views[index].Item!;
+        var shown = new List<string>(view.Visible ?? shownBefore);
+        var after = afterId is null ? -1 : shown.IndexOf(afterId);
+        var place = atStart ? 0 : after < 0 ? shown.Count : after + 1;
+        // Without a list the new property shows last, so only another place needs one.
+        if (view.Visible is not null || place < shown.Count)
+        {
+            shown.Insert(place, propertyId);
+            views[index] = Element<DatabaseView>.Of(view with { Visible = shown });
+        }
+
+        return views;
+    }
+
     private static async Task<IResult> AddPropertyAsync(
         string id,
         AddDatabasePropertyDto body,
@@ -421,16 +451,8 @@ public static partial class DatabaseSchemaEndpoints
 
         return await EditAsync(id, record =>
         {
-            List<Element<DatabaseView>>? views = null;
-            if (viewId is not null)
-            {
-                var view = Find(record.Views, viewId, v => v.Id);
-                if (view.Kind == FoundKind.Missing)
-                    return Outcome.Refused(UnknownView(viewId));
-                if (view.Kind == FoundKind.Raw)
-                    return Outcome.Refused(ReadOnlyElement(viewId));
-                views = [.. record.Views];
-            }
+            if (viewId is not null && ViewTarget(record, viewId).Refusal is { } viewRefusal)
+                return Outcome.Refused(viewRefusal);
 
             var taken = TakenIds(record);
             var propertyId = Mint(taken);
@@ -451,29 +473,82 @@ public static partial class DatabaseSchemaEndpoints
                 Config = config,
             }));
 
-            if (views is not null)
+            var views = viewId is null ? record.Views : ShownOnlyIn(record, viewId, propertyId, afterId, atStart);
+            return Outcome.Changed(record with { Properties = properties, Views = views });
+        }, databases, notes, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Copies a property and its values, right after the original. Its options get ids of their own, which the
+    /// copied values and the default follow. A value this version cannot read, or that names an option it cannot
+    /// read, is left out of the copy.
+    /// </summary>
+    private static async Task<IResult> DuplicatePropertyAsync(
+        string id,
+        string propertyId,
+        DuplicateDatabasePropertyDto body,
+        IDatabaseStore databases,
+        INoteService notes,
+        CancellationToken cancellationToken)
+    {
+        if (CheckName(body.Name, "A property") is { } nameRefusal)
+            return nameRefusal;
+        var viewId = Blank(body.ViewId);
+
+        return await EditFromRowsAsync(id, (record, _) =>
+        {
+            var found = Find(record.Properties, propertyId, p => p.Id);
+            if (found.Kind == FoundKind.Missing)
+                return (Outcome.Refused(UnknownProperty(propertyId)), null);
+            if (found.Kind == FoundKind.Raw)
+                return (Outcome.Refused(ReadOnlyElement(propertyId)), null);
+            var source = record.Properties[found.Index].Item!;
+            if (source.Id == TitlePropertyId)
+                return (Outcome.Refused(Invalid("The Name property cannot be copied.")), null);
+            if (!PropertyTypes.IsKnown(source.Type))
+                return (Outcome.Refused(ReadOnlyElement(propertyId)), null);
+            if (source.Deleted == true)
+                return (Outcome.Refused(UnknownProperty(propertyId)), null);
+            if (viewId is not null && ViewTarget(record, viewId).Refusal is { } viewRefusal)
+                return (Outcome.Refused(viewRefusal), null);
+
+            var taken = TakenIds(record);
+            var copyId = Mint(taken);
+            var optionIds = new Dictionary<string, string>(StringComparer.Ordinal);
+            var options = new List<Element<SelectOption>>();
+            foreach (var option in (source.Config?.Options ?? []).Select(element => element.Item).OfType<SelectOption>())
             {
-                var index = Find(record.Views, viewId!, v => v.Id).Index;
-
-                // A view with no visible list shows every property, so the others pin what they showed.
-                var shownBefore = ShownWithoutList(record.Properties);
-                for (var i = 0; i < views.Count; i++)
-                {
-                    if (i != index && views[i].Item is { Visible: null } other)
-                        views[i] = Element<DatabaseView>.Of(other with { Visible = shownBefore });
-                }
-
-                var view = record.Views[index].Item!;
-                if (view.Visible is not null || atStart)
-                {
-                    var shown = new List<string>(view.Visible ?? shownBefore);
-                    var place = atStart ? -1 : afterId is null ? -1 : shown.IndexOf(afterId);
-                    shown.Insert(atStart ? 0 : place < 0 ? shown.Count : place + 1, propertyId);
-                    views[index] = Element<DatabaseView>.Of(view with { Visible = shown });
-                }
+                if (option.Deleted == true || !optionIds.TryAdd(option.Id, Mint(taken)))
+                    continue;
+                options.Add(Element<SelectOption>.Of(option with { Id = optionIds[option.Id] }));
             }
 
-            return Outcome.Changed(record with { Properties = properties, Views = views ?? record.Views });
+            var config = source.Config;
+            if (config is not null)
+            {
+                config = config with
+                {
+                    Options = config.Options is null ? null : options,
+                    Default = config.Default is { } chosen ? optionIds.GetValueOrDefault(chosen) : null,
+                };
+            }
+
+            var properties = new List<Element<DatabaseProperty>>(record.Properties);
+            properties.Insert(found.Index + 1, Element<DatabaseProperty>.Of(source with { Id = copyId, Name = body.Name, Config = config }));
+            var views = viewId is null ? record.Views : ShownOnlyIn(record, viewId, copyId, propertyId, atStart: false);
+
+            CellValue? Copy(CellValue value) => value switch
+            {
+                RawCell => null,
+                OptionCell cell => optionIds.TryGetValue(cell.OptionId, out var option) ? cell with { OptionId = option } : null,
+                MultiCell cell when cell.OptionIds.Where(optionIds.ContainsKey).Select(option => optionIds[option]).ToList() is { Count: > 0 } kept => cell with { OptionIds = kept },
+                MultiCell => null,
+                _ => value,
+            };
+            return (Outcome.Changed(record with { Properties = properties, Views = views }), row =>
+                row.Values.TryGetValue(propertyId, out var value) && Copy(value) is { } copied
+                    ? new Dictionary<string, CellValue>(row.Values) { [copyId] = copied }
+                    : null);
         }, databases, notes, cancellationToken).ConfigureAwait(false);
     }
 

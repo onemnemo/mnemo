@@ -26,6 +26,12 @@ public sealed record AddDatabasePropertyDto(
     bool? AtStart = null);
 
 /// <summary>
+/// A copy of a property with its values, named <c>Name</c> and placed right after the original. With
+/// <c>ViewId</c> it shows only in that view, as a new property does.
+/// </summary>
+public sealed record DuplicateDatabasePropertyDto(string? Name, string? ViewId);
+
+/// <summary>
 /// Changes to one property. The <c>Set</c> keys are <c>name</c>, <c>type</c>, <c>deleted</c>,
 /// <c>options</c>, which holds new options to append, <c>format</c>, <c>decimals</c>, <c>hour12</c> and
 /// <c>default</c>. <c>Clear</c> takes <c>format</c>, <c>decimals</c>, <c>hour12</c> and <c>default</c>.

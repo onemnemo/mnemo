@@ -731,7 +731,7 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
               onSetTitle={setRowTitle}
               onOpenRow={openRow}
               peeked={peeked}
-              headerEditing={editable && actions ? { view: selected, rows: rows ?? [], actions, onFilter: filterColumn } : null}
+              headerEditing={editable && actions ? { view: selected, rows: rows ?? [], actions, onFilter: filterColumn, onGroup: viewActions?.setGroup } : null}
               ops={ops}
               selection={rowSelection}
               onSelectionChange={setRowSelection}

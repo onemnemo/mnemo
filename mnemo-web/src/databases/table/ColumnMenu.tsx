@@ -116,6 +116,7 @@ export function ColumnMenuContent({
   onChangeType,
   onInsert,
   onFilter,
+  onGroup,
   opensField,
 }: {
   property: Property
@@ -132,6 +133,7 @@ export function ColumnMenuContent({
   onInsert: (side: "left" | "right") => void
   /** Adds a filter on this property and opens it; absent when the view cannot take one. */
   onFilter?: () => void
+  onGroup?: (propertyId: string | null) => void
   /** Read as the menu closes: the chosen item opens a panel or a dialog that takes focus itself. */
   opensField: RefObject<boolean>
 }) {
@@ -178,8 +180,8 @@ export function ColumnMenuContent({
       <MenuItem icon="arrow-down" onSelect={() => actions.sort(property.id, "desc")}>
         {label("DatabaseColumnSortDescending")}
       </MenuItem>
-      {spec?.groupable ? (
-        <MenuItem icon="layers" onSelect={() => actions.group(property)}>
+      {spec?.groupable && onGroup ? (
+        <MenuItem icon="layers" onSelect={() => onGroup(grouped ? null : property.id)}>
           {label(grouped ? "DatabaseColumnUngroup" : "DatabaseColumnGroup")}
         </MenuItem>
       ) : null}
@@ -210,6 +212,11 @@ export function ColumnMenuContent({
       {!isTitle ? (
         <>
           <MenuSeparator />
+          {spec ? (
+            <MenuItem icon="copy" onSelect={() => actions.duplicate(property.id, view.id)}>
+              {label("DatabaseRowDuplicate")}
+            </MenuItem>
+          ) : null}
           <MenuItem icon="trash-2" danger onSelect={() => actions.remove(property.id)}>
             {label("DatabaseColumnDelete")}
           </MenuItem>

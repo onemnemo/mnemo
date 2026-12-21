@@ -1060,6 +1060,12 @@ export interface AddDatabasePropertyDto {
   options?: NewDatabaseOptionDto[]
 }
 
+/** Mirrors Mnemo.Host/Contracts/Databases/DatabaseSchemaDto.cs DuplicateDatabasePropertyDto. */
+export interface DuplicateDatabasePropertyDto {
+  name: string
+  viewId?: string | null
+}
+
 /** Mirrors Mnemo.Host/Contracts/Databases/DatabaseSchemaDto.cs EditDatabasePropertyDto. */
 export interface EditDatabasePropertyDto {
   set?: {

@@ -60,14 +60,6 @@ export function moveAfter(stored: readonly string[], id: string, afterId: string
   return [...rest.slice(0, at + 1), id, ...rest.slice(at + 1)]
 }
 
-/** `ids` with `id` placed after `afterId`, or first, or last when `afterId` is not in the list. */
-export function insertId(ids: readonly string[], id: string, place: InsertPlace): string[] {
-  const rest = ids.filter((other) => other !== id)
-  if ("atStart" in place) return [id, ...rest]
-  const at = rest.indexOf(place.afterPropertyId)
-  return at === -1 ? [...rest, id] : [...rest.slice(0, at + 1), id, ...rest.slice(at + 1)]
-}
-
 /**
  * The index a dragged column takes in the new order for a pointer at `x` (strip coordinates): the
  * number of other columns whose middle lies left of it. `floor` keeps it clear of a pinned column.
@@ -100,6 +92,19 @@ export function propertyLabel(property: Property, t: TranslateFn): string {
   if ((property.name ?? "").trim() !== "") return property.name ?? ""
   const spec = specOf(property.type)
   return spec ? t("NotesEditor", spec.labelKey) : ""
+}
+
+const MAX_NAME = 200
+
+/** The name of a copy: the original's with the first free number after it, as in "Budget (1)". */
+export function copyName(name: string, taken: readonly string[]): string {
+  const used = new Set(taken.map((other) => other.trim().toLocaleLowerCase()))
+  const stem = name.trim().replace(/ \(\d{1,2}\)$/, "")
+  for (let n = 1; ; n += 1) {
+    const end = ` (${String(n)})`
+    const copy = stem.slice(0, MAX_NAME - end.length) + end
+    if (!used.has(copy.toLocaleLowerCase())) return copy
+  }
 }
 
 /** The view's sort on a property, if it has one. */

@@ -14,6 +14,7 @@ import { useI18nStore } from "@/i18n/store"
 import { useDialogStore } from "@/stores/dialog"
 
 import { databaseKey, databaseRowsKey, rowFromDto } from "../api"
+import { getSnapshot, resetHistoryForTests, undo } from "../history"
 import { resetRowsCacheForTests } from "../rows-cache"
 import { DatabaseView } from "./DatabaseView"
 
@@ -55,6 +56,7 @@ const EN = {
   DatabaseColumnInsertLeft: "Insert left",
   DatabaseColumnInsertRight: "Insert right",
   DatabaseColumnDelete: "Delete",
+  DatabaseRowDuplicate: "Duplicate",
   DatabaseColumnResize: "Resize column",
   DatabaseCalcNone: "None",
   DatabaseCalcSum: "Sum",
@@ -148,6 +150,7 @@ afterEach(() => {
   host.remove()
   client.clear()
   resetRowsCacheForTests()
+  resetHistoryForTests()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
   useI18nStore.setState({ bundle: {} })
@@ -245,12 +248,13 @@ describe("column menu", () => {
       "Hide",
       "Insert left",
       "Insert right",
+      "Duplicate",
       "Delete",
     ])
     expect(document.querySelectorAll("[role='menu'] [role='separator']")).toHaveLength(3)
   })
 
-  it("leaves Change type, Hide, Insert left and Delete off the title", () => {
+  it("leaves Change type, Hide, Insert left, Duplicate and Delete off the title", () => {
     mount([tableView])
     openMenu("title")
 
@@ -335,6 +339,18 @@ describe("column menu", () => {
     expect(writes()[0].url).toMatch(/\/sorts\/s1$/)
   })
 
+  it("reads the database again when the host refuses an edit", async () => {
+    mount([tableView])
+    const read = vi.fn(() => json(databaseDto([tableView])))
+    fetchMock.mockImplementation((url: string, init?: RequestInit) =>
+      Promise.resolve(init?.method === "POST" ? new Response("{}", { status: 500 }) : /\/databases\/db$/.test(String(url)) ? read() : json(rows)),
+    )
+    openMenu("qty")
+    choose("Sort ascending")
+    await settle()
+    expect(read).toHaveBeenCalledOnce()
+  })
+
   it("hides a column by writing the visible list without it", async () => {
     mount([tableView])
     openMenu("qty")
@@ -380,6 +396,28 @@ describe("column menu", () => {
     choose("24 hour")
     await settle()
     expect(writes().map((write) => write.body)).toEqual([{ set: { format: "percent" } }, { clear: ["decimals"] }, { set: { hour12: false } }])
+  })
+
+  it("copies a column into this view, reads the rows again and takes the copy back on undo", async () => {
+    const copy = { ...properties[1], id: "copy", name: "Pages (1)" }
+    const copied = { ...databaseDto([tableView], [...properties.slice(0, 2), copy, ...properties.slice(2)]), updatedAt: LATER }
+    mount([tableView], {
+      answer: (call) => (call.url.endsWith("/duplicate") ? { ...copied, previous: { addedProperties: ["copy"] } } : null),
+    })
+    openMenu("qty")
+    choose("Duplicate")
+    await settle()
+
+    expect(writes()).toHaveLength(1)
+    expect(writes()[0]).toMatchObject({ method: "POST", body: { name: "Pages (1)", viewId: "v1" } })
+    expect(writes()[0].url).toMatch(/\/properties\/qty\/duplicate$/)
+    expect(fetchMock.mock.calls.some(([url, init]) => (init as RequestInit | undefined)?.method === undefined && String(url).includes("/rows"))).toBe(true)
+    expect(header("copy").textContent).toContain("Pages (1)")
+
+    await act(() => undo("db"))
+    expect(writes()[1]).toMatchObject({
+      body: { changes: [{ kind: "property", propertyId: "copy", set: { deleted: true } }] },
+    })
   })
 
   it("marks a column deleted without a dialog", async () => {
@@ -507,10 +545,11 @@ describe("add property", () => {
     expect(writes()[0]).toMatchObject({ method: "POST", body: { name: "", type: "number", viewId: "v1", afterPropertyId: "title" } })
   })
 
-  it("writes nothing more when the host already placed the column in the view list", async () => {
+  it("leaves the place of the column to the host, in a view without its own list too", async () => {
     const created = { id: "new1", name: "Due", type: "date" }
-    mount([{ ...tableView, visible: ["title", "qty", "st"] }], {
-      answer: (call) => (call.url.endsWith("/properties") ? databaseDto([tableView], [...properties, created]) : null),
+    mount([tableView], {
+      answer: (call) =>
+        call.url.endsWith("/properties") ? { ...databaseDto([tableView], [...properties, created]), previous: { addedProperties: ["new1"] } } : null,
     })
     openMenu("qty")
     choose("Insert right")
@@ -518,6 +557,7 @@ describe("add property", () => {
     await settle()
 
     expect(writes()).toHaveLength(1)
+    expect(getSnapshot("db").undoLabel).toBe("Property")
   })
 
   it("adds at the end from the plus", async () => {
@@ -557,20 +597,6 @@ describe("add property", () => {
     await settle()
 
     expect(writes()[0]).toMatchObject({ method: "POST", body: { name: "Pages", type: "number" } })
-  })
-
-  it("lists a view without its own list in the place asked for", async () => {
-    const created = { id: "new1", name: "Due", type: "date" }
-    mount([tableView], {
-      answer: (call) => (call.url.endsWith("/properties") ? databaseDto([tableView], [...properties, created]) : null),
-    })
-    openMenu("qty")
-    choose("Insert right")
-    act(() => button("Date").click())
-    await settle()
-
-    expect(writes()).toHaveLength(2)
-    expect(writes()[1]).toMatchObject({ method: "PUT", body: { set: { visible: ["title", "qty", "new1", "st", "when", "ok", "site"] } } })
   })
 })
 

@@ -15,6 +15,7 @@ import type {
   DatabaseDto,
   DatabaseRowDto,
   EditDatabaseOptionDto,
+  DuplicateDatabasePropertyDto,
   EditDatabasePropertyDto,
   EditDatabaseViewDto,
   EditViewFilterDto,
@@ -352,6 +353,11 @@ export function addDatabaseProperty(id: string, request: AddDatabasePropertyDto)
     options: request.options,
   }
   return apiFetch<DatabaseDto>(`${path(id)}/properties`, post(body))
+}
+
+/** Copies a property with its settings and values, right after the original, and shows the copy in one view only. */
+export function duplicateDatabaseProperty(id: string, propertyId: string, request: DuplicateDatabasePropertyDto): Promise<DatabaseDto> {
+  return apiFetch<DatabaseDto>(`${path(id)}/properties/${encodeURIComponent(propertyId)}/duplicate`, post(request))
 }
 
 /** Changes the keys named in `set` and nothing else. A type change keeps the property's config keys. */
@@ -850,13 +856,31 @@ function useSchemaMutation<TArgs extends { databaseId: string }>(
       }
       writeDatabaseIfNewer(client, database)
     },
+    // The cache may show the edit already, or miss the answer of an earlier one that waited for this.
+    onError: (_error, args) => void invalidateDatabase(client, args.databaseId),
   })
 }
 
 export function useAddDatabaseProperty() {
-  return useSchemaMutation(({ databaseId, ...request }: { databaseId: string } & AddDatabasePropertyDto) =>
-    addDatabaseProperty(databaseId, request),
+  return useSchemaMutation(
+    ({ databaseId, ...request }: { databaseId: string } & AddDatabasePropertyDto) => addDatabaseProperty(databaseId, request),
+    undefined,
+    "Property",
   )
+}
+
+/** The rows get the copied values, so they are read again. */
+export function useDuplicateDatabaseProperty() {
+  const client = useQueryClient()
+  return useMutation<DatabaseDto, ApiError, { databaseId: string; propertyId: string } & DuplicateDatabasePropertyDto>({
+    mutationFn: ({ databaseId, propertyId, ...request }) => duplicateDatabaseProperty(databaseId, propertyId, request),
+    onSuccess: (database) => {
+      recordSchemaEdit(database.id, "Property", database)
+      writeDatabaseIfNewer(client, database)
+      void client.invalidateQueries({ queryKey: databaseRowsKey(database.id) })
+      void client.invalidateQueries({ queryKey: [...databaseKey(database.id), "row"] })
+    },
+  })
 }
 
 /** Removes a deleted property for good. Every row loses its cell, so the rows are read again. */

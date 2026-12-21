@@ -11,17 +11,30 @@ import { cn } from "@/lib/utils"
 
 import { databaseRowsQueryOptions } from "../api"
 import { specOf } from "../model/registry"
-import type { Property } from "../model/schema"
+import type { DatabaseSchema, Property } from "../model/schema"
 import { askChangeType } from "../table/ask-change-type"
 import { propertyLabel } from "../table/column-edits"
 import { NameField, TypeItems } from "../table/ColumnMenu"
+import { lastViewId } from "../table/open-view"
 import type { PropertyActions } from "../table/use-property-actions"
 import { emptyAfterConversion } from "../view/newRow"
 
 /** A list of rows read this recently is good enough to count from. */
 const COUNT_STALE_MS = 60_000
 
-export function PropertyLabel({ id, databaseId, property, actions }: { id: string; databaseId: string; property: Property; actions: PropertyActions | null }) {
+export function PropertyLabel({
+  id,
+  databaseId,
+  schema,
+  property,
+  actions,
+}: {
+  id: string
+  databaseId: string
+  schema: DatabaseSchema
+  property: Property
+  actions: PropertyActions | null
+}) {
   const t = useT()
   const client = useQueryClient()
   const [open, setOpen] = useState(false)
@@ -100,6 +113,9 @@ export function PropertyLabel({ id, databaseId, property, actions }: { id: strin
               onSettings={(change) => actions.settings(property.id, change)}
             />
             <MenuSeparator />
+            <MenuItem icon="copy" onSelect={() => actions.duplicate(property.id, lastViewId(databaseId, schema))}>
+              {t("NotesEditor", "DatabaseRowDuplicate")}
+            </MenuItem>
           </>
         ) : null}
         <MenuItem icon="trash-2" danger onSelect={() => actions.remove(property.id)}>

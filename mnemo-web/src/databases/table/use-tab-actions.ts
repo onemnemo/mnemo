@@ -3,7 +3,7 @@
 import { useQueryClient } from "@tanstack/react-query"
 import { useMemo } from "react"
 
-import { invalidateDatabase, useDeleteDatabaseView, useDuplicateDatabaseView, useEditDatabaseView, useMoveDatabaseView } from "../api"
+import { useDeleteDatabaseView, useDuplicateDatabaseView, useEditDatabaseView, useMoveDatabaseView } from "../api"
 import { decodeSchema, orderedViews, viewById, type DatabaseSchema } from "../model/schema"
 import { patchCachedView } from "./view-cache"
 
@@ -27,13 +27,12 @@ export function useTabActions(databaseId: string, schema: DatabaseSchema | undef
 
   return useMemo<TabActions | null>(() => {
     if (!editable || !schema) return null
-    const onError = () => void invalidateDatabase(client, databaseId)
     return {
       rename: (viewId, name) => {
         const next = name.trim()
         if (next === "" || next === (viewById(schema, viewId)?.name ?? "")) return
         patchCachedView(client, databaseId, viewId, (json) => ({ ...json, name: next }))
-        editView({ databaseId, viewId, set: { name: next } }, { onError })
+        editView({ databaseId, viewId, set: { name: next } })
       },
       duplicate: async (viewId) => {
         const before = new Set(orderedViews(schema).map((existing) => existing.id))
@@ -41,7 +40,6 @@ export function useTabActions(databaseId: string, schema: DatabaseSchema | undef
           const database = await duplicate({ databaseId, viewId })
           return orderedViews(decodeSchema(database)).find((copy) => !before.has(copy.id))?.id ?? null
         } catch {
-          onError()
           return null
         }
       },
@@ -50,11 +48,10 @@ export function useTabActions(databaseId: string, schema: DatabaseSchema | undef
           await move({ databaseId, viewId, afterViewId })
           return true
         } catch {
-          onError()
           return false
         }
       },
-      remove: (viewId) => remove({ databaseId, viewId }, { onError }),
+      remove: (viewId) => remove({ databaseId, viewId }),
     }
   }, [client, databaseId, schema, editable, editView, duplicate, move, remove])
 }

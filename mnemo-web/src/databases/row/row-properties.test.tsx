@@ -201,6 +201,15 @@ describe("the property menu on a row's page", () => {
     expect(harness.writesTo(/\/properties\//)).toEqual([])
   })
 
+  it("copies a property into the view that was open last", async () => {
+    mount()
+    openMenu("note")
+    await settle()
+    click(menuItem("Duplicate")!)
+    await settle()
+    expect(harness.writesTo(/\/properties\/note\/duplicate$/)[0].body).toEqual({ name: "Notes (1)", viewId: "v1" })
+  })
+
   it("adds a property and puts the focus on its value", async () => {
     mount()
     click(button("Add property")!)

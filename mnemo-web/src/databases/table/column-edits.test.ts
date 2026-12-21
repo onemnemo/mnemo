@@ -5,10 +5,10 @@ import {
   calcLabelKey,
   calculationsFor,
   clampWidth,
+  copyName,
   deletedPropertiesOf,
   firstCondition,
   hiddenPropertiesOf,
-  insertId,
   moveAfter,
   moveId,
   reorderTarget,
@@ -49,12 +49,6 @@ describe("column order", () => {
   it("moves an id after another in a stored list and keeps the ids the view does not show", () => {
     expect(moveAfter(["t", "a", "old", "b"], "a", "b")).toEqual(["t", "old", "b", "a"])
     expect(moveAfter(["t", "a", "old", "b"], "b", null)).toEqual(["b", "t", "a", "old"])
-  })
-
-  it("inserts after an id, at the start, or last when the id is not there", () => {
-    expect(insertId(["t", "a", "b"], "n", { afterPropertyId: "a" })).toEqual(["t", "a", "n", "b"])
-    expect(insertId(["t", "a"], "n", { atStart: true })).toEqual(["n", "t", "a"])
-    expect(insertId(["t", "a"], "n", { afterPropertyId: "zz" })).toEqual(["t", "a", "n"])
   })
 })
 
@@ -98,6 +92,14 @@ describe("labels and types", () => {
     expect(calculationsFor(check)).toEqual(["count_all", "checked", "unchecked", "percent_checked"])
     expect(firstCondition(number)).toBe("is")
     expect(firstCondition({ id: "x", type: "from-the-future" })).toBeNull()
+  })
+
+  it("numbers a copy with the first free number", () => {
+    expect(copyName("Budget", ["Name", "Budget"])).toBe("Budget (1)")
+    expect(copyName("Budget", ["Budget", "budget (1)", "Budget (3)"])).toBe("Budget (2)")
+    expect(copyName("Budget (1)", ["Budget", "Budget (1)"])).toBe("Budget (2)")
+    expect(copyName("Revenue (2025)", ["Revenue (2025)"])).toBe("Revenue (2025) (1)")
+    expect(copyName("x".repeat(200), [])).toBe(`${"x".repeat(196)} (1)`)
   })
 
   it("finds the sort on a property", () => {

@@ -28,6 +28,8 @@ export interface HeaderEditing {
   actions: ColumnActions
   /** Adds a filter on the property and opens it. */
   onFilter?: (property: Property) => void
+  /** Groups the view by a property, or lifts its grouping with null. */
+  onGroup?: (propertyId: string | null) => void
 }
 
 interface DragState {
@@ -116,7 +118,7 @@ function HeaderCell({
       </div>
     )
   }
-  const { actions, view, rows, onFilter } = editing
+  const { actions, view, rows, onFilter, onGroup } = editing
 
   const commitName = () => {
     const next = draft.current
@@ -215,10 +217,8 @@ function HeaderCell({
     const current = resizing.current
     resizing.current = null
     escape.stop()
-    if (!current) return
-    // The live width stays until the host answers, so the column does not jump back first.
-    if (current.width === current.startWidth) onLiveWidths(null)
-    else actions.resize(fixed(current.width), () => onLiveWidths(null))
+    if (current && current.width !== current.startWidth) actions.resize(fixed(current.width))
+    onLiveWidths(null)
   }
 
   return (
@@ -257,6 +257,7 @@ function HeaderCell({
                 onNameEnter={commitName}
                 onChangeType={changeType}
                 onInsert={setInsert}
+                onGroup={onGroup}
                 onFilter={onFilter ? () => onFilter(property) : undefined}
                 opensField={opensField}
               />
