@@ -445,6 +445,10 @@
 .notes-doc .ProseMirror > .notes-database-block {
   content-visibility: visible;
 }
+/* On its own page a database is as wide as the page. The text around it keeps the note width. */
+.notes-doc .ProseMirror > .notes-database-block:has(> * > [data-fills-page]) {
+  width: 100cqi;
+}
 .notes-doc .notes-table-scroll {
   overflow-x: auto;
   overflow-y: hidden;
@@ -1263,6 +1267,10 @@
 /* A top-level table or board wider than the text column grows to the right, into the pane's free space. */
 .notes-doc .ProseMirror > .notes-database-block[data-database-island] {
   --db-reach: var(--note-overhang, 0px);
+}
+/* The database that fills its page already ends at the pane's margin. */
+.notes-doc .ProseMirror > .notes-database-block[data-database-island]:has(> * > [data-fills-page]) {
+  --db-reach: 0px;
 }
 /* Only the loading state reserves height, the title, the tab bar, the header row and two rows, so
  * the read that follows does not move what is below. A missing database or a short table is as

@@ -135,7 +135,9 @@ export function measure(view: EditorView, pointerY: number): Measurement {
     pos += node.nodeSize;
     return splitRow;
   });
-  return { rows, splitRows, listRows, left: first.left, width: first.width };
+  // The line is as wide as the text. A database that fills the page is wider than the text.
+  const text = root.getBoundingClientRect();
+  return { rows, splitRows, listRows, left: text.left, width: text.width };
 }
 
 function posOfChild(view: EditorView, index: number): number {

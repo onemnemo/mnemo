@@ -2,6 +2,8 @@ import type { NoteFolderDto, NoteSummaryDto } from "@/api/types"
 import type { DatabasePlaces } from "@/databases/places"
 import { folderChain } from "@/library/tree-model"
 
+import { listsRow } from "../untouched-row"
+
 export interface RecentNoteRow {
   noteId: string
   title: string
@@ -10,6 +12,7 @@ export interface RecentNoteRow {
   meta: string
   date: string
   emoji: string | null
+  isDatabase?: boolean
 }
 
 export interface RecentNoteOptions {
@@ -43,8 +46,7 @@ export function buildRecentNoteRows(
 
   return notes
     .filter((note) => stamp(note) >= cutoff)
-    // A new row has no name yet, so a list of them would say nothing.
-    .filter((note) => !note.databaseId || (note.title.trim() !== "" && !options.places.hides(note)))
+    .filter((note) => listsRow(note, options.places))
     .slice()
     .sort((left, right) => stamp(right) - stamp(left))
     .slice(0, options.limit)
@@ -58,10 +60,10 @@ export function buildRecentNoteRows(
         noteId: note.id,
         date,
         emoji: note.emoji ?? null,
+        isDatabase: Boolean(note.pageDatabaseId),
         title: title === "" ? options.untitled : title,
         context: options.places.nameFor(note),
-        // Uses U+00B7 and only appears when there is a folder.
-        meta: path === "" ? date : `${path} · ${date}`,
+        meta: path === "" ? date : `${path}, ${date}`,
       }
     })
 }

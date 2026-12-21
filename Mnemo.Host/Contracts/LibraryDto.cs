@@ -24,7 +24,8 @@ public sealed record LibraryItemDto(
     string? ParentNoteId,
     string? Icon = null,
     bool IsEmpty = false,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? DatabaseId = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? DatabaseId = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? PageDatabaseId = null);
 
 /// <summary>Sent with status 503 while folders are closed.</summary>
 public sealed record LibraryMigratingDto(string Error, string Message, string? Failure, string? SnapshotPath);

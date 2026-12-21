@@ -16,7 +16,7 @@ import type {
 } from "@/api/types"
 import { databaseListKey } from "@/databases/list"
 import { invalidateLibrary } from "@/library/keys"
-import { movesNote, syncNoteEmptiness, syncNoteMetadata } from "@/notes/metadata-cache"
+import { databasesIn, movesNote, syncNoteEmptiness, syncNoteMetadata } from "@/notes/metadata-cache"
 import { blocksJsonText } from "@/notes/model/wire"
 import { saveOpenNote } from "@/notes/save/open-note"
 import type { TrashActionDto } from "@/trash/types"
@@ -109,6 +109,20 @@ export function useNotesQuery(enabled = true, options: { staleTime?: number } = 
   return useQuery(noteListQueryOptions({ enabled, staleTime: options.staleTime }))
 }
 
+/**
+ * The database a note is the page of. Null when the note is not one. Undefined while the list is not loaded. Reads
+ * the cached list and never fetches it.
+ */
+export function usePageDatabaseId(id: string): string | null | undefined {
+  return useQuery({
+    ...noteListQueryOptions({ enabled: false }),
+    select: (list) => {
+      const note = list.find((entry) => entry.id === id)
+      return note && (note.pageDatabaseId ?? null)
+    },
+  }).data
+}
+
 export function useNoteFoldersQuery() {
   return useQuery<NoteFolderDto[], ApiError>({
     queryKey: noteFoldersKey,
@@ -195,6 +209,11 @@ export function readCachedNoteTitle(id: string): string | undefined {
 
 export function readCachedNoteEmoji(id: string): string | undefined {
   return queryClient.getQueryData<NoteSummaryDto[]>(noteListKey)?.find((note) => note.id === id)?.emoji ?? undefined
+}
+
+/** Whether a note is the page of a database. Only as current as the loaded note list. */
+export function readCachedIsDatabasePage(id: string): boolean {
+  return Boolean(queryClient.getQueryData<NoteSummaryDto[]>(noteListKey)?.find((note) => note.id === id)?.pageDatabaseId)
 }
 
 /** The database a note is a row of. Only as current as the loaded note list. */
@@ -342,6 +361,11 @@ async function commitAndCache(
       previous && blocks ? { ...previous, blocks, ver: result.ver, modifiedAt } : previous,
     )
     if (blocks && syncNoteEmptiness(client, noteListKey, id, blocks)) invalidateLibrary(client)
+    // A note is the page of a database only while it holds its block.
+    if (blocks && cached?.blocks && databasesIn(blocks) !== databasesIn(cached.blocks)) {
+      void client.invalidateQueries({ queryKey: noteListKey, exact: true })
+      invalidateLibrary(client)
+    }
     // Setting the data cleared the stale mark. Restoring it makes an open note read again after the save.
     if (unsure) void client.invalidateQueries({ queryKey: noteKey(id), exact: true })
   } else {

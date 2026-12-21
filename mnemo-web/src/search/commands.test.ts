@@ -42,14 +42,14 @@ describe("commandSections", () => {
   it("groups commands in a fixed order when nothing is typed", () => {
     const sections = commandSections(entries(), "")
     expect(sections.map((section) => section.group)).toEqual(["create", "study", "goto", "appearance"])
-    expect(sections[0].entries.map((entry) => entry.label)).toEqual(["New page", "New deck", "New mindmap", "New folder"])
+    expect(sections[0].entries.map((entry) => entry.label)).toEqual(["New page", "New database", "New deck", "New mindmap", "New folder"])
   })
 
   it("ranks matches in one list, best first", () => {
     const sections = commandSections(entries(), "new")
     expect(sections).toHaveLength(1)
     expect(sections[0].group).toBeNull()
-    expect(sections[0].entries.slice(0, 4).map((entry) => entry.label)).toEqual(["New page", "New deck", "New mindmap", "New folder"])
+    expect(sections[0].entries.slice(0, 5).map((entry) => entry.label)).toEqual(["New page", "New database", "New deck", "New mindmap", "New folder"])
   })
 
   it("finds a command by the letters of its name in order", () => {

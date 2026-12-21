@@ -3,6 +3,7 @@ import type { DeckSummaryDto, NoteSummaryDto, StatRecordDto } from "@/api/types"
 import type { DatabasePlaces } from "@/databases/places"
 
 import { readDateTime } from "../../stats"
+import { listsRow } from "../untouched-row"
 
 const DECK_KEY_PREFIX = "deck:"
 
@@ -15,6 +16,7 @@ export interface RecentRow {
   /** The database a row is in. */
   context?: string
   icon: string | null
+  isDatabase?: boolean
   touchedAt: number
   href: string
 }
@@ -45,14 +47,14 @@ export function buildRecentRows(
     const touchedAt = parseDate(note.modifiedAt)
     if (touchedAt === undefined) continue
     const title = note.title.trim()
-    // A new row has no name yet, so a list of them would say nothing.
-    if (note.databaseId && (title === "" || options.places.hides(note))) continue
+    if (!listsRow(note, options.places)) continue
     rows.push({
       kind: "note",
       id: note.id,
       title: title === "" ? options.untitled : title,
       context: options.places.nameFor(note),
       icon: note.emoji ?? null,
+      isDatabase: Boolean(note.pageDatabaseId),
       touchedAt,
       href: `#/notes/${note.id}`,
     })

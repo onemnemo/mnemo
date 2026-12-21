@@ -69,6 +69,34 @@ public sealed class DatabaseListTests
     }
 
     [Fact]
+    public async Task The_page_of_a_database_names_it_until_its_block_is_gone_and_an_inline_host_does_not()
+    {
+        await using var h = new DatabaseHttpHarness();
+        await h.StartAsync();
+        await SeedAsync(h);
+        await h.Notes.SaveNoteAsync(new Note { NoteId = "inline-host", Title = "Inline host", Blocks = [DatabaseBlock("db-inline")] });
+        Assert.True((await h.Databases.CreateAsync(Record("db-inline", "inline-host", DatabaseNames.PlacementInline, "Inline name"), null, [])).IsSuccess);
+
+        async Task<string?> PageIdAsync(string id)
+        {
+            var listed = (await ReadAsync(await h.Client.GetAsync("/api/notes"))).EnumerateArray().Single(n => n.GetProperty("id").GetString() == id);
+            var read = await ReadAsync(await h.Client.GetAsync($"/api/notes/{id}"));
+            var inList = listed.TryGetProperty("pageDatabaseId", out var a) ? a.GetString() : null;
+            Assert.Equal(inList, read.TryGetProperty("pageDatabaseId", out var b) ? b.GetString() : null);
+            return inList;
+        }
+
+        Assert.Equal("db-1", await PageIdAsync("host"));
+        foreach (var other in new[] { "inline-host", "r0", "plain" })
+            Assert.Null(await PageIdAsync(other));
+
+        var host = (await h.Notes.GetNoteAsync("host"))!;
+        host.Blocks = [];
+        Assert.True((await h.Notes.SaveNoteAsync(host)).IsSuccess);
+        Assert.Null(await PageIdAsync("host"));
+    }
+
+    [Fact]
     public async Task A_database_store_that_throws_on_read_still_gives_the_full_list_and_logs_a_warning()
     {
         var store = DispatchProxy.Create<IDatabaseStore, ThrowingStore>();

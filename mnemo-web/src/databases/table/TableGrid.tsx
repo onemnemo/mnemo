@@ -8,7 +8,7 @@ import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/component
 import { IconButton } from "@/components/ui/icon-button"
 import { useT } from "@/i18n/useT"
 import { openExternally } from "@/lib/external"
-import { NoteScrollerContext } from "@/lib/scroller-context"
+import { NoteOverhangContext, NoteScrollerContext } from "@/lib/scroller-context"
 import { cn } from "@/lib/utils"
 
 import type { DatabaseRow } from "../api"
@@ -26,7 +26,7 @@ import { CellView } from "./CellView"
 import { freezeGroups } from "./frozen-groups"
 import { linkTarget } from "./link-target"
 import { ADD_COLUMN_WIDTH } from "./column-edits"
-import { columnWidth } from "./column-width"
+import { columnVar, sharedWidths, TAIL_VAR } from "./column-width"
 import { cellId, collapsed as collapsedRange, IDLE, indexOfActive, isMultiCell, rangeBetween, rangeOf, reduceGridKey, scrollToReveal, type GridEffect, type GridLayout, type GridPosition, type GridState } from "./grid-keys"
 import { FooterRow } from "./FooterRow"
 import { HeaderStrip, type HeaderEditing } from "./HeaderStrip"
@@ -88,11 +88,10 @@ function entriesOf(groups: readonly ViewGroupResult[], collapsed: ReadonlySet<st
 interface RowProps {
   row: DatabaseRow
   columns: readonly Property[]
-  widths: readonly number[]
   locale: string
   showIcon: boolean
-  /** Width of the empty strip at the row's end, so its rule runs as far as the header's. */
-  tail: number
+  /** Adds an empty cell after the last column. The row border then matches the header width. */
+  tail: boolean
   gridId: string
   activeColumn: string | null
   editing: boolean
@@ -117,7 +116,6 @@ interface RowProps {
 const Row = memo(function Row({
   row,
   columns,
-  widths,
   locale,
   showIcon,
   tail,
@@ -166,13 +164,13 @@ const Row = memo(function Row({
             aria-selected={active || undefined}
             data-active={active ? "" : undefined}
             data-column-id={property.id}
-            style={{ width: widths[index] }}
+            style={{ width: `var(${columnVar(index)})` }}
             onMouseDown={(event) => onCellDown(row.noteId, property.id, event)}
             onClick={(event) => onCellClick(row.noteId, property.id, event)}
             onDoubleClick={() => onEditStart(row.noteId, property.id, "")}
             className={cn(
               "flex shrink-0 items-center gap-1.5 overflow-hidden border-b border-line-grid px-2.5 text-[15px] text-ink",
-              (index < columns.length - 1 || tail > 0) && "border-r",
+              (index < columns.length - 1 || tail) && "border-r",
               property.type === "number" && "justify-end",
               active && "outline-2 -outline-offset-2 outline-accent",
             )}
@@ -201,7 +199,7 @@ const Row = memo(function Row({
           </div>
         )
       })}
-      {tail > 0 ? <div aria-hidden style={{ width: tail }} className="shrink-0 border-b border-line-grid" /> : null}
+      {tail ? <div aria-hidden style={{ width: `var(${TAIL_VAR})` }} className="shrink-0 border-b border-line-grid" /> : null}
     </div>
   )
   return line
@@ -280,28 +278,32 @@ export function TableGrid({
   const { follow: followBody, onBodyScroll: onSideways, onHeadScroll } = useSidewaysSync(headRef, sidewaysRef)
   const provided = useContext(NoteScrollerContext)
 
-  // Widths during a resize until the host saves them. Other columns do not move.
-  const [liveWidth, setLiveWidth] = useState<{ id: string; width: number } | null>(null)
-  const widths = useMemo(
-    () => columns.map((property) => (liveWidth?.id === property.id ? liveWidth.width : columnWidth(view, property.id, property.type))),
-    [columns, view, liveWidth],
-  )
-  const total = useMemo(() => widths.reduce((sum, width) => sum + width, 0), [widths])
-  const offsets = useMemo(() => columnOffsets(widths), [widths])
-  // The text column's width, and how far past it a table wider than the column may run.
+  // Width of the note's text column. `reach` is how far a wide table may go past it.
   const [gridWidth, setGridWidth] = useState(0)
   const [reach, setReach] = useState(0)
+  const addWidth = headerEditing ? ADD_COLUMN_WIDTH : 0
+  // Widths during a resize until the host saves them. Other columns do not move.
+  const [liveWidths, setLiveWidths] = useState<Readonly<Record<string, number>> | null>(null)
+  const widths = useMemo(() => {
+    const shared = sharedWidths(columns, view, gridWidth === 0 ? null : gridWidth - addWidth, reach)
+    return columns.map((property, index) => liveWidths?.[property.id] ?? shared[index])
+  }, [columns, view, gridWidth, addWidth, reach, liveWidths])
+  const total = useMemo(() => widths.reduce((sum, width) => sum + width, 0), [widths])
+  const offsets = useMemo(() => columnOffsets(widths), [widths])
   const [sidewaysEl, setSidewaysEl] = useState<HTMLDivElement | null>(null)
   const setSideways = useCallback((el: HTMLDivElement | null) => {
     sidewaysRef.current = el
     setSidewaysEl(el)
   }, [])
   useScrollEdges(sidewaysEl, [headRef])
-  const addWidth = headerEditing ? ADD_COLUMN_WIDTH : 0
   // The add column and fill count toward the table width. The row borders then reach the column edge.
   const fill = Math.max(0, gridWidth - total - addWidth)
   const wide = gridWidth > 0 && total + addWidth > gridWidth
   const tail = addWidth + fill
+  const widthVars = useMemo(
+    () => Object.fromEntries([...widths.map((width, index) => [columnVar(index), `${String(width)}px`]), [TAIL_VAR, `${String(tail)}px`]]) as CSSProperties,
+    [widths, tail],
+  )
   const groupProperty = useMemo(() => groupPropertyOf(view, schema), [view, schema])
   const showIcon = view.showIcon !== false
 
@@ -473,11 +475,12 @@ export function TableGrid({
   const columnsRef = useRef(columns)
   columnsRef.current = columns
   const propertyOf = useCallback((columnId: string) => columnsRef.current.find((property) => property.id === columnId), [])
+  const overhang = useContext(NoteOverhangContext)
   useLayoutEffect(() => {
     const measure = () => {
       const grid = gridRef.current?.getBoundingClientRect()
       if (!grid || grid.width === 0) return
-      setGridWidth(columnWidthOf(gridRef.current!))
+      setGridWidth(Math.floor(columnWidthOf(gridRef.current!)))
       setReach(reachOf(gridRef.current!))
       const edge = scrollerOf()?.getBoundingClientRect().left ?? 0
       setNarrow(grid.left - edge < GUTTER_WIDTH)
@@ -490,7 +493,7 @@ export function TableGrid({
       window.removeEventListener("resize", measure)
       observer?.disconnect()
     }
-  }, [scrollerOf])
+  }, [scrollerOf, overhang])
 
   // Saves the draft like leaving the field does.
   const finishEdit = useCallback(
@@ -978,17 +981,17 @@ export function TableGrid({
         return
       }
       const idle = { ...current, editing: false }
-      if (how === "tab" || how === "shift-tab") {
-        finishEdit(idle)
-        const moved = reduceGridKey(idle, { key: "Tab", shift: how === "shift-tab", primary: false, other: false }, layoutNow())
+      finishEdit(idle)
+      // Enter in a text field moves down like it does in a title. A picker stays where it is.
+      const down = how === "enter" && current.active !== null && editKindOf(propertyOf(current.active.columnId)) === "field"
+      if (down || how === "tab" || how === "shift-tab") {
+        const moved = reduceGridKey(idle, { key: down ? "ArrowDown" : "Tab", shift: how === "shift-tab", primary: false, other: false }, layoutNow())
         if (moved.handled) setGrid(moved.state)
-      } else {
-        finishEdit(idle)
       }
       // Clicking another cell already focuses the grid. Only keys need focus restored.
       if (how !== "outside-cell") gridRef.current?.focus({ preventScroll: true })
     },
-    [finishEdit, layoutNow, setGrid],
+    [finishEdit, layoutNow, propertyOf, setGrid],
   )
 
   const follow = useCallback(
@@ -1210,7 +1213,6 @@ export function TableGrid({
         <div key={entry.key} style={{ height: ROW_HEIGHT, width: total + tail }} onPointerEnter={clearHover}>
           <FooterRow
             columns={columns}
-            widths={widths}
             view={view}
             values={entry.values}
             locale={locale}
@@ -1225,10 +1227,9 @@ export function TableGrid({
         key={entry.key}
         row={entry.row}
         columns={columns}
-        widths={widths}
         locale={locale}
         showIcon={showIcon}
-        tail={tail}
+        tail={tail > 0}
         gridId={gridId}
         activeColumn={activeRowId === id ? activeColumnId : null}
         peeked={peeked === id}
@@ -1292,7 +1293,6 @@ export function TableGrid({
   return (
     <div
       ref={gridRef}
-      style={reachStyle(reach, wide)}
       role="grid"
       tabIndex={0}
       aria-label={label}
@@ -1308,11 +1308,12 @@ export function TableGrid({
       onBlur={onBlur}
       onPointerMove={onPointerMove}
       onPointerLeave={clearHover}
+      style={{ ...widthVars, ...reachStyle(reach, wide) }}
       className="group/grid relative outline-none"
     >
       <div className="sticky top-0 z-10 bg-canvas">
         <div ref={headRef} role="rowgroup" onScroll={onHeadScroll} className="overflow-hidden">
-          <HeaderStrip columns={columns} widths={widths} total={total} fill={fill} editing={headerEditing} onLiveWidth={setLiveWidth} tinted={tinted} onSelectColumn={selectColumn} />
+          <HeaderStrip columns={columns} widths={widths} total={total} fill={fill} editing={headerEditing} onLiveWidths={setLiveWidths} tinted={tinted} onSelectColumn={selectColumn} />
         </div>
         {floats && scrolledPast ? <div style={{ height: HEADER_HEIGHT, right: wide ? Math.max(0, gridWidth + reach - total - tail) : 0 }} className="absolute top-0 flex items-stretch border-b border-l border-line-grid bg-canvas">{floatingBar}</div> : null}
         {canEdit && allRowIds.length > 0 ? (

@@ -30,8 +30,10 @@ export interface ColumnActions extends PropertyActions {
   insert: (place: InsertPlace, name: string, type: string) => void
   restore: (propertyId: string) => void
   removeForGood: (propertyId: string) => void
-  /** `onSettled` runs when the host has answered, whether or not it took the width. */
-  resize: (propertyId: string, width: number, onSettled?: () => void) => void
+  /** Stores the width of every column given. `onSettled` runs when the host has answered, whether or not it took them. */
+  resize: (widths: Readonly<Record<string, number>>, onSettled?: () => void) => void
+  /** Clears stored widths so the columns share the space again. */
+  resetWidths: () => void
   reorder: (propertyId: string, to: number) => void
   setShowIcon: (on: boolean) => void
 }
@@ -110,10 +112,14 @@ export function useColumnActions(databaseId: string, schema: DatabaseSchema | un
       },
       restore: (propertyId) => editProperty({ databaseId, propertyId, set: { deleted: false } }),
       removeForGood: (propertyId) => deleteProperty({ databaseId, propertyId }),
-      resize: (propertyId, width, onSettled) => {
-        const next = clampWidth(width)
-        patch((json) => ({ ...json, widths: { ...(isRecord(json.widths) ? json.widths : {}), [propertyId]: next } }))
-        editView({ databaseId, viewId, set: { widths: { [propertyId]: next } } }, { onSettled, onError })
+      resize: (widths, onSettled) => {
+        const next = Object.fromEntries(Object.entries(widths).map(([id, width]) => [id, clampWidth(width)]))
+        patch((json) => ({ ...json, widths: { ...(isRecord(json.widths) ? json.widths : {}), ...next } }))
+        editView({ databaseId, viewId, set: { widths: next } }, { onSettled, onError })
+      },
+      resetWidths: () => {
+        patch(({ widths: _widths, ...json }) => json)
+        editView({ databaseId, viewId, clear: ["widths"] }, { onError })
       },
       reorder: (propertyId, to) => {
         const shown = moveId(visibleIdsOf(view, schema), propertyId, to)

@@ -73,6 +73,7 @@ export type AssetFault = 'missing' | 'unavailable';
 export interface EditorServices {
   resolveNoteTitle(noteId: string): string | undefined;
   resolveNoteEmoji?(noteId: string): string | undefined;
+  isDatabasePage?(noteId: string): boolean;
   readonly notes?: NoteReferenceServices;
   readonly databases?: DatabaseReadServices;
   /** Makes databases for the slash rows. Only an editor that takes edits has it. */

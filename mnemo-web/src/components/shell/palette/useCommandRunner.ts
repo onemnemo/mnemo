@@ -4,6 +4,7 @@ import { navigate } from "@/app/router"
 import { activeRoute } from "@/app/tabs/model"
 import { useTabs } from "@/app/tabs/store"
 import { useNewPage } from "@/components/shell/useNewPage"
+import { newDatabasePage } from "@/databases/new-database"
 import { useAggregateDueQuery, useCreateDeck, useDecksQuery } from "@/flashcards/api"
 import { sortDecks } from "@/flashcards/library/tree"
 import { studyNowRoute } from "@/flashcards/session/run"
@@ -77,6 +78,7 @@ export function useCommandRunner(): CommandRunner {
         if (id === "go-settings") openSettings()
         else if (route) navigate(route)
         else if (id === "new-page") void newPage(here())
+        else if (id === "new-database") void newDatabasePage(here())
         else if (id === "new-deck") void newDeck()
         else if (id === "new-map") void makeMap()
         else if (id === "new-folder") void newFolder()

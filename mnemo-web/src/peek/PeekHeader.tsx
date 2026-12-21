@@ -30,6 +30,7 @@ export function PeekHeader({
   loading = false,
   emoji,
   kind,
+  database,
   onOpenFull,
   steps = null,
   docked,
@@ -39,6 +40,7 @@ export function PeekHeader({
   loading?: boolean
   emoji?: string
   kind: PeekKind
+  database?: boolean
   onOpenFull?: () => void
   steps?: RowSteps | null
   docked: boolean
@@ -95,7 +97,7 @@ export function PeekHeader({
           className="flex min-w-0 shrink-[0.1] items-center gap-1.5 overflow-hidden px-1.5 py-1 text-[14px] font-medium tracking-[-0.008em] text-ink"
         >
           <span className="flex shrink-0 items-center">
-            <PageGlyph emoji={emoji} kind={kind} size={16} iconClassName="text-ink-icon" />
+            <PageGlyph emoji={emoji} kind={kind} database={database} size={16} iconClassName="text-ink-icon" />
           </span>
           {loading ? null : <span className="truncate">{title}</span>}
         </span>

@@ -221,6 +221,27 @@ describe("field editors", () => {
     expect(cell("r1", "note").textContent).toBe("Sand and spice")
   })
 
+  it("writes what is typed in a cell or a title when another view is opened", async () => {
+    databaseDto = { ...plainDto, views: [...plainDto.views, { id: "v2", name: "Second", layout: "table", order: "z" }] }
+    mount()
+    const tabs = () => [...host.querySelectorAll<HTMLElement>("[role='tab']")]
+    activate("r2", "qty")
+    press("7")
+    act(() => tabs()[1].click())
+    await settle()
+    expect(tabs()[1].getAttribute("aria-selected")).toBe("true")
+    expect(cellWrites()).toEqual([{ row: "r2", body: { set: { qty: { t: "number", v: 7 } } } }])
+
+    activate("r2", "title")
+    press("Enter")
+    type(document.activeElement as HTMLInputElement, "Persuasion")
+    act(() => tabs()[0].click())
+    await settle()
+    const titles = (fetchMock.mock.calls as [string, RequestInit | undefined][]).filter(([url]) => String(url).endsWith("/notes/r2/title"))
+    expect(titles.map(([, init]) => JSON.parse(String(init!.body)) as unknown)).toMatchObject([{ title: "Persuasion" }])
+    localStorage.clear()
+  })
+
   it("writes nothing when the value did not change", async () => {
     mount()
     activate("r1", "note")
@@ -242,6 +263,25 @@ describe("field editors", () => {
     press("Enter", {}, field()!)
     await settle()
     expect(cellWrites()).toEqual([])
+  })
+
+  it("goes to the cell below on Return, so a column can be filled in, and stays on the last row", async () => {
+    mount()
+    activate("r1", "qty")
+    press("5")
+    press("Enter", {}, field()!)
+    expect(field()).toBeNull()
+    expect(activeAt()).toEqual(["r2/qty"])
+    press("6")
+    press("Enter", {}, field()!)
+    await settle()
+
+    expect(activeAt()).toEqual(["r2/qty"])
+    expect(document.activeElement).toBe(grid())
+    expect(cellWrites()).toEqual([
+      { row: "r1", body: { set: { qty: { t: "number", v: 5 } } } },
+      { row: "r2", body: { set: { qty: { t: "number", v: 6 } } } },
+    ])
   })
 
   it("commits and moves one cell on Tab", async () => {

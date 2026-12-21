@@ -10,11 +10,11 @@ import { cn } from "@/lib/utils"
 
 import type { Property, View } from "../model/schema"
 import { calcLabelKey, calculationsFor } from "./column-edits"
+import { columnVar } from "./column-width"
 import { formatCalcValue, shownCalcValue } from "./footer-values"
 
 interface FooterRowProps {
   columns: readonly Property[]
-  widths: readonly number[]
   view: View
   /** Computed values for the rows above this footer, by property id. */
   values: Readonly<Record<string, number | null>>
@@ -36,7 +36,7 @@ function Chosen({ property, calcId, value, locale }: { property: Property; calcI
 
 const CELL = "flex h-full w-full items-center gap-1.5 overflow-hidden px-2.5 text-[13px]"
 
-export const FooterRow = memo(function FooterRow({ columns, widths, view, values, locale, onCalculate }: FooterRowProps) {
+export const FooterRow = memo(function FooterRow({ columns, view, values, locale, onCalculate }: FooterRowProps) {
   const t = useT()
   return (
     <div role="row" data-footer className="group/foot flex h-full">
@@ -46,7 +46,7 @@ export const FooterRow = memo(function FooterRow({ columns, widths, view, values
         const calcId = stored !== undefined && offered.includes(stored) ? stored : null
         const shown = calcId === null ? null : <Chosen property={property} calcId={calcId} value={values[property.id] ?? null} locale={locale} />
         return (
-          <div key={property.id} role="gridcell" data-column-id={property.id} style={{ width: widths[index] }} className="shrink-0">
+          <div key={property.id} role="gridcell" data-column-id={property.id} style={{ width: `var(${columnVar(index)})` }} className="shrink-0">
             {onCalculate === null ? (
               <div className={cn(CELL, property.type === "number" && "justify-end")}>{shown}</div>
             ) : (

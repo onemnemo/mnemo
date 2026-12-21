@@ -39,7 +39,7 @@ export function PageRow({
           style={{ gridTemplateColumns: COLUMNS }}
         >
           <span role="gridcell" className="flex min-w-0 items-center gap-2 px-3 font-medium">
-            <NoteMark icon={row.icon} empty={row.isEmpty} />
+            <NoteMark icon={row.icon} empty={row.isEmpty} database={row.isDatabase} />
             <RouteLink
               data-row-link
               to={`#/notes/${row.id}`}

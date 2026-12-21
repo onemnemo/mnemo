@@ -9,14 +9,17 @@ const GLYPH = { note: "notes/page", card: "layers", map: "common/sitemap", deck:
 export function PageGlyph({
   emoji,
   kind,
+  database,
   size,
   iconClassName = "text-ink-3",
 }: {
   emoji?: string
   kind: PeekKind
+  /** The page of a database. */
+  database?: boolean
   size: number
   iconClassName?: string
 }) {
   if (emoji) return <span style={{ fontSize: size }} className="leading-none">{emoji}</span>
-  return <AppIcon name={GLYPH[kind]} size={size} className={iconClassName} />
+  return <AppIcon name={database ? "notes/database" : GLYPH[kind]} size={size} className={iconClassName} />
 }

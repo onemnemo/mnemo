@@ -65,6 +65,7 @@ const EN = {
   DatabaseAddProperty: "Add property",
   DatabaseAddPropertyType: "Type",
   DatabaseViewSettings: "View settings",
+  DatabaseResetWidths: "Reset column widths",
   DatabaseEditProperties: "Edit properties",
   DatabaseShowPageIcon: "Show page icon",
   DatabasePropertiesShown_one: "{count} shown",
@@ -586,8 +587,50 @@ describe("resize and reorder", () => {
 
     pointer(edge, "pointerup", { clientX: 150 })
     await settle()
+    // The other widths are saved too. Those columns then keep their width once they stop sharing space.
     expect(writes()).toHaveLength(1)
-    expect(writes()[0]).toMatchObject({ method: "PUT", body: { set: { widths: { qty: 250 } } } })
+    expect(writes()[0]).toMatchObject({
+      method: "PUT",
+      body: { set: { widths: { title: 280, qty: 250, st: 200, when: 200, ok: 200, site: 200 } } },
+    })
+  })
+
+  it("shares the measured room, and draws no row again when the room changes", () => {
+    let width = 1100
+    const resized: (() => void)[] = []
+    vi.stubGlobal("ResizeObserver", class {
+      constructor(callback: () => void) { resized.push(callback) }
+      observe() {}
+      disconnect() {}
+    })
+    const measure = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(() => new DOMRect(0, 0, width, 500))
+    mount([tableView])
+    const shown = () => [...host.querySelectorAll<HTMLElement>("[role='columnheader']")].map((el) => parseInt(el.style.width))
+    // The add column at the end is 36 wide.
+    expect(shown().reduce((sum, own) => sum + own, 0)).toBe(1064)
+
+    const cells = new MutationObserver(() => undefined)
+    cells.observe(host.querySelector("[data-database-body]")!, { subtree: true, attributes: true, childList: true })
+    width = 1200
+    act(() => resized.forEach((callback) => callback()))
+    expect(shown().reduce((sum, own) => sum + own, 0)).toBe(1164)
+    expect(cells.takeRecords().filter((record) => (record.target as HTMLElement).closest("[data-row-id]"))).toEqual([])
+    cells.disconnect()
+    measure.mockRestore()
+  })
+
+  it("clears the stored widths from View settings, where there are any", async () => {
+    const reset = () => [...document.querySelectorAll("button")].find((el) => el.textContent === "Reset column widths")
+    mount([{ ...tableView, widths: { qty: 320 } }], { answer: () => ({ ...databaseDto([tableView]), updatedAt: LATER }) })
+    expect(header("qty").style.width).toBe("320px")
+    act(() => byLabel("View settings").click())
+    act(() => reset()!.click())
+    await settle()
+    expect(header("qty").style.width).toBe("200px")
+    expect(writes().map((call) => call.body)).toEqual([{ clear: ["widths"] }])
+
+    act(() => byLabel("View settings").click())
+    expect(reset()).toBeUndefined()
   })
 
   it("keeps a column at 60 or more", async () => {

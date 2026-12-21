@@ -69,11 +69,12 @@ describe("Return", () => {
     expect(readOnly.effects).toEqual([])
   })
 
-  it("commits an edit", () => {
-    const result = reduceGridKey(at("b", "title", true), key("Enter"), layout)
-    expect(result.state).toEqual(at("b", "title"))
-    expect(result.effects).toEqual([{ kind: "commit" }])
-    expect(result.handled).toBe(true)
+  it("commits an edit and goes to the cell below, and stays on the last row or with Shift", () => {
+    const enter = (row: string, init: Partial<GridKeyInput> = {}) => reduceGridKey(at(row, "title", true), key("Enter", init), layout)
+    expect(enter("b").state).toEqual(at("c", "title"))
+    expect(enter("b").effects).toEqual([{ kind: "commit" }])
+    expect(enter("c").state).toEqual(at("c", "title"))
+    expect(enter("b", { shift: true }).state).toEqual(at("b", "title"))
   })
 
   it("opens the row with the primary modifier, editable or not", () => {

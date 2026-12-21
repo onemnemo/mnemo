@@ -53,6 +53,7 @@ async function followOne(client: QueryClient, noteId: string): Promise<void> {
       parentNoteId: summary.parentNoteId,
       icon: summary.emoji,
       databaseId: summary.databaseId,
+      pageDatabaseId: summary.pageDatabaseId,
     }
     putInList<LibraryItem>(client, libraryItemsKey, item, (other) => other.kind === "note" && other.id === noteId)
     // An open page keeps its body. Only the title, icon and edit time are updated.

@@ -60,9 +60,30 @@ describe("list", () => {
     expect(line("r1").textContent).toContain("Row 1")
     expect(line("r1").querySelector("[data-property-id='qty']")?.textContent).toBe("4")
     expect(line("r1").querySelector("[data-property-id='st']")?.textContent).toBe("Reading")
-    // An empty value is left out rather than drawn as a blank.
-    expect(line("r2").querySelector("[data-property-id='st']")).toBeNull()
-    expect(line("r3").querySelectorAll("[data-property-id]")).toHaveLength(0)
+  })
+
+  it("keeps the place of an empty value, so each property lines up", () => {
+    mountList()
+    const places = (rowId: string) => [...line(rowId).querySelectorAll<HTMLElement>("[data-property-id]")].map((el) => [el.dataset.propertyId, el.style.width, el.textContent !== ""])
+    const [qty, st] = places("r1")
+    expect([qty[0], st[0]]).toEqual(["qty", "st"])
+    expect(places("r2")).toEqual([[qty[0], qty[1], true], [st[0], st[1], false]])
+    expect(places("r3")).toEqual([[qty[0], qty[1], false], [st[0], st[1], false]])
+  })
+
+  it("draws numbers in the secondary ink and options in their own", () => {
+    mountList()
+    const value = (id: string) => line("r1").querySelector(`[data-property-id='${id}'] > span`)!
+    expect(value("qty").classList.contains("text-ink-2")).toBe(true)
+    expect(value("st").classList.contains("text-ink-2")).toBe(false)
+  })
+
+  it("draws a ticked box and leaves an unticked one empty", () => {
+    const props = [{ id: "title", name: "Name", type: "title" }, { id: "ok", name: "Owned", type: "check" }]
+    const boxed = [rowDto(1, { ok: { t: "check", v: true } }), rowDto(2, { ok: { t: "check", v: false } }), rowDto(3)]
+    harness.mount([{ id: "v1", name: "List", layout: "list", order: "a" }], { rows: boxed, props })
+    const drawn = (rowId: string) => line(rowId).querySelector("[data-property-id='ok'] svg") !== null
+    expect(["r1", "r2", "r3"].map(drawn)).toEqual([true, false, false])
   })
 
   it("opens a row on a plain click and ticks it on Ctrl+click", () => {
@@ -185,6 +206,23 @@ describe("views", () => {
     const added = harness.writesTo(/\/views$/)
     expect(added).toHaveLength(1)
     expect(added[0].body).toMatchObject({ name: "List", layout: "list" })
+  })
+
+  it("starts a new list with the title, a status and a date, as one entry", async () => {
+    const wide = [
+      ...properties,
+      { id: "when", name: "When", type: "date" },
+      { id: "state", name: "State", type: "status", config: { options: [] } },
+      { id: "end", name: "End", type: "date" },
+    ]
+    harness.mount([listView], { rows, props: wide })
+    const plus = button("Add view")!
+    pointer(plus, "pointerdown")
+    pointer(plus, "pointerup")
+    act(() => menuItem("List")!.click())
+    await settle()
+    expect(harness.writes().at(-1)?.body).toMatchObject({ set: { visible: ["title", "state", "when"] } })
+    expect(entriesForTests("db").undo).toHaveLength(1)
   })
 
   it("renames the view from the name field in its settings", async () => {

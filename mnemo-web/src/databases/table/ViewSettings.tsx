@@ -21,6 +21,7 @@ import { groupPropertyOf } from "../view/engine"
 import { LAYOUTS, layoutInfo } from "../layout/layouts"
 import { canGroupBoard } from "../board/board-layout"
 import type { ColumnActions } from "./use-column-actions"
+import type { TabActions } from "./use-tab-actions"
 import type { ViewActions } from "./use-view-actions"
 
 /** Hover and focus styles are set by hand because the popover is not a menu. */
@@ -149,22 +150,36 @@ export function ViewSettings({
   view,
   actions,
   viewActions,
+  tabActions,
   viewCount,
+  open,
+  onOpenChange,
   onSwitchView,
+  onDelete,
   onExportCsv,
 }: {
   schema: DatabaseSchema
   view: View
   actions: ColumnActions
   viewActions: ViewActions
+  tabActions: TabActions
   viewCount: number
+  open: boolean
+  onOpenChange: (open: boolean) => void
   /** Called with the id of the duplicated view. */
   onSwitchView: (viewId: string) => void
+  /** Asks for confirmation first. */
+  onDelete: (viewId: string) => void
   onExportCsv: () => void
 }) {
   const t = useT()
-  const [open, setOpen] = useState(false)
   const [panel, setPanel] = useState<Panel>("root")
+  // Always open on the root panel, including when opened from a tab menu.
+  const [shown, setShown] = useState(open)
+  if (shown !== open) {
+    setShown(open)
+    if (open) setPanel("root")
+  }
 
   const deleteForGood = (property: Property) => {
     void dialog
@@ -177,21 +192,6 @@ export function ViewSettings({
       })
       .then((ok) => {
         if (ok) actions.removeForGood(property.id)
-      })
-  }
-
-  const removeView = () => {
-    setOpen(false)
-    void dialog
-      .confirm({
-        title: t("NotesEditor", "DatabaseDeleteViewTitle"),
-        message: t("NotesEditor", "DatabaseDeleteViewBody"),
-        confirmLabel: t("NotesEditor", "DatabaseDeleteViewConfirm"),
-        cancelLabel: t("Common", "Cancel"),
-        destructive: true,
-      })
-      .then((ok) => {
-        if (ok) viewActions.remove()
       })
   }
 
@@ -239,10 +239,7 @@ export function ViewSettings({
     <>
       <Popover
         open={open}
-        onOpenChange={(next) => {
-          setOpen(next)
-          if (next) setPanel("root")
-        }}
+        onOpenChange={onOpenChange}
       >
         <PopoverTrigger asChild>
           <IconButton icon="settings-2" iconSize={16} label={t("NotesEditor", "DatabaseViewSettings")} />
@@ -250,7 +247,7 @@ export function ViewSettings({
         <PopoverContent align="end" label={t("NotesEditor", "DatabaseViewSettings")} className="w-[264px]">
           {panel === "root" ? (
             <div>
-              <NameField key={view.id} name={view.name ?? ""} placeholder={t("NotesEditor", layout?.viewKey ?? "DatabaseViewUntitled")} onRename={viewActions.rename} />
+              <NameField key={view.id} name={view.name ?? ""} placeholder={t("NotesEditor", layout?.viewKey ?? "DatabaseViewUntitled")} onRename={(name) => tabActions.rename(view.id, name)} />
               {rows.map((row) =>
                 row.toggle ? (
                   <label key={row.id} className={itemClass()}>
@@ -265,12 +262,25 @@ export function ViewSettings({
                   </button>
                 ),
               )}
+              {view.layout === "table" && Object.keys(view.widths ?? {}).length > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onOpenChange(false)
+                    actions.resetWidths()
+                  }}
+                  className={`${itemClass()} ${HOVER} w-full`}
+                >
+                  <AppIcon name="notes/width" size={15} className={ICON_CLASS} />
+                  <span className="flex-1 truncate text-left">{t("NotesEditor", "DatabaseResetWidths")}</span>
+                </button>
+              ) : null}
               <div role="separator" className={SEPARATOR_CLASS} />
               <button
                 type="button"
                 onClick={() => {
-                  setOpen(false)
-                  void viewActions.duplicate().then((id) => {
+                  onOpenChange(false)
+                  void tabActions.duplicate(view.id).then((id) => {
                     if (id !== null) onSwitchView(id)
                   })
                 }}
@@ -282,7 +292,7 @@ export function ViewSettings({
               <button
                 type="button"
                 onClick={() => {
-                  setOpen(false)
+                  onOpenChange(false)
                   onExportCsv()
                 }}
                 className={`${itemClass()} ${HOVER} w-full`}
@@ -290,7 +300,10 @@ export function ViewSettings({
                 <AppIcon name="download" size={15} className={ICON_CLASS} />
                 <span className="flex-1 truncate text-left">{t("NotesEditor", "DatabaseExportCsv")}</span>
               </button>
-              <button type="button" disabled={viewCount <= 1} onClick={removeView} className={`${itemClass(true)} w-full hover:bg-danger-wash disabled:pointer-events-none disabled:opacity-45`}>
+              <button type="button" disabled={viewCount <= 1} onClick={() => {
+                onOpenChange(false)
+                onDelete(view.id)
+              }} className={`${itemClass(true)} w-full hover:bg-danger-wash disabled:pointer-events-none disabled:opacity-45`}>
                 <AppIcon name="trash-2" size={15} />
                 <span className="flex-1 truncate text-left">{t("NotesEditor", "DatabaseDeleteView")}</span>
               </button>

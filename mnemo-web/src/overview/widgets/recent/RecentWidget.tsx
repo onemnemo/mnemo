@@ -16,9 +16,8 @@ import { useRecent } from "./useRecent"
 import type { RecentRow } from "./rows"
 
 function glyphFor(row: RecentRow, size: number): ReactNode {
-  return (
-    row.icon ?? <AppIcon name={row.kind === "note" ? "notes/page" : "square-stack"} size={size} strokeWidth={1.6} />
-  )
+  const name = row.kind !== "note" ? "square-stack" : row.isDatabase ? "notes/database" : "notes/page"
+  return row.icon ?? <AppIcon name={name} size={size} strokeWidth={1.6} />
 }
 
 export function RecentWidget({ instance, manifest, renderColumns }: WidgetProps) {

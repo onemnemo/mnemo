@@ -34,6 +34,8 @@ public static partial class DatabaseSchemaEndpoints
             .RequireNotesMigrated().RequireLibraryReady();
         endpoints.MapDelete("/api/databases/{id}/views/{viewId}", DeleteViewAsync)
             .RequireNotesMigrated().RequireLibraryReady();
+        endpoints.MapPut("/api/databases/{id}/views/{viewId}/position", MoveViewAsync)
+            .RequireNotesMigrated().RequireLibraryReady();
         endpoints.MapPost("/api/databases/{id}/views/{viewId}/duplicate", DuplicateViewAsync)
             .RequireNotesMigrated().RequireLibraryReady();
         endpoints.MapPost("/api/databases/{id}/views/{viewId}/filters", AddFilterAsync)
@@ -324,6 +326,69 @@ public static partial class DatabaseSchemaEndpoints
         return highest;
     }
 
+    /// <summary>
+    /// The views with one of them moved right after another, or first when <paramref name="afterId"/> is null. Only
+    /// sort keys change. Only the moved view's key changes when its neighbours leave room between them. A view this
+    /// version cannot read keeps its key.
+    /// </summary>
+    private static List<Element<DatabaseView>> Placed(IReadOnlyList<Element<DatabaseView>> views, string viewId, string? afterId)
+    {
+        var placed = new List<Element<DatabaseView>>(views);
+        // The order the tabs show. Sorted by key with a missing key first and then by place in the list.
+        var order = Enumerable.Range(0, views.Count)
+            .Where(i => views[i].Item is not null)
+            .DistinctBy(i => views[i].Item!.Id)
+            .OrderBy(i => views[i].Item!.Order ?? string.Empty, StringComparer.Ordinal)
+            .ToList();
+
+        var from = order.FindIndex(i => views[i].Item!.Id == viewId);
+        var moving = order[from];
+        order.RemoveAt(from);
+        var at = afterId is null ? 0 : order.FindIndex(i => views[i].Item!.Id == afterId) + 1;
+        order.Insert(at, moving);
+
+        var before = at == 0 ? null : views[order[at - 1]].Item!.Order;
+        var after = at == order.Count - 1 ? null : views[order[at + 1]].Item!.Order;
+        var fits = (at == 0 || SortKeys.IsValid(before))
+            && (at == order.Count - 1 || SortKeys.IsValid(after))
+            && (before is null || after is null || string.CompareOrdinal(before, after) < 0);
+        if (fits)
+        {
+            Give(moving, SortKeys.Between(before, after));
+            return placed;
+        }
+
+        string? last = null;
+        foreach (var index in order)
+            Give(index, last = SortKeys.Between(last, null));
+        return placed;
+
+        void Give(int index, string key) => placed[index] = Element<DatabaseView>.Of(placed[index].Item! with { Order = key });
+    }
+
+    private static async Task<IResult> MoveViewAsync(
+        string id,
+        string viewId,
+        MoveDatabaseViewDto body,
+        IDatabaseStore databases,
+        INoteService notes,
+        CancellationToken cancellationToken)
+    {
+        var afterId = Blank(body.AfterViewId);
+        if (afterId == viewId)
+            return Invalid("A view cannot be placed after itself.");
+
+        return await EditAsync(id, record =>
+        {
+            if (ViewTarget(record, viewId).Refusal is { } refusal)
+                return Outcome.Refused(refusal);
+            if (afterId is not null && ViewTarget(record, afterId).Refusal is { } afterRefusal)
+                return Outcome.Refused(afterRefusal);
+
+            return Outcome.Changed(record with { Views = Placed(record.Views, viewId, afterId) });
+        }, databases, notes, cancellationToken).ConfigureAwait(false);
+    }
+
     private static async Task<IResult> AddViewAsync(
         string id,
         AddDatabaseViewDto body,
@@ -497,12 +562,12 @@ public static partial class DatabaseSchemaEndpoints
             var copy = source with
             {
                 Id = copyId,
-                Order = SortKeys.Between(HighestOrder(record.Views), null),
                 Filters = filters,
                 Sorts = sorts,
                 OwnerBlockId = null,
             };
-            return Outcome.Changed(record with { Views = [.. record.Views, Element<DatabaseView>.Of(copy)] });
+            var views = Placed([.. record.Views, Element<DatabaseView>.Of(copy)], copyId, viewId);
+            return Outcome.Changed(record with { Views = views });
         }, databases, notes, cancellationToken).ConfigureAwait(false);
 
     /// <summary>

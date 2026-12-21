@@ -676,6 +676,8 @@ export interface NoteSummaryDto {
   isEmpty?: boolean
   /** The database this note is a row of. Absent for any other note. Read an absent value as null. */
   databaseId?: string | null
+  /** The database this note is the page of. Absent for any other note. Read an absent value as null. */
+  pageDatabaseId?: string | null
 }
 
 export interface NoteDto extends NoteSummaryDto {
@@ -1110,6 +1112,10 @@ export interface AddViewSortDto {
 export interface EditViewSortDto {
   set?: { propertyId?: string; direction?: "asc" | "desc" }
   clear?: never[]
+}
+
+export interface MoveDatabaseViewDto {
+  afterViewId?: string | null
 }
 
 export interface MoveViewSortDto {

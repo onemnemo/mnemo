@@ -18,11 +18,7 @@ import type { TreeDrag } from "@/library/useLibraryDrag"
 import type { FolderActions } from "./folder-actions"
 import { NewMenuContent } from "./NewMenuItems"
 import type { FolderRowModel } from "./tree-model"
-import type { LibraryKind } from "./types"
-
-const CREATE_ICON: Record<LibraryKind, string> = { note: "notes/compose", deck: "square-stack", map: "network" }
-const CREATE_KEY: Record<LibraryKind, string> = { note: "NewPage", deck: "NewDeck", map: "NewMap" }
-const KIND_KEY: Record<LibraryKind, string> = { note: "KindPages", deck: "KindDecks", map: "KindMaps" }
+import { CREATE_ICON, CREATE_KEY, KIND_KEY, newKinds } from "./types"
 
 export function FolderRow({
   row,
@@ -104,7 +100,7 @@ export function FolderRow({
       opensDialog={rename.opensEditor}
       menu={
         <>
-          {kinds.map((kind) => (
+          {newKinds(kinds).map((kind) => (
             <ContextMenuItem key={kind} icon={CREATE_ICON[kind]} onSelect={() => actions.create(kind, folder.id)}>
               {lt(CREATE_KEY[kind])}
             </ContextMenuItem>

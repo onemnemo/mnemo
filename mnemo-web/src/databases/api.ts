@@ -21,6 +21,7 @@ import type {
   EditViewSortDto,
   MoveDatabaseOptionDto,
   MoveDatabaseRowDto,
+  MoveDatabaseViewDto,
   MoveViewSortDto,
   NoteDto,
   SetDatabaseCellsDto,
@@ -408,6 +409,12 @@ export function editDatabaseView(id: string, viewId: string, change: EditDatabas
 /** The host returns 409 `database_last_view` if no other view this build can show would remain. */
 export function deleteDatabaseView(id: string, viewId: string): Promise<DatabaseDto> {
   return apiFetch<DatabaseDto>(viewPath(id, viewId), del)
+}
+
+/** A null `afterViewId` moves the view first. */
+export function moveDatabaseView(id: string, viewId: string, afterViewId: string | null): Promise<DatabaseDto> {
+  const body: MoveDatabaseViewDto = { afterViewId }
+  return apiFetch<DatabaseDto>(`${viewPath(id, viewId)}/position`, put(body))
 }
 
 /** Copies the filters and sorts too. The copy goes right after the original. */
@@ -899,6 +906,14 @@ export function useEditDatabaseView(scopeId: string) {
 export function useDeleteDatabaseView(scopeId: string) {
   return useSchemaMutation(
     ({ databaseId, viewId }: { databaseId: string; viewId: string }) => deleteDatabaseView(databaseId, viewId),
+    scopeId,
+  )
+}
+
+export function useMoveDatabaseView(scopeId: string) {
+  return useSchemaMutation(
+    ({ databaseId, viewId, afterViewId }: { databaseId: string; viewId: string; afterViewId: string | null }) =>
+      moveDatabaseView(databaseId, viewId, afterViewId),
     scopeId,
   )
 }

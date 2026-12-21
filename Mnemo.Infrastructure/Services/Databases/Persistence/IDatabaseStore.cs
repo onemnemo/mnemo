@@ -43,6 +43,15 @@ public interface IDatabaseStore
     /// </summary>
     Task<IReadOnlyDictionary<string, string>> ListRowDatabaseIdsAsync(CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// The database id of every note that is the page of a database. The oldest one counts when a page has several.
+    /// Like <see cref="ListRowDatabaseIdsAsync"/> it does not initialize the store.
+    /// </summary>
+    Task<IReadOnlyDictionary<string, string>> ListPageDatabaseIdsAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>The id of the database a note is the page of, or null when it is not one.</summary>
+    Task<string?> GetPageDatabaseIdAsync(string noteId, CancellationToken cancellationToken = default);
+
     /// <summary>Every database hosted by the note, in id order. Empty when there are none.</summary>
     Task<IReadOnlyList<DatabaseRecord>> ListByHostAsync(string hostNoteId, CancellationToken cancellationToken = default);
 

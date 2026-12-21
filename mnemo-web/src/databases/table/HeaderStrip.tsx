@@ -1,5 +1,5 @@
 
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from "react"
+import { memo, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from "react"
 
 import { AppIcon } from "@/components/icon/AppIcon"
 import { IconButton } from "@/components/ui/icon-button"
@@ -17,6 +17,7 @@ import { AddPropertyPanel } from "./AddPropertyPanel"
 import { askChangeType } from "./ask-change-type"
 import { ADD_COLUMN_WIDTH, clampWidth, propertyLabel, reorderTarget, slotLeft, type InsertPlace } from "./column-edits"
 import { ColumnMenuContent } from "./ColumnMenu"
+import { capture, DRAG_THRESHOLD, useEscapeWatch } from "./escape-watch"
 import type { ColumnActions } from "./use-column-actions"
 
 export interface HeaderEditing {
@@ -34,40 +35,6 @@ interface DragState {
   readonly target: number
 }
 
-/** Pointer movement under this many pixels is a click, not a drag. */
-const DRAG_THRESHOLD = 4
-
-/** A pointer capture keeps the move events coming off the cell; where there is none (a test) the events still arrive. */
-function capture(element: HTMLElement, pointerId: number) {
-  try {
-    element.setPointerCapture(pointerId)
-  } catch {
-    // Not supported here.
-  }
-}
-
-/** While a drag or resize is on, Escape (before anything else sees it) calls `cancel`. */
-function useEscapeWatch() {
-  const off = useRef<(() => void) | null>(null)
-  const stop = () => {
-    off.current?.()
-    off.current = null
-  }
-  const watch = (cancel: () => void) => {
-    stop()
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return
-      event.preventDefault()
-      event.stopPropagation()
-      cancel()
-    }
-    window.addEventListener("keydown", onKey, true)
-    off.current = () => window.removeEventListener("keydown", onKey, true)
-  }
-  useEffect(() => stop, [])
-  return { watch, stop }
-}
-
 function HeaderCell({
   property,
   index,
@@ -77,7 +44,7 @@ function HeaderCell({
   rowRef,
   drag,
   onDrag,
-  onLiveWidth,
+  onLiveWidths,
   tinted,
   onSelectColumn,
   endRule,
@@ -94,7 +61,7 @@ function HeaderCell({
   rowRef: RefObject<HTMLDivElement | null>
   drag: DragState | null
   onDrag: (next: DragState | null) => void
-  onLiveWidth: (next: { id: string; width: number } | null) => void
+  onLiveWidths: (next: Readonly<Record<string, number>> | null) => void
 }) {
   const t = useT()
   const spec = specOf(property.type)
@@ -219,6 +186,9 @@ function HeaderCell({
     }
   }
 
+  /** Sets every width. Otherwise other columns change size once they stop sharing the space. */
+  const fixed = (own: number) => Object.fromEntries(columns.map((column, at) => [column.id, at === index ? own : widths[at]]))
+
   const onResizeDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return
     event.preventDefault()
@@ -230,13 +200,13 @@ function HeaderCell({
   const cancelResize = () => {
     resizing.current = null
     escape.stop()
-    onLiveWidth(null)
+    onLiveWidths(null)
   }
   const onResizeMove = (event: ReactPointerEvent<HTMLDivElement>) => {
     const current = resizing.current
     if (!current || (event.buttons & 1) === 0) return
     current.width = clampWidth(current.startWidth + event.clientX - current.startX)
-    onLiveWidth({ id: property.id, width: current.width })
+    onLiveWidths(fixed(current.width))
   }
   const onResizeUp = () => {
     const current = resizing.current
@@ -244,8 +214,8 @@ function HeaderCell({
     escape.stop()
     if (!current) return
     // The live width stays until the host answers, so the column does not jump back first.
-    if (current.width === current.startWidth) onLiveWidth(null)
-    else actions.resize(property.id, current.width, () => onLiveWidth(null))
+    if (current.width === current.startWidth) onLiveWidths(null)
+    else actions.resize(fixed(current.width), () => onLiveWidths(null))
   }
 
   return (
@@ -341,13 +311,13 @@ function AddColumn({ lastId, actions }: { lastId: string | null; actions: Column
   )
 }
 
-export function HeaderStrip({
+export const HeaderStrip = memo(function HeaderStrip({
   columns,
   widths,
   total,
   fill = 0,
   editing,
-  onLiveWidth,
+  onLiveWidths,
   tinted,
   onSelectColumn,
 }: {
@@ -360,7 +330,7 @@ export function HeaderStrip({
   /** Extra width after the add column. The header border continues across it to the edge of the table block. */
   fill?: number
   editing: HeaderEditing | null
-  onLiveWidth: (next: { id: string; width: number } | null) => void
+  onLiveWidths: (next: Readonly<Record<string, number>> | null) => void
 }) {
   const rowRef = useRef<HTMLDivElement>(null)
   const [drag, setDrag] = useState<DragState | null>(null)
@@ -380,7 +350,7 @@ export function HeaderStrip({
           onDrag={setDrag}
           tinted={tinted?.has(property.id) === true}
           onSelectColumn={onSelectColumn}
-          onLiveWidth={onLiveWidth}
+          onLiveWidths={onLiveWidths}
           endRule={editing !== null || fill > 0}
         />
       ))}
@@ -391,4 +361,4 @@ export function HeaderStrip({
       ) : null}
     </div>
   )
-}
+})

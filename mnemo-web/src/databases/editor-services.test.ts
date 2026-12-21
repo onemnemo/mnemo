@@ -20,6 +20,10 @@ import { resolveServices } from "@/notes/editor/view/nodeviews"
 import * as api from "./api"
 import { createDatabaseBlockServices, createDatabaseCreateServices, databaseReadServices } from "./editor-services"
 import { clearFresh, isFresh } from "./fresh"
+import { newDatabasePage } from "./new-database"
+
+const navigate = vi.hoisted(() => vi.fn())
+vi.mock("@/app/router", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/app/router")>()), navigate }))
 
 vi.mock("./api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./api")>()),
@@ -112,6 +116,21 @@ describe("creation", () => {
     expect(await createDatabaseCreateServices("note-1").createPage()).toBe("note-new")
     expect(isFresh("db-9")).toBe(false)
     expect(api.createDatabase).toHaveBeenCalledWith({ placement: "page", parentNoteId: "note-1" })
+  })
+
+  it("makes a database page in a folder from a New menu and opens it", async () => {
+    vi.mocked(api.createDatabase).mockResolvedValue(created("db-9", "note-new"))
+    await newDatabasePage("folder-1")
+    expect(api.createDatabase).toHaveBeenCalledWith({ placement: "page", folderId: "folder-1" })
+    expect(navigate).toHaveBeenCalledWith("notes", "note-new")
+  })
+
+  it("says why a New menu made no database, and opens nothing", async () => {
+    navigate.mockClear()
+    vi.mocked(api.createDatabase).mockRejectedValue(new ApiError("sync", 403, "databases_sync_on"))
+    await newDatabasePage(null)
+    expect(toastTitles()).toEqual(["Sync is on."])
+    expect(navigate).not.toHaveBeenCalled()
   })
 
   it("shows the sync toast and rejects when sync is on", async () => {

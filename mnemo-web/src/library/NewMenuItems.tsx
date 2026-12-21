@@ -4,11 +4,9 @@ import { AppIcon } from "@/components/icon/AppIcon"
 import { MenuContent, MenuItem, MenuSectionLabel, MenuSeparator, MenuSubMenu } from "@/components/ui/menu"
 import { useT } from "@/i18n/useT"
 
-import { KIND_ICON, type LibraryKind } from "./types"
+import { CREATE_ICON, CREATE_KEY, KIND_KEY, newKinds, type LibraryKind, type NewKind } from "./types"
 
 const ICON = "text-ink-3 group-data-[highlighted]/item:text-ink-2"
-const CREATE_KEY: Record<LibraryKind, string> = { note: "NewPage", deck: "NewDeck", map: "NewMap" }
-const KIND_KEY: Record<LibraryKind, string> = { note: "KindPages", deck: "KindDecks", map: "KindMaps" }
 
 // The chosen action runs once the menu has closed. The focus return would otherwise close the prompt or the
 // rename field that the action opens.
@@ -25,7 +23,7 @@ export function NewMenuContent({
   kinds: readonly LibraryKind[]
   importKinds: readonly LibraryKind[]
   inFolder?: string
-  create: (kind: LibraryKind) => void
+  create: (kind: NewKind) => void
   newFolder: () => void
   importKind: (kind: LibraryKind) => void
 }) {
@@ -44,11 +42,11 @@ export function NewMenuContent({
   return (
     <MenuContent align={align} className="w-[240px]" opensDialog={opensDialog}>
       {inFolder !== undefined && <MenuSectionLabel>{t("Library", "InFolder", { 0: inFolder })}</MenuSectionLabel>}
-      {kinds.map((kind) => (
+      {newKinds(kinds).map((kind) => (
         <MenuItem
           key={kind}
           emphasis
-          leading={<AppIcon name={KIND_ICON[kind]} size={16} className={ICON} />}
+          leading={<AppIcon name={CREATE_ICON[kind]} size={16} className={ICON} />}
           onSelect={choose(() => create(kind))}
         >
           {t("Library", CREATE_KEY[kind])}

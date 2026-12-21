@@ -1,4 +1,6 @@
-import { useLayoutEffect, useState, type CSSProperties } from "react"
+import { useContext, useLayoutEffect, useState, type CSSProperties } from "react"
+
+import { NoteOverhangContext } from "@/lib/scroller-context"
 
 /** The host sets `--db-reach`. It is how far past the text column the element may go. */
 export function reachOf(el: Element): number {
@@ -19,6 +21,7 @@ export function reachStyle(reach: number, wide: boolean): CSSProperties | undefi
 /** For a sideways scroller whose first child is its content, like the row of board columns. */
 export function useContentReach(scroller: HTMLElement | null): CSSProperties | undefined {
   const [state, setState] = useState({ reach: 0, wide: false })
+  const overhang = useContext(NoteOverhangContext)
   useLayoutEffect(() => {
     if (!scroller) return undefined
     const measure = () => {
@@ -32,6 +35,6 @@ export function useContentReach(scroller: HTMLElement | null): CSSProperties | u
     observer?.observe(scroller)
     if (scroller.firstElementChild) observer?.observe(scroller.firstElementChild)
     return () => observer?.disconnect()
-  }, [scroller])
+  }, [scroller, overhang])
   return reachStyle(state.reach, state.wide)
 }

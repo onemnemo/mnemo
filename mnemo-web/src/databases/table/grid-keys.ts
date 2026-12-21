@@ -136,7 +136,11 @@ export function reduceGridKey(state: GridState, input: GridKeyInput, layout: Gri
   const { key } = input
 
   if (state.editing && position) {
-    if (key === "Enter" && !input.primary) return resultOf({ ...state, editing: false }, true, [{ kind: "commit" }])
+    if (key === "Enter" && !input.primary) {
+      // Enter moves down to let you fill a column from the keyboard.
+      const next = input.shift ? position.row : clamp(position.row + 1, layout.rowIds.length - 1)
+      return resultOf(at(layout, next, position.column), true, [{ kind: "commit" }])
+    }
     if (key === "Escape") return resultOf({ ...state, editing: false }, true, [{ kind: "cancel" }])
     if (key === "Tab") {
       const moved = reduceGridKey({ ...state, editing: false }, input, layout)

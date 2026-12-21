@@ -44,6 +44,9 @@ public sealed record EditViewSortDto(
     Dictionary<string, JsonElement>? Set,
     IReadOnlyList<string>? Clear);
 
+/// <summary>A new place for a view. It goes right after <c>AfterViewId</c> or first when that is absent.</summary>
+public sealed record MoveDatabaseViewDto(string? AfterViewId);
+
 /// <summary>
 /// A new place for a sort. It goes right after <c>AfterSortId</c> or at the start when that is absent.
 /// </summary>
