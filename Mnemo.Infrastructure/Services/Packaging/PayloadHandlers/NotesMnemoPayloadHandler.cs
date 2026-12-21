@@ -126,7 +126,7 @@ public sealed class NotesMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPaylo
         var packageNoteIds = new HashSet<string>(snapshot.Notes.Select(n => n.NoteId), StringComparer.Ordinal);
         var planned = new List<(Note Source, Note Imported)>(snapshot.Notes.Count);
         var noteIdMap = new Dictionary<string, string>(StringComparer.Ordinal);
-        var hosts = await DatabaseHostsAsync(cancellationToken).ConfigureAwait(false);
+        var hosts = await DatabaseHostsAsync(policy == ImportConflictPolicy.Replace ? heldNoteIds : null, cancellationToken).ConfigureAwait(false);
         // A copy of a row goes into a copy of its database. No other row there has its name so it keeps its title.
         // This needs the package's databases and the row's host note to be imported too.
         var rowsHere = hosts is not null
@@ -242,12 +242,14 @@ public sealed class NotesMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPaylo
     /// was deleted on its own is left out when its page is in <paramref name="heldNoteIds"/>. A replace then takes it
     /// out of the trash.
     /// </summary>
-    private async Task<IReadOnlyDictionary<string, string>?> DatabaseHostsAsync(CancellationToken cancellationToken)
+    private async Task<IReadOnlyDictionary<string, string>?> DatabaseHostsAsync(IReadOnlyDictionary<string, string>? heldNoteIds, CancellationToken cancellationToken)
     {
         if (_databases is null)
             return null;
         var all = await _databases.ListAsync(cancellationToken).ConfigureAwait(false);
-        return all.ToDictionary(d => d.Id, d => d.HostNoteId, StringComparer.Ordinal);
+        return all
+            .Where(d => !DatabaseHolder.IsHolder(d.HostNoteId) || heldNoteIds?.ContainsKey(d.HostNoteId) != true)
+            .ToDictionary(d => d.Id, d => d.HostNoteId, StringComparer.Ordinal);
     }
 
     /// <summary>

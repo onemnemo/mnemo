@@ -142,7 +142,7 @@ public sealed class LibraryFolderTrashSource : ITrashSource
                 await reparent.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
 
-            await NoteCommitStore.RestoreNotesAsync(conn, tx, entryId, ct).ConfigureAwait(false);
+            await NoteCommitStore.ReleaseNotesAsync(conn, tx, _notes.Participant, [entryId], ct).ConfigureAwait(false);
             await FlashcardFolderTrash.RestoreDecksAsync(conn, tx, entryId, ct).ConfigureAwait(false);
             await MindmapStore.RestoreMapsAsync(conn, tx, entryId, ct).ConfigureAwait(false);
             await TrashSql.ClearMarksAsync(conn, tx, "LibraryFolders", [entryId], ct).ConfigureAwait(false);
@@ -220,7 +220,7 @@ public sealed class LibraryFolderTrashSource : ITrashSource
         _store.WriteAsync(async (conn, tx, ct) =>
         {
             HintItems();
-            await NoteCommitStore.ReleaseNotesAsync(conn, tx, entryIds, ct).ConfigureAwait(false);
+            await NoteCommitStore.ReleaseNotesAsync(conn, tx, _notes.Participant, entryIds, ct).ConfigureAwait(false);
             await FlashcardFolderTrash.ReleaseDecksAsync(conn, tx, entryIds, ct).ConfigureAwait(false);
             await MindmapStore.ReleaseMapsAsync(conn, tx, entryIds, ct).ConfigureAwait(false);
             await TrashSql.ClearMarksAsync(conn, tx, "LibraryFolders", entryIds, ct).ConfigureAwait(false);

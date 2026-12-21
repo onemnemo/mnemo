@@ -94,6 +94,49 @@ public sealed class DatabasePackageTests
     }
 
     [Fact]
+    public async Task Replace_takes_a_deleted_database_back_out_of_the_trash()
+    {
+        await using var profile = await Profile.CreateAsync();
+        var (host, database) = await profile.SeedAsync();
+        await using var package = new PackageFile();
+        await profile.ExportAsync(package, host.NoteId);
+        await profile.Store.CommitAsync(host.NoteId, [], host.Ver, "delete");
+        var holder = await profile.Databases.MoveToHolderAsync(database.Id);
+        Assert.NotNull(await profile.Store.CaptureNoteAsync(holder!, "entry"));
+
+        var import = await profile.ImportAsync(package, ImportConflictPolicy.Replace);
+
+        Assert.Empty(import.Warnings);
+        var stored = Assert.Single(await profile.Databases.ListAsync());
+        Assert.Equal((database.Id, host.NoteId), (stored.Id, stored.HostNoteId));
+        Assert.True(await profile.Databases.IsLiveAsync(database.Id));
+        Assert.Equal(3, (await profile.Databases.ListRowsAsync(database.Id)).Count);
+        Assert.Null(await profile.Notes.GetNoteAsync(holder!));
+    }
+
+    [Theory]
+    [InlineData(ImportConflictPolicy.KeepBoth)]
+    [InlineData(ImportConflictPolicy.Skip)]
+    public async Task Only_a_replace_touches_a_deleted_database(ImportConflictPolicy policy)
+    {
+        await using var profile = await Profile.CreateAsync();
+        var (host, database) = await profile.SeedAsync();
+        await using var package = new PackageFile();
+        await profile.ExportAsync(package, host.NoteId);
+        await profile.Store.CommitAsync(host.NoteId, [], host.Ver, "delete");
+        var holder = await profile.Databases.MoveToHolderAsync(database.Id);
+        Assert.NotNull(await profile.Store.CaptureNoteAsync(holder!, "entry"));
+        Assert.NotNull(await profile.Store.CaptureNoteAsync(host.NoteId, "page"));
+        await profile.Store.PurgeNoteAsync("page");
+
+        await profile.ImportAsync(package, policy);
+
+        var deleted = (await profile.Databases.ListAsync()).Single(d => d.Id == database.Id);
+        Assert.Equal(holder, deleted.HostNoteId);
+        Assert.False(await profile.Databases.IsLiveAsync(database.Id));
+    }
+
+    [Fact]
     public async Task Skip_leaves_a_database_that_is_already_here()
     {
         await using var profile = await Profile.CreateAsync();

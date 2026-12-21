@@ -6,6 +6,7 @@ import type { EditorView } from 'prosemirror-view';
 import type { Node as PMNode } from 'prosemirror-model';
 
 import { asOwnUndoStep } from '../history';
+import { dispatchBlockChange } from './database-change';
 import { liveChordAction } from './live-chord';
 import { deepestBlockAt } from '../pipeline/block-locate';
 import { ensureRealized } from '../pipeline/ensure-realized';
@@ -230,11 +231,26 @@ function duplicateRun(view: EditorView, registry: BlockRegistry): boolean {
   const target = targetRun(state, registry);
   if (!target) return false;
   if (!target.run) return true;
-  const { first, last } = target.run;
-  view.dispatch(asOwnUndoStep(duplicateBlockRun(state, first, last)));
-  announcers.get(view)?.('duplicated');
-  if (!target.marked) return true;
+  const { marked } = target;
+  let { first, last } = target.run;
+  return dispatchBlockChange(
+    view,
+    (current, copies) => {
+      const from = locateBlock(current, registry, first.pos, String(first.node.attrs.sid ?? ''));
+      const to = locateBlock(current, registry, last.pos, String(last.node.attrs.sid ?? ''));
+      if (!from || !to || from.parentPos !== to.parentPos || from.pos > to.pos) return null;
+      first = from;
+      last = to;
+      return asOwnUndoStep(duplicateBlockRun(current, first, last, copies));
+    },
+    () => {
+      announcers.get(view)?.('duplicated');
+      if (marked) markCopies(view, registry, first, last);
+    },
+  );
+}
 
+function markCopies(view: EditorView, registry: BlockRegistry, first: BlockLocation, last: BlockLocation): void {
   const doc = view.state.doc;
   const copiesAt = last.pos + last.node.nodeSize;
   const copiesEnd = copiesAt + (copiesAt - first.pos);
@@ -247,7 +263,6 @@ function duplicateRun(view: EditorView, registry: BlockRegistry): boolean {
   }
   if (leaves.length > 0) setBlockSelection(view, { selected: new Set(leaves), anchorSid: leaves[0] });
   reveal(view, copiesAt);
-  return true;
 }
 
 // Ordered below find and the text range collapse since they answer Escape first.

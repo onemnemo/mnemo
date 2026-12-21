@@ -252,6 +252,16 @@ public static class DatabaseEndpoints
                 : Refuse(result.Failure!, id);
         }).RequireNotesMigrated().RequireLibraryReady();
 
+        endpoints.MapPost("/api/databases/{id}/duplicate", DuplicateAsync)
+            .RequireNotesMigrated()
+            .RequireLibraryReady()
+            .RequireDatabaseCreation();
+
+        endpoints.MapPost("/api/databases/{id}/trash", TrashAsync)
+            .RequireNotesMigrated()
+            .RequireLibraryReady()
+            .RequireTrash();
+
         endpoints.MapPost("/api/databases/{id}/rows/trash", TrashRowsAsync)
             .RequireNotesMigrated()
             .RequireLibraryReady()
@@ -280,42 +290,51 @@ public static class DatabaseEndpoints
         string id,
         string noteId,
         IDatabaseStore databases,
-        INoteService notes,
         INoteTrashStore trash,
+        ISyncEnabled sync,
         CancellationToken cancellationToken)
     {
         if (await databases.GetAsync(id, cancellationToken).ConfigureAwait(false) is null)
             return UnknownDatabase(id);
-
-        var source = await databases.GetRowAsync(noteId, cancellationToken).ConfigureAwait(false);
-        if (source is null || source.DatabaseId != id)
+        if (await databases.GetRowDatabaseIdAsync(noteId, cancellationToken).ConfigureAwait(false) != id)
             return UnknownRow(noteId);
-
-        var held = await trash.HeldNoteIdsAsync(cancellationToken).ConfigureAwait(false);
-        if (held.ContainsKey(noteId))
+        if ((await trash.HeldNoteIdsAsync(cancellationToken).ConfigureAwait(false)).ContainsKey(noteId))
             return Results.Conflict(new ErrorDto("database_row_held", "A row in the trash cannot be duplicated."));
+        if (await DatabaseCreationGate.RefuseCopyAsync(sync, databases, noteId, cancellationToken).ConfigureAwait(false) is { } refusal)
+            return refusal;
 
-        if (await notes.GetNoteAsync(noteId).ConfigureAwait(false) is not { } note)
-            return UnknownRow(noteId);
-
-        var copy = JsonSerializer.Deserialize<Note>(JsonSerializer.Serialize(note))!;
-        copy.NoteId = Guid.NewGuid().ToString();
-        copy.Sid = string.Empty;
-        copy.Ver = 0;
-        copy.IsFavorite = false;
-        copy.CreatedAt = default;
-
-        var cells = source.Values
-            .Where(pair => pair.Value is not (RefCell or RawCell))
-            .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
-        var result = await databases
-            .CreateRowsAsync(id, [new NewRow(copy, cells)], noteId, cancellationToken: cancellationToken)
-            .ConfigureAwait(false);
-        if (result.Failure?.Kind == DatabaseFailureKind.NeighbourNotInDatabase)
+        var result = await databases.CopyRowAsync(id, noteId, cancellationToken).ConfigureAwait(false);
+        if (result.Failure?.Kind == DatabaseFailureKind.RowMissing)
             return UnknownRow(noteId);
         return result.IsSuccess
-            ? Results.Ok(DatabaseRowDto.FromModel(result.Value![0], held: false))
+            ? Results.Ok(DatabaseRowDto.FromModel(result.Value!, held: false))
             : Refuse(result.Failure!, id);
+    }
+
+    private static async Task<IResult> DuplicateAsync(
+        string id,
+        DuplicateDatabaseDto body,
+        IDatabaseStore databases,
+        CancellationToken cancellationToken)
+    {
+        if (Blank(body.HostNoteId) is not { } hostNoteId)
+            return Results.BadRequest(new ErrorDto("database_host_required", "The copy needs the note that will hold it."));
+
+        var result = await databases.CopyAsync(id, hostNoteId, cancellationToken).ConfigureAwait(false);
+        return result.IsSuccess ? Results.Ok(new DatabaseCopyDto(result.Value!)) : Refuse(result.Failure!, id);
+    }
+
+    /// <summary>
+    /// Moves a database to the trash once its block is out of its note. The answer has no entries when the note still
+    /// has the block or when nothing was ever put in the database.
+    /// </summary>
+    private static async Task<IResult> TrashAsync(string id, IDatabaseStore databases, ITrashService trash, CancellationToken cancellationToken)
+    {
+        if (await databases.GetAsync(id, cancellationToken).ConfigureAwait(false) is null)
+            return UnknownDatabase(id);
+
+        var action = await DatabaseTrash.TakeAsync(databases, trash, id).ConfigureAwait(false);
+        return Results.Ok(action is null ? new TrashActionDto(string.Empty, [], 0) : TrashActionDto.FromModel(action));
     }
 
     private static async Task<IResult> ListAsync(

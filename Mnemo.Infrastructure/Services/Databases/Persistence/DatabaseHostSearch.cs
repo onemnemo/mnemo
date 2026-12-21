@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
 using Mnemo.Core.Models;
+using Mnemo.Infrastructure.Services.Databases.Model;
 using Mnemo.Infrastructure.Services.Notes.Persistence;
 
 namespace Mnemo.Infrastructure.Services.Databases.Persistence;
@@ -167,6 +168,25 @@ internal static class DatabaseHostSearch
     /// </summary>
     internal static async Task SetHostAsync(SqliteConnection conn, SqliteTransaction tx, string databaseId, string hostNoteId, CancellationToken ct)
     {
+        var placement = await ReadTextAsync(conn, tx, "SELECT Placement FROM Databases WHERE Id = $id", databaseId, ct).ConfigureAwait(false);
+        if (placement == DatabaseNames.PlacementPage
+            && await NoteCommitStore.ReadNoteAsync(conn, tx, hostNoteId, ct).ConfigureAwait(false) is { } host
+            && !DatabaseHolder.HoldsOnly(host.Blocks, databaseId))
+        {
+            var oldHostId = await ReadTextAsync(conn, tx, "SELECT HostNoteId FROM Databases WHERE Id = $id", databaseId, ct).ConfigureAwait(false);
+            var oldHost = await NoteCommitStore.ReadNoteAsync(conn, tx, oldHostId!, ct).ConfigureAwait(false);
+            if (!DatabaseHolder.IsHolder(oldHostId!) || oldHost?.Title != host.Title)
+            {
+                await using var rename = conn.CreateCommand();
+                rename.Transaction = tx;
+                rename.CommandText = "UPDATE Databases SET Placement = $inline, Title = $title WHERE Id = $id";
+                rename.Parameters.AddWithValue("$inline", DatabaseNames.PlacementInline);
+                rename.Parameters.AddWithValue("$title", oldHost?.Title ?? string.Empty);
+                rename.Parameters.AddWithValue("$id", databaseId);
+                await rename.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            }
+        }
+
         await using var cmd = conn.CreateCommand();
         cmd.Transaction = tx;
         cmd.CommandText = "UPDATE Databases SET HostNoteId = $host, InHostBody = 1 WHERE Id = $id";

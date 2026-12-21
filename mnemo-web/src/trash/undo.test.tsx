@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { useToastStore } from "@/stores/toast"
 
+import { PartialRestoreError } from "./restore-error"
 import type { TrashActionDto, TrashEntryDto } from "./types"
 import { useUndoDelete } from "./undo"
 
@@ -68,6 +69,16 @@ describe("undoing a delete", () => {
     mocks.restore.mockRejectedValue(new Error("offline"))
     announce([deleted("b1", "Cells"), deleted("b2", "Genes")])[0].primary!.onClick()
     await vi.waitFor(() => expect(useToastStore.getState().toasts.at(-1)?.title).toBe("UndoFailed"))
+  })
+
+  it("counts a delete that came back in part as incomplete", async () => {
+    mocks.restore.mockRejectedValue(new PartialRestoreError())
+    announce(deleted("b1,b2", "Cells"))[0].primary!.onClick()
+    await vi.waitFor(() => expect(useToastStore.getState().toasts.at(-1)?.title).toBe("UndoIncomplete"))
+  })
+
+  it("names something that was never named", () => {
+    expect(announce(deleted("b1", ""))[0].title).toBe("DeletedOneFormat Untitled")
   })
 
   it("shows nothing when nothing was deleted", () => {

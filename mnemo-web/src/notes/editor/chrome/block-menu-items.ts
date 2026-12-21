@@ -11,6 +11,7 @@ import { sidsWithin } from '../../selection/block-selection';
 import { getBlockSelection } from '../../selection/block-selection-plugin';
 import { buildDeleteSelected } from '../../selection/delete-selected';
 import type { BlockRegistry } from '../registry/build';
+import { dispatchBlockChange, type DatabaseCopies } from '../commands/database-change';
 import { isListItem, lineText } from '../blocks/shared';
 import {
   canIndent,
@@ -95,7 +96,7 @@ export interface BlockMenuVerb {
   readonly disabled?: boolean;
   /** Null when another live region already speaks. */
   readonly announce: string | null;
-  readonly build: (state: EditorState, loc: BlockLocation) => Transaction | null;
+  readonly build: (state: EditorState, loc: BlockLocation, copies?: DatabaseCopies) => Transaction | null;
 }
 
 /** A row that opens a layer rather than dispatching a transaction. The menu closes first so the caller passes the request on. */
@@ -194,7 +195,7 @@ export function blockMenuItems({
       label: t('Notes', 'Duplicate'),
       icon: 'common/copy',
       announce: ne('BlockDuplicated'),
-      build: (s, loc) => duplicateBlock(s, loc),
+      build: (s, loc, copies) => duplicateBlock(s, loc, copies),
     },
   );
 
@@ -284,20 +285,28 @@ export function blockMenuItems({
   return entries;
 }
 
-/** Locates the block again since the snapshot position may be stale. */
+/**
+ * Locates the block again because the snapshot position may be stale. `done` runs once the change is in the note.
+ * That is after this returns when a database is deleted or copied with its block.
+ */
 export function runBlockVerb(
   view: EditorView,
   registry: BlockRegistry,
   target: { pos: number; sid: string },
   verb: BlockMenuVerb,
+  done?: () => void,
 ): boolean {
-  const loc = locateBlock(view.state, registry, target.pos, target.sid);
-  if (!loc) return false;
-  const tr = verb.build(view.state, loc);
-  if (!tr) return false;
-  view.dispatch(tr);
-  view.focus();
-  return true;
+  return dispatchBlockChange(
+    view,
+    (state, copies) => {
+      const loc = locateBlock(state, registry, target.pos, target.sid);
+      return loc && verb.build(state, loc, copies);
+    },
+    () => {
+      view.focus();
+      done?.();
+    },
+  );
 }
 
 /** The work is not awaited since nothing the menu does afterwards depends on it. */

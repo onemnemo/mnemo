@@ -31,6 +31,7 @@ import type {
 } from "@/api/types"
 import { invalidateLibrary } from "@/library/keys"
 import { invalidateNote, invalidateNoteLibrary, noteKey } from "@/notes/api"
+import type { TrashActionDto } from "@/trash/types"
 
 import { decodeCell, encodeCell, type CellValue } from "./model/cell"
 import { fetchRowMerged, fetchRowsMerged, finishMove, isLaterStamp, startMove, writeRowToCaches, writeRowsToCaches } from "./rows-cache"
@@ -119,6 +120,16 @@ const rowPath = (id: string, noteId: string) => `${path(id)}/rows/${encodeURICom
 
 export function fetchDatabase(id: string): Promise<DatabaseDto> {
   return apiFetch<DatabaseDto>(path(id))
+}
+
+/** Moves a database that no block shows to Trash. No entries if its page still shows it or it was always empty. */
+export function trashDatabase(id: string): Promise<TrashActionDto> {
+  return apiFetch<TrashActionDto>(`${path(id)}/trash`, { method: "POST" })
+}
+
+/** The caller must then add the copy to the note. Returns the copy's id. */
+export async function duplicateDatabase(id: string, hostNoteId: string): Promise<string> {
+  return (await apiFetch<{ id: string }>(`${path(id)}/duplicate`, post({ hostNoteId }))).id
 }
 
 /**

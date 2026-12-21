@@ -14,6 +14,7 @@ public sealed class TrashMaintenance : ITrashMaintenance, IDisposable
     private readonly CancellationTokenSource _stopping = new();
     private readonly SemaphoreSlim _wake = new(0);
     private readonly object _startLock = new();
+    private readonly TaskCompletionSource _ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     private int _reconcileRequested;
     private int _cleanupRequested;
@@ -29,6 +30,9 @@ public sealed class TrashMaintenance : ITrashMaintenance, IDisposable
 
     /// <summary>True after the first pass ends, even when it fails.</summary>
     public bool IsReady { get; private set; }
+
+    /// <summary>Completes when <see cref="IsReady"/> turns true. Never completes while the trash stays closed.</summary>
+    public Task Ready => _ready.Task;
 
     /// <summary>Does not start during the folder migration since reconciling the old layout would release items a deleted folder holds.</summary>
     public void StartInBackground()
@@ -97,6 +101,7 @@ public sealed class TrashMaintenance : ITrashMaintenance, IDisposable
         {
             // Opens the trash even after a failed pass so no one is locked out of recoverable content.
             IsReady = true;
+            _ready.TrySetResult();
         }
 
         await SweepAsync(stopping).ConfigureAwait(false);

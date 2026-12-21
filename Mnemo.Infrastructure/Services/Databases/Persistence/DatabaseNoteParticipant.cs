@@ -21,7 +21,59 @@ internal sealed class DatabaseNoteParticipant : INoteWriteParticipant
         if (present.Count > 0)
             await AdoptBlocksAsync(connection, transaction, note, present, cancellationToken).ConfigureAwait(false);
         if (lostBlock.Count > 0)
-            await HandOverAsync(connection, transaction, note, lostBlock, cancellationToken).ConfigureAwait(false);
+            await HandOverAsync(connection, transaction, [note.NoteId], lostBlock, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// A database whose page goes to the trash moves to a live note that also holds its block. That note can then
+    /// still use it.
+    /// </remarks>
+    public async Task OnNotesHeldAsync(SqliteConnection connection, SqliteTransaction transaction, IReadOnlyCollection<string> noteIds, CancellationToken cancellationToken)
+    {
+        var hosted = new List<string>();
+        await using (var read = connection.CreateCommand())
+        {
+            read.Transaction = transaction;
+            read.CommandText = "SELECT Id FROM Databases WHERE InHostBody = 1 AND HostNoteId IN (SELECT value FROM json_each($ids));";
+            read.Parameters.AddWithValue("$ids", JsonSerializer.Serialize(noteIds));
+            await using var reader = await read.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+                hosted.Add(reader.GetString(0));
+        }
+
+        if (hosted.Count > 0)
+            await HandOverAsync(connection, transaction, noteIds, hosted, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public async Task OnNotesReleasedAsync(SqliteConnection connection, SqliteTransaction transaction, IReadOnlyCollection<string> noteIds, CancellationToken cancellationToken)
+    {
+        await using (var any = connection.CreateCommand())
+        {
+            any.Transaction = transaction;
+            any.CommandText = "SELECT EXISTS (SELECT 1 FROM Databases);";
+            if (Convert.ToInt64(await any.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false)) == 0)
+                return;
+        }
+
+        foreach (var noteId in noteIds)
+        {
+            Note? note;
+            try
+            {
+                note = await NoteCommitStore.ReadNoteAsync(connection, transaction, noteId, cancellationToken).ConfigureAwait(false);
+            }
+            catch (JsonException)
+            {
+                // A damaged body cannot say which databases it holds. The note still has to come back.
+                continue;
+            }
+
+            var present = DatabaseIdsIn(note?.Blocks);
+            if (present.Count > 0)
+                await AdoptBlocksAsync(connection, transaction, note!, present, cancellationToken).ConfigureAwait(false);
+        }
     }
 
     /// <inheritdoc />
@@ -29,13 +81,16 @@ internal sealed class DatabaseNoteParticipant : INoteWriteParticipant
     /// Only a host whose <c>InHostBody</c> may be wrong needs its body. That is when one is 0 or a failure left the
     /// records waiting for a repair. The save then corrects it and hands the database over.
     /// </remarks>
-    public async Task<bool> NeedsBodyAsync(SqliteConnection connection, SqliteTransaction transaction, string noteId, CancellationToken cancellationToken)
+    public Task<bool> NeedsBodyAsync(SqliteConnection connection, SqliteTransaction transaction, string noteId, CancellationToken cancellationToken) =>
+        HostsAnyAsync(connection, transaction, noteId, cancellationToken);
+
+    internal static async Task<bool> HostsAnyAsync(SqliteConnection conn, SqliteTransaction tx, string noteId, CancellationToken ct)
     {
-        await using var cmd = connection.CreateCommand();
-        cmd.Transaction = transaction;
+        await using var cmd = conn.CreateCommand();
+        cmd.Transaction = tx;
         cmd.CommandText = "SELECT EXISTS (SELECT 1 FROM Databases WHERE HostNoteId = $host);";
         cmd.Parameters.AddWithValue("$host", noteId);
-        return Convert.ToInt64(await cmd.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false)) != 0;
+        return Convert.ToInt64(await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false)) != 0;
     }
 
     /// <summary>The ids of the <see cref="BlockType.Database"/> blocks in a body, at any depth.</summary>
@@ -98,26 +153,25 @@ internal sealed class DatabaseNoteParticipant : INoteWriteParticipant
     /// the host dropped the block, is gone or is in the trash. A live host that still holds the block keeps the
     /// database so a copy does not take it. A holder with nothing left is destroyed.
     /// </summary>
-    private static async Task AdoptBlocksAsync(
+    private async Task AdoptBlocksAsync(
         SqliteConnection conn, SqliteTransaction tx, Note note, HashSet<string> present, CancellationToken ct)
     {
-        var orphaned = new List<string>();
+        var elsewhere = new List<(string Id, string Host, bool Dropped)>();
         await using (var read = conn.CreateCommand())
         {
             read.Transaction = tx;
             read.CommandText =
-                @"SELECT d.Id FROM Databases d
-                  WHERE d.Id IN (SELECT value FROM json_each($ids))
-                    AND d.HostNoteId <> $note
-                    AND (d.InHostBody = 0 OR NOT EXISTS (SELECT 1 FROM Storage s WHERE s.Key = 'note_' || d.HostNoteId))";
+                @"SELECT d.Id, d.HostNoteId, d.InHostBody = 0 OR NOT EXISTS (SELECT 1 FROM Storage s WHERE s.Key = 'note_' || d.HostNoteId)
+                  FROM Databases d
+                  WHERE d.Id IN (SELECT value FROM json_each($ids)) AND d.HostNoteId <> $note";
             read.Parameters.AddWithValue("$ids", JsonSerializer.Serialize(present));
             read.Parameters.AddWithValue("$note", note.NoteId);
             await using var reader = await read.ExecuteReaderAsync(ct).ConfigureAwait(false);
             while (await reader.ReadAsync(ct).ConfigureAwait(false))
-                orphaned.Add(reader.GetString(0));
+                elsewhere.Add((reader.GetString(0), reader.GetString(1), reader.GetInt64(2) != 0));
         }
 
-        if (orphaned.Count == 0)
+        if (elsewhere.Count == 0)
             return;
 
         var held = await NoteCommitStore.ReadHeldNoteIdsAsync(conn, tx, ct).ConfigureAwait(false);
@@ -125,10 +179,16 @@ internal sealed class DatabaseNoteParticipant : INoteWriteParticipant
             return;
 
         var none = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var id in orphaned)
+        foreach (var (id, host, dropped) in elsewhere)
         {
-            if (!await DatabaseHostSearch.WouldCycleAsync(conn, tx, note.NoteId, id, none, ct).ConfigureAwait(false))
-                await DatabaseHostSearch.SetHostAsync(conn, tx, id, note.NoteId, ct).ConfigureAwait(false);
+            if (!dropped && !held.ContainsKey(host))
+                continue;
+            if (await DatabaseHostSearch.WouldCycleAsync(conn, tx, note.NoteId, id, none, ct).ConfigureAwait(false))
+                continue;
+
+            await DatabaseHostSearch.SetHostAsync(conn, tx, id, note.NoteId, ct).ConfigureAwait(false);
+            if (held.TryGetValue(host, out var entryId))
+                await DatabaseHolder.DestroyIfEmptiedAsync(conn, tx, this, host, id, entryId, ct).ConfigureAwait(false);
         }
     }
 
@@ -138,11 +198,11 @@ internal sealed class DatabaseNoteParticipant : INoteWriteParticipant
     /// not taken because purging it later would find no holder and destroy the database.
     /// </summary>
     private static async Task HandOverAsync(
-        SqliteConnection conn, SqliteTransaction tx, Note note, List<string> databaseIds, CancellationToken ct)
+        SqliteConnection conn, SqliteTransaction tx, IReadOnlyCollection<string> from, List<string> databaseIds, CancellationToken ct)
     {
         var indexed = await DatabaseHostSearch.ReadIndexAsync(conn, tx, ct).ConfigureAwait(false);
         var held = await NoteCommitStore.ReadHeldNoteIdsAsync(conn, tx, ct).ConfigureAwait(false);
-        var excluded = new HashSet<string>(StringComparer.Ordinal) { note.NoteId };
+        var excluded = from.ToHashSet(StringComparer.Ordinal);
         var none = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var id in databaseIds)
         {

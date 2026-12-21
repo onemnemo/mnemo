@@ -40,6 +40,7 @@ import type { EditorServices } from '../editor/registry/types';
 import { listNestingKeymap } from '../editor/commands/list-nesting';
 import { collapseSelectionKeymap } from '../editor/commands/collapse-selection';
 import { blockKeysPlugin } from '../editor/commands/block-keys';
+import { databaseBlocksPlugin } from '../editor/commands/database-change';
 import { dragMarksPlugin } from '../editor/chrome/drag-marks';
 import { structureKeymap } from '../editor/commands/structure';
 import { editorKeymap } from '../editor/commands';
@@ -89,6 +90,8 @@ export function editorPlugins(
     slashMenuPlugin(registry, { services: resolveServices(services) }),
     symbolPalettePlugin(),
     symbolPickerPlugin(),
+    // Holds the services used when database blocks are deleted or duplicated. It handles no event.
+    databaseBlocksPlugin(services?.databaseBlocks),
     // Its highlight appends no step.
     blockSelectionPlugin(registry),
     // Sits after the block selection so the next press deletes a marked block.

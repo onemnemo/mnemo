@@ -466,6 +466,10 @@ public static class HostComposition
             .ReconcileAsync().ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Repairs the database records in the background. Null when a migration has not finished because the notes
+    /// cannot be read reliably then.
+    /// </summary>
     public static Task? StartDatabaseRepair(IServiceProvider services, CancellationToken cancellationToken = default)
     {
         if (!services.GetRequiredService<ILibraryMigrator>().IsReady

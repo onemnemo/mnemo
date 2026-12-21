@@ -3,9 +3,9 @@
 # The hash covers every namespace, key and value, so a changed string moves it too.
 
 culture en
-sha256 0bb99077cf43fa01abd7674378238b918ac220a27b50dcc550db917eac08208e
+sha256 e54dd87a1098fb0e83fedafe253607530f2a8aee4868c85164b19aaa6b0a9268
 namespaces 38
-keys 3466
+keys 3470
   App 80
   Common 127
   EmojiPicker 16
@@ -19,7 +19,7 @@ keys 3466
   Library 43
   Mindmap 428
   Notes 274
-  NotesEditor 571
+  NotesEditor 575
   Onboarding 40
   Overview 43
   Permissions 6
@@ -46,9 +46,9 @@ keys 3466
   WidgetToday 13
 
 culture de
-sha256 d4b74ff0484696b57e235ed1b402d5b5d1c6038c93c88516c207ec335011f7aa
+sha256 a3f6c82c75bc895c87502ad7cce99fc35a06a5938341fc4ea798795514b89c69
 namespaces 38
-keys 3466
+keys 3470
   App 80
   Common 127
   EmojiPicker 16
@@ -62,7 +62,7 @@ keys 3466
   Library 43
   Mindmap 428
   Notes 274
-  NotesEditor 571
+  NotesEditor 575
   Onboarding 40
   Overview 43
   Permissions 6
@@ -89,9 +89,9 @@ keys 3466
   WidgetToday 13
 
 culture es
-sha256 be92343211893c983878d0d96a2f205acc0db25a4a1bae5ea7b870c094c418ad
+sha256 c99848dc0b430feeeb3e4d6fe1e61229cc8a16733ee52cf4c772311ed867b647
 namespaces 38
-keys 3466
+keys 3470
   App 80
   Common 127
   EmojiPicker 16
@@ -105,7 +105,7 @@ keys 3466
   Library 43
   Mindmap 428
   Notes 274
-  NotesEditor 571
+  NotesEditor 575
   Onboarding 40
   Overview 43
   Permissions 6
@@ -132,9 +132,9 @@ keys 3466
   WidgetToday 13
 
 culture fr
-sha256 4ba9410960ed5a3af99a9afd0330d91d1a9cc432a32f4128570f6c5303a6259a
+sha256 079d9dda564216415804cdce38a44773067a0ca5caa1adef651a51d0ec4ca52a
 namespaces 38
-keys 3466
+keys 3470
   App 80
   Common 127
   EmojiPicker 16
@@ -148,7 +148,7 @@ keys 3466
   Library 43
   Mindmap 428
   Notes 274
-  NotesEditor 571
+  NotesEditor 575
   Onboarding 40
   Overview 43
   Permissions 6
@@ -175,9 +175,9 @@ keys 3466
   WidgetToday 13
 
 culture ja
-sha256 f8180a50ce7eb4c884349b418108a6993cf0a9546bb46f94d28d471cfc4b8322
+sha256 17261c4bf12a9c8a732810729ad6a45716b34a85bdddda08d51f495d06f6cab5
 namespaces 38
-keys 3466
+keys 3470
   App 80
   Common 127
   EmojiPicker 16
@@ -191,7 +191,7 @@ keys 3466
   Library 43
   Mindmap 428
   Notes 274
-  NotesEditor 571
+  NotesEditor 575
   Onboarding 40
   Overview 43
   Permissions 6
@@ -218,9 +218,9 @@ keys 3466
   WidgetToday 13
 
 culture nb
-sha256 774dd04a5f36c3d7321cf53b77894dbaa948e7bf9fe923381d0adb9b8eeb55af
+sha256 c221809adb8ce3d3596678c0bb1e6bb1c55014ca236674cfb84f52bcfd1047b9
 namespaces 38
-keys 3466
+keys 3470
   App 80
   Common 127
   EmojiPicker 16
@@ -234,7 +234,7 @@ keys 3466
   Library 43
   Mindmap 428
   Notes 274
-  NotesEditor 571
+  NotesEditor 575
   Onboarding 40
   Overview 43
   Permissions 6

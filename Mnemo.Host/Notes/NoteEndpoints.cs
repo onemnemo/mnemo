@@ -81,6 +81,28 @@ public static class NoteEndpoints
                 : Results.StatusCode(StatusCodes.Status500InternalServerError);
         }).RequireNotesMigrated();
 
+        endpoints.MapPost("/api/notes/{id}/duplicate", async (
+            string id,
+            DuplicateNoteDto body,
+            INoteService notes,
+            [FromServices] IDatabaseStore databases,
+            [FromServices] ISyncEnabled sync,
+            CancellationToken cancellationToken) =>
+        {
+            if (await notes.GetNoteAsync(id).ConfigureAwait(false) is not { } source)
+                return Results.NotFound(new ErrorDto("unknown_note", $"No note '{id}'."));
+            if (await DatabaseCreationGate.RefuseCopyAsync(sync, databases, id, cancellationToken).ConfigureAwait(false) is { } refusal)
+                return refusal;
+
+            var existing = await notes.GetAllNoteSummariesAsync().ConfigureAwait(false);
+            var copy = await databases
+                .CopyNoteAsync(id, body.Title?.Trim() ?? source.Title, NoteTree.NextNoteOrder(existing, source.FolderId), cancellationToken)
+                .ConfigureAwait(false);
+            return copy is null
+                ? Results.NotFound(new ErrorDto("unknown_note", $"No note '{id}'."))
+                : Results.Ok(NoteDto.FromModel(copy));
+        }).RequireNotesMigrated();
+
         endpoints.MapPut("/api/notes/{id}/metadata", async (
             string id,
             UpdateNoteMetadataDto body,

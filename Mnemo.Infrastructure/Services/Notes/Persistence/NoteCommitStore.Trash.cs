@@ -56,6 +56,8 @@ public sealed partial class NoteCommitStore : INoteTrashStore
 
             held[noteId] = entryId;
             await WriteValueAsync(conn, tx, NoteTrashKey, held, ct).ConfigureAwait(false);
+            if (_participant is { } participant)
+                await participant.OnNotesHeldAsync(conn, tx, [noteId], ct).ConfigureAwait(false);
             HintNote(noteId);
             return snapshot;
         }, snapshot => snapshot is null ? null : (NoteChangeKind.Deleted, noteId, 0), cancellationToken);
@@ -93,6 +95,8 @@ public sealed partial class NoteCommitStore : INoteTrashStore
 
             held.Remove(noteId);
             await WriteValueAsync(conn, tx, NoteTrashKey, held, ct).ConfigureAwait(false);
+            if (_participant is { } participant)
+                await participant.OnNotesReleasedAsync(conn, tx, [noteId], ct).ConfigureAwait(false);
             HintNote(noteId);
 
             return placement.Outcome == TrashRestoreOutcome.Rooted
@@ -162,7 +166,7 @@ public sealed partial class NoteCommitStore : INoteTrashStore
     public Task ReleaseNotesAsync(IReadOnlyCollection<string> entryIds, CancellationToken cancellationToken = default) =>
         WriteAsync(async (conn, tx, ct) =>
         {
-            foreach (var noteId in await ClearMarksAsync(conn, tx, NoteTrashKey, entryIds, ct).ConfigureAwait(false))
+            foreach (var noteId in await LetGoAsync(conn, tx, _participant, entryIds, ct).ConfigureAwait(false))
                 HintNote(noteId);
             return true;
         }, cancellationToken);
@@ -185,10 +189,13 @@ public sealed partial class NoteCommitStore : INoteTrashStore
             return 0;
 
         var held = await ReadMapAsync(conn, tx, NoteTrashKey, ct).ConfigureAwait(false);
-        foreach (var noteId in await LiveNotesFiledInAsync(conn, tx, participant, folderIds, held, ct).ConfigureAwait(false))
+        var taken = await LiveNotesFiledInAsync(conn, tx, participant, folderIds, held, ct).ConfigureAwait(false);
+        foreach (var noteId in taken)
             held[noteId] = entryId;
 
         await WriteValueAsync(conn, tx, NoteTrashKey, held, ct).ConfigureAwait(false);
+        if (participant is not null)
+            await participant.OnNotesHeldAsync(conn, tx, taken, ct).ConfigureAwait(false);
         return held.Values.Count(owner => owner == entryId);
     }
 
@@ -226,18 +233,21 @@ public sealed partial class NoteCommitStore : INoteTrashStore
         return filed;
     }
 
-    internal static async Task RestoreNotesAsync(
-        SqliteConnection conn, SqliteTransaction tx, string entryId, CancellationToken ct)
+    internal static async Task ReleaseNotesAsync(
+        SqliteConnection conn, SqliteTransaction tx, INoteWriteParticipant? participant, IReadOnlyCollection<string> entryIds, CancellationToken ct)
     {
         if (await HasNotesAsync(conn, tx, ct).ConfigureAwait(false))
-            await ClearMarksAsync(conn, tx, NoteTrashKey, [entryId], ct).ConfigureAwait(false);
+            await LetGoAsync(conn, tx, participant, entryIds, ct).ConfigureAwait(false);
     }
 
-    internal static async Task ReleaseNotesAsync(
-        SqliteConnection conn, SqliteTransaction tx, IReadOnlyCollection<string> entryIds, CancellationToken ct)
+    /// <summary>Releases every note the entries hold and returns their ids.</summary>
+    private static async Task<List<string>> LetGoAsync(
+        SqliteConnection conn, SqliteTransaction tx, INoteWriteParticipant? participant, IReadOnlyCollection<string> entryIds, CancellationToken ct)
     {
-        if (await HasNotesAsync(conn, tx, ct).ConfigureAwait(false))
-            await ClearMarksAsync(conn, tx, NoteTrashKey, entryIds, ct).ConfigureAwait(false);
+        var released = await ClearMarksAsync(conn, tx, NoteTrashKey, entryIds, ct).ConfigureAwait(false);
+        if (participant is not null && released.Count > 0)
+            await participant.OnNotesReleasedAsync(conn, tx, released, ct).ConfigureAwait(false);
+        return released;
     }
 
     /// <summary>

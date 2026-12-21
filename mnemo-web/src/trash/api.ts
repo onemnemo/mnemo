@@ -3,6 +3,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClie
 
 import { apiFetch, apiFetchExpecting, type ApiError } from "@/api/client"
 import { libraryKey } from "@/library/keys"
+import { PartialRestoreError } from "@/trash/restore-error"
 import type {
   TrashCountDto,
   TrashEmptyResultDto,
@@ -52,11 +53,17 @@ export async function restoreBatch(batchId: string) {
   // Database rows are deleted in chunks. One delete can then have several batch ids joined with commas. Every id
   // is tried even when one fails.
   let last: TrashRestoreResponseDto | undefined
+  let failure: unknown
   let pendingCount = 0
   for (const id of batchId.split(",")) {
-    last = await apiFetch<TrashRestoreResponseDto>(`/trash/batches/${encodeURIComponent(id)}/restore`, { method: "POST" })
-    pendingCount += last.pendingCount
+    try {
+      last = await apiFetch<TrashRestoreResponseDto>(`/trash/batches/${encodeURIComponent(id)}/restore`, { method: "POST" })
+      pendingCount += last.pendingCount
+    } catch (error) {
+      failure = error
+    }
   }
+  if (failure) throw last ? new PartialRestoreError() : failure
   return { ...last!, pendingCount }
 }
 
@@ -96,13 +103,15 @@ export function useTrashCountQuery(enabled = true) {
   })
 }
 
+export function invalidateTrash(client: QueryClient): void {
+  void client.invalidateQueries({ queryKey: trashKey })
+  for (const key of OWNER_KEYS) void client.invalidateQueries({ queryKey: key })
+}
+
 // The callback is stable so it can sit in a memoized handler.
 export function useTrashInvalidator() {
   const client = useQueryClient()
-  return useCallback(() => {
-    void client.invalidateQueries({ queryKey: trashKey })
-    for (const key of OWNER_KEYS) void client.invalidateQueries({ queryKey: key })
-  }, [client])
+  return useCallback(() => invalidateTrash(client), [client])
 }
 
 export function useRestoreMutation() {

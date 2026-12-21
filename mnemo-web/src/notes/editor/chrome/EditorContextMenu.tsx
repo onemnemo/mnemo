@@ -194,8 +194,9 @@ export function EditorContextMenu({
 
   const run = (verb: BlockMenuVerb) => {
     if (!view || !snapshot?.target) return;
-    if (!runBlockVerb(view, registry, snapshot.target, verb)) return;
-    if (verb.announce !== null) announce(verb.announce);
+    runBlockVerb(view, registry, snapshot.target, verb, () => {
+      if (verb.announce !== null) announce(verb.announce);
+    });
   };
 
   const act = (action: BlockMenuAction) => {

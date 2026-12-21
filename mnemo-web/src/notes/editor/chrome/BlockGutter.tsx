@@ -527,12 +527,11 @@ export function BlockGutter({
       const target = { pos: current.pos, sid: String(current.node.attrs.sid ?? '') };
       // The verb moves focus and that dismisses the menu. The close handler reads this flag.
       itemRanRef.current = true;
-      if (!runBlockVerb(view, registry, target, verb)) {
-        itemRanRef.current = false;
-        return;
-      }
-      refresh();
-      if (verb.announce !== null) announce(verb.announce);
+      const done = () => {
+        refresh();
+        if (verb.announce !== null) announce(verb.announce);
+      };
+      if (!runBlockVerb(view, registry, target, verb, done)) itemRanRef.current = false;
     },
     [view, registry, announce, refresh],
   );

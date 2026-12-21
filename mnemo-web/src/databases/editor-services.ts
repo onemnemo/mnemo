@@ -9,14 +9,29 @@ import { createTranslate } from "@/i18n/translate"
 import { invalidateLibrary } from "@/library/keys"
 import { invalidateNoteLibrary } from "@/notes/api"
 import type {
+  DatabaseBlockServices,
   DatabaseCreateServices,
   DatabaseReadServices,
   DatabaseSnapshot,
   DatabaseViewSummary,
 } from "@/notes/editor/registry/types"
+import { saveOpenNote } from "@/notes/save/open-note"
+import { dialog } from "@/stores/dialog"
 import { toast } from "@/stores/toast"
+import { invalidateTrash } from "@/trash/api"
+import type { TrashActionDto } from "@/trash/types"
+import { offerUndoDelete } from "@/trash/undo"
 
-import { createDatabase, databaseListKey, databaseQueryOptions, databaseRowsPageQueryOptions } from "./api"
+import {
+  createDatabase,
+  databaseListKey,
+  databaseQueryOptions,
+  databaseRowsPageQueryOptions,
+  duplicateDatabase,
+  fetchDatabase,
+  fetchDatabaseRowsPage,
+  trashDatabase,
+} from "./api"
 import { markFresh } from "./fresh"
 import { decodeSchema, orderedViews } from "./model/schema"
 import { DatabaseView } from "./table/DatabaseView"
@@ -89,15 +104,13 @@ export const databaseReadServices: DatabaseReadServices = {
   },
 }
 
-function translate(key: string): string {
-  return createTranslate(useI18nStore.getState().bundle)("NotesEditor", key)
-}
+const translate = () => createTranslate(useI18nStore.getState().bundle)
 
-/** Says why a create was refused, since the row that asked inserts nothing and would otherwise look dead. */
+/** Says why a create or a copy was refused, since nothing is inserted and the row or key would otherwise look dead. */
 function reportRefusal(error: unknown): void {
   const code = error instanceof ApiError ? error.code : undefined
-  if (code === "databases_sync_on") toast.warning(translate("DatabaseSyncOnToast"))
-  else toast.warning(createTranslate(useI18nStore.getState().bundle)("App", "MutationErrorTitle"))
+  if (code === "databases_sync_on") toast.warning(translate()("NotesEditor", "DatabaseSyncOnToast"))
+  else toast.warning(translate()("App", "MutationErrorTitle"))
 }
 
 export function createDatabaseCreateServices(hostNoteId: string): DatabaseCreateServices {
@@ -123,5 +136,86 @@ export function createDatabaseCreateServices(hostNoteId: string): DatabaseCreate
       return id
     },
     createPage: async () => (await make({ placement: "page", parentNoteId: hostNoteId })).hostNoteId,
+  }
+}
+
+/** Only this many rows are read. A database with more rows counts as having content. */
+const FEW_ROWS = 25
+
+/** The title if deleting would lose content. Null if not, or if the database lives in another note. */
+async function titleOfLoss(databaseId: string, hostNoteId: string): Promise<string | null> {
+  try {
+    const database = await fetchDatabase(databaseId)
+    if (database.hostNoteId !== hostNoteId) return null
+    const title = database.title.trim() || translate()("NotesEditor", "DatabaseUntitled")
+    const { properties } = decodeSchema({ properties: database.properties, views: [] })
+    // A property from a newer version counts as content.
+    if (properties.some((property) => property.kind === "raw" || (property.item.deleted !== true && property.item.type !== "title"))) return title
+    const { rows, total } = await fetchDatabaseRowsPage(databaseId, FEW_ROWS)
+    const blank = total <= rows.length && rows.every((row) => row.title.trim() === "" && Object.keys(row.values).length === 0)
+    return blank ? null : title
+  } catch (error) {
+    return isMissing(error) ? null : translate()("NotesEditor", "DatabaseUntitled")
+  }
+}
+
+export function createDatabaseBlockServices(hostNoteId: string): DatabaseBlockServices {
+  const refresh = () => invalidateTrash(queryClient)
+  const returned = async () => {
+    await saveOpenNote(hostNoteId)
+    refresh()
+  }
+
+  return {
+    returned,
+
+    async confirmDelete(databaseIds) {
+      const titles = (await Promise.all(databaseIds.map((id) => titleOfLoss(id, hostNoteId)))).filter((title) => title !== null)
+      if (titles.length === 0) return true
+      const t = translate()
+      const one = titles.length === 1
+      return dialog.confirm({
+        title: one
+          ? t("NotesEditor", "DatabaseDeleteTitle", { name: titles[0] })
+          : t("NotesEditor", "DatabasesDeleteTitle", { count: titles.length }),
+        message: t("NotesEditor", one ? "DatabaseDeleteBody" : "DatabasesDeleteBody"),
+        confirmLabel: t("NotesEditor", "DatabaseRowTrash"),
+        cancelLabel: t("Common", "Cancel"),
+        destructive: true,
+      })
+    },
+
+    async moveToTrash(databaseIds, blocks) {
+      await saveOpenNote(hostNoteId)
+      const taken = new Map<string, TrashActionDto>()
+      for (const id of databaseIds) {
+        if (blocks.isBack(id)) continue
+        try {
+          taken.set(id, await trashDatabase(id))
+        } catch (error) {
+          if (isMissing(error)) continue
+          reportRefusal(error)
+          if (blocks.putBack()) return
+          break
+        }
+      }
+      // The user may have undone during the trash calls. Save the note again in that case.
+      if (databaseIds.some(blocks.isBack)) await returned()
+      const gone = [...taken].filter(([id]) => !blocks.isBack(id)).map(([, action]) => action)
+      offerUndoDelete(translate(), refresh, gone, blocks.putBack)
+    },
+
+    async copy(databaseIds) {
+      try {
+        const copies = new Map<string, string>()
+        for (const id of databaseIds) copies.set(id, await duplicateDatabase(id, hostNoteId))
+        invalidateLibrary(queryClient)
+        void invalidateNoteLibrary(queryClient)
+        return copies
+      } catch (error) {
+        reportRefusal(error)
+        throw error
+      }
+    },
   }
 }

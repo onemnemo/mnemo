@@ -6,6 +6,7 @@ import { useT } from '@/i18n/useT';
 import { useUndoDelete } from '@/trash/undo';
 
 import { readCachedNoteDatabase, readNoteSummary, useDeleteNote, useDuplicateNote, useUpdateNoteMetadata } from './api';
+import { saveOpenNote } from './save/open-note';
 import { metadataUpdateOf } from './note-metadata';
 import { useNoteTransfer } from './transfer/store';
 
@@ -52,6 +53,7 @@ export function useNoteVerbs({ id, title, favourite, note, beforeDelete, deleteF
   const duplicate = async () => {
     const databaseId = rowDatabase();
     if (databaseId) {
+      await saveOpenNote(id);
       const row = await rowVerbs.duplicate(databaseId, id);
       if (row) navigate('notes', row.noteId);
       return;

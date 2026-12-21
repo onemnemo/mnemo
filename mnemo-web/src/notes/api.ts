@@ -18,6 +18,7 @@ import { databaseListKey } from "@/databases/list"
 import { invalidateLibrary } from "@/library/keys"
 import { movesNote, syncNoteEmptiness, syncNoteMetadata } from "@/notes/metadata-cache"
 import { blocksJsonText } from "@/notes/model/wire"
+import { saveOpenNote } from "@/notes/save/open-note"
 import type { TrashActionDto } from "@/trash/types"
 
 // A move changes the order and breadcrumbs below it, so most writes invalidate the whole tree.
@@ -356,36 +357,11 @@ function markNoteStale(client: QueryClient, id: string): void {
   void client.invalidateQueries({ queryKey: noteKey(id), exact: true, refetchType: "none" })
 }
 
-// The body is committed before the metadata so autosave never sees an empty copy.
+/** The host copies the stored note with its databases. The caller saves an open note first. */
 export function useDuplicateNote() {
   return useNotesMutation(async ({ id, title }: { id: string; title: string }) => {
-    const source = await apiFetch<NoteDto>(`/notes/${id}`)
-    const copy = await apiFetch<NoteDto>(
-      "/notes",
-      json({ title, folderId: source.folderId, parentNoteId: source.parentNoteId } satisfies CreateNoteDto),
-    )
-
-    const blocks = source.blocks ?? []
-    if (blocks.length > 0) {
-      await commitNoteContent(copy.id, { baseVer: copy.ver, requestId: crypto.randomUUID(), blocks })
-    }
-
-    await apiSend(`/notes/${copy.id}/metadata`, {
-      ...json({
-        title,
-        folderId: copy.folderId,
-        parentNoteId: copy.parentNoteId,
-        order: copy.order,
-        isFavorite: false,
-        emoji: source.emoji ?? null,
-        cover: source.cover ?? null,
-        coverCrop: source.coverCrop ?? null,
-        tags: source.tags ?? [],
-      } satisfies UpdateNoteMetadataDto),
-      method: "PUT",
-    })
-
-    return copy
+    await saveOpenNote(id)
+    return apiFetch<NoteDto>(`/notes/${encodeURIComponent(id)}/duplicate`, json({ title }))
   })
 }
 

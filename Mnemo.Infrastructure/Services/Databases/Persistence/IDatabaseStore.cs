@@ -159,6 +159,32 @@ public interface IDatabaseStore
     Task<DatabaseResult<DatabaseBatchResult>> ApplyBatchAsync(string databaseId, DatabaseBatch batch, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Copies a database with its views, properties and rows into the note. The note has to hold the copy's block for
+    /// it to be live. The copy is inline and has the title the source shows. Row notes are copied with their text. A
+    /// database that one of them hosts is copied too. A row in the trash is left out. Returns the copy's id.
+    /// </summary>
+    Task<DatabaseResult<string>> CopyAsync(string id, string hostNoteId, CancellationToken cancellationToken = default);
+
+    /// <summary>Copies a row to the place right after it in every view, with the databases its note hosts.</summary>
+    Task<DatabaseResult<DatabaseRow>> CopyRowAsync(string databaseId, string noteId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Copies a note with its text, tags and every database it hosts under a new title. The copy is not a favorite.
+    /// Null when the note is missing or in the trash.
+    /// </summary>
+    Task<Note?> CopyNoteAsync(string noteId, string title, int order, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Gives a database whose block is gone from its note a page of its own so the trash can take that page. Returns
+    /// the page's id. Returns null and writes nothing when there is no such database, when its note still has the
+    /// block or when nothing was ever put in it.
+    /// </summary>
+    Task<string?> MoveToHolderAsync(string id, CancellationToken cancellationToken = default);
+
+    /// <summary>The databases made before the time whose note no longer has their block, in id order.</summary>
+    Task<IReadOnlyList<string>> ListDroppedAsync(DateTimeOffset createdBefore, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Brings <c>InHostBody</c> and the note fields copied to each row back in step with the stored notes. It writes
     /// only what differs and removes the places of rows and views that are gone. A failure is logged and the next
     /// start tries again. Only cancellation is thrown.

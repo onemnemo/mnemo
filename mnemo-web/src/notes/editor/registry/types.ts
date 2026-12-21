@@ -77,6 +77,8 @@ export interface EditorServices {
   readonly databases?: DatabaseReadServices;
   /** Makes databases for the slash rows. Only an editor that takes edits has it. */
   readonly databaseCreation?: DatabaseCreateServices;
+  /** Deletes and copies databases with their blocks. Only an editor that takes edits has it. */
+  readonly databaseBlocks?: DatabaseBlockServices;
   assetUrl(path: string): string | null;
   assetFault(path: string): Promise<AssetFault>;
   uploadAsset(file: File): Promise<string>;
@@ -153,6 +155,35 @@ export interface DatabaseCreateServices {
   createInline(): Promise<string>;
   /** Makes a database page under the open note and resolves to that new note's id. */
   createPage(): Promise<string>;
+}
+
+/** The blocks a delete took out of a note, for as long as the delete can be undone. */
+export interface DeletedDatabaseBlocks {
+  /** Returns the blocks to the note. False when the note is closed. */
+  putBack(): boolean;
+  /** Whether the block of this database is in the note again, by an undo or a paste. */
+  isBack(databaseId: string): boolean;
+}
+
+/** What the app does with a database when its last block is deleted, or its block is duplicated or pasted. */
+export interface DatabaseBlockServices {
+  /**
+   * Asks for confirmation before a delete. Resolves true without asking when the databases are empty or belong to
+   * another note.
+   */
+  confirmDelete(databaseIds: readonly string[]): Promise<boolean>;
+  /** Saves the open note, moves the databases it no longer shows to Trash and offers to undo that. */
+  moveToTrash(databaseIds: readonly string[], blocks: DeletedDatabaseBlocks): Promise<void>;
+  /**
+   * Called when the note shows a database it did not hold, restored from Trash or cut from another note. Saving
+   * the note moves the database here.
+   */
+  returned(): Promise<void>;
+  /**
+   * Copies the databases and their rows into the open note. A database that no longer exists keeps its id. A
+   * failure is shown to the user and then rejects.
+   */
+  copy(databaseIds: readonly string[]): Promise<ReadonlyMap<string, string>>;
 }
 
 // A write under view.dom outside a transaction makes ProseMirror rebuild nearby NodeViews.

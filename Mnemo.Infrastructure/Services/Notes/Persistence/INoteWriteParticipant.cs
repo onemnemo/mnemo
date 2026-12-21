@@ -56,6 +56,14 @@ internal interface INoteWriteParticipant
         IReadOnlyCollection<string> databases,
         CancellationToken cancellationToken);
 
+    /// <summary>Called after the trash took the notes, in the same transaction.</summary>
+    Task OnNotesHeldAsync(SqliteConnection connection, SqliteTransaction transaction, IReadOnlyCollection<string> noteIds, CancellationToken cancellationToken) =>
+        Task.CompletedTask;
+
+    /// <summary>Called after the trash released the notes, in the same transaction.</summary>
+    Task OnNotesReleasedAsync(SqliteConnection connection, SqliteTransaction transaction, IReadOnlyCollection<string> noteIds, CancellationToken cancellationToken) =>
+        Task.CompletedTask;
+
     /// <summary>
     /// The notes among <paramref name="noteIds"/> that the participant owns. A folder capture must not hold them.
     /// Only reads.

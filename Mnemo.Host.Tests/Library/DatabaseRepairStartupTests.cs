@@ -2,9 +2,12 @@ using Microsoft.Extensions.DependencyInjection;
 using Mnemo.Core.Models;
 using Mnemo.Core.Services;
 using Mnemo.Host.Composition;
+using Mnemo.Host.Databases;
 using Mnemo.Host.Tests.Lifecycle;
+using Mnemo.Host.Trash;
 using Mnemo.Infrastructure.Services.Databases.Model;
 using Mnemo.Infrastructure.Services.Databases.Persistence;
+using Mnemo.Infrastructure.Services.Notes.Persistence;
 using TemporaryDataRoot = Mnemo.Host.Tests.Flashcards.FlashcardAssetUploadHttpTests.TemporaryDataRoot;
 
 namespace Mnemo.Host.Tests.Library;
@@ -43,6 +46,41 @@ public sealed class DatabaseRepairStartupTests
         Assert.NotNull(repair);
         await repair;
         Assert.False((await storage.LoadAsync<object>(FlagKey)).IsSuccess);
+    }
+
+    [Fact]
+    public async Task Databases_an_earlier_run_left_without_a_block_go_to_the_trash_after_the_repair()
+    {
+        using var root = new TemporaryDataRoot();
+        var modules = HostComposition.DiscoverModules(out var failures);
+        var services = new ServiceCollection();
+        HostComposition.AddMnemoBackend(services, modules);
+        await using var provider = services.BuildServiceProvider();
+        await HostComposition.InitializeBackendAsync(provider, failures);
+        var databases = provider.GetRequiredService<IDatabaseStore>();
+        async Task AddAsync(string id, params Block[] body)
+        {
+            var created = await databases.CreateAsync(
+                new DatabaseRecord(id, "ignored", DatabaseNames.PlacementInline, id, [], [], default, default),
+                new Note { NoteId = "host-" + id, Title = "Host", Blocks = [.. body] },
+                [new NewRow(new Note { NoteId = "row-" + id, Title = "Row" })]);
+            Assert.True(created.IsSuccess, created.ErrorMessage);
+        }
+
+        await AddAsync("dropped");
+        await AddAsync("shown", new Block { Type = BlockType.Database, Payload = new DatabasePayload("shown"), Spans = [InlineSpan.Plain(string.Empty)] });
+        await Task.Delay(5);
+        var startedAt = DateTimeOffset.UtcNow;
+        await Task.Delay(5);
+        await AddAsync("new");
+        provider.GetRequiredService<TrashMaintenance>().StartInBackground();
+
+        await DatabaseTrash.SweepAsync(provider, HostComposition.StartDatabaseRepair(provider)!, startedAt, CancellationToken.None);
+
+        var held = await provider.GetRequiredService<INoteTrashStore>().HeldNoteIdsAsync();
+        Assert.Equal([(await databases.GetAsync("dropped"))!.HostNoteId], held.Keys);
+        Assert.True(await databases.IsLiveAsync("shown"));
+        Assert.Equal("host-new", (await databases.GetAsync("new"))!.HostNoteId);
     }
 
     [Fact]

@@ -82,6 +82,9 @@ public sealed record NoteDto(
 /// <summary>Its position is assigned by the server.</summary>
 public sealed record CreateNoteDto(string? Title, string? FolderId, string? ParentNoteId);
 
+/// <summary>A null title keeps the source's.</summary>
+public sealed record DuplicateNoteDto(string? Title);
+
 /// <summary>
 /// Content is written only by the versioned commit.
 /// A null Tags keeps the stored tags.
