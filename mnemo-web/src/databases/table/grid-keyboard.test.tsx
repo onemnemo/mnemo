@@ -348,6 +348,7 @@ describe("editing a title", () => {
     expect(titleRequests()).toHaveLength(1)
     expect(JSON.parse(String((titleRequests()[0][1] as RequestInit).body))).toEqual({ title: "Renamed" })
     expect(cell("r1", "title").textContent).toContain("Renamed")
+    expect(activeAt()).toEqual(["r2/title"])
   })
 
   it("keeps the text on Escape, as Notion does, and the next Escape clears the cell", async () => {

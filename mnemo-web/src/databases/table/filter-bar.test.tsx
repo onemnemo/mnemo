@@ -525,16 +525,35 @@ describe("the toolbar", () => {
     expect(byLabel("Condition").textContent).toBe("Is")
   })
 
-  it("searches the property picker", async () => {
+  it("searches the property picker, and Return takes the first match", async () => {
     mount([plainView])
     openMenu(byLabel("Filter"))
     const search = document.querySelector<HTMLInputElement>('input[aria-label="Search properties"]')!
     expect(search).not.toBeNull()
-    act(() => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(search, "sta")
-      search.dispatchEvent(new Event("input", { bubbles: true }))
-    })
+    const type = (text: string) =>
+      act(() => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(search, text)
+        search.dispatchEvent(new Event("input", { bubbles: true }))
+      })
+    const enter = (init: KeyboardEventInit = {}) =>
+      act(() => {
+        search.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true, ...init }))
+      })
+
+    enter()
+    type("nothing has this name")
+    enter()
+    type("sta")
+    enter({ isComposing: true })
+    await settle()
+    expect(writes()).toEqual([])
     expect([...document.querySelectorAll("[role^='menuitem']")].map((el) => el.textContent?.trim())).toEqual(["Status", "Started"])
+
+    enter()
+    await settle()
+    expect(writes()).toHaveLength(1)
+    expect(writes()[0]).toMatchObject({ method: "POST", body: { propertyId: "st" } })
+    expect(document.querySelector('input[aria-label="Search for a property"]')).toBeNull()
   })
 
   it("adds the first sort through a property picker and opens the popover", async () => {

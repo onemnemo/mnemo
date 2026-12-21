@@ -266,6 +266,25 @@ describe("field editors", () => {
     expect(cellWrites()).toEqual([])
   })
 
+  it("goes to the cell below on Return, so a column can be filled in, and stays on the last row", async () => {
+    mount()
+    activate("r1", "qty")
+    press("5")
+    press("Enter", {}, field()!)
+    expect(field()).toBeNull()
+    expect(activeAt()).toEqual(["r2/qty"])
+    press("6")
+    press("Enter", {}, field()!)
+    await settle()
+
+    expect(activeAt()).toEqual(["r2/qty"])
+    expect(document.activeElement).toBe(grid())
+    expect(cellWrites()).toEqual([
+      { row: "r1", body: { set: { qty: { t: "number", v: 5 } } } },
+      { row: "r2", body: { set: { qty: { t: "number", v: 6 } } } },
+    ])
+  })
+
   it("commits and moves one cell on Tab", async () => {
     mount()
     activate("r1", "qty")

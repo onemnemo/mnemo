@@ -983,17 +983,17 @@ export function TableGrid({
         return
       }
       const idle = { ...current, editing: false }
-      if (how === "tab" || how === "shift-tab") {
-        finishEdit(idle)
-        const moved = reduceGridKey(idle, { key: "Tab", shift: how === "shift-tab", primary: false, other: false }, layoutNow())
+      finishEdit(idle)
+      // Return in a line of text goes to the cell below, as it does in a title. A picker stays where it is.
+      const down = how === "enter" && current.active !== null && editKindOf(propertyOf(current.active.columnId)) === "field"
+      if (down || how === "tab" || how === "shift-tab") {
+        const moved = reduceGridKey(idle, { key: down ? "ArrowDown" : "Tab", shift: how === "shift-tab", primary: false, other: false }, layoutNow())
         if (moved.handled) setGrid(moved.state)
-      } else {
-        finishEdit(idle)
       }
       // A press on another cell focuses the grid itself; only a key hands focus back.
       if (how !== "outside-cell") gridRef.current?.focus({ preventScroll: true })
     },
-    [finishEdit, layoutNow, setGrid],
+    [finishEdit, layoutNow, propertyOf, setGrid],
   )
 
   const follow = useCallback(

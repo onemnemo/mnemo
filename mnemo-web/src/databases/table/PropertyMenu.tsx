@@ -28,13 +28,18 @@ function SearchField({ value, label, onChange }: { value: string; label: string;
         onChange={(event) => onChange(event.target.value)}
         onKeyDown={(event) => {
           if (event.nativeEvent.isComposing) return
-          // The menu would read typed letters as a search for an item and move focus onto it.
+          const first = event.currentTarget.closest<HTMLElement>("[role='menu']")?.querySelector<HTMLElement>("[role^='menuitem']:not([data-disabled])")
           if (event.key === "ArrowDown") {
             event.preventDefault()
-            event.currentTarget.closest<HTMLElement>("[role='menu']")?.querySelector<HTMLElement>("[role^='menuitem']")?.focus()
-          } else if (event.key !== "Escape") {
-            event.stopPropagation()
+            first?.focus()
+            return
           }
+          if (event.key === "Enter") {
+            event.preventDefault()
+            if (value.trim() !== "") first?.click()
+          }
+          // The menu would read typed letters as a search for an item and move focus onto it.
+          if (event.key !== "Escape") event.stopPropagation()
         }}
         className="min-w-0 flex-1 bg-transparent text-[13.5px] text-ink outline-none placeholder:text-ink-3"
       />
