@@ -6,9 +6,10 @@ import { EditorView } from 'prosemirror-view';
 import type { Node as PMNode } from 'prosemirror-model';
 
 import { buildNoteEditState } from '../../edit/build-edit-state';
+import { clearStashedSlice } from '../../clipboard/internal-buffer';
 import { createNoteSession } from '../../edit/session';
 import { selectAll, orderedSids } from '../../selection/block-selection';
-import { setBlockSelection } from '../../selection/block-selection-plugin';
+import { getBlockSelection, setBlockSelection } from '../../selection/block-selection-plugin';
 import { useKeybindStore } from '@/keybinds/store';
 import type { BlockMenuVerb } from '../chrome/block-menu-items';
 import { blockMenuItems, runBlockVerb } from '../chrome/block-menu-items';
@@ -23,6 +24,7 @@ type Blocks = Parameters<typeof buildNoteEditState>[0];
 const confirmDelete = vi.fn<DatabaseBlockServices['confirmDelete']>();
 const moveToTrash = vi.fn<DatabaseBlockServices['moveToTrash']>();
 const copy = vi.fn<DatabaseBlockServices['copy']>();
+const shownElsewhere = vi.fn<DatabaseBlockServices['shownElsewhere']>();
 const returned = vi.fn<DatabaseBlockServices['returned']>();
 const views: EditorView[] = [];
 
@@ -32,6 +34,7 @@ beforeEach(() => {
   confirmDelete.mockReset().mockResolvedValue(true);
   moveToTrash.mockReset().mockResolvedValue(undefined);
   returned.mockReset().mockResolvedValue(undefined);
+  shownElsewhere.mockReset().mockResolvedValue(new Set());
   copy.mockReset().mockImplementation((ids) => Promise.resolve(new Map(ids.map((id) => [id, `${id}-copy`]))));
 });
 
@@ -44,7 +47,7 @@ const text = (value: string): Blocks[number] => block('Text', [span(value)]);
 const database = (id: string): Blocks[number] => block('Database', [span('')], { kind: 'database', databaseId: id });
 
 function mount(...blocks: Blocks): { view: EditorView; registry: BlockRegistry } {
-  const built = buildNoteEditState(blocks, { databaseBlocks: { confirmDelete, moveToTrash, copy, returned } });
+  const built = buildNoteEditState(blocks, { databaseBlocks: { confirmDelete, moveToTrash, shownElsewhere, copy, returned } });
   if (!built.ok) throw new Error('fixture did not build');
   const container = document.createElement('div');
   document.body.appendChild(container);
@@ -85,6 +88,26 @@ function run({ view, registry }: ReturnType<typeof mount>, index: number, id: st
   const verb = entries.find((entry): entry is BlockMenuVerb => entry.kind === 'verb' && entry.id === id);
   if (!verb) throw new Error(`no ${id}`);
   return runBlockVerb(view, registry, { pos, sid }, verb, done);
+}
+
+function openSession(...blocks: Blocks) {
+  const built = buildNoteEditState(blocks, { databaseBlocks: { confirmDelete, moveToTrash, shownElsewhere, copy, returned } });
+  if (!built.ok) throw new Error('fixture did not build');
+  const saved: string[][] = [];
+  const session = createNoteSession({
+    mount: document.body.appendChild(document.createElement('div')),
+    noteId: 'note-1',
+    sid: 'n0001',
+    ver: 1,
+    state: built.state,
+    registry: built.registry,
+    persist: (snapshot) => {
+      saved.push(shapeOf(snapshot.doc));
+      return Promise.resolve({ status: 'applied', ver: snapshot.ver + 1 });
+    },
+    autosave: { debounceMs: 60_000, maxWaitMs: 60_000 },
+  });
+  return { session, saved, view: session.view, registry: built.registry };
 }
 
 const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -228,30 +251,15 @@ describe('putting the blocks back', () => {
   });
 
   it('saves the note again when the undo comes after the save', async () => {
-    const built = buildNoteEditState([text('a'), database('db')], { databaseBlocks: { confirmDelete, moveToTrash, copy, returned } });
-    if (!built.ok) throw new Error('fixture did not build');
-    const saved: string[][] = [];
-    const session = createNoteSession({
-      mount: document.body.appendChild(document.createElement('div')),
-      noteId: 'note-1',
-      sid: 'n0001',
-      ver: 1,
-      state: built.state,
-      registry: built.registry,
-      persist: (snapshot) => {
-        saved.push(shapeOf(snapshot.doc));
-        return Promise.resolve({ status: 'applied', ver: snapshot.ver + 1 });
-      },
-      autosave: { debounceMs: 60_000, maxWaitMs: 60_000 },
-    });
+    const { session, saved, view, registry } = openSession(text('a'), database('db'));
     const save = async () => void (await session.flush());
     moveToTrash.mockImplementation(save);
     returned.mockImplementation(save);
 
-    run({ view: session.view, registry: built.registry }, 1, 'delete');
+    run({ view, registry }, 1, 'delete');
     await settled();
     expect(saved).toEqual([['a']]);
-    undo(session.view.state, session.view.dispatch);
+    undo(view.state, view.dispatch);
     await settled();
     expect(saved).toEqual([['a'], ['a', '#db']]);
     await session.close();
@@ -261,6 +269,50 @@ describe('putting the blocks back', () => {
     const { view, putBack } = await deleted(text('a'), text('b'), database('db'));
     view.destroy();
     expect(putBack()).toBe(false);
+  });
+});
+
+describe('editing the end of a note after a database went to Trash', () => {
+  const caretAtEnd = (view: EditorView) => view.dispatch(view.state.tr.setSelection(TextSelection.atEnd(view.state.doc)));
+
+  it.each<[string, Blocks, (view: EditorView, registry: BlockRegistry) => void]>([
+    [
+      'the last block is deleted',
+      [text('a'), database('db'), text('b'), text('c')],
+      (view, registry) => {
+        setBlockSelection(view, selectAll(orderedSids(view.state.doc, registry).slice(-1)));
+        press(view, { key: 'Delete' });
+      },
+    ],
+    [
+      'Backspace removes an empty last line',
+      [text('a'), database('db'), text('b'), text('')],
+      (view) => {
+        caretAtEnd(view);
+        press(view, { key: 'Backspace' });
+      },
+    ],
+    [
+      'an Enter in the last line is undone',
+      [text('a'), database('db'), text('b')],
+      (view) => {
+        caretAtEnd(view);
+        press(view, { key: 'Enter' });
+        expect(view.state.doc.childCount).toBe(3);
+        undo(view.state, view.dispatch);
+      },
+    ],
+  ])('saves the note after %s', async (_name, blocks, edit) => {
+    const { session, view, registry } = openSession(...blocks);
+    run({ view, registry }, 1, 'delete');
+    await settled();
+    await session.flush();
+    const { rev } = session.authority.status();
+
+    edit(view, registry);
+    expect(view.state.doc.childCount).toBe(2);
+    expect(session.authority.status().rev).toBeGreaterThan(rev);
+    expect(await session.close()).toMatchObject({ status: 'saved' });
   });
 });
 
@@ -300,5 +352,327 @@ describe('duplicating a block that shows a database', () => {
     press(view, { key: 'd', ctrlKey: true });
     expect(shape(view)).toEqual(['a', 'a', '#db']);
     expect(copy).not.toHaveBeenCalled();
+  });
+});
+
+describe('pasting a block that shows a database', () => {
+  type Mounted = ReturnType<typeof mount>;
+
+  beforeEach(() => clearStashedSlice());
+
+  function clipboard(): DataTransfer {
+    const store = new Map<string, string>();
+    return {
+      getData: (type: string) => store.get(type) ?? '',
+      setData: (type: string, value: string) => void store.set(type, value),
+      files: [],
+      items: [],
+      types: [],
+    } as unknown as DataTransfer;
+  }
+
+  /** Copies or cuts top-level blocks as the key does. */
+  function take(verb: 'copy' | 'cut', { view, registry }: Mounted, from: number, to = from + 1): DataTransfer {
+    setBlockSelection(view, selectAll(orderedSids(view.state.doc, registry).slice(from, to)));
+    const data = clipboard();
+    const event = new Event(verb, { bubbles: true, cancelable: true });
+    Object.defineProperty(event, 'clipboardData', { value: data });
+    view.dom.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    return data;
+  }
+
+  function paste({ view }: Mounted, data: DataTransfer): void {
+    const event = { clipboardData: data, preventDefault: () => {} } as unknown as ClipboardEvent;
+    expect(view.someProp('handlePaste', (f) => f(view, event, view.state.doc.slice(0, 0)))).toBe(true);
+  }
+
+  function caretAtEndOf({ view }: Mounted, value: string): void {
+    let at = 0;
+    view.state.doc.descendants((node, pos) => {
+      if (node.isTextblock && node.textContent === value) at = pos + 1 + value.length;
+    });
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, at)));
+  }
+
+  const count = (view: EditorView, name: string) => shape(view).filter((entry) => entry === name).length;
+
+  it('pastes a copy while the original is still in the note', async () => {
+    const note = mount(text('a'), database('db'), text('b'));
+    const data = take('copy', note, 1);
+    caretAtEndOf(note, 'b');
+    paste(note, data);
+    await settled();
+    expect(shape(note.view)).toEqual(['a', '#db', 'b', '#db-copy']);
+    expect(copy).toHaveBeenCalledExactlyOnceWith(['db']);
+    expect(shownElsewhere).not.toHaveBeenCalled();
+    undo(note.view.state, note.view.dispatch);
+    expect(shape(note.view)).toEqual(['a', '#db', 'b']);
+  });
+
+  it('moves a database that was cut, and copies it for the next paste', async () => {
+    const note = mount(text('a'), database('db'), text('b'));
+    const data = take('cut', note, 1);
+    expect(shape(note.view)).toEqual(['a', 'b']);
+    expect(confirmDelete).not.toHaveBeenCalled();
+    caretAtEndOf(note, 'b');
+    paste(note, data);
+    await settled();
+    expect(shape(note.view)).toEqual(['a', 'b', '#db']);
+    expect(copy).not.toHaveBeenCalled();
+    expect(returned).toHaveBeenCalledOnce();
+
+    caretAtEndOf(note, 'a');
+    paste(note, data);
+    await settled();
+    expect(shape(note.view)).toEqual(['a', '#db-copy', 'b', '#db']);
+  });
+
+  it('moves a cut database once when two pastes follow each other without a pause', async () => {
+    const from = mount(text('a'), database('db'));
+    const to = mount(text('x'));
+    const data = take('cut', from, 1);
+    // The second note asks after the first paste is stored, and the first note then shows the database.
+    returned.mockImplementation(() => {
+      shownElsewhere.mockResolvedValue(new Set(['db']));
+      return Promise.resolve();
+    });
+    caretAtEndOf(from, 'a');
+    caretAtEndOf(to, 'x');
+    paste(from, data);
+    paste(from, data);
+    paste(to, data);
+    await settled();
+    expect([count(from.view, '#db'), count(from.view, '#db-copy')]).toEqual([1, 1]);
+    expect(shape(to.view)).toEqual(['x', '#db-copy']);
+  });
+
+  it('copies a database another note still shows', async () => {
+    shownElsewhere.mockResolvedValue(new Set(['one']));
+    const data = take('copy', mount(text('a'), database('one'), database('two')), 0, 3);
+    const to = mount(text('x'));
+    caretAtEndOf(to, 'x');
+    paste(to, data);
+    await settled();
+    expect(shownElsewhere).toHaveBeenCalledExactlyOnceWith(['one', 'two']);
+    expect(copy).toHaveBeenCalledExactlyOnceWith(['one']);
+    expect(shape(to.view)).toEqual(['x', 'a', '#one-copy', '#two']);
+  });
+
+  it('copies after all when an undo returns the cut block during the wait', async () => {
+    const note = mount(text('a'), database('db'), text('b'));
+    const data = take('cut', note, 1);
+    shownElsewhere.mockImplementation(() => {
+      undo(note.view.state, note.view.dispatch);
+      return Promise.resolve(new Set());
+    });
+    paste(note, data);
+    await settled();
+    expect([count(note.view, '#db'), count(note.view, '#db-copy')]).toEqual([1, 1]);
+  });
+
+  it('inserts nothing when the copy fails, and the next paste works', async () => {
+    copy.mockRejectedValueOnce(new Error('refused'));
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const note = mount(text('a'), database('db'), text('b'));
+    const data = take('copy', note, 1);
+    caretAtEndOf(note, 'b');
+    paste(note, data);
+    await settled();
+    expect(logged).toHaveBeenCalledOnce();
+    logged.mockRestore();
+    expect(shape(note.view)).toEqual(['a', '#db', 'b']);
+    paste(note, data);
+    await settled();
+    expect(shape(note.view)).toEqual(['a', '#db', 'b', '#db-copy']);
+  });
+
+  it('copies when only the HTML of an earlier run is on the clipboard', async () => {
+    const note = mount(text('a'), database('db'), text('b'));
+    const html = take('copy', note, 1).getData('text/html');
+    clearStashedSlice();
+    const data = clipboard();
+    data.setData('text/html', html);
+    caretAtEndOf(note, 'b');
+    paste(note, data);
+    await settled();
+    expect(shape(note.view)).toEqual(['a', '#db', 'b', '#db-copy']);
+  });
+
+  it('keeps the database when the paste replaces its own block', () => {
+    const note = mount(text('a'), database('db'), text('b'));
+    paste(note, take('copy', note, 1));
+    expect(shape(note.view)).toEqual(['a', '#db', 'b']);
+    expect(copy).not.toHaveBeenCalled();
+  });
+
+  describe('while the copy is made', () => {
+    let land = () => {};
+
+    /** Copies the database and pastes it after `b`. The copy is ready when `land` is called. */
+    function waiting(...blocks: Blocks): Mounted {
+      copy.mockImplementation((ids) => new Promise((resolve) => (land = () => resolve(new Map(ids.map((id) => [id, `${id}-copy`]))))));
+      const note = mount(...blocks);
+      const data = take('copy', note, blocks.findIndex((entry) => entry.type === 'Database'));
+      caretAtEndOf(note, 'b');
+      paste(note, data);
+      return note;
+    }
+
+    async function landed(): Promise<void> {
+      await settled();
+      land();
+      await settled();
+    }
+
+    it('keeps text that was selected in the meantime', async () => {
+      const note = waiting(text('a'), database('db'), text('b'), text('typed since'));
+      caretAtEndOf(note, 'typed since');
+      const { to } = note.view.state.selection;
+      note.view.dispatch(note.view.state.tr.setSelection(TextSelection.create(note.view.state.doc, to - 5, to)));
+      await landed();
+      expect(shape(note.view)).toEqual(['a', '#db', 'b', '#db-copy', 'typed since']);
+      const { from, to: end } = note.view.state.selection;
+      expect(note.view.state.doc.textBetween(from, end)).toBe('since');
+    });
+
+    it('keeps blocks that were selected in the meantime, and their selection', async () => {
+      const note = waiting(text('a'), database('db'), text('b'), database('other'));
+      const all = selectAll(orderedSids(note.view.state.doc, note.registry));
+      setBlockSelection(note.view, all);
+      await landed();
+      expect(shape(note.view)).toEqual(['a', '#db', 'b', '#db-copy', '#other']);
+      expect(getBlockSelection(note.view.state).selected).toEqual(all.selected);
+    });
+
+    it('does not split what is typed on through it', async () => {
+      const note = waiting(text('a'), database('db'), text('b'), text('next'));
+      note.view.dispatch(note.view.state.tr.insertText(' hel'));
+      await landed();
+      note.view.dispatch(note.view.state.tr.insertText('lo'));
+      expect(shape(note.view)).toEqual(['a', '#db', 'b hello', '#db-copy', 'next']);
+    });
+
+    it('lands where it was made after edits above it', async () => {
+      const note = waiting(text('a'), database('db'), text('b'), text('c'));
+      typeAtStart(note.view, 'more ');
+      await landed();
+      expect(shape(note.view)).toEqual(['more a', '#db', 'b', '#db-copy', 'c']);
+    });
+
+    it('keeps the caret when it lands in the middle of the line that is typed in', async () => {
+      const note = waiting(text('a'), database('db'), text('b'), text('next'));
+      note.view.dispatch(note.view.state.tr.insertText('efore after'));
+      await landed();
+      const data = take('copy', note, 1);
+      caretAtEndOf(note, 'before after');
+      const middle = note.view.state.selection.from - ' after'.length;
+      note.view.dispatch(note.view.state.tr.setSelection(TextSelection.create(note.view.state.doc, middle)));
+      paste(note, data);
+      note.view.dispatch(note.view.state.tr.insertText(' it'));
+      await landed();
+      note.view.dispatch(note.view.state.tr.insertText('s end'));
+      expect(shape(note.view)).toEqual(['a', '#db', 'before its end', '#db-copy', ' after', '#db-copy', 'next']);
+    });
+
+    it('lands between the blocks around it when its own block was deleted', async () => {
+      const note = waiting(text('a'), database('db'), database('two'), text('b'), text('c'));
+      const { $from } = note.view.state.selection;
+      note.view.dispatch(note.view.state.tr.delete($from.before(1), $from.after(1)));
+      caretAtEndOf(note, 'c');
+      note.view.dispatch(note.view.state.tr.insertText('x'));
+      await landed();
+      expect(shape(note.view)).toEqual(['a', '#db', '#two', '#db-copy', 'cx']);
+    });
+
+    it('lands below the blocks that were selected for it', async () => {
+      const note = mount(text('a'), database('db'), text('b'), text('c'), text('d'));
+      const data = take('copy', note, 1);
+      caretAtEndOf(note, 'a');
+      setBlockSelection(note.view, selectAll(orderedSids(note.view.state.doc, note.registry).slice(3, 4)));
+      paste(note, data);
+      caretAtEndOf(note, 'b');
+      note.view.dispatch(note.view.state.tr.insertText('x'));
+      await settled();
+      expect(shape(note.view)).toEqual(['a', '#db', 'bx', 'c', '#db-copy', 'd']);
+    });
+  });
+
+  describe('two pastes in a row', () => {
+    beforeEach(() => {
+      copy.mockImplementationOnce((ids) => Promise.resolve(new Map(ids.map((id) => [id, 'first']))));
+      copy.mockImplementationOnce((ids) => Promise.resolve(new Map(ids.map((id) => [id, 'second']))));
+    });
+
+    const type = ({ view }: Mounted, value: string) => view.dispatch(view.state.tr.insertText(value));
+
+    it('stay in order when something is typed between them', async () => {
+      const note = mount(text('a'), database('db'), text('b'), text('c'));
+      const data = take('copy', note, 1);
+      caretAtEndOf(note, 'b');
+      paste(note, data);
+      type(note, 'x');
+      paste(note, data);
+      await settled();
+      type(note, 'y');
+      expect(shape(note.view)).toEqual(['a', '#db', 'bxy', '#first', '#second', 'c']);
+    });
+
+    it('stay in order when something is typed after both', async () => {
+      const note = mount(text('a'), database('db'), text('b'), text('c'));
+      const data = take('copy', note, 1);
+      caretAtEndOf(note, 'b');
+      paste(note, data);
+      paste(note, data);
+      type(note, 'x');
+      await settled();
+      expect(shape(note.view)).toEqual(['a', '#db', 'bx', '#first', '#second', 'c']);
+    });
+
+    it('stay in order in the middle of a line', async () => {
+      const note = mount(text('a'), database('db'), text('hello world'), text('c'));
+      const data = take('copy', note, 1);
+      caretAtEndOf(note, 'hello world');
+      const middle = note.view.state.selection.from - ' world'.length;
+      note.view.dispatch(note.view.state.tr.setSelection(TextSelection.create(note.view.state.doc, middle)));
+      paste(note, data);
+      type(note, 'x');
+      paste(note, data);
+      await settled();
+      type(note, 'y');
+      expect(shape(note.view)).toEqual(['a', '#db', 'helloxy', '#first', '#second', ' world', 'c']);
+    });
+
+    it('land where each was made', async () => {
+      const note = mount(text('a'), database('db'), text('b'), text('c'));
+      const data = take('copy', note, 1);
+      caretAtEndOf(note, 'b');
+      paste(note, data);
+      caretAtEndOf(note, 'c');
+      paste(note, data);
+      caretAtEndOf(note, 'b');
+      await settled();
+      expect(shape(note.view)).toEqual(['a', '#db', 'b', '#first', 'c', '#second']);
+    });
+
+    it('come one after the other, with the caret after both', async () => {
+      const note = mount(text('a'), database('db'), text('b'), text('c'));
+      const data = take('copy', note, 0, 2);
+      caretAtEndOf(note, 'b');
+      paste(note, data);
+      paste(note, data);
+      await settled();
+      expect(shape(note.view)).toEqual(['a', '#db', 'b', 'a', '#first', 'a', '#second', 'c']);
+      expect(note.view.state.selection.from).toBeGreaterThan(note.view.state.doc.content.size - 8);
+    });
+  });
+
+  it('puts nothing in a note closed during the wait', async () => {
+    const note = mount(text('a'), database('db'));
+    const data = take('cut', note, 1);
+    paste(note, data);
+    note.view.destroy();
+    await settled();
+    expect(returned).not.toHaveBeenCalled();
   });
 });

@@ -58,7 +58,8 @@ export function placeBlockRun(state: EditorState, slice: Slice): Transaction {
   const lineContentEnd = lineContentStart + line.content.size;
   const blockEnd = blockPos + block.nodeSize;
 
-  const tr = state.tr.replaceWith(lineContentStart, lineContentEnd, before);
+  // Only what moves is deleted, so a caret in the part that stays keeps its place.
+  const tr = state.tr.delete(lineContentStart + fromOff, lineContentEnd);
   const gap = blockEnd - (line.content.size - before.size);
   const trailing = isContentVisuallyEmpty(after)
     ? []

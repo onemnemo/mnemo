@@ -166,15 +166,20 @@ export interface DeletedDatabaseBlocks {
   isBack(databaseId: string): boolean;
 }
 
-/** What the app does with a database when its last block is deleted or its block is duplicated. */
+/** What the app does with a database when its last block is deleted, or its block is duplicated or pasted. */
 export interface DatabaseBlockServices {
   /** Asks before a delete. True at once when the databases hold nothing, or belong to another note. */
   confirmDelete(databaseIds: readonly string[]): Promise<boolean>;
   /** Saves the open note, moves the databases it no longer shows to Trash and offers to undo that. */
   moveToTrash(databaseIds: readonly string[], blocks: DeletedDatabaseBlocks): Promise<void>;
-  /** A block of a database that was moved to Trash is in the note again. Saving the note takes the database back. */
+  /** The note shows a database it did not hold, from Trash or cut from another note. Saving the note moves the database here. */
   returned(): Promise<void>;
-  /** Copies the databases into the open note, with their rows. A failure is shown to the user, then rejects. */
+  /** Which of the databases a note other than the open one shows. A failure is shown to the user, then rejects. */
+  shownElsewhere(databaseIds: readonly string[]): Promise<ReadonlySet<string>>;
+  /**
+   * Copies the databases into the open note, with their rows. A database that no longer exists keeps its id.
+   * A failure is shown to the user, then rejects.
+   */
   copy(databaseIds: readonly string[]): Promise<ReadonlyMap<string, string>>;
 }
 

@@ -22,7 +22,7 @@ export function databaseBlocksPlugin(services: DatabaseBlockServices | undefined
   return new Plugin({
     key: servicesKey,
     state: { init: () => services, apply: (_tr, held) => held },
-    // An undo or a paste returns the block without passing through here, and the database has to come back with it.
+    // An undo or a paste can return the block, and the database has to come back with it.
     view: () => ({
       update(view, previous) {
         const away = trashed.get(view);
@@ -33,7 +33,8 @@ export function databaseBlocksPlugin(services: DatabaseBlockServices | undefined
         if (start === null || end === null) return;
         let back = false;
         // Only what changed is read, so typing in a long note stays cheap.
-        doc.nodesBetween(start, Math.max(start + 1, end.a), (node) => {
+        const to = Math.min(doc.content.size, Math.max(start + 1, end.a));
+        doc.nodesBetween(start, to, (node) => {
           if (node.type.name === 'database' && away.delete(String(node.attrs.databaseId ?? ''))) back = true;
           return !node.isTextblock;
         });
@@ -47,6 +48,9 @@ export function databaseBlocksPlugin(services: DatabaseBlockServices | undefined
 /** The notes with a delete question on its way or open. A held key would otherwise ask once for each repeat. */
 const asking = new WeakSet<EditorView>();
 
+/** Pastes with databases wait for each other, so a second one sees the block the first one put in. */
+let pasting: Promise<void> = Promise.resolve();
+
 /** How many blocks show each database. */
 function databasesIn(doc: PMNode): Map<string, number> {
   const counts = new Map<string, number>();
@@ -56,6 +60,14 @@ function databasesIn(doc: PMNode): Map<string, number> {
     return !node.isTextblock;
   });
   return counts;
+}
+
+/** The databases a change adds a block for. */
+function databasesAdded(tr: Transaction): string[] {
+  const after = databasesIn(tr.doc);
+  if (after.size === 0) return [];
+  const before = databasesIn(tr.before);
+  return [...after].filter(([id, count]) => count > (before.get(id) ?? 0)).map(([id]) => id);
 }
 
 /**
@@ -92,6 +104,69 @@ export function dispatchBlockChange(
   view.dispatch(tr);
   done();
   return true;
+}
+
+export interface PastedBlocks {
+  build(state: EditorState, copies: DatabaseCopies): Transaction;
+  send(tr: Transaction): void;
+  /** Called when the paste has to wait. Returns what ends the wait. */
+  hold(): () => void;
+}
+
+/**
+ * Dispatches a paste. A database that a block here or in another note still shows is copied first. Any other
+ * moves into this note with its rows, as after a cut. Both finish later, so `build` runs again on the state
+ * of that moment.
+ *
+ * False when there is nothing to dispatch.
+ */
+export function dispatchPastedBlocks(view: EditorView, paste: PastedBlocks): boolean {
+  const tr = paste.build(view.state, NO_COPIES);
+  if (!tr.docChanged) return false;
+
+  const services = servicesKey.getState(view.state);
+  if (!services || databasesAdded(tr).length === 0) {
+    paste.send(tr);
+    return true;
+  }
+  const release = paste.hold();
+  pasting = pasting
+    .then(() => pasteDatabases(view, services, paste))
+    .finally(release)
+    .catch((error: unknown) => console.error('[notes] a paste with a database inserted nothing', error));
+  return true;
+}
+
+async function pasteDatabases(
+  view: EditorView,
+  services: DatabaseBlockServices,
+  paste: PastedBlocks,
+): Promise<void> {
+  const copies = new Map<string, string>();
+  const made = new Set<string>();
+  const moved = new Set<string>();
+  // The note can change during each wait, so this runs until there is nothing left to ask or copy.
+  while (!view.isDestroyed) {
+    const tr = paste.build(view.state, copies);
+    const here = databasesIn(tr.before);
+    const open = databasesAdded(tr).filter((id) => !made.has(id) && (here.has(id) || !moved.has(id)));
+    if (open.length === 0) {
+      paste.send(tr);
+      // Saved at once, so the next paste in another note finds the database here.
+      if (moved.size > 0) await services.returned();
+      return;
+    }
+
+    const unseen = open.filter((id) => !here.has(id));
+    const elsewhere = unseen.length > 0 ? await services.shownElsewhere(unseen) : new Set<string>();
+    for (const id of unseen) if (!elsewhere.has(id)) moved.add(id);
+    const shown = open.filter((id) => here.has(id) || elsewhere.has(id));
+    if (shown.length === 0) continue;
+    for (const [id, copy] of await services.copy(shown)) {
+      copies.set(id, copy);
+      made.add(copy);
+    }
+  }
 }
 
 async function deleteAfterAsking(

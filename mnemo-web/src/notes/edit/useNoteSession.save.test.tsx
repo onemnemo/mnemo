@@ -11,6 +11,7 @@ import { useSettingsStore } from '@/settings/store';
 import { useToastStore } from '@/stores/toast';
 import type { CommitOutcome, NoteSnapshot } from '../authority/authority';
 import { defaultTextStyle, type Block } from '../model/types';
+import { saveOpenNote } from '../save/open-note';
 import { useSaveShortcut } from '../save/useSaveShortcut';
 import { buildNoteEditState, type NoteEditState } from './build-edit-state';
 import { useNoteSession } from './useNoteSession';
@@ -262,6 +263,22 @@ describe('leaving a note with unsaved work', () => {
 
     expect(commits.map((c) => c.noteId)).toEqual(['note-1']);
     expect(commits[0].doc.textContent).toBe('xhello');
+  });
+
+  it('lets a save asked for from outside wait for the closing write', async () => {
+    openGate();
+    render();
+    type('x');
+    unmount();
+    const stored = vi.fn();
+    void saveOpenNote('note-1').then(stored);
+    await settle();
+    expect(stored).not.toHaveBeenCalled();
+
+    gate?.open();
+    await settle();
+    expect(stored).toHaveBeenCalledOnce();
+    expect(commits).toHaveLength(1);
   });
 
   it('writes the keystroke typed during a save that was still in flight when the note closed', async () => {

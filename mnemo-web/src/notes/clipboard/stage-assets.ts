@@ -87,21 +87,18 @@ export async function stageImageAssets(
 }
 
 export function remapImagePaths(content: Fragment, staged: Map<string, string>): Fragment {
-  if (staged.size === 0) return content;
-  return mapFragment(content, staged);
+  return remapAttr(content, 'image', 'path', staged);
 }
 
-function mapFragment(fragment: Fragment, staged: Map<string, string>): Fragment {
+/** Replaces the values of one attribute on every node of one type, at any depth. */
+export function remapAttr(content: Fragment, nodeName: string, attr: string, values: ReadonlyMap<string, string>): Fragment {
+  if (values.size === 0) return content;
   const mapped: PMNode[] = [];
-  fragment.forEach((node) => mapped.push(mapNode(node, staged)));
+  content.forEach((node) => {
+    const children = node.content.size > 0 ? remapAttr(node.content, nodeName, attr, values) : node.content;
+    const next = node.type.name === nodeName ? values.get(String(node.attrs[attr] ?? '')) : undefined;
+    if (next) mapped.push(node.type.create({ ...node.attrs, [attr]: next }, children, node.marks));
+    else mapped.push(children === node.content ? node : node.copy(children));
+  });
   return Fragment.fromArray(mapped);
-}
-
-function mapNode(node: PMNode, staged: Map<string, string>): PMNode {
-  const children = node.content.size > 0 ? mapFragment(node.content, staged) : node.content;
-  if (node.type.name === 'image') {
-    const next = staged.get(String(node.attrs.path ?? ''));
-    if (next) return node.type.create({ ...node.attrs, path: next }, children, node.marks);
-  }
-  return children === node.content ? node : node.copy(children);
 }
