@@ -150,7 +150,12 @@ public sealed partial class DatabaseStore : IDatabaseStore
         var held = await _notes.HeldNoteIdsAsync(cancellationToken).ConfigureAwait(false);
         return await _notes.ReadSharedAsync(async (conn, ct) =>
         {
+            // One deferred transaction, so a row is never read without the entry written with it.
+            ct.ThrowIfCancellationRequested();
+            await using var tx = conn.BeginTransaction(deferred: true);
+            var orders = await ReadOrdersAsync(conn, tx, databaseId, null, ct).ConfigureAwait(false);
             await using var cmd = conn.CreateCommand();
+            cmd.Transaction = tx;
             cmd.CommandText = $"SELECT {DatabaseSqlMap.RowColumns} FROM DatabaseRows WHERE DatabaseId = $db AND CreatedAt IS NOT NULL ORDER BY SortKey, NoteId";
             cmd.Parameters.AddWithValue("$db", databaseId);
             var rows = new List<DatabaseRow>();
@@ -159,7 +164,7 @@ public sealed partial class DatabaseStore : IDatabaseStore
             {
                 var row = DatabaseSqlMap.ReadRow(reader).Row;
                 if (!held.ContainsKey(row.NoteId))
-                    rows.Add(row);
+                    rows.Add(WithOrders(row, orders));
             }
 
             return (IReadOnlyList<DatabaseRow>)rows;
@@ -223,7 +228,12 @@ public sealed partial class DatabaseStore : IDatabaseStore
         ArgumentException.ThrowIfNullOrWhiteSpace(noteId);
         await InitializeAsync(cancellationToken).ConfigureAwait(false);
 
-        var stored = await _notes.ReadSharedAsync((conn, ct) => ReadRowAsync(conn, null, noteId, ct), cancellationToken).ConfigureAwait(false);
+        var stored = await _notes.ReadSharedAsync(async (conn, ct) =>
+        {
+            ct.ThrowIfCancellationRequested();
+            await using var tx = conn.BeginTransaction(deferred: true);
+            return await ReadRowAsync(conn, tx, noteId, ct).ConfigureAwait(false);
+        }, cancellationToken).ConfigureAwait(false);
         return stored?.Row;
     }
 
@@ -340,9 +350,20 @@ public sealed partial class DatabaseStore : IDatabaseStore
         cmd.Transaction = tx;
         cmd.CommandText = $"SELECT {DatabaseSqlMap.RowColumns} FROM DatabaseRows WHERE NoteId = $note";
         cmd.Parameters.AddWithValue("$note", noteId);
-        await using var reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
-        return await reader.ReadAsync(ct).ConfigureAwait(false) ? DatabaseSqlMap.ReadRow(reader) : null;
+        StoredRow stored;
+        await using (var reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false))
+        {
+            if (!await reader.ReadAsync(ct).ConfigureAwait(false))
+                return null;
+            stored = DatabaseSqlMap.ReadRow(reader);
+        }
+
+        var orders = await ReadOrdersAsync(conn, tx, stored.Row.DatabaseId, [noteId], ct).ConfigureAwait(false);
+        return stored with { Row = WithOrders(stored.Row, orders) };
     }
+
+    private static DatabaseRow WithOrders(DatabaseRow row, Dictionary<string, Dictionary<string, string>> orders) =>
+        orders.TryGetValue(row.NoteId, out var ofRow) ? row with { Orders = ofRow } : row;
 
     // ---- Updates ---------------------------------------------------------------------------------
 
@@ -359,6 +380,16 @@ public sealed partial class DatabaseStore : IDatabaseStore
     {
         ArgumentNullException.ThrowIfNull(change);
         return UpdateCoreAsync(id, false, (record, _) => change(record) is { } proposed ? new DatabaseRowsChange(proposed, changeValues) : null, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public Task<DatabaseRecord?> UpdateWithChangeAsync(
+        string id,
+        Func<DatabaseRecord, DatabaseRowsChange?> change,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+        return UpdateCoreAsync(id, false, (record, _) => change(record), cancellationToken);
     }
 
     /// <inheritdoc />
@@ -422,6 +453,9 @@ public sealed partial class DatabaseStore : IDatabaseStore
                 await RecomputeInHostBodyAsync(write, updated.Id, updated.HostNoteId).ConfigureAwait(false);
             if (changeValues is not null)
                 await RewriteRowValuesAsync(write, rows ?? await ReadRowValuesAsync(write, id).ConfigureAwait(false), changeValues).ConfigureAwait(false);
+            if (decided.Order is { } order)
+                await CopyViewOrderAsync(write, id, order).ConfigureAwait(false);
+            RememberRemovedViews(before, updated);
             wrote = true;
             return updated;
         }, cancellationToken).ConfigureAwait(false);
@@ -434,6 +468,7 @@ public sealed partial class DatabaseStore : IDatabaseStore
     private static async Task<List<StoredRow>> ReadRowValuesAsync(NoteCommitStore.SharedWrite write, string databaseId)
     {
         var ct = write.CancellationToken;
+        var orders = await ReadOrdersAsync(write.Connection, write.Transaction, databaseId, null, ct).ConfigureAwait(false);
         var stored = new List<StoredRow>();
         await using var read = write.Connection.CreateCommand();
         read.Transaction = write.Transaction;
@@ -441,7 +476,11 @@ public sealed partial class DatabaseStore : IDatabaseStore
         read.Parameters.AddWithValue("$db", databaseId);
         await using var reader = await read.ExecuteReaderAsync(ct).ConfigureAwait(false);
         while (await reader.ReadAsync(ct).ConfigureAwait(false))
-            stored.Add(DatabaseSqlMap.ReadRow(reader));
+        {
+            var row = DatabaseSqlMap.ReadRow(reader);
+            stored.Add(row with { Row = WithOrders(row.Row, orders) });
+        }
+
         return stored;
     }
 
@@ -626,8 +665,8 @@ public sealed partial class DatabaseStore : IDatabaseStore
 
             var now = _time.GetUtcNow();
             var record = database with { HostNoteId = host.NoteId, CreatedAt = now, UpdatedAt = now };
-            await InsertDatabaseAsync(write, record).ConfigureAwait(false);
-            var made = await InsertRowsAsync(write, record.Id, rows, before: null, after: null, now).ConfigureAwait(false);
+            await UpsertDatabaseAsync(write, record).ConfigureAwait(false);
+            var made = await InsertRowsAsync(write, record.Id, rows, default, null, now).ConfigureAwait(false);
             wrote = true;
             return DatabaseResult<DatabaseCreated>.Success(new DatabaseCreated(record, made));
         }, cancellationToken).ConfigureAwait(false);
@@ -636,8 +675,8 @@ public sealed partial class DatabaseStore : IDatabaseStore
         return result;
     }
 
-    /// <summary>Writes a new record whose host is already stored.</summary>
-    private static async Task InsertDatabaseAsync(NoteCommitStore.SharedWrite write, DatabaseRecord record)
+    /// <summary>Writes a record whose host is already stored.</summary>
+    private static async Task UpsertDatabaseAsync(NoteCommitStore.SharedWrite write, DatabaseRecord record)
     {
         await using (var cmd = write.Connection.CreateCommand())
         {
@@ -662,6 +701,7 @@ public sealed partial class DatabaseStore : IDatabaseStore
         IReadOnlyList<NewRow> rows,
         string? afterRowId,
         string? beforeRowId = null,
+        string? viewId = null,
         IProgress<int>? progress = null,
         CancellationToken cancellationToken = default)
     {
@@ -680,7 +720,10 @@ public sealed partial class DatabaseStore : IDatabaseStore
             if (host is null || await write.IsNoteHeldAsync(host.NoteId).ConfigureAwait(false))
                 return DatabaseResult<IReadOnlyList<DatabaseRow>>.Fail(DatabaseFailureKind.HostUnavailable, $"Host note {database.Record.HostNoteId} is not available.");
 
-            var slot = await ResolveSlotAsync(write, databaseId, afterRowId, beforeRowId, null).ConfigureAwait(false);
+            if (viewId is not null && !HasView(database.Record, viewId))
+                return DatabaseResult<IReadOnlyList<DatabaseRow>>.Fail(DatabaseFailureKind.ViewMissing, $"View {viewId} is not in database {databaseId}.");
+
+            var slot = await ResolveSlotAsync(write, databaseId, afterRowId, beforeRowId, null, viewId).ConfigureAwait(false);
             if (slot.Failure is { } failure)
                 return DatabaseResult<IReadOnlyList<DatabaseRow>>.Fail(failure.Kind, failure.Message);
 
@@ -693,7 +736,7 @@ public sealed partial class DatabaseStore : IDatabaseStore
             if (!created.IsSuccess)
                 return DatabaseResult<IReadOnlyList<DatabaseRow>>.Fail(DatabaseFailureKind.Other, created.ErrorMessage ?? "The notes could not be created.");
 
-            var made = await InsertRowsAsync(write, databaseId, rows, slot.Lower, slot.Upper, _time.GetUtcNow()).ConfigureAwait(false);
+            var made = await InsertRowsAsync(write, databaseId, rows, slot, viewId, _time.GetUtcNow()).ConfigureAwait(false);
             wrote = made.Count > 0;
             return DatabaseResult<IReadOnlyList<DatabaseRow>>.Success(made);
         }, cancellationToken).ConfigureAwait(false);
@@ -719,7 +762,7 @@ public sealed partial class DatabaseStore : IDatabaseStore
             if (await ReadRowAsync(write.Connection, write.Transaction, noteId, ct).ConfigureAwait(false) is not { } stored)
                 return DatabaseResult<DatabaseRow>.Fail(DatabaseFailureKind.RowMissing, $"Row {noteId} was not found.");
 
-            var slot = await ResolveSlotAsync(write, stored.Row.DatabaseId, afterRowId, beforeRowId, noteId).ConfigureAwait(false);
+            var slot = await ResolveSlotAsync(write, stored.Row.DatabaseId, afterRowId, beforeRowId, noteId, null).ConfigureAwait(false);
             if (slot.Failure is { } failure)
                 return DatabaseResult<DatabaseRow>.Fail(failure.Kind, failure.Message);
 
@@ -742,54 +785,41 @@ public sealed partial class DatabaseStore : IDatabaseStore
     private readonly record struct Slot(string? Lower, string? Upper, DatabaseFailure? Failure);
 
     /// <summary>
-    /// Finds the keys the row goes between. The row being moved, when there is one, is left out of every
-    /// lookup so it never counts as its own neighbour.
+    /// Finds the keys the row goes between in a view, or in the order rows start in when
+    /// <paramref name="viewId"/> is null: right after the row above when there is one, else right before the
+    /// row below, else at the end.
     /// </summary>
     private static async Task<Slot> ResolveSlotAsync(
         NoteCommitStore.SharedWrite write,
         string databaseId,
         string? afterRowId,
         string? beforeRowId,
-        string? movingNoteId)
+        string? movingNoteId,
+        string? viewId)
     {
-        var ct = write.CancellationToken;
-        var after = afterRowId is null ? null : await ReadNeighbourAsync(afterRowId).ConfigureAwait(false);
-        var before = beforeRowId is null ? null : await ReadNeighbourAsync(beforeRowId).ConfigureAwait(false);
+        var after = afterRowId is null ? null : await ReadNeighbourKeyAsync(afterRowId).ConfigureAwait(false);
+        var before = beforeRowId is null ? null : await ReadNeighbourKeyAsync(beforeRowId).ConfigureAwait(false);
         if (afterRowId is not null && after is null)
             return Unusable(DatabaseFailureKind.NeighbourNotInDatabase, $"Row {afterRowId} is not in database {databaseId}.");
         if (beforeRowId is not null && before is null)
             return Unusable(DatabaseFailureKind.NeighbourNotInDatabase, $"Row {beforeRowId} is not in database {databaseId}.");
         if ((afterRowId is not null && afterRowId == movingNoteId) || (beforeRowId is not null && beforeRowId == movingNoteId))
             return Unusable(DatabaseFailureKind.NeighboursOutOfOrder, "A row cannot be placed next to itself.");
-
-        if (after is not null && before is not null)
-        {
-            return string.CompareOrdinal(after.SortKey, before.SortKey) < 0
-                ? new Slot(after.SortKey, before.SortKey, null)
-                : Unusable(DatabaseFailureKind.NeighboursOutOfOrder, $"Row {afterRowId} does not come before row {beforeRowId}.");
-        }
+        if (after is not null && before is not null && string.CompareOrdinal(after, before) >= 0)
+            return Unusable(DatabaseFailureKind.NeighboursOutOfOrder, $"Row {afterRowId} does not come before row {beforeRowId}.");
 
         if (after is not null)
-        {
-            var next = await ScalarKeyAsync(write, "SELECT MIN(SortKey) FROM DatabaseRows WHERE DatabaseId = $db AND SortKey > $key AND ($self IS NULL OR NoteId <> $self)", databaseId, after.SortKey, movingNoteId).ConfigureAwait(false);
-            return new Slot(after.SortKey, next, null);
-        }
-
+            return new Slot(after, await NextKeyAsync(write, databaseId, after).ConfigureAwait(false), null);
         if (before is not null)
-        {
-            var previous = await ScalarKeyAsync(write, "SELECT MAX(SortKey) FROM DatabaseRows WHERE DatabaseId = $db AND SortKey < $key AND ($self IS NULL OR NoteId <> $self)", databaseId, before.SortKey, movingNoteId).ConfigureAwait(false);
-            return new Slot(previous, before.SortKey, null);
-        }
-
-        var last = await ScalarKeyAsync(write, "SELECT MAX(SortKey) FROM DatabaseRows WHERE DatabaseId = $db AND ($self IS NULL OR NoteId <> $self)", databaseId, null, movingNoteId).ConfigureAwait(false);
-        return new Slot(last, null, null);
+            return new Slot(await PreviousKeyAsync(write, databaseId, before).ConfigureAwait(false), before, null);
+        return new Slot(await LastKeyAsync(write, databaseId).ConfigureAwait(false), null, null);
 
         static Slot Unusable(DatabaseFailureKind kind, string message) => new(null, null, new DatabaseFailure(kind, message));
 
-        async Task<DatabaseRow?> ReadNeighbourAsync(string noteId)
+        async Task<string?> ReadNeighbourKeyAsync(string noteId)
         {
-            var stored = await ReadRowAsync(write.Connection, write.Transaction, noteId, ct).ConfigureAwait(false);
-            return stored is not null && stored.Row.DatabaseId == databaseId ? stored.Row : null;
+            var stored = await ReadRowAsync(write.Connection, write.Transaction, noteId, write.CancellationToken).ConfigureAwait(false);
+            return stored is not null && stored.Row.DatabaseId == databaseId ? stored.Row.KeyIn(viewId) : null;
         }
     }
 
@@ -816,50 +846,80 @@ public sealed partial class DatabaseStore : IDatabaseStore
         return await cmd.ExecuteScalarAsync(write.CancellationToken).ConfigureAwait(false) as string;
     }
 
-    private static async Task<string?> ScalarKeyAsync(NoteCommitStore.SharedWrite write, string sql, string databaseId, string? key, string? excludeNoteId)
+    private static async Task<string?> ScalarKeyAsync(NoteCommitStore.SharedWrite write, string sql, string databaseId, string? key)
     {
         await using var cmd = write.Connection.CreateCommand();
         cmd.Transaction = write.Transaction;
         cmd.CommandText = sql;
         cmd.Parameters.AddWithValue("$db", databaseId);
-        cmd.Parameters.AddWithValue("$self", (object?)excludeNoteId ?? DBNull.Value);
         if (key is not null)
             cmd.Parameters.AddWithValue("$key", key);
         return await cmd.ExecuteScalarAsync(write.CancellationToken).ConfigureAwait(false) as string;
     }
 
     /// <summary>
-    /// Writes one row per new row, whose notes have just been created, with keys in order between
-    /// <paramref name="before"/> and <paramref name="after"/>. The projection is copied from the note.
+    /// Writes one row per new row, whose notes have just been created, in order inside <paramref name="slot"/>.
+    /// With a view, the slot is a place in that view only: the rows start after every other row, so they are
+    /// last in the other views, and get an entry in the view unless the slot is at the end too.
     /// </summary>
     private static async Task<IReadOnlyList<DatabaseRow>> InsertRowsAsync(
         NoteCommitStore.SharedWrite write,
         string databaseId,
         IReadOnlyList<NewRow> rows,
-        string? before,
-        string? after,
+        Slot slot,
+        string? viewId,
+        DateTimeOffset now)
+    {
+        if (rows.Count == 0)
+            return [];
+
+        var keyed = new List<KeyedRow>(rows.Count);
+        if (viewId is null || slot.Upper is null)
+        {
+            var key = slot.Lower;
+            foreach (var row in rows)
+                keyed.Add(new KeyedRow(row, key = SortKeys.Between(key, slot.Upper), null));
+        }
+        else
+        {
+            var last = await LastKeyAsync(write, databaseId).ConfigureAwait(false);
+            var key = slot.Lower;
+            foreach (var row in rows)
+            {
+                last = SortKeys.Between(last, null);
+                key = SortKeys.Between(key, slot.Upper);
+                keyed.Add(new KeyedRow(row, last, new Dictionary<string, string>(StringComparer.Ordinal) { [viewId] = key }));
+            }
+        }
+
+        return await InsertKeyedRowsAsync(write, databaseId, keyed, now).ConfigureAwait(false);
+    }
+
+    /// <summary>A new row with the keys it is stored with.</summary>
+    private sealed record KeyedRow(NewRow Row, string SortKey, IReadOnlyDictionary<string, string>? Orders);
+
+    /// <summary>Writes new rows with their keys. The projection is copied from the note, which has just been created.</summary>
+    private static async Task<IReadOnlyList<DatabaseRow>> InsertKeyedRowsAsync(
+        NoteCommitStore.SharedWrite write,
+        string databaseId,
+        IReadOnlyList<KeyedRow> rows,
         DateTimeOffset now)
     {
         var ct = write.CancellationToken;
         var made = new List<DatabaseRow>(rows.Count);
-        if (rows.Count == 0)
-            return made;
-
         await using var cmd = write.Connection.CreateCommand();
         cmd.Transaction = write.Transaction;
         cmd.CommandText = DatabaseSqlMap.UpsertRowSql;
 
-        var previous = before;
-        foreach (var newRow in rows)
+        foreach (var (newRow, sortKey, orders) in rows)
         {
             ct.ThrowIfCancellationRequested();
 
-            previous = SortKeys.Between(previous, after);
             var note = newRow.Note;
             var row = new DatabaseRow(
                 note.NoteId,
                 databaseId,
-                previous,
+                sortKey,
                 SettleValues(NoCells, newRow.Values ?? NoCells),
                 now)
             {
@@ -868,12 +928,15 @@ public sealed partial class DatabaseStore : IDatabaseStore
                 CreatedAt = DatabaseSqlMap.NoteTime(note.CreatedAt),
                 ModifiedAt = DatabaseSqlMap.NoteTime(note.ModifiedAt),
             };
+            if (orders is { Count: > 0 })
+                row = row with { Orders = orders };
 
             DatabaseSqlMap.BindRow(cmd, row, CellValueCodec.EncodeValues(row.Values), null, now);
             await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             made.Add(row);
         }
 
+        await WriteOrdersAsync(write, databaseId, made.SelectMany(row => row.Orders.Select(entry => (row.NoteId, entry.Key, entry.Value)))).ConfigureAwait(false);
         return made;
     }
 }

@@ -393,6 +393,20 @@ internal sealed class DatabaseNoteParticipant : INoteWriteParticipant
         var rowOwners = JsonSerializer.Serialize(destroyed.Concat(detached));
         var databasesJson = JsonSerializer.Serialize(databases);
 
+        // The row orders are keyed by database first, so they are found through the rows while those are still here.
+        await ExecuteAsync(
+            connection,
+            transaction,
+            "DELETE FROM DatabaseRowOrders WHERE (DatabaseId, NoteId) IN (SELECT DatabaseId, NoteId FROM DatabaseRows WHERE NoteId IN (SELECT value FROM json_each($ids)));",
+            [("$ids", rowOwners)],
+            cancellationToken).ConfigureAwait(false);
+        await ExecuteAsync(
+            connection,
+            transaction,
+            "DELETE FROM DatabaseRowOrders WHERE DatabaseId IN (SELECT value FROM json_each($databases));",
+            [("$databases", databasesJson)],
+            cancellationToken).ConfigureAwait(false);
+
         // The projection of a row whose database goes with its host is dropped too, so a row whose note was already gone leaves nothing behind.
         await ExecuteAsync(
             connection,

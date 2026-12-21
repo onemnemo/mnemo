@@ -7,6 +7,9 @@ namespace Mnemo.Infrastructure.Services.Databases.Persistence;
 public sealed record AttachedRow(string NoteId, string SortKey, IReadOnlyDictionary<string, CellValue> Values, DateTimeOffset UpdatedAt)
 {
     public IReadOnlyDictionary<string, System.Text.Json.JsonElement>? Extra { get; init; }
+
+    /// <summary>The row's keys by view id. One that is malformed or names no view of the database is dropped.</summary>
+    public IReadOnlyDictionary<string, string>? Orders { get; init; }
 }
 
 /// <summary>What attaching a database wrote: the stored record and how many rows were attached or left out.</summary>
@@ -47,26 +50,14 @@ public sealed partial class DatabaseStore
             var record = existing is null
                 ? database
                 : database with { CreatedAt = existing.Record.CreatedAt, UpdatedAt = now };
-            await using (var cmd = write.Connection.CreateCommand())
-            {
-                cmd.Transaction = write.Transaction;
-                cmd.CommandText = DatabaseSqlMap.UpsertDatabaseSql;
-                DatabaseSqlMap.BindDatabase(
-                    cmd,
-                    record,
-                    DatabaseSchemaCodec.EncodeProperties(record.Properties),
-                    DatabaseSchemaCodec.EncodeViews(record.Views),
-                    DatabaseSchemaCodec.EncodeExtra(record.Extra),
-                    record.UpdatedAt);
-                await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
-            }
-
-            await RecomputeInHostBodyAsync(write, record.Id, record.HostNoteId).ConfigureAwait(false);
+            await UpsertDatabaseAsync(write, record).ConfigureAwait(false);
 
             var held = await write.ReadHeldNoteIdsAsync().ConfigureAwait(false);
             var attached = 0;
             var skipped = 0;
             var places = new List<(string NoteId, string? ParentNoteId, string? FolderId)>();
+            var views = ViewIds(record);
+            var entries = new List<(string NoteId, string ViewId, string Key)>();
             string? last = null;
             await using (var upsert = write.Connection.CreateCommand())
             {
@@ -104,10 +95,16 @@ public sealed partial class DatabaseStore
                     // Cells are written as they came, ref and raw cells included, because they were stored that way.
                     DatabaseSqlMap.BindRow(upsert, stored, CellValueCodec.EncodeValues(stored.Values), DatabaseSchemaCodec.EncodeExtra(stored.Extra), row.UpdatedAt);
                     await upsert.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+                    if (other is { Row.Orders.Count: > 0 })
+                        await DeleteOrderAsync(write, record.Id, note.NoteId, null).ConfigureAwait(false);
+                    entries.AddRange((row.Orders ?? new Dictionary<string, string>())
+                        .Where(entry => views.Contains(entry.Key) && SortKeys.IsValid(entry.Value))
+                        .Select(entry => (note.NoteId, entry.Key, entry.Value)));
                     attached++;
                 }
             }
 
+            await WriteOrdersAsync(write, record.Id, entries).ConfigureAwait(false);
             await write.PlaceNotesAsync(places).ConfigureAwait(false);
             wrote = true;
             return DatabaseResult<DatabaseAttached>.Success(new DatabaseAttached(record, attached, skipped));

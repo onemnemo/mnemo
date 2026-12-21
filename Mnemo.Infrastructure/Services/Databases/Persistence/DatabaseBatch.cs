@@ -27,8 +27,11 @@ public sealed record BatchWrite(
 /// <summary>One row a batch creates: its title and its cells.</summary>
 public sealed record BatchNewRow(string? Title = null, IReadOnlyDictionary<string, BatchCell>? Set = null, IReadOnlyList<string>? Clear = null);
 
-/// <summary>New rows, placed right after <see cref="AfterRowId"/> or at the end.</summary>
-public sealed record BatchNewRows(string? AfterRowId, IReadOnlyList<BatchNewRow> Rows);
+/// <summary>
+/// New rows, placed right after <see cref="AfterRowId"/> or at the end. With <see cref="ViewId"/> the place
+/// is in that view, and the rows go to the end of the others.
+/// </summary>
+public sealed record BatchNewRows(string? AfterRowId, IReadOnlyList<BatchNewRow> Rows, string? ViewId = null);
 
 /// <summary>An option to mint on a select or multi property.</summary>
 public sealed record BatchNewOption(string Name, string? Color);

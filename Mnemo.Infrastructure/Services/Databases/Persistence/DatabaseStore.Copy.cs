@@ -62,8 +62,8 @@ public sealed partial class DatabaseStore
 
             var row = await PlanRowAsync(write, copies, source.Row, note, host).ConfigureAwait(false);
             await WriteCopiesAsync(write, copies).ConfigureAwait(false);
-            var slot = await ResolveSlotAsync(write, databaseId, noteId, null, null).ConfigureAwait(false);
-            var made = await InsertRowsAsync(write, databaseId, [row], slot.Lower, slot.Upper, _time.GetUtcNow()).ConfigureAwait(false);
+            var keyed = await RightAfterAsync(write, source.Row, row).ConfigureAwait(false);
+            var made = await InsertKeyedRowsAsync(write, databaseId, [keyed], _time.GetUtcNow()).ConfigureAwait(false);
             return DatabaseResult<DatabaseRow>.Success(made[0]);
         }, cancellationToken).ConfigureAwait(false);
         if (result.IsSuccess)
@@ -100,31 +100,49 @@ public sealed partial class DatabaseStore
         return copy;
     }
 
+    /// <summary>
+    /// The keys that put a row right after another in every view. It needs an entry only where the other has
+    /// one: in any other view both sit by their sort keys.
+    /// </summary>
+    private static async Task<KeyedRow> RightAfterAsync(NoteCommitStore.SharedWrite write, DatabaseRow source, NewRow row)
+    {
+        var orders = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var (viewId, key) in source.Orders)
+            orders[viewId] = await AfterAsync(key).ConfigureAwait(false);
+        return new KeyedRow(row, await AfterAsync(source.SortKey).ConfigureAwait(false), orders);
+
+        async Task<string> AfterAsync(string key) =>
+            SortKeys.Between(key, await NextKeyAsync(write, source.DatabaseId, key).ConfigureAwait(false));
+    }
+
     /// <summary>What a copy will write, gathered first so that blocks can be pointed at the new databases.</summary>
     private sealed class Copies
     {
         public List<Note> Notes { get; } = [];
 
-        public List<(DatabaseRecord Record, List<NewRow> Rows)> Databases { get; } = [];
+        public List<(DatabaseRecord Record, List<KeyedRow> Rows)> Databases { get; } = [];
 
         /// <summary>The copy's id by the id of the database it was made from.</summary>
         public Dictionary<string, string> NewIds { get; } = new(StringComparer.Ordinal);
     }
 
+    /// <summary>Plans a copy with the keys of the source, which hold every view's order between them.</summary>
     private static async Task PlanCopyAsync(NoteCommitStore.SharedWrite write, Copies copies, DatabaseRecord source, Note host)
     {
         var id = Guid.NewGuid().ToString();
-        var rows = new List<NewRow>();
+        var rows = new List<KeyedRow>();
         copies.NewIds[source.Id] = id;
         copies.Databases.Add((source with { Id = id, HostNoteId = host.NoteId }, rows));
 
+        var views = ViewIds(source);
         var held = await write.ReadHeldNoteIdsAsync().ConfigureAwait(false);
         foreach (var stored in await ReadRowValuesAsync(write, source.Id).ConfigureAwait(false))
         {
             write.CancellationToken.ThrowIfCancellationRequested();
             if (held.Contains(stored.Row.NoteId) || await write.GetNoteAsync(stored.Row.NoteId).ConfigureAwait(false) is not { } note)
                 continue;
-            rows.Add(await PlanRowAsync(write, copies, stored.Row, note, host).ConfigureAwait(false));
+            var row = await PlanRowAsync(write, copies, stored.Row, note, host).ConfigureAwait(false);
+            rows.Add(new KeyedRow(row, stored.Row.SortKey, stored.Row.OrdersIn(views)));
         }
     }
 
@@ -167,8 +185,8 @@ public sealed partial class DatabaseStore
         var now = _time.GetUtcNow();
         foreach (var (record, rows) in copies.Databases)
         {
-            await InsertDatabaseAsync(write, record with { CreatedAt = now, UpdatedAt = now }).ConfigureAwait(false);
-            await InsertRowsAsync(write, record.Id, rows, before: null, after: null, now).ConfigureAwait(false);
+            await UpsertDatabaseAsync(write, record with { CreatedAt = now, UpdatedAt = now }).ConfigureAwait(false);
+            await InsertKeyedRowsAsync(write, record.Id, rows, now).ConfigureAwait(false);
         }
     }
 

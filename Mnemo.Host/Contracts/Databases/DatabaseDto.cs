@@ -50,7 +50,8 @@ public sealed record DatabaseDto(
 /// <summary>
 /// One row: the fields of its note a table shows, its place, and its cells as the stored JSON object
 /// keyed by property id. <c>UpdatedAt</c> is when the row's cells last changed; a note edit changes
-/// <c>ModifiedAt</c> instead. <c>Held</c> is true when the trash holds the row's note. <c>Previous</c> is set
+/// <c>ModifiedAt</c> instead. <c>Orders</c> maps a view id to the row's place in that view, and a view it
+/// does not name places the row by <c>SortKey</c>. It is left out when empty. <c>Held</c> is true when the trash holds the row's note. <c>Previous</c> is set
 /// only by a cell write, and lists what the cells it changed held before. Hand-mirrored in
 /// <c>mnemo-web/src/api/types.ts</c>; the C# side is authoritative.
 /// </summary>
@@ -64,7 +65,8 @@ public sealed record DatabaseRowDto(
     string SortKey,
     JsonElement Values,
     bool Held,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<CellPreviousDto>? Previous = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<CellPreviousDto>? Previous = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, string>? Orders = null)
 {
     /// <summary>The wire shape of a stored row.</summary>
     public static DatabaseRowDto FromModel(DatabaseRow row, bool held) => new(
@@ -76,12 +78,14 @@ public sealed record DatabaseRowDto(
         row.UpdatedAt,
         row.SortKey,
         DatabaseDto.ParseJson(CellValueCodec.EncodeValues(row.Values)),
-        held);
+        held,
+        Orders: row.Orders.Count > 0 ? row.Orders : null);
 }
 
 /// <summary>
 /// A new row. With <c>AfterRowId</c> it goes right after that row, with <c>BeforeRowId</c> right before
-/// that row, with both between them, and with neither at the end. <c>Cells</c> maps property id to a
+/// that row, with both between them, and with neither at the end. With <c>ViewId</c> that place is in the
+/// view alone and the row goes to the end of every other view. <c>Cells</c> maps property id to a
 /// cell, <c>{"t": tag, "v": value}</c>. <c>Clear</c> lists property ids that start empty, which keeps a
 /// status property from taking its starting option. A property in both <c>Cells</c> and <c>Clear</c> is
 /// refused.
@@ -90,7 +94,8 @@ public sealed record CreateDatabaseRowDto(
     string? AfterRowId,
     string? BeforeRowId,
     Dictionary<string, JsonElement>? Cells,
-    IReadOnlyList<string>? Clear = null);
+    IReadOnlyList<string>? Clear = null,
+    string? ViewId = null);
 
 /// <summary>
 /// Cell changes for one row. <c>Set</c> maps property id to the new cell and replaces what is stored;
@@ -103,8 +108,21 @@ public sealed record SetDatabaseCellsDto(
     Dictionary<string, JsonElement>? Set,
     IReadOnlyList<string>? Clear);
 
-/// <summary>A new place for a row, with the same meaning as on <see cref="CreateDatabaseRowDto"/>.</summary>
-public sealed record MoveDatabaseRowDto(string? AfterRowId, string? BeforeRowId);
+/// <summary>
+/// A new place for a row, with the same meaning as on <see cref="CreateDatabaseRowDto"/>. With <c>ViewId</c>
+/// the row moves in that view alone and the answer is a <see cref="DatabaseRowPlacedDto"/>. Without it the
+/// row moves in every view it has no place of its own in and the answer is the row.
+/// </summary>
+public sealed record MoveDatabaseRowDto(string? AfterRowId, string? BeforeRowId, string? ViewId = null);
+
+/// <summary>
+/// Puts back a row's place in a view: the key <c>Set</c>, or no place of its own when that is null. Refused
+/// when the row's key there is not <c>Expect</c>.
+/// </summary>
+public sealed record RestoreRowPlaceDto(string? ViewId, string? Expect, string? Set);
+
+/// <summary>A row placed in a view, and the key it had there before, null when it had none of its own.</summary>
+public sealed record DatabaseRowPlacedDto(DatabaseRowDto Row, string? PreviousKey);
 
 /// <summary>A new title for a database.</summary>
 public sealed record RenameDatabaseDto(string? Title);
@@ -203,8 +221,8 @@ public sealed record DatabaseCopyDto(string Id);
 /// <summary>One row a batch creates.</summary>
 public sealed record BatchNewRowDto(string? Title, Dictionary<string, JsonElement>? Set, IReadOnlyList<string>? Clear = null);
 
-/// <summary>New rows placed after <c>AfterRowId</c>, or at the end.</summary>
-public sealed record BatchNewRowsDto(string? AfterRowId, IReadOnlyList<BatchNewRowDto>? Rows);
+/// <summary>New rows placed after <c>AfterRowId</c>, or at the end. With <c>ViewId</c> that place is in the view alone.</summary>
+public sealed record BatchNewRowsDto(string? AfterRowId, IReadOnlyList<BatchNewRowDto>? Rows, string? ViewId = null);
 
 /// <summary>An option to mint on a select or multi property.</summary>
 public sealed record BatchNewOptionDto(string? Name, string? Color);

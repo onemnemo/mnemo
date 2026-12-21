@@ -4,11 +4,12 @@ namespace Mnemo.Infrastructure.Services.Databases.Persistence;
 internal static class DatabaseStoreSchema
 {
     /// <summary>The schema version this build writes. A file on a higher version is refused.</summary>
-    public const int TargetVersion = 1;
+    public const int TargetVersion = 2;
 
     /// <summary>
     /// Columns added after version 1, for files that already have the tables. Every column added
-    /// later is null or has a default, so rows already in the file stay valid.
+    /// later is null or has a default, so rows already in the file stay valid. Version 2 added a table,
+    /// which <see cref="CreateSql"/> makes in any file.
     /// </summary>
     public static readonly (string Table, string Column, string Definition)[] AddedColumns = [];
 
@@ -46,5 +47,15 @@ internal static class DatabaseStoreSchema
             ModifiedAt TEXT NULL
         );
         CREATE INDEX IF NOT EXISTS IX_DatabaseRows_Db_Sort ON DatabaseRows(DatabaseId, SortKey, NoteId);
+
+        -- Only rows someone placed in a view. A row without an entry sits by its DatabaseRows.SortKey.
+        CREATE TABLE IF NOT EXISTS DatabaseRowOrders (
+            DatabaseId TEXT NOT NULL,
+            NoteId     TEXT NOT NULL,
+            ViewId     TEXT NOT NULL,
+            SortKey    TEXT NOT NULL,
+            PRIMARY KEY (DatabaseId, NoteId, ViewId)
+        ) WITHOUT ROWID;
+        CREATE INDEX IF NOT EXISTS IX_DatabaseRowOrders_Db_Sort ON DatabaseRowOrders(DatabaseId, SortKey);
         """;
 }

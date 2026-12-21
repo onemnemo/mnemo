@@ -407,9 +407,13 @@ public static partial class DatabaseSchemaEndpoints
         if (!Layouts.IsKnown(layout))
             return ViewLayout("A layout is table, board or list.");
         var name = body.Name!;
+        var orderFrom = Blank(body.OrderFromViewId);
 
         return await EditAsync(id, record =>
         {
+            if (orderFrom is not null && ViewTarget(record, orderFrom).Refusal is { } orderRefusal)
+                return Outcome.Refused(orderRefusal);
+
             var view = new DatabaseView(Mint(TakenIds(record)))
             {
                 Name = name,
@@ -420,7 +424,10 @@ public static partial class DatabaseSchemaEndpoints
                 Widths = new Dictionary<string, double>(),
                 OpenIn = OpenModes.Peek,
             };
-            return Outcome.Changed(record with { Views = [.. record.Views, Element<DatabaseView>.Of(view)] });
+            return Outcome.Changed(record with { Views = [.. record.Views, Element<DatabaseView>.Of(view)] }) with
+            {
+                Order = orderFrom is null ? null : new ViewOrderCopy(orderFrom, view.Id),
+            };
         }, databases, notes, cancellationToken).ConfigureAwait(false);
     }
 
@@ -572,7 +579,7 @@ public static partial class DatabaseSchemaEndpoints
                 OwnerBlockId = null,
             };
             var views = Placed([.. record.Views, Element<DatabaseView>.Of(copy)], copyId, viewId);
-            return Outcome.Changed(record with { Views = views });
+            return Outcome.Changed(record with { Views = views }) with { Order = new ViewOrderCopy(viewId, copyId) };
         }, databases, notes, cancellationToken).ConfigureAwait(false);
 
     /// <summary>

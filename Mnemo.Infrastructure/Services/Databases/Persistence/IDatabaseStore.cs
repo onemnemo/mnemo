@@ -79,6 +79,16 @@ public interface IDatabaseStore
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Like <see cref="UpdateWithRowsAsync"/>, with the cell rewrite decided together with the record. When
+    /// the record changed, <see cref="DatabaseRowsChange.Order"/> also gives a view the row order of another in
+    /// the same transaction.
+    /// </summary>
+    Task<DatabaseRecord?> UpdateWithChangeAsync(
+        string id,
+        Func<DatabaseRecord, DatabaseRowsChange?> change,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Like <see cref="UpdateWithRowsAsync"/>, but <paramref name="change"/> also sees every row of the
     /// database, in sort key order and whether or not the row's note is here or held, so a change to the
     /// record can depend on the cells. The returned <see cref="DatabaseRowsChange"/> holds the changed
@@ -114,12 +124,12 @@ public interface IDatabaseStore
     /// Stores a database that arrives with its notes, as a package import does, in one transaction. The
     /// host and the row notes must already be stored. A database with this id is replaced in place when
     /// it has the same host, keeping its creation time, and refused when another note hosts it. A new
-    /// one keeps the times it carries. Each row is attached with its cells, ref and raw cells included,
-    /// and its sort key, and takes its title and times from its note. Its note goes under the host and
-    /// into the host's folder, keeping its edit time. A row is left out, and counted, when its note is
-    /// missing, held, the host or above it, or a row of another database. Rows of the
-    /// database that are not named are left as they are. Refused, with nothing written, when the host is
-    /// missing or held or when the host is inside the database.
+    /// one keeps the times it carries. Each row is attached with its cells, ref and raw cells included, its
+    /// sort key and its places in the views, which replace those it had. It takes its title and times from
+    /// its note. Its note goes under the host and into the host's folder, keeping its edit time. A row is
+    /// left out, and counted, when its note is missing, held, the host or above it, or a row of another
+    /// database. Rows of the database that are not named are left as they are. Refused, with nothing
+    /// written, when the host is missing or held or when the host is inside the database.
     /// </summary>
     Task<DatabaseResult<DatabaseAttached>> AttachAsync(
         DatabaseRecord database,
@@ -129,8 +139,9 @@ public interface IDatabaseStore
     /// <summary>
     /// Adds rows to a database. With <paramref name="afterRowId"/> they go right after that row, with
     /// <paramref name="beforeRowId"/> right before that row, with both between the two (which are refused
-    /// unless the first sorts before the second), and with neither at the end. Each row note becomes a
-    /// child of the database's host, in the host's folder. Fails, with nothing written and a kind on the
+    /// unless the first sorts before the second), and with neither at the end. With <paramref name="viewId"/>
+    /// that place is in the view alone, and the rows go to the end of every other view. An unknown view is
+    /// refused. Each row note becomes a child of the database's host, in the host's folder. Fails, with nothing written and a kind on the
     /// result, when the database is missing, the host is missing or held, a neighbour is not in this
     /// database or the neighbours are out of order, a note id is taken, held or repeated, or a note id
     /// already has a row. Cancelling rolls everything back. A cell that holds nothing is not stored. A
@@ -143,11 +154,12 @@ public interface IDatabaseStore
         IReadOnlyList<NewRow> rows,
         string? afterRowId,
         string? beforeRowId = null,
+        string? viewId = null,
         IProgress<int>? progress = null,
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Moves a row to a new place in its database, with the neighbour rules of
+    /// Moves a row in every view it has no place of its own in, with the neighbour rules of
     /// <see cref="CreateRowsAsync"/> except that the row never counts as its own neighbour. Mints a key
     /// between the neighbours and leaves <see cref="DatabaseRow.UpdatedAt"/> alone. Fails, with nothing
     /// written, when the row is missing, a neighbour is not in the row's database, the neighbours are out
@@ -160,8 +172,34 @@ public interface IDatabaseStore
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// The rows of a database in sort key order, ties by note id. Leaves out a row whose note is not on
-    /// this device and a row whose note the trash holds.
+    /// Moves a row in one view, with the neighbour rules of <see cref="CreateRowsAsync"/>, and leaves its
+    /// place in every other view alone. Writes one entry and no row, so <see cref="DatabaseRow.UpdatedAt"/>
+    /// stays. Fails, with nothing written, when the row or the view is missing, a neighbour is not in the
+    /// row's database, the neighbours are out of order in that view or the row is named as its own neighbour.
+    /// </summary>
+    Task<DatabaseResult<RowPlaced>> PlaceRowAsync(
+        string noteId,
+        string viewId,
+        string? afterRowId,
+        string? beforeRowId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Puts back the key a row had in a view, for an undo or a redo of <see cref="PlaceRowAsync"/>. Either key
+    /// may be null, for a row with no place of its own there. Refused as <see cref="DatabaseFailureKind.RowMoved"/>
+    /// when the row's key in the view is not <paramref name="expect"/>. Throws when <paramref name="set"/> is malformed.
+    /// </summary>
+    Task<DatabaseResult<RowPlaced>> RestoreRowPlaceAsync(
+        string noteId,
+        string viewId,
+        string? expect,
+        string? set,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The rows of a database in sort key order, ties by note id, which is the order of a view no row was
+    /// placed in. Each row carries its places in <see cref="DatabaseRow.Orders"/>. Leaves out a row whose
+    /// note is not on this device and a row whose note the trash holds.
     /// </summary>
     Task<IReadOnlyList<DatabaseRow>> ListRowsAsync(string databaseId, CancellationToken cancellationToken = default);
 
@@ -219,7 +257,10 @@ public interface IDatabaseStore
     /// </summary>
     Task<DatabaseResult<string>> CopyAsync(string id, string hostNoteId, CancellationToken cancellationToken = default);
 
-    /// <summary>Copies a row to the place right after it, with the databases its note hosts. It does not check whether the row's note is held.</summary>
+    /// <summary>
+    /// Copies a row to the place right after it in every view, with the databases its note hosts. It does not
+    /// check whether the row's note is held.
+    /// </summary>
     Task<DatabaseResult<DatabaseRow>> CopyRowAsync(string databaseId, string noteId, CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -241,16 +282,20 @@ public interface IDatabaseStore
     /// <summary>
     /// Brings <c>InHostBody</c> and every row's projection back in step with the stored notes, in batches
     /// of 500, writing only what differs. A database whose host is gone is left as it is. When it finishes
-    /// the repair flag is cleared. A failure is logged and ends the pass, to be tried again at the next
-    /// start; only cancellation is thrown.
+    /// the repair flag is cleared. It also removes the places of rows and views that are gone. A failure is
+    /// logged and ends the pass, to be tried again at the next start; only cancellation is thrown.
     /// </summary>
     Task RepairAsync(CancellationToken cancellationToken = default);
 }
 
-/// <summary>A record change decided from the rows, and how to rewrite each row's cells with it.</summary>
+/// <summary>A record change, and how to rewrite each row's cells with it.</summary>
 public sealed record DatabaseRowsChange(
     DatabaseRecord? Record,
-    Func<DatabaseRow, IReadOnlyDictionary<string, CellValue>?>? ChangeValues);
+    Func<DatabaseRow, IReadOnlyDictionary<string, CellValue>?>? ChangeValues)
+{
+    /// <summary>The view to give another view's row order, or null.</summary>
+    public ViewOrderCopy? Order { get; init; }
+}
 
 /// <summary>A committed database write. The id is null when it may have touched any database, the origin when the writer is unknown.</summary>
 public sealed record DatabaseCommit(string? DatabaseId, string? Origin);

@@ -98,6 +98,9 @@ public static partial class DatabaseSchemaEndpoints
     /// <summary>What an edit decided inside the store's callback: the changed record, or a refusal.</summary>
     private readonly record struct Outcome(DatabaseRecord? Record, IResult? Refusal)
     {
+        /// <summary>The view to give another view's row order with the change, or null.</summary>
+        public ViewOrderCopy? Order { get; init; }
+
         public static Outcome Changed(DatabaseRecord record) => new(record, null);
 
         public static Outcome Refused(IResult refusal) => new(null, refusal);
@@ -141,14 +144,14 @@ public static partial class DatabaseSchemaEndpoints
     {
         IResult? refusal = null;
         DatabaseRecord? before = null;
-        var updated = await databases.UpdateWithRowsAsync(id, current =>
+        var updated = await databases.UpdateWithChangeAsync(id, current =>
         {
             refusal = null;
             before = current;
             var outcome = change(current);
             refusal = outcome.Refusal;
-            return refusal is null ? outcome.Record : null;
-        }, changeValues, cancellationToken).ConfigureAwait(false);
+            return refusal is null ? new DatabaseRowsChange(outcome.Record, changeValues) { Order = outcome.Order } : null;
+        }, cancellationToken).ConfigureAwait(false);
 
         return await AnswerAsync(id, refusal, before, updated, databases, notes, cancellationToken).ConfigureAwait(false);
     }

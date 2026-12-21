@@ -55,6 +55,15 @@ public static class DatabaseTables
             .OrderBy(view => view.Order ?? string.Empty, StringComparer.Ordinal)
             .FirstOrDefault();
 
+    /// <summary>The rows in the order the first view places them by hand, ties by note id. The view's sorts and filters are not applied.</summary>
+    public static IReadOnlyList<DatabaseRow> InFirstViewOrder(DatabaseRecord record, IReadOnlyList<DatabaseRow> rows)
+    {
+        ArgumentNullException.ThrowIfNull(record);
+        ArgumentNullException.ThrowIfNull(rows);
+        var viewId = FirstView(record)?.Id;
+        return [.. rows.OrderBy(row => row.KeyIn(viewId), StringComparer.Ordinal).ThenBy(row => row.NoteId, StringComparer.Ordinal)];
+    }
+
     private static List<DatabaseProperty> LiveProperties(DatabaseRecord record) =>
         record.Properties
             .Select(element => element.Item)
@@ -120,7 +129,7 @@ public static class DatabaseTables
         {
             if (await store.GetAsync(id, cancellationToken).ConfigureAwait(false) is not { } record)
                 continue;
-            IReadOnlyList<DatabaseRow> rows = await store.ListRowsAsync(id, cancellationToken).ConfigureAwait(false);
+            var rows = InFirstViewOrder(record, await store.ListRowsAsync(id, cancellationToken).ConfigureAwait(false));
             var properties = Exported(record);
             if (shown is not null && shown.TryGetValue(id, out var view))
                 (rows, properties) = Pick(record, rows, view);

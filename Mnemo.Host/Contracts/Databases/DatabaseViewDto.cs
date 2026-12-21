@@ -2,8 +2,11 @@ using System.Text.Json;
 
 namespace Mnemo.Host.Contracts.Databases;
 
-/// <summary>A new view, always added after the others. <c>Layout</c> is <c>table</c>, <c>board</c> or <c>list</c>.</summary>
-public sealed record AddDatabaseViewDto(string? Name, string? Layout);
+/// <summary>
+/// A new view, always added after the others. <c>Layout</c> is <c>table</c>, <c>board</c> or <c>list</c>. It
+/// starts with the row order of the view <c>OrderFromViewId</c>, or the order rows were added in without one.
+/// </summary>
+public sealed record AddDatabaseViewDto(string? Name, string? Layout, string? OrderFromViewId = null);
 
 /// <summary>
 /// Changes to one view. The <c>Set</c> keys are <c>name</c>, <c>layout</c>, <c>openIn</c>, <c>visible</c>,
