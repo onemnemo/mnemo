@@ -20,6 +20,8 @@ export interface PeekSubject {
   readonly head?: PeekPageHead
   /** The database the note is a row of. */
   readonly databaseId?: string
+  /** The note is the page of a database. */
+  readonly isDatabase?: boolean
   readonly openFull?: () => void
 }
 
@@ -78,6 +80,7 @@ export function usePeekSubject(item: PeekItem | null): PeekSubject {
         loading: known === undefined && !notes.isSuccess,
         emoji: known?.emoji ?? undefined,
         databaseId,
+        isDatabase: Boolean(entry?.pageDatabaseId),
         head: entry ? { title: entry.title.trim(), emoji: entry.emoji ?? null } : undefined,
         openFull: promote("notes", item.id),
       }

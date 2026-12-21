@@ -60,6 +60,7 @@ export function useSearchPool(): SearchPool {
       if (hostIds.has(note.id)) hosts.set(note.id, note)
       hits.push({
         ...entityHit("note", note.id, note.title),
+        ...(note.pageDatabaseId ? { icon: "notes/database" as const } : {}),
         // A row is in its database's folder, and naming that folder for every row would bury other matches.
         context: note.databaseId ? undefined : contextOf(note.folderId),
         place: places.nameFor(note),

@@ -13,9 +13,9 @@ function referenceOf(node: PMNode): string {
   return String(node.attrs.referenceNoteId ?? '');
 }
 
-function drawNeutralMark(mark: HTMLSpanElement): void {
+function drawNeutralMark(mark: HTMLSpanElement, database = false): void {
   mark.removeAttribute('data-emoji');
-  mark.innerHTML = getIconMarkup('notes/page') ?? '';
+  mark.innerHTML = getIconMarkup(database ? 'notes/database' : 'notes/page') ?? '';
 }
 
 export function pageBlockView(
@@ -77,7 +77,7 @@ export function pageBlockView(
       mark.setAttribute('data-emoji', '');
       mark.textContent = emoji;
     } else {
-      drawNeutralMark(mark);
+      drawNeutralMark(mark, services.isDatabasePage?.(reference));
     }
   }
 

@@ -18,14 +18,11 @@ import type {
 } from "@/notes/editor/registry/types"
 import { saveOpenNote } from "@/notes/save/open-note"
 import { dialog } from "@/stores/dialog"
-import { toast } from "@/stores/toast"
 import { invalidateTrash } from "@/trash/api"
 import type { TrashActionDto } from "@/trash/types"
 import { offerUndoDelete } from "@/trash/undo"
 
 import {
-  createDatabase,
-  databaseListKey,
   databaseQueryOptions,
   databaseRowsPageQueryOptions,
   duplicateDatabase,
@@ -35,6 +32,7 @@ import {
 } from "./api"
 import { markFresh } from "./fresh"
 import { decodeSchema, orderedViews } from "./model/schema"
+import { makeDatabase, reportRefusal } from "./new-database"
 import { DatabaseView } from "./table/DatabaseView"
 
 const isMissing = (error: unknown) => error instanceof ApiError && error.status === 404
@@ -107,36 +105,14 @@ export const databaseReadServices: DatabaseReadServices = {
 
 const translate = () => createTranslate(useI18nStore.getState().bundle)
 
-/** Says why a create or a copy was refused, since nothing is inserted and the row or key would otherwise look dead. */
-function reportRefusal(error: unknown): void {
-  const code = error instanceof ApiError ? error.code : undefined
-  if (code === "databases_sync_on") toast.warning(translate()("NotesEditor", "DatabaseSyncOnToast"))
-  else toast.warning(translate()("App", "MutationErrorTitle"))
-}
-
 export function createDatabaseCreateServices(hostNoteId: string): DatabaseCreateServices {
-  async function make(options: Parameters<typeof createDatabase>[0]) {
-    try {
-      const created = await createDatabase(options)
-      invalidateLibrary(queryClient)
-      void queryClient.invalidateQueries({ queryKey: databaseListKey })
-      // A page database is a note, so the note list is read again before the page block asks for its title.
-      if (options.placement === "page") await invalidateNoteLibrary(queryClient)
-      else void invalidateNoteLibrary(queryClient)
-      return created
-    } catch (error) {
-      reportRefusal(error)
-      throw error
-    }
-  }
-
   return {
     createInline: async () => {
-      const id = (await make({ placement: "inline", hostNoteId })).database.id
+      const id = (await makeDatabase({ placement: "inline", hostNoteId })).database.id
       markFresh(id)
       return id
     },
-    createPage: async () => (await make({ placement: "page", parentNoteId: hostNoteId })).hostNoteId,
+    createPage: async () => (await makeDatabase({ placement: "page", parentNoteId: hostNoteId })).hostNoteId,
   }
 }
 

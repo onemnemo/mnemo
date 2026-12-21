@@ -11,6 +11,7 @@ export interface OverviewRow {
   haystack: string;
   icon: string | null;
   isEmpty?: boolean;
+  isDatabase?: boolean;
   cover: string | null;
   tags: readonly string[];
   folderName: string;
@@ -47,6 +48,7 @@ export function buildOverviewRows(
       haystack: title.toLocaleLowerCase(),
       icon: note.emoji,
       isEmpty: note.isEmpty,
+      isDatabase: Boolean(note.pageDatabaseId),
       cover: note.cover,
       tags: note.tags ?? [],
       folderName: (root.folderId && folderNames.get(root.folderId)) || '',

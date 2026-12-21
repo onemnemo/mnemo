@@ -8,6 +8,7 @@ import { toast } from "@/stores/toast"
 import {
   createChildNote,
   noteListLoaded,
+  readCachedIsDatabasePage,
   readCachedNoteEmoji,
   readCachedNoteTitle,
   subscribeToNoteList,
@@ -26,6 +27,7 @@ export function createNoteAssetServices(hostNoteId?: string): Partial<EditorServ
   return {
     resolveNoteTitle: readCachedNoteTitle,
     resolveNoteEmoji: readCachedNoteEmoji,
+    isDatabasePage: readCachedIsDatabasePage,
     notes: {
       isLoaded: noteListLoaded,
       subscribe: subscribeToNoteList,

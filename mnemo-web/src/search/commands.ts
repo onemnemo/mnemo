@@ -4,6 +4,7 @@ export type ChoiceSource = "decks" | "theme"
 
 export type CommandId =
   | "new-page"
+  | "new-database"
   | "new-deck"
   | "new-map"
   | "new-folder"
@@ -33,6 +34,7 @@ export const GROUP_ORDER: readonly CommandGroup[] = ["create", "study", "goto", 
 
 export const COMMANDS: readonly Command[] = [
   { id: "new-page", group: "create", label: ["Sidebar", "NewPage"], icon: "notes/compose" },
+  { id: "new-database", group: "create", label: ["Library", "NewDatabase"], icon: "notes/database" },
   { id: "new-deck", group: "create", label: ["Library", "NewDeck"], icon: "square-stack" },
   { id: "new-map", group: "create", label: ["Mindmap", "CreateMapTitle"], icon: "network" },
   { id: "new-folder", group: "create", label: ["Library", "NewFolder"], icon: "folder" },

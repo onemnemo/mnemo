@@ -10,6 +10,7 @@ export interface RecentNoteRow {
   meta: string
   date: string
   emoji: string | null
+  isDatabase?: boolean
 }
 
 export interface RecentNoteOptions {
@@ -58,6 +59,7 @@ export function buildRecentNoteRows(
         noteId: note.id,
         date,
         emoji: note.emoji ?? null,
+        isDatabase: Boolean(note.pageDatabaseId),
         title: title === "" ? options.untitled : title,
         context: options.places.nameFor(note),
         // Uses U+00B7 and only appears when there is a folder.

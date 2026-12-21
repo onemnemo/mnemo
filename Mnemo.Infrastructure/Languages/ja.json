@@ -2227,6 +2227,7 @@
     "MoveErrorMessage": "一部の項目が移動されていない可能性があります。もう一度お試しください。",
     "LoadFailedTitle": "ライブラリを読み込めませんでした",
     "LoadFailedDescription": "しばらくしてからもう一度お試しください。",
+    "NewDatabase": "新しいデータベース",
     "NewDeck": "新しいデッキ",
     "NewMap": "新しいマインドマップ",
     "ImportHere": "ここにインポート",

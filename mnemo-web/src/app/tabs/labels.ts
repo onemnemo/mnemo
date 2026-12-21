@@ -33,6 +33,7 @@ export interface TabLabels {
 const ICON = {
   home: "house",
   note: ITEM_ICON.note,
+  database: "notes/database",
   deck: ITEM_ICON.deck,
   map: ITEM_ICON.map,
   trash: "trash-2",
@@ -62,7 +63,7 @@ function describe(
       }
       return {
         title: item?.title.trim() || labels.untitledNote,
-        icon: ICON.note,
+        icon: item?.pageDatabaseId ? ICON.database : ICON.note,
         emoji: item?.icon ?? null,
         parents,
       }

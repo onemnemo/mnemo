@@ -15,7 +15,7 @@ vi.mock("@/mindmap/api", () => ({ useMindmapListQuery: () => ({ data: [] }) }))
 vi.mock("@/nav/store", () => ({ useNavCategories: () => [] }))
 const NOTES = [
   { id: "n1", title: "Page", folderId: null, emoji: null, modifiedAt: "2026-11-01T00:00:00Z", tags: ["bio", "exam"] },
-  { id: "host", title: "Films", folderId: null, emoji: "🎬", modifiedAt: "2026-11-01T00:00:00Z", tags: [] },
+  { id: "host", title: "Films", folderId: null, emoji: "🎬", modifiedAt: "2026-11-01T00:00:00Z", tags: [], pageDatabaseId: "films" },
   { id: "r1", title: "", folderId: null, emoji: null, modifiedAt: "2026-11-01T00:00:00Z", tags: [], databaseId: "films" },
   { id: "r2", title: "Lost", folderId: null, emoji: null, modifiedAt: "2026-11-01T00:00:00Z", tags: [], databaseId: "gone" },
 ]
@@ -41,6 +41,8 @@ describe("useSearchPool", () => {
     expect(pool.hits.find((hit) => hit.id === "note:r1")?.place).toBe("Films")
     expect(pool.hits.some((hit) => hit.id === "note:r2")).toBe(false)
     expect([...pool.hidden]).toEqual(["r2"])
+    expect(pool.hits.find((hit) => hit.id === "note:host")?.icon).toBe("notes/database")
+    expect(pool.hits.find((hit) => hit.id === "note:n1")?.icon).toBe("notes/page")
     const databases = pool.hits.filter((hit) => hit.kind === "database")
     expect(databases.map((hit) => [hit.title, hit.place, hit.href, hit.pageNoteId, hit.emoji])).toEqual([
       ["Films", undefined, "#/notes/host", "host", "🎬"],

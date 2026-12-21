@@ -49,12 +49,12 @@ async function choose(item: HTMLElement) {
 const labels = (items: HTMLElement[]) => items.map((item) => item.textContent)
 
 describe("the sidebar new menu", () => {
-  it("puts the page first on Home, then the other kinds, a folder and import", () => {
-    expect(labels(open("home"))).toEqual(["NewPage", "NewDeck", "NewMap", "NewFolder", "Import"])
+  it("puts the page and the database first on Home, then the other kinds, a folder and import", () => {
+    expect(labels(open("home"))).toEqual(["NewPage", "NewDatabase", "NewDeck", "NewMap", "NewFolder", "Import"])
   })
 
   it("puts the module's own kind first", () => {
-    expect(labels(open("decks"))).toEqual(["NewDeck", "NewPage", "NewMap", "NewFolder", "Import"])
+    expect(labels(open("decks"))).toEqual(["NewDeck", "NewPage", "NewDatabase", "NewMap", "NewFolder", "Import"])
   })
 
   it("leaves out the kinds of hidden modules", () => {
@@ -67,14 +67,19 @@ describe("the sidebar new menu", () => {
     expect(mocks.create).toHaveBeenCalledWith("map", null)
   })
 
+  it("creates a database at the root", async () => {
+    await choose(open("notes")[1])
+    expect(mocks.create).toHaveBeenCalledWith("database", null)
+  })
+
   it("creates a folder at the root", async () => {
-    const item = open("maps")[3]
+    const item = open("maps")[4]
     await choose(item)
     expect(mocks.createFolder).toHaveBeenCalledWith({ name: "NewFolder", parentId: null })
   })
 
   it("imports into the current module", async () => {
-    const item = open("maps")[4]
+    const item = open("maps")[5]
     await choose(item)
     expect(mocks.openImport).toHaveBeenCalledWith("map")
   })

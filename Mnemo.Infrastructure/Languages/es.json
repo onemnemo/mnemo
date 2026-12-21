@@ -2277,6 +2277,7 @@
     "MoveErrorMessage": "Puede que algunos elementos sigan en su ubicación original. Inténtalo de nuevo.",
     "LoadFailedTitle": "No se pudo cargar la biblioteca",
     "LoadFailedDescription": "Inténtalo de nuevo en un momento.",
+    "NewDatabase": "Nueva base de datos",
     "NewDeck": "Nuevo mazo",
     "NewMap": "Nuevo mapa mental",
     "ImportHere": "Importar aquí",

@@ -59,6 +59,7 @@ function mount(
   referenceNoteId: string,
   titles: Record<string, string> | null = {},
   emoji: Record<string, string> = {},
+  databasePages: readonly string[] = [],
 ) {
   const lib = library(titles, emoji);
   const doc = schema.nodes.doc.create(null, [pageNode(referenceNoteId)]);
@@ -73,6 +74,7 @@ function mount(
   const services: EditorServices = {
     resolveNoteTitle: (id) => lib.resolve(id),
     resolveNoteEmoji: (id) => lib.resolveEmoji(id),
+    isDatabasePage: (id) => databasePages.includes(id),
     notes: lib.notes,
     assetUrl: () => null,
     assetFault: () => Promise.resolve('missing'),
@@ -124,6 +126,13 @@ describe('page block NodeView', () => {
     const { realized } = mount('note-1', { 'note-1': 'Chapter one' }, { 'note-1': '📉' });
     expect(markOf(realized).textContent).toBe('📉');
     expect(markOf(realized).querySelector('svg')).toBeNull();
+  });
+
+  it('marks the page of a database with an icon of its own, under an emoji it carries', () => {
+    const mark = (databasePages: string[], emoji = {}) => markOf(mount('note-1', { 'note-1': 'Tasks' }, emoji, databasePages).realized).innerHTML;
+    expect(mark(['note-1'])).toContain('<svg');
+    expect(mark(['note-1'])).not.toBe(mark([]));
+    expect(mark(['note-1'], { 'note-1': '📋' })).toBe('📋');
   });
 
   it('falls back to the document icon when the note carries no emoji', () => {

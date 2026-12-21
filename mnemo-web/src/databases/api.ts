@@ -188,7 +188,7 @@ export async function fetchDatabaseRow(id: string, noteId: string): Promise<Data
 }
 
 /**
- * Makes a database with one Table view, the Name property and one empty row. A `page` database also
+ * Makes a database with one Table view, the Name property and no rows. A `page` database also
  * makes its note, so `title` and `folderId` apply to the note; an `inline` database needs `hostNoteId`
  * and is not live until the editor puts its block in that note. A `page` database can instead go under
  * `parentNoteId`, taking that note's folder; it is refused with 400 beside `folderId` or an `inline`

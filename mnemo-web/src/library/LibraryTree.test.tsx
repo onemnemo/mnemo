@@ -526,10 +526,10 @@ describe("LibraryTree", () => {
     const menu = document.querySelector("[role='menu']")!
     expect(menu.textContent).toContain('Library.InFolder{"0":"Biology"}')
     const names = Array.from(menu.querySelectorAll("[role='menuitem']"), (el) => el.textContent)
-    expect(names).toEqual(["Library.NewPage", "Library.NewDeck", "Library.NewMap", "Library.NewFolder", "Sidebar.Import"])
+    expect(names).toEqual(["Library.NewPage", "Library.NewDatabase", "Library.NewDeck", "Library.NewMap", "Library.NewFolder", "Sidebar.Import"])
     expect(row("folder:bio")!.getAttribute("aria-expanded")).toBe("true")
     const expanded = row("folder:bio")!.getAttribute("aria-expanded")
-    await act(async () => (menu.querySelectorAll("[role='menuitem']")[2] as HTMLElement).click())
+    await act(async () => (menu.querySelectorAll("[role='menuitem']")[3] as HTMLElement).click())
     expect(mocks.createMap).toHaveBeenCalledWith({ title: expect.any(String), folderId: "bio" })
     expect(row("folder:bio")!.getAttribute("aria-expanded")).toBe(expanded)
   })
@@ -552,7 +552,7 @@ describe("LibraryTree", () => {
       row("folder:bio")!.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }))
     })
     const names = Array.from(document.querySelectorAll("[role='menuitem']"), (el) => el.textContent?.trim())
-    expect(names).toEqual(expect.arrayContaining(["Library.NewPage", "Library.NewDeck", "Library.NewMap"]))
+    expect(names).toEqual(expect.arrayContaining(["Library.NewPage", "Library.NewDatabase", "Library.NewDeck", "Library.NewMap"]))
     expect(names.filter((name) => name?.startsWith("Library.ImportHere")).length).toBe(1)
   })
 

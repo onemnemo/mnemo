@@ -2277,6 +2277,7 @@
     "MoveErrorMessage": "Einige Elemente befinden sich möglicherweise noch am ursprünglichen Ort. Versuche es erneut.",
     "LoadFailedTitle": "Die Bibliothek konnte nicht gelesen werden",
     "LoadFailedDescription": "Versuche es in einem Moment erneut.",
+    "NewDatabase": "Neue Datenbank",
     "NewDeck": "Neuer Stapel",
     "NewMap": "Neue Mindmap",
     "ImportHere": "Hier importieren",

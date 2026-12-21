@@ -2277,6 +2277,7 @@
     "MoveErrorMessage": "Some items may still be in their original location. Try again.",
     "LoadFailedTitle": "Couldn’t load the library",
     "LoadFailedDescription": "Try again in a moment.",
+    "NewDatabase": "New database",
     "NewDeck": "New deck",
     "NewMap": "New mindmap",
     "ImportHere": "Import here",

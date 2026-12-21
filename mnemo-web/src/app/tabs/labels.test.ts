@@ -34,6 +34,7 @@ const library = indexLibrary([
   item("note", "n1", "Anatomy", { icon: "🫀" }),
   item("note", "n2", "Cells", { parentNoteId: "n1" }),
   item("note", "n3", "  "),
+  item("note", "n4", "Tasks", { pageDatabaseId: "db" }),
   item("deck", "d1", "Biology"),
   item("map", "m1", "Pathways"),
 ])
@@ -53,6 +54,11 @@ describe("what a tab is called", () => {
 
   it("uses a note's title and its own emoji", () => {
     expect(tab("notes/n1")).toMatchObject({ title: "Anatomy", emoji: "🫀", parents: [] })
+  })
+
+  it("gives the page of a database its own icon", () => {
+    expect(tab("notes/n4").icon).toBe("notes/database")
+    expect(tab("notes/n2").icon).toBe("notes/page")
   })
 
   it("lists the notes above a nested one, topmost first", () => {

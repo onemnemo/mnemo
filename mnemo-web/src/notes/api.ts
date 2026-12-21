@@ -210,6 +210,11 @@ export function readCachedNoteEmoji(id: string): string | undefined {
   return queryClient.getQueryData<NoteSummaryDto[]>(noteListKey)?.find((note) => note.id === id)?.emoji ?? undefined
 }
 
+/** Whether a note is the page of a database, as far as the note list is loaded. */
+export function readCachedIsDatabasePage(id: string): boolean {
+  return Boolean(queryClient.getQueryData<NoteSummaryDto[]>(noteListKey)?.find((note) => note.id === id)?.pageDatabaseId)
+}
+
 /** The database a note is a row of, as far as the note list is loaded. */
 export function readCachedNoteDatabase(id: string): string | undefined {
   return queryClient.getQueryData<NoteSummaryDto[]>(noteListKey)?.find((note) => note.id === id)?.databaseId ?? undefined

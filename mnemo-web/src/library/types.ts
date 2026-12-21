@@ -33,7 +33,18 @@ export function filterKinds(filter: LibraryFilter): readonly LibraryKind[] {
 
 export const KIND_ORDER: readonly LibraryKind[] = ["note", "deck", "map"]
 
+/** What the New menus make. A database is a page in the library, so it comes right after one. */
+export type NewKind = LibraryKind | "database"
+
+export function newKinds(kinds: readonly LibraryKind[]): NewKind[] {
+  return kinds.flatMap((kind): NewKind[] => (kind === "note" ? ["note", "database"] : [kind]))
+}
+
 export const KIND_ICON: Record<LibraryKind, string> = { note: "notes/page", deck: "square-stack", map: "network" }
+
+export const KIND_KEY: Record<LibraryKind, string> = { note: "KindPages", deck: "KindDecks", map: "KindMaps" }
+export const CREATE_KEY: Record<NewKind, string> = { note: "NewPage", database: "NewDatabase", deck: "NewDeck", map: "NewMap" }
+export const CREATE_ICON: Record<NewKind, string> = { ...KIND_ICON, database: "notes/database" }
 
 export function primaryFirst(kinds: readonly LibraryKind[], primary: LibraryKind | null): LibraryKind[] {
   if (!primary || !kinds.includes(primary)) return [...kinds]

@@ -280,11 +280,11 @@ export function SidePeek({ barInset = 0 }: { barInset?: number }) {
         </div>
 
         <div className={cn("flex min-h-0 flex-1 flex-col overflow-hidden rounded-[inherit]", collapsed && "hidden")}>
-          <PeekHeader title={subject.title} loading={subject.loading} emoji={subject.emoji} kind={item.kind} onOpenFull={subject.openFull} steps={steps} docked={docked} forcedFloat={forcedFloat} />
+          <PeekHeader title={subject.title} loading={subject.loading} emoji={subject.emoji} kind={item.kind} database={subject.isDatabase} onOpenFull={subject.openFull} steps={steps} docked={docked} forcedFloat={forcedFloat} />
           <PeekBody head={subject.head} databaseId={subject.databaseId} key={`${item.kind}:${item.id}:${nonce}`} item={item} refresh={nonce} />
         </div>
       </aside>
-      {collapsed ? <FoldTab title={subject.title} emoji={subject.emoji} kind={item.kind} barInset={barInset} onShow={show} /> : null}
+      {collapsed ? <FoldTab title={subject.title} emoji={subject.emoji} kind={item.kind} database={subject.isDatabase} barInset={barInset} onShow={show} /> : null}
     </>
   )
 }

@@ -15,6 +15,7 @@ export interface RecentRow {
   /** The database a row is in. */
   context?: string
   icon: string | null
+  isDatabase?: boolean
   touchedAt: number
   href: string
 }
@@ -53,6 +54,7 @@ export function buildRecentRows(
       title: title === "" ? options.untitled : title,
       context: options.places.nameFor(note),
       icon: note.emoji ?? null,
+      isDatabase: Boolean(note.pageDatabaseId),
       touchedAt,
       href: `#/notes/${note.id}`,
     })

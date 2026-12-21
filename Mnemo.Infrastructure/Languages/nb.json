@@ -2277,6 +2277,7 @@
     "MoveErrorMessage": "Noen elementer kan fortsatt ligge på opprinnelig sted. Prøv igjen.",
     "LoadFailedTitle": "Kunne ikke laste biblioteket",
     "LoadFailedDescription": "Prøv igjen om et øyeblikk.",
+    "NewDatabase": "Ny database",
     "NewDeck": "Ny kortstokk",
     "NewMap": "Nytt tankekart",
     "ImportHere": "Importer hit",

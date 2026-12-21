@@ -7,10 +7,11 @@ import { STRIP_CARDS, stripFrameless } from "../card-strip"
 import { CardStrip } from "../CardStrip"
 import type { WidgetProps } from "../registry"
 import { WidgetError, WidgetLoading } from "../states"
+import type { RecentNoteRow } from "./rows"
 import { useRecentNotes } from "./useRecentNotes"
 
-const glyph = (emoji: string | null, size: number): ReactNode =>
-  emoji ?? <AppIcon name="notes/page" size={size} strokeWidth={1.6} />
+const glyph = (row: RecentNoteRow, size: number): ReactNode =>
+  row.emoji ?? <AppIcon name={row.isDatabase ? "notes/database" : "notes/page"} size={size} strokeWidth={1.6} />
 
 export function RecentNotesWidget({ instance, manifest, renderColumns }: WidgetProps) {
   const title = useWidgetTitle(manifest)
@@ -30,7 +31,7 @@ export function RecentNotesWidget({ instance, manifest, renderColumns }: WidgetP
         framedEmpty
       >
         {notes.rows.slice(0, STRIP_CARDS).map((row) => (
-          <ItemCard key={row.noteId} glyph={glyph(row.emoji, 20)} title={row.title} context={row.context} meta={row.date} href={`#/notes/${row.noteId}`} />
+          <ItemCard key={row.noteId} glyph={glyph(row, 20)} title={row.title} context={row.context} meta={row.date} href={`#/notes/${row.noteId}`} />
         ))}
       </CardStrip>
     )
@@ -53,7 +54,7 @@ export function RecentNotesWidget({ instance, manifest, renderColumns }: WidgetP
           {rows.map((row) => (
             <ItemRow
               key={row.noteId}
-              glyph={glyph(row.emoji, 16)}
+              glyph={glyph(row, 16)}
               title={row.title}
               context={row.context}
               meta={renderColumns >= 2 && tall ? row.meta : row.date}

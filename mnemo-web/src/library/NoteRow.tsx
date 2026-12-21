@@ -91,7 +91,7 @@ export function NoteRow({
       onDoubleClick={rename.open}
       leading={
         <ChildToggle
-          icon={<NoteMark icon={item.icon} empty={item.isEmpty} />}
+          icon={<NoteMark icon={item.icon} empty={item.isEmpty} database={Boolean(item.pageDatabaseId)} />}
           expanded={row.expanded}
           toggleable={!rename.editing && row.childCount > 0}
           onToggle={() => onToggleNote(item.id)}

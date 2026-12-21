@@ -48,7 +48,7 @@ function favouriteEntries(
         id: note.id,
         title: note.title,
         modifiedAt: note.modifiedAt,
-        mark: <NoteMark icon={note.emoji} empty={note.isEmpty} />,
+        mark: <NoteMark icon={note.emoji} empty={note.isEmpty} database={Boolean(note.pageDatabaseId)} />,
         context: places.nameFor(note),
         unfavourite: () => on.note(note),
       })

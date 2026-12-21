@@ -10,12 +10,14 @@ export function FoldTab({
   title,
   emoji,
   kind,
+  database,
   barInset,
   onShow,
 }: {
   title: string
   emoji?: string
   kind: PeekKind
+  database?: boolean
   barInset: number
   onShow: () => void
 }) {
@@ -31,7 +33,7 @@ export function FoldTab({
       style={{ top: barInset + TAB_DROP, zIndex: Z_LAYERS.peek }}
       className="peek-lift absolute right-0 flex w-[34px] flex-col items-center gap-2 rounded-l-pop bg-surface-float pt-2.5 pb-3 transition-colors hover:bg-frame-hover"
     >
-      <PageGlyph emoji={emoji} kind={kind} size={15} />
+      <PageGlyph emoji={emoji} kind={kind} database={database} size={15} />
       <span className="max-h-48 overflow-hidden text-[13px] leading-none font-[550] text-ink-2 [writing-mode:vertical-rl]">
         {title}
       </span>
