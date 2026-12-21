@@ -361,6 +361,7 @@ public static class DatabaseEndpoints
         string id,
         TrashDatabaseRowsDto body,
         IDatabaseStore databases,
+        INoteService notes,
         INoteTrashStore heldStore,
         ITrashService trash,
         ILoggerService logger,
@@ -373,6 +374,8 @@ public static class DatabaseEndpoints
         var noteIds = requested.Distinct(StringComparer.Ordinal).ToList();
         if (noteIds.Count is 0 or > MaxTrashRows)
             return Results.BadRequest(new ErrorDto("invalid_request", $"Name between 1 and {MaxTrashRows} rows."));
+        if (body.Expect?.Values.Any(wanted => wanted is not { Values: not null, Title: not null }) == true)
+            return Results.BadRequest(new ErrorDto("invalid_request", "An expected row needs its values and its title."));
 
         if (await databases.GetAsync(id, cancellationToken).ConfigureAwait(false) is null)
             return UnknownDatabase(id);
@@ -392,7 +395,7 @@ public static class DatabaseEndpoints
                 if (!expect.TryGetValue(noteId, out var wanted))
                     continue;
                 var row = await databases.GetRowAsync(noteId, cancellationToken).ConfigureAwait(false);
-                if (row is null || (wanted.UpdatedAt is { } at && row.UpdatedAt != at) || (wanted.Title is { } title && row.Title.Trim() != title.Trim()))
+                if (row is null || !HoldsCells(row, wanted.Values!) || row.Title.Trim() != wanted.Title!.Trim() || await WasWrittenInAsync(notes, noteId).ConfigureAwait(false))
                 {
                     changed.Add(noteId);
                     toTrash.Remove(noteId);
@@ -418,6 +421,16 @@ public static class DatabaseEndpoints
             return Results.Ok(new TrashDatabaseRowsResultDto(TrashActionDto.FromModel(reached) with { FailedCount = failed }, skipped, changed));
         }
     }
+
+    /// <summary>Whether the page's text was saved after the note was made. A note starts at version 1 and only a save of its text adds to it.</summary>
+    private static async Task<bool> WasWrittenInAsync(INoteService notes, string noteId) =>
+        await notes.GetNoteAsync(noteId).ConfigureAwait(false) is { Ver: > 1 };
+
+    /// <summary>Whether the row's cells are exactly <paramref name="wanted"/>, an empty cell counting as none.</summary>
+    private static bool HoldsCells(DatabaseRow row, Dictionary<string, JsonElement> wanted) =>
+        row.Values.Keys.Union(wanted.Keys, StringComparer.Ordinal).All(propertyId =>
+            CellValueCodec.Normalize(row.Values.GetValueOrDefault(propertyId))
+            == CellValueCodec.Normalize(wanted.TryGetValue(propertyId, out var cell) ? CellValueCodec.Decode(cell) : null));
 
     /// <summary>
     /// Makes a database with one Table view, the Name property and no rows. A

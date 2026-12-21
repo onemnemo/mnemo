@@ -20,7 +20,8 @@ namespace Mnemo.Host.Databases;
 /// expectation fails, whose element is gone, or whose result no longer validates is skipped and reported
 /// while the rest apply, in one transaction. Fields a change does not name are never touched, so a key
 /// this build does not know stays and another window's edit of another field stays. Only a malformed body
-/// is refused.
+/// is refused. A <c>cells</c> change puts back the cells a type change rewrote. It needs the property to end
+/// with the named type, and leaves a cell alone that holds something else by now.
 /// </summary>
 public static class DatabaseSchemaRestoreEndpoints
 {
@@ -51,12 +52,12 @@ public static class DatabaseSchemaRestoreEndpoints
 
         var applied = new List<int>();
         var skipped = new List<SchemaRestoreSkipDto>();
-        var updated = await databases.UpdateAsync(id, record =>
-        {
-            applied.Clear();
-            skipped.Clear();
-            return Apply(record, changes, applied, skipped);
-        }, cancellationToken).ConfigureAwait(false);
+        var cells = new List<CellsChange>();
+        var updated = await databases.UpdateWithRowsAsync(
+            id,
+            record => Apply(record, changes, applied, skipped, cells),
+            changes.Any(IsCells) ? row => PutCells(row, cells) : null,
+            cancellationToken).ConfigureAwait(false);
 
         if (updated is null)
             return DatabaseEndpoints.UnknownDatabase(id);
@@ -65,13 +66,14 @@ public static class DatabaseSchemaRestoreEndpoints
         return Results.Ok(new SchemaRestoreResultDto(dto, applied, skipped));
     }
 
-    private static DatabaseRecord? Apply(DatabaseRecord record, IReadOnlyList<JsonElement> changes, List<int> applied, List<SchemaRestoreSkipDto> skipped)
+    private static DatabaseRecord? Apply(DatabaseRecord record, IReadOnlyList<JsonElement> changes, List<int> applied, List<SchemaRestoreSkipDto> skipped, List<CellsChange> cells)
     {
         var properties = JsonNode.Parse(DatabaseSchemaCodec.EncodeProperties(record.Properties))!.AsArray();
         var views = JsonNode.Parse(DatabaseSchemaCodec.EncodeViews(record.Views))!.AsArray();
         var title = record.Title;
 
-        for (var index = 0; index < changes.Count; index++)
+        // Cells go last, because an undo names them before the type they belong to.
+        foreach (var index in Enumerable.Range(0, changes.Count).OrderBy(index => IsCells(changes[index])))
         {
             var change = JsonNode.Parse(changes[index].GetRawText())!.AsObject();
             var reason = Text(change, "kind") switch
@@ -82,6 +84,7 @@ public static class DatabaseSchemaRestoreEndpoints
                 "view-insert" => InsertView(views, change),
                 "view-remove" => RemoveView(views, change),
                 "title" => RestoreTitle(record, ref title, change),
+                "cells" => RestoreCells(properties, change, cells),
                 _ => "invalid",
             };
             if (reason is null)
@@ -99,6 +102,57 @@ public static class DatabaseSchemaRestoreEndpoints
             Properties = DatabaseSchemaCodec.DecodeProperties(properties.ToJsonString()),
             Views = DatabaseSchemaCodec.DecodeViews(views.ToJsonString()),
         };
+    }
+
+    // ---- Cells -------------------------------------------------------------------------------------
+
+    /// <summary>What cells of one property should hold, and what they must hold now, by note id.</summary>
+    private sealed record CellsChange(string PropertyId, IReadOnlyDictionary<string, (string Expect, CellValue Set)> Cells);
+
+    private static bool IsCells(JsonElement change) =>
+        change.TryGetProperty("kind", out var kind) && kind.ValueKind == JsonValueKind.String && kind.ValueEquals("cells");
+
+    private static string? RestoreCells(JsonArray properties, JsonObject change, List<CellsChange> into)
+    {
+        if (Text(change, "propertyId") is not { } propertyId || Object(change, "expect") is not { } expect || Object(change, "set") is not { } set)
+            return "invalid";
+        if (Find(properties, propertyId) is not { } property)
+            return "deleted";
+        if (Text(property, "type") is not { } type || type != Text(change, "type"))
+            return "changed";
+
+        var cells = new Dictionary<string, (string Expect, CellValue Set)>(set.Count, StringComparer.Ordinal);
+        foreach (var (noteId, node) in set)
+        {
+            if (Cell(expect[noteId]) is not { } from || Cell(node) is not { } to)
+                return "invalid";
+            cells[noteId] = (CellValueCodec.Normalize(from)!, to);
+        }
+
+        into.Add(new CellsChange(propertyId, cells));
+        return null;
+    }
+
+    /// <summary>A cell this build may write, or null.</summary>
+    private static CellValue? Cell(JsonNode? node) =>
+        node is JsonObject
+        && CellValueCodec.Decode(JsonSerializer.SerializeToElement(node)) is { } cell and not (RefCell or RawCell)
+        && CellValueCodec.Normalize(cell) is not null
+            ? cell
+            : null;
+
+    private static Dictionary<string, CellValue>? PutCells(DatabaseRow row, List<CellsChange> changes)
+    {
+        Dictionary<string, CellValue>? next = null;
+        foreach (var change in changes)
+        {
+            if (!change.Cells.TryGetValue(row.NoteId, out var cell) || CellValueCodec.Normalize(row.Values.GetValueOrDefault(change.PropertyId)) != cell.Expect)
+                continue;
+            next ??= new Dictionary<string, CellValue>(row.Values, StringComparer.Ordinal);
+            next[change.PropertyId] = cell.Set;
+        }
+
+        return next;
     }
 
     // ---- Reading a change --------------------------------------------------------------------------

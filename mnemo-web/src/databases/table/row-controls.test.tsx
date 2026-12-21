@@ -288,7 +288,7 @@ describe("gutter", () => {
 
     const trash = writesTo(/\/rows\/trash$/)
     expect(trash).toHaveLength(1)
-    expect(trash[0].body).toMatchObject({ noteIds: ["n1"], expect: { n1: { updatedAt: created.updatedAt, title: "" } } })
+    expect(trash[0].body).toMatchObject({ noteIds: ["n1"], expect: { n1: { values: {}, title: "" } } })
 
     act(() => {
       grid.dispatchEvent(new KeyboardEvent("keydown", { key: "z", ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true }))

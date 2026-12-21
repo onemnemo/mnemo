@@ -377,7 +377,7 @@ public sealed class DatabaseStoreTests
         var updated = await kit.Databases.UpdateWithRowsAsync(
             "db-1",
             d => d with { Title = "Renamed" },
-            values => values.ContainsKey("drop") ? values.Where(p => p.Key != "drop").ToDictionary(p => p.Key, p => p.Value) : null);
+            row => row.Values.ContainsKey("drop") ? row.Values.Where(p => p.Key != "drop").ToDictionary(p => p.Key, p => p.Value) : null);
 
         Assert.Equal("Renamed", updated!.Title);
         Assert.Equal(1, notices);

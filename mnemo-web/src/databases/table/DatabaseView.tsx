@@ -51,7 +51,7 @@ import { groupLabelText } from "../layout/group-name"
 import { useDatabaseHistory } from "../use-history"
 import { useRowOrders } from "../row/row-order"
 import { useRowTitle } from "../use-row-title"
-import { useHistoryClaim } from "./history-claim"
+import { blurAround, useHistoryClaim } from "./history-claim"
 import { historyKey, isTextTarget, type HistoryKeyEvent } from "./history-keys"
 import { writeClipboard } from "./clipboard"
 import { planClear, rangeCopy, type PlanInput } from "./range-plan"
@@ -126,6 +126,10 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
     [editable, history],
   )
   const viewRef = useRef<HTMLDivElement>(null)
+  const onPress = () => {
+    keys.claim()
+    if (viewRef.current) blurAround(viewRef.current)
+  }
   const cellEditing = useMemo<CellEditing | null>(
     () => (editable && rows ? { databaseId, writes, rows } : null),
     [editable, rows, databaseId, writes],
@@ -496,7 +500,7 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
     ) : null
 
   return (
-    <div data-database-state="ready" data-database-layout={layout} data-database-editable={editable ? "" : undefined} className="group/database" ref={viewRef} onKeyDown={onViewKey} onPointerDownCapture={keys.claim} onFocusCapture={keys.claim}>
+    <div data-database-state="ready" data-database-layout={layout} data-database-editable={editable ? "" : undefined} className="group/database" ref={viewRef} onKeyDown={onViewKey} onPointerDownCapture={onPress} onFocusCapture={keys.claim}>
       {title !== null || selected ? (
         <div data-database-band>
           <DatabaseHeader

@@ -16,6 +16,10 @@ namespace Mnemo.Host.Databases;
 /// fields of the property, and an option's place as <c>afterOptionId</c>, the option before it. A field
 /// that was absent is null. A filter or sort edit reports the whole <c>filters</c> or <c>sorts</c> field.
 /// </para>
+/// <para>
+/// A type change that rewrote cells adds <c>cells: [{ propertyId, before, after }]</c>, each a map from note id
+/// to the stored cell, since the new cells do not say exactly what the old ones held.
+/// </para>
 /// </summary>
 internal static class SchemaPrevious
 {
@@ -25,8 +29,34 @@ internal static class SchemaPrevious
     /// <summary>The config key that holds the options. They are reported as option entries, not as property fields.</summary>
     private const string OptionsKey = "options";
 
+    /// <summary>The cells an edit rewrote, by property.</summary>
+    internal sealed class Cells
+    {
+        private readonly Dictionary<string, (JsonObject Before, JsonObject After)> _byProperty = new(StringComparer.Ordinal);
+
+        public Func<DatabaseRow, IReadOnlyDictionary<string, CellValue>?> Watch(Func<DatabaseRow, IReadOnlyDictionary<string, CellValue>?> change) => row =>
+        {
+            if (change(row) is not { } next)
+                return null;
+            foreach (var (propertyId, now) in next)
+            {
+                if (!row.Values.TryGetValue(propertyId, out var was) || was == now)
+                    continue;
+                if (!_byProperty.TryGetValue(propertyId, out var changed))
+                    _byProperty[propertyId] = changed = ([], []);
+                changed.Before[row.NoteId] = JsonNode.Parse(CellValueCodec.Encode(was));
+                changed.After[row.NoteId] = JsonNode.Parse(CellValueCodec.Encode(now));
+            }
+
+            return next;
+        };
+
+        public JsonArray Describe() =>
+            [.. _byProperty.Select(pair => new JsonObject { ["propertyId"] = pair.Key, ["before"] = pair.Value.Before, ["after"] = pair.Value.After })];
+    }
+
     /// <summary>Null when nothing a restore could put back changed.</summary>
-    public static JsonObject? Describe(DatabaseRecord before, DatabaseRecord after)
+    public static JsonObject? Describe(DatabaseRecord before, DatabaseRecord after, Cells? cells = null)
     {
         var result = new JsonObject();
         if (before.Title != after.Title)
@@ -95,6 +125,7 @@ internal static class SchemaPrevious
         Put(result, "views", views);
         Put(result, "removedViews", removed);
         Put(result, "addedViews", added);
+        Put(result, "cells", cells?.Describe() ?? []);
         return result.Count == 0 ? null : result;
     }
 

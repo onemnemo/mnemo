@@ -207,6 +207,89 @@ public sealed class DatabaseSchemaRestoreTests
         Assert.Equal("Choice", Prop(answer.GetProperty("database"), "sel11111").GetProperty("name").GetString());
     }
 
+    private static async Task SetNoteCellAsync(DatabaseHttpHarness h, string rowId, string text) =>
+        Assert.NotNull(await h.Databases.UpdateRowAsync(rowId, row => row with { Values = new Dictionary<string, CellValue> { ["txt11111"] = new TextCell("text", text) } }));
+
+    private static async Task<CellValue> NoteCellAsync(DatabaseHttpHarness h, string rowId) =>
+        (await h.Databases.GetRowAsync(rowId))!.Values["txt11111"];
+
+    /// <summary>The restore call the web makes of a type change: its cells and its type, in that order for an undo.</summary>
+    private static string Retype(JsonElement previous, string from, string to, bool undo)
+    {
+        var cells = previous.GetProperty("cells")[0];
+        var (expect, set) = undo ? ("after", "before") : ("before", "after");
+        return $$$"""
+            [
+              {"kind":"cells","propertyId":"txt11111","type":"{{{to}}}","expect":{{{cells.GetProperty(expect).GetRawText()}}},"set":{{{cells.GetProperty(set).GetRawText()}}}},
+              {"kind":"property","propertyId":"txt11111","expect":{"type":"{{{from}}}"},"set":{"type":"{{{to}}}"}}
+            ]
+            """;
+    }
+
+    [Fact]
+    public async Task Undoing_a_type_change_puts_back_the_exact_text_and_a_redo_the_options()
+    {
+        await using var h = await SeedAsync();
+        await SetNoteCellAsync(h, "r0", " Dune, Dune ");
+        var previous = (await ReadAsync(await PutAsync(h, "/properties/txt11111", """{"set":{"type":"multi"}}"""))).GetProperty("previous");
+        var converted = Assert.IsType<MultiCell>(await NoteCellAsync(h, "r0"));
+
+        var undone = await ReadAsync(await RestoreAsync(h, Retype(previous, "multi", "text", undo: true)));
+
+        Assert.Equal(2, undone.GetProperty("applied").GetArrayLength());
+        Assert.Equal("text", Prop(undone.GetProperty("database"), "txt11111").GetProperty("type").GetString());
+        Assert.Equal(new TextCell("text", " Dune, Dune "), await NoteCellAsync(h, "r0"));
+
+        await ReadAsync(await RestoreAsync(h, Retype(previous, "text", "multi", undo: false)));
+        Assert.Equal(CellValueCodec.Encode(converted), CellValueCodec.Encode(await NoteCellAsync(h, "r0")));
+    }
+
+    [Fact]
+    public async Task Cells_go_back_when_the_property_already_has_its_old_type()
+    {
+        await using var h = await SeedAsync();
+        await SetNoteCellAsync(h, "r0", "Dune, Emma");
+        var previous = (await ReadAsync(await PutAsync(h, "/properties/txt11111", """{"set":{"type":"multi"}}"""))).GetProperty("previous");
+        await ReadAsync(await RestoreAsync(h, """[{"kind":"property","propertyId":"txt11111","expect":{"type":"multi"},"set":{"type":"text"}}]"""));
+        Assert.IsType<MultiCell>(await NoteCellAsync(h, "r0"));
+        var cells = previous.GetProperty("cells")[0];
+
+        await ReadAsync(await RestoreAsync(h, $$$"""[{"kind":"cells","propertyId":"txt11111","type":"text","expect":{{{cells.GetProperty("after").GetRawText()}}},"set":{{{cells.GetProperty("before").GetRawText()}}}}]"""));
+
+        Assert.Equal(new TextCell("text", "Dune, Emma"), await NoteCellAsync(h, "r0"));
+    }
+
+    [Fact]
+    public async Task A_cell_edited_after_the_type_change_keeps_the_edit_when_the_change_is_undone()
+    {
+        await using var h = await SeedAsync();
+        await SetNoteCellAsync(h, "r0", "Dune");
+        var previous = (await ReadAsync(await PutAsync(h, "/properties/txt11111", """{"set":{"type":"select"}}"""))).GetProperty("previous");
+        var edited = new OptionCell("select", "other111");
+        await h.Databases.UpdateRowAsync("r0", row => row with { Values = new Dictionary<string, CellValue> { ["txt11111"] = edited } });
+
+        await ReadAsync(await RestoreAsync(h, Retype(previous, "select", "text", undo: true)));
+
+        Assert.Equal(edited, await NoteCellAsync(h, "r0"));
+    }
+
+    [Theory]
+    [InlineData("""{"kind":"cells","propertyId":"txt11111","type":"select","expect":{},"set":{}}""", "changed")]
+    [InlineData("""{"kind":"cells","propertyId":"gone1111","type":"text","expect":{},"set":{}}""", "deleted")]
+    [InlineData("""{"kind":"cells","propertyId":"txt11111","type":"text","expect":{},"set":{"r0":{"t":"text","v":"x"}}}""", "invalid")]
+    [InlineData("""{"kind":"cells","propertyId":"txt11111","type":"text","expect":{"r0":{"t":"text","v":"kept"}},"set":{"r0":{"t":"ref","v":["n1"]}}}""", "invalid")]
+    [InlineData("""{"kind":"cells","propertyId":"txt11111","type":"text","set":{}}""", "invalid")]
+    public async Task Cells_that_cannot_be_put_back_are_skipped_with_the_reason(string change, string reason)
+    {
+        await using var h = await SeedAsync();
+        await SetNoteCellAsync(h, "r0", "kept");
+
+        var answer = await ReadAsync(await RestoreAsync(h, "[" + change + "]"));
+
+        Assert.Equal(reason, Assert.Single(answer.GetProperty("skipped").EnumerateArray()).GetProperty("reason").GetString());
+        Assert.Equal(new TextCell("text", "kept"), await NoteCellAsync(h, "r0"));
+    }
+
     [Fact]
     public async Task Restoring_an_option_puts_back_its_fields_and_its_place_and_keeps_unknown_keys()
     {

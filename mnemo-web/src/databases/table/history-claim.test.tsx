@@ -129,6 +129,17 @@ describe("Ctrl+Z with focus on the body", () => {
     expect(undoCalls()).toBe(1)
   })
 
+  it("undoes after a press on a handle, which leaves focus in the note", async () => {
+    await tickTheBox()
+    note.tabIndex = 0
+    act(() => note.focus())
+    press(note.querySelector("[data-database-state]")!)
+    expect(document.activeElement).toBe(document.body)
+    expect(key(document.activeElement!, "z").defaultPrevented).toBe(true)
+    await settle()
+    expect(undoCalls()).toBe(1)
+  })
+
   it("is left alone once something else was pressed", async () => {
     await tickTheBox()
     const elsewhere = document.body.appendChild(document.createElement("button"))

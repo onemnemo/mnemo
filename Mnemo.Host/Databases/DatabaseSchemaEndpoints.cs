@@ -135,7 +135,7 @@ public static partial class DatabaseSchemaEndpoints
         IDatabaseStore databases,
         INoteService notes,
         CancellationToken cancellationToken,
-        Func<IReadOnlyDictionary<string, CellValue>, IReadOnlyDictionary<string, CellValue>?>? changeValues = null)
+        Func<DatabaseRow, IReadOnlyDictionary<string, CellValue>?>? changeValues = null)
     {
         IResult? refusal = null;
         DatabaseRecord? before = null;
@@ -157,22 +157,23 @@ public static partial class DatabaseSchemaEndpoints
     /// </summary>
     private static async Task<IResult> EditFromRowsAsync(
         string id,
-        Func<DatabaseRecord, IReadOnlyList<DatabaseRow>, (Outcome Outcome, Func<IReadOnlyDictionary<string, CellValue>, IReadOnlyDictionary<string, CellValue>?>? ChangeValues)> change,
+        Func<DatabaseRecord, IReadOnlyList<DatabaseRow>, (Outcome Outcome, Func<DatabaseRow, IReadOnlyDictionary<string, CellValue>?>? ChangeValues)> change,
         IDatabaseStore databases,
         INoteService notes,
         CancellationToken cancellationToken)
     {
         IResult? refusal = null;
         DatabaseRecord? before = null;
+        var cells = new SchemaPrevious.Cells();
         var updated = await databases.UpdateFromRowsAsync(id, (current, rows) =>
         {
             before = current;
             var (outcome, changeValues) = change(current, rows);
             refusal = outcome.Refusal;
-            return refusal is null ? new DatabaseRowsChange(outcome.Record, changeValues) : null;
+            return refusal is null ? new DatabaseRowsChange(outcome.Record, changeValues is null ? null : cells.Watch(changeValues)) : null;
         }, cancellationToken).ConfigureAwait(false);
 
-        return await AnswerAsync(id, refusal, before, updated, databases, notes, cancellationToken).ConfigureAwait(false);
+        return await AnswerAsync(id, refusal, before, updated, databases, notes, cancellationToken, cells).ConfigureAwait(false);
     }
 
     /// <summary>Answers with the database and, under <c>previous</c>, the stored values the edit replaced.</summary>
@@ -183,7 +184,8 @@ public static partial class DatabaseSchemaEndpoints
         DatabaseRecord? updated,
         IDatabaseStore databases,
         INoteService notes,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        SchemaPrevious.Cells? cells = null)
     {
         if (refusal is not null)
             return refusal;
@@ -191,7 +193,7 @@ public static partial class DatabaseSchemaEndpoints
             return DatabaseEndpoints.UnknownDatabase(id);
 
         var dto = await DatabaseEndpoints.ToDtoAsync(updated, databases, notes, cancellationToken).ConfigureAwait(false);
-        return Results.Ok(before is not null && SchemaPrevious.Describe(before, updated) is { } previous
+        return Results.Ok(before is not null && SchemaPrevious.Describe(before, updated, cells) is { } previous
             ? dto with { Previous = JsonSerializer.SerializeToElement(previous) }
             : dto);
     }
@@ -536,7 +538,7 @@ public static partial class DatabaseSchemaEndpoints
         var clear = body.Clear ?? [];
         var touchesSettings = settingKeys.Any(key => body.Set?.ContainsKey(key) == true || clear.Contains(key));
 
-        Outcome Apply(DatabaseRecord record, IReadOnlyList<DatabaseRow>? rows, out Func<IReadOnlyDictionary<string, CellValue>, IReadOnlyDictionary<string, CellValue>?>? changeValues)
+        Outcome Apply(DatabaseRecord record, IReadOnlyList<DatabaseRow>? rows, out Func<DatabaseRow, IReadOnlyDictionary<string, CellValue>?>? changeValues)
         {
             changeValues = null;
             var found = Find(record.Properties, propertyId, p => p.Id);
@@ -576,7 +578,7 @@ public static partial class DatabaseSchemaEndpoints
             {
                 var plan = OptionsFromValues.Make(updated, resultType, rows, MaxName, () => Mint(taken));
                 updated = updated with { Config = (updated.Config ?? new PropertyConfig()) with { Options = plan.Options.ToList() } };
-                changeValues = plan.Rewrite;
+                changeValues = row => plan.Rewrite(row.Values);
             }
 
             if (touchesSettings)
@@ -734,9 +736,9 @@ public static partial class DatabaseSchemaEndpoints
             var properties = record.Properties.Where((_, i) => i != found.Index).ToList();
             var views = record.Views.Select(e => e.Item is { } view ? Element<DatabaseView>.Of(WithoutProperty(view, propertyId)) : e).ToList();
             return Outcome.Changed(record with { Properties = properties, Views = views });
-        }, databases, notes, cancellationToken, values =>
-            values.ContainsKey(propertyId)
-                ? values.Where(pair => pair.Key != propertyId).ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal)
+        }, databases, notes, cancellationToken, row =>
+            row.Values.ContainsKey(propertyId)
+                ? row.Values.Where(pair => pair.Key != propertyId).ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal)
                 : null).ConfigureAwait(false);
 
     private static DatabaseView WithoutProperty(DatabaseView view, string propertyId)

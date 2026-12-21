@@ -183,6 +183,18 @@ describe('emptyAfterConversion', () => {
     expect(emptyAfterConversion(rows, t, 'multi')).toBe(1);
   });
 
+  it('counts a date with an end or a time zone, which an option name cannot hold', () => {
+    const dates = { ...p, type: 'date' };
+    const rows = [
+      rowOf('a', date('2026-12-05')),
+      rowOf('b', date('2026-12-05', '2026-12-07')),
+      rowOf('c', date('2026-12-05T09:30', undefined, 'Europe/Oslo')),
+    ];
+
+    expect(emptyAfterConversion(rows, dates, 'select')).toBe(2);
+    expect(emptyAfterConversion(rows, dates, 'text')).toBe(0);
+  });
+
   it('is zero for the same type and for an unknown current type', () => {
     expect(emptyAfterConversion([rowOf('a', select('a'))], p, 'select')).toBe(0);
     expect(emptyAfterConversion([rowOf('a', select('a'))], { ...p, type: 'rollup' }, 'text')).toBe(0);

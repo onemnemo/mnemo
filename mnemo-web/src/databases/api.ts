@@ -130,7 +130,7 @@ export function fetchDatabase(id: string): Promise<DatabaseDto> {
 /**
  * Moves rows of one database to the trash in one action, so one Undo restores them all. Up to 1,000 rows.
  * A row the trash already holds, or that is not a row of this database any more, comes back in `skipped`
- * and the rest are trashed. With `expect`, a row whose `updatedAt` or title differs stays and comes back in
+ * and the rest are trashed. With `expect`, a row whose cells or title differ stays and comes back in
  * `changed`. A trash that failed partway answers with the rows it took and `action.failedCount`. Callers
  * raise the Undo toast only when `action.entries.length > 0`.
  */

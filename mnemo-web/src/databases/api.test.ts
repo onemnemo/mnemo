@@ -643,9 +643,9 @@ describe("the database list and batch row trash", () => {
     const result = { action: { batchId: "b1", entries: [], skippedCount: 0, failedCount: 2 }, skipped: [], changed: ["n2"] }
     respondWith(200, result)
 
-    const answer = await trashDatabaseRows("d1", ["n1", "n2"], { n1: { updatedAt: "2026-12-05T10:00:00.0000001+00:00", title: "A" } })
+    const answer = await trashDatabaseRows("d1", ["n1", "n2"], { n1: { values: { p1: { t: "text", v: "a" } }, title: "A" } })
 
-    expect(lastRequest().body).toEqual({ noteIds: ["n1", "n2"], expect: { n1: { updatedAt: "2026-12-05T10:00:00.0000001+00:00", title: "A" } } })
+    expect(lastRequest().body).toEqual({ noteIds: ["n1", "n2"], expect: { n1: { values: { p1: { t: "text", v: "a" } }, title: "A" } } })
     expect(answer.changed).toEqual(["n2"])
     expect(answer.action.failedCount).toBe(2)
   })

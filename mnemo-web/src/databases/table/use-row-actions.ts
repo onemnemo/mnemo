@@ -142,7 +142,7 @@ export function useRowActions(
           }
           if (!sorted || unsort) {
             const moved = await moveRow({ databaseId, noteId: rowId, ...where })
-            if (back) recorder.add({ kind: "row-moved", noteId: rowId, back, forward: where, sortKey: moved.sortKey })
+            if (back && rows) recorder.add({ kind: "row-moved", noteId: rowId, back, forward: where, fromKey: rows[at].sortKey, toKey: moved.sortKey })
           }
         } catch {
           // Whatever was written before the failure stays recorded.

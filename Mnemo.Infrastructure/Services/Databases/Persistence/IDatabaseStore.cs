@@ -55,7 +55,7 @@ public interface IDatabaseStore
 
     /// <summary>
     /// Like <see cref="UpdateAsync"/>, and when <paramref name="change"/> returns a changed record it also
-    /// passes the cells of every row of the database, whether or not the row's note is here or held, to
+    /// passes every row of the database, whether or not the row's note is here or held, to
     /// <paramref name="changeValues"/> (when it is not null). A null from <paramref name="changeValues"/> keeps the row. Rows are
     /// stored in the same transaction as the record, and a row's <see cref="DatabaseRow.UpdatedAt"/> is
     /// left as it was. Cells are written as they come back: a ref or raw cell that <paramref name="changeValues"/>
@@ -65,7 +65,7 @@ public interface IDatabaseStore
     Task<DatabaseRecord?> UpdateWithRowsAsync(
         string id,
         Func<DatabaseRecord, DatabaseRecord?> change,
-        Func<IReadOnlyDictionary<string, CellValue>, IReadOnlyDictionary<string, CellValue>?>? changeValues,
+        Func<DatabaseRow, IReadOnlyDictionary<string, CellValue>?>? changeValues,
         CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -214,7 +214,7 @@ public interface IDatabaseStore
 /// <summary>A record change decided from the rows, and how to rewrite each row's cells with it.</summary>
 public sealed record DatabaseRowsChange(
     DatabaseRecord? Record,
-    Func<IReadOnlyDictionary<string, CellValue>, IReadOnlyDictionary<string, CellValue>?>? ChangeValues);
+    Func<DatabaseRow, IReadOnlyDictionary<string, CellValue>?>? ChangeValues);
 
 /// <summary>A committed database write. The id is null when it may have touched any database, the origin when the writer is unknown.</summary>
 public sealed record DatabaseCommit(string? DatabaseId, string? Origin);

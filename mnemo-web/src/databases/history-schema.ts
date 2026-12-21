@@ -103,7 +103,20 @@ export function schemaSteps(previous: SchemaPreviousDto, after: DatabaseDto): Sc
     )
   }
 
+  for (const { propertyId, before, after: now } of previous.cells ?? []) {
+    const from = previous.properties?.find(({ id }) => id === propertyId)?.fields.type
+    const to = propertyField(find(after.properties, propertyId), "type")
+    if (typeof from !== "string" || typeof to !== "string") continue
+    steps.push({
+      undo: { kind: "cells", propertyId, type: from, expect: now, set: before },
+      redo: { kind: "cells", propertyId, type: to, expect: before, set: now },
+    })
+  }
+
+  // A cell edited after the type change is not put back, so it can still name an option the change made.
+  const retyped = new Set((previous.properties ?? []).filter(({ fields }) => "type" in fields).map(({ id }) => id))
   for (const { propertyId, optionId } of previous.addedOptions ?? []) {
+    if (retyped.has(propertyId)) continue
     steps.push({
       undo: { kind: "option", propertyId, optionId, expect: {}, set: { deleted: true } },
       redo: { kind: "option", propertyId, optionId, expect: { deleted: true }, set: { deleted: false } },

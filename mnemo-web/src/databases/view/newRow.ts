@@ -153,6 +153,10 @@ const OPTION_TYPES = new Set(['select', 'multi', 'status']);
 
 /** The text a cell gives a new option on a change to select, multi or status, or null when it makes none. */
 function mintedName(cell: CellValue): string | null {
+  // The host leaves these as they are: a name holds no end date or time zone.
+  if (cell.kind === 'date' && (cell.value.end || cell.value.tz)) {
+    return null;
+  }
   const text = convert(cell, 'text', undefined);
   if (text?.kind !== 'text' || (cell.kind !== 'text' && cell.kind !== 'number' && cell.kind !== 'date')) {
     return null;
