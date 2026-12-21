@@ -13,6 +13,19 @@ import { attachToast, beginEntry, undo, type Part } from "./history"
 
 /** The most rows the host trashes in one call. */
 export const TRASH_CHUNK = 1000
+const BUSY_DELAY = 500
+
+/** Says that a run over many rows is going once it has taken a moment. Returns what to call when it is over. */
+export function showWhileBusy(text: string): () => void {
+  let toastId: string | undefined
+  const timer = window.setTimeout(() => {
+    toastId = toast.progress(text)
+  }, BUSY_DELAY)
+  return () => {
+    window.clearTimeout(timer)
+    if (toastId !== undefined) toast.dismiss(toastId)
+  }
+}
 
 export interface RowVerbs {
   /** The copy, or null when the host refused. */
@@ -55,6 +68,7 @@ export function useRowVerbs(): RowVerbs {
         let skippedCount = 0
         let failed = false
         const recorder = beginEntry(databaseId, "Rows")
+        const endBusy = noteIds.length > 1 ? showWhileBusy(t("Trash", "MovingManyFormat", { 0: noteIds.length })) : undefined
         for (let at = 0; at < noteIds.length; at += TRASH_CHUNK) {
           try {
             const { action } = await trashRows({ databaseId, noteIds: noteIds.slice(at, at + TRASH_CHUNK) })
@@ -72,6 +86,7 @@ export function useRowVerbs(): RowVerbs {
             break
           }
         }
+        endBusy?.()
         if (batches.length > 0) {
           recorder.add({ kind: "rows-trashed", noteIds: entries.map((entry) => entry.itemId), batchIds: batches })
           recorder.finish()

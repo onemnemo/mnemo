@@ -229,6 +229,70 @@ describe("ticked rows in a collapsed group", () => {
   })
 })
 
+describe("Delete with rows ticked", () => {
+  const press = (on: Element) => act(() => void on.dispatchEvent(new KeyboardEvent("keydown", { key: "Delete", bubbles: true, cancelable: true })))
+  const sent = (path: string) =>
+    (fetchMock.mock.calls as [string, RequestInit | undefined][]).filter(([url]) => String(url).endsWith(path)).map(([, init]) => JSON.parse(String(init?.body)) as unknown)
+
+  const cellWrites = () => (fetchMock.mock.calls as [string, RequestInit | undefined][]).map(([url]) => String(url)).filter((url) => /\/cells(\/batch)?$/.test(url))
+
+  it("moves them to the Trash from a checkbox", async () => {
+    mount()
+    tick("r1", "r2")
+    press(host.querySelector('[data-row-gutter="r1"] [role="checkbox"]')!)
+    await settle()
+    expect(sent("/rows/trash")).toEqual([{ noteIds: ["r1", "r2"] }])
+  })
+
+  it("says that it is running when it takes long, until it is done", async () => {
+    mount()
+    let answer: (response: Response) => void = () => undefined
+    fetchMock.mockImplementationOnce(() => new Promise<Response>((resolve) => (answer = resolve)))
+    tick("r1", "r2")
+    press(host.querySelector('[data-row-gutter="r1"] [role="checkbox"]')!)
+    expect(toasts()).toEqual([])
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 600)))
+    expect(toasts()).toEqual(["MovingManyFormat"])
+    answer(new Response(null, { status: 500 }))
+    await act(() => vi.waitFor(() => expect(toasts()).toEqual(["MutationErrorTitle"])))
+  })
+
+  it("does nothing from an open menu", async () => {
+    mount()
+    tick("r1", "r2")
+    openMenu()
+    press(items()[0])
+    await settle()
+    expect(sent("/rows/trash")).toEqual([])
+  })
+
+  it("does not clear the active cell when the key is held", async () => {
+    mount()
+    const grid = host.querySelector<HTMLElement>('[role="grid"]')!
+    act(() => grid.focus())
+    act(() => void grid.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true })))
+    act(() => void grid.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true })))
+    tick("r2")
+    press(grid)
+    act(() => void grid.dispatchEvent(new KeyboardEvent("keydown", { key: "Delete", repeat: true, bubbles: true, cancelable: true })))
+    await settle()
+    expect(cellWrites()).toEqual([])
+  })
+
+  it("leaves the active cell alone", async () => {
+    mount()
+    const grid = host.querySelector<HTMLElement>('[role="grid"]')!
+    act(() => grid.focus())
+    act(() => void grid.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true })))
+    act(() => void grid.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true })))
+    tick("r2")
+    press(grid)
+    await settle()
+    expect(sent("/rows/trash")).toEqual([{ noteIds: ["r2"] }])
+    expect(cellWrites()).toEqual([])
+  })
+})
+
 describe("the property list", () => {
   it("draws an icon for each type", () => {
     mount()

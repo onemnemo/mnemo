@@ -65,7 +65,7 @@ let fetchMock: ReturnType<typeof vi.fn>
 let made = 0
 
 beforeEach(() => {
-  useI18nStore.setState({ language: "en", bundle: { NotesEditor: { DatabaseViews: "Views", DatabaseViewTable: "Table", DatabaseRangeCut_other: "Cut {count} cells", DatabaseRangeCleared_other: "Cleared {count} cells" }, Common: { Undo: "Undo" } } })
+  useI18nStore.setState({ language: "en", bundle: { NotesEditor: { DatabaseViews: "Views", DatabaseViewTable: "Table", DatabaseRangeCut_other: "Cut {count} cells", DatabaseRowsDuplicating: "Duplicating {count} rows", DatabaseRangeCleared_other: "Cleared {count} cells" }, Common: { Undo: "Undo" } } })
   client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity, gcTime: Infinity } } })
   host = document.createElement("div")
   document.body.appendChild(host)
@@ -239,6 +239,38 @@ describe("ticked rows", () => {
     tick("r1")
     const box = tick("r2")
     expect(key(box, "d").defaultPrevented).toBe(true)
+    await settle()
+    await settle()
+    expect(calls("/duplicate").map(([url]) => url.split("/").at(-2))).toEqual(["r1", "r2"])
+    expect(entriesForTests("db").undo).toHaveLength(1)
+  })
+
+  it("say that they are being duplicated when it takes a while", async () => {
+    mount()
+    tick("r1")
+    const box = tick("r2")
+    let release = () => {}
+    const answer = fetchMock.getMockImplementation() as (...args: unknown[]) => Promise<Response>
+    fetchMock.mockImplementationOnce((...args: unknown[]) => new Promise((resolve) => (release = () => resolve(answer(...args)))))
+    vi.useFakeTimers()
+    try {
+      key(box, "d")
+      await act(() => vi.advanceTimersByTimeAsync(600))
+      expect(useToastStore.getState().toasts.map(({ type, title }) => ({ type, title }))).toEqual([{ type: "progress", title: "Duplicating 2 rows" }])
+      release()
+      await act(() => vi.advanceTimersByTimeAsync(50))
+      expect(useToastStore.getState().toasts).toHaveLength(0)
+      expect(calls("/duplicate")).toHaveLength(2)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("are each duplicated from the selection bar", async () => {
+    mount()
+    tick("r1")
+    tick("r2")
+    act(() => [...host.querySelectorAll<HTMLButtonElement>("[data-selection-bar] button")].find((el) => el.textContent === "DatabaseRowDuplicate")!.click())
     await settle()
     await settle()
     expect(calls("/duplicate").map(([url]) => url.split("/").at(-2))).toEqual(["r1", "r2"])

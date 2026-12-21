@@ -702,6 +702,10 @@ export function TableGrid({
           return
         }
       }
+      // With rows ticked, Delete is for the rows and not for the active cell. The view takes it.
+      if (selectionRef.current.size > 0 && !keyInput.primary && !keyInput.other && !keyInput.shift && (event.key === "Delete" || event.key === "Backspace")) return
+      // A held Delete that has just trashed the ticked rows must not go on to the active cell.
+      if (event.repeat && (event.key === "Delete" || event.key === "Backspace")) return
       const action = cellKeyAction(property, keyInput, layoutRef.current.editable && cellEditingRef.current !== null)
       if (action && runCellAction(action, idle.active.rowId, idle.active.columnId)) {
         event.preventDefault()
