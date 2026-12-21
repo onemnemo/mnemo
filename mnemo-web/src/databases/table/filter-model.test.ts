@@ -5,12 +5,10 @@ import {
   afterIdFor,
   carryValue,
   conditionLabelKey,
-  dayOffsetText,
   daysOf,
   filterSummary,
   newFilterOf,
   parseDayText,
-  parseNumberText,
   pickableProperties,
   rangeValueOf,
   sortDropIndex,
@@ -84,29 +82,6 @@ describe("conditions", () => {
 })
 
 describe("typed values", () => {
-  it("reads numbers with a comma, and waits on half typed ones", () => {
-    expect(parseNumberText("12")).toBe(12)
-    expect(parseNumberText("1,5")).toBe(1.5)
-    expect(parseNumberText("-")).toBeNull()
-    expect(parseNumberText("  ")).toBeNull()
-  })
-
-  it("reads a comma before three digits as grouping, not a decimal", () => {
-    expect(parseNumberText("1,000")).toBe(1000)
-    expect(parseNumberText("-12,345")).toBe(-12345)
-    expect(parseNumberText("1,234,567")).toBe(1234567)
-    expect(parseNumberText("1,234.5")).toBe(1234.5)
-    expect(parseNumberText("0,123")).toBe(0.123)
-    expect(parseNumberText("1,50")).toBe(1.5)
-  })
-
-  it("names days in local time", () => {
-    const evening = new Date(2026, 11, 31, 23, 30)
-    expect(dayOffsetText(0, evening)).toBe("2026-12-31")
-    expect(dayOffsetText(1, evening)).toBe("2027-01-01")
-    expect(dayOffsetText(-7, evening)).toBe("2026-12-24")
-  })
-
   it("accepts only real days", () => {
     expect(parseDayText("2026-12-05")).toBe("2026-12-05")
     expect(parseDayText("2026-02-30")).toBeNull()
@@ -120,19 +95,25 @@ describe("typed values", () => {
 
 describe("filterSummary", () => {
   it("reads as the condition then the value, in lower case", () => {
-    expect(filterSummary(number, { id: "f", condition: "gt", value: 4 }, t)).toBe("greater than 4")
-    expect(filterSummary(select, { id: "f", condition: "is", value: ["o1", "o2", "o3"] }, t)).toBe("is Reading, Done")
-    expect(filterSummary(number, { id: "f", condition: "is_empty" }, t)).toBe("is empty")
-    expect(filterSummary(date, { id: "f", condition: "between", value: { start: "2026-01-01", end: "2026-01-31" } }, t)).toBe(
+    expect(filterSummary(number, { id: "f", condition: "gt", value: 4 }, t, "en")).toBe("greater than 4")
+    expect(filterSummary(select, { id: "f", condition: "is", value: ["o1", "o2", "o3"] }, t, "en")).toBe("is Reading, Done")
+    expect(filterSummary(number, { id: "f", condition: "is_empty" }, t, "en")).toBe("is empty")
+    expect(filterSummary(date, { id: "f", condition: "between", value: { start: "2026-01-01", end: "2026-01-31" } }, t, "en")).toBe(
       "between 2026-01-01 to 2026-01-31",
     )
-    expect(filterSummary({ id: "k", type: "check" }, { id: "f", condition: "is", value: false }, t)).toBe("is Not checked")
-    expect(filterSummary({ id: "t", type: "text" }, { id: "f", condition: "contains" }, t)).toBe("contains")
+    expect(filterSummary({ id: "k", type: "check" }, { id: "f", condition: "is", value: false }, t, "en")).toBe("is Not checked")
+    expect(filterSummary({ id: "t", type: "text" }, { id: "f", condition: "contains" }, t, "en")).toBe("contains")
+  })
+
+  it("writes a number as the reader's language does", () => {
+    const filter = { id: "f", condition: "gt", value: 1234.5 }
+    expect(filterSummary(number, filter, t, "en")).toBe("greater than 1234.5")
+    expect(filterSummary(number, filter, t, "de")).toBe("greater than 1234,5")
   })
 
   it("reads an option without a name as Unnamed", () => {
     const unnamed: Property = { id: "u", type: "select", config: { options: [{ kind: "item", item: { id: "n1", name: " " } }, { kind: "item", item: { id: "n2" } }] } }
-    expect(filterSummary(unnamed, { id: "f", condition: "is", value: ["n1", "n2"] }, t)).toBe("is DatabaseOptionUnnamed, DatabaseOptionUnnamed")
+    expect(filterSummary(unnamed, { id: "f", condition: "is", value: ["n1", "n2"] }, t, "en")).toBe("is DatabaseOptionUnnamed, DatabaseOptionUnnamed")
   })
 })
 

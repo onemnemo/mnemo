@@ -16,7 +16,7 @@ import { attachToast, newestEntryId, undo } from "../history"
 import { read } from "../model/registry"
 import { decodeSchema, propertyById, type Property, type SelectOption } from "../model/schema"
 import { EditorPanel } from "./EditorPanel"
-import { MenuNameField } from "./MenuNameField"
+import { MenuTextField } from "./MenuTextField"
 import { OptionPill } from "./CellView"
 import { type CellEditorProps, CellEditingContext } from "./cell-editing"
 import { hueOf } from "./option-tint"
@@ -428,7 +428,7 @@ function OptionSettings({
         onClosed()
       }}
     >
-      <MenuNameField
+      <MenuTextField
         initial={option.name ?? ""}
         label={t("NotesEditor", "DatabaseOptionName")}
         onCommit={(name) => {

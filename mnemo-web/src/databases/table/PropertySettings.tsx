@@ -1,34 +1,62 @@
 /** The Edit property submenu of the column menu: the settings of a number, date or status property. */
 
 import type { EditDatabasePropertyDto } from "@/api/types"
-import { MenuCheckItem, MenuSubMenu } from "@/components/ui/menu"
+import { MenuCheckItem, MenuSeparator, MenuSubMenu } from "@/components/ui/menu"
+import { intlLocale } from "@/i18n/intl-locale"
 import { useI18nStore } from "@/i18n/store"
 import { useT } from "@/i18n/useT"
 
 import type { Property } from "../model/schema"
-import { DATE_FORMATS, dateFormatOf, decimalsOf, NUMBER_FORMATS, numberFormatOf } from "./format"
+import { currencyName, currencySymbol, CURRENCIES, MAX_UNIT, unitFrom } from "./currencies"
+import { currencyOf, DATE_FORMATS, dateFormatOf, decimalsOf, numberFormatOf, unitOf } from "./format"
+import { MenuTextField } from "./MenuTextField"
 import { liveOptions, statusDefaultId, statusGroupOf } from "./option-list"
 import { STATUS_GLYPH } from "./status-glyph"
 
 const NUMBER_LABEL = { plain: "DatabaseNumberPlain", separators: "DatabaseNumberSeparators", percent: "DatabaseNumberPercent" } as const
+const PLAIN_FORMATS = ["plain", "separators", "percent"] as const
 const DATE_LABEL = { medium: "DatabaseDateFormatMedium", iso: "DatabaseDateFormatIso" } as const
 const DECIMALS = [0, 1, 2, 3, 4, 5] as const
 
 /** Nothing for a type with no settings. Created and edited have none: the host takes formats on date only. */
 export function PropertySettingsMenu({ property, onEdit }: { property: Property; onEdit: (change: EditDatabasePropertyDto) => void }) {
   const t = useT()
-  const locale = useI18nStore((state) => state.language)
+  const locale = intlLocale(useI18nStore((state) => state.language))
   const label = (key: string) => t("NotesEditor", key)
   const config = property.config
   if (property.type === "number") {
     const format = numberFormatOf(config)
     const decimals = decimalsOf(config)
+    const currency = format === "currency" ? currencyOf(config) : undefined
+    const unit = format === "unit" ? unitOf(config) : undefined
+    const currencies = currency === undefined || CURRENCIES.includes(currency) ? CURRENCIES : [currency, ...CURRENCIES]
+    const setUnit = (text: string) => {
+      const next = unitFrom(text)
+      if (next !== "") onEdit({ set: { format: "unit", unit: next } })
+      else if (text === "" && unit !== undefined) onEdit({ set: { format: "plain" }, clear: ["unit"] })
+    }
+    const formatHint = currency !== undefined ? currencyName(currency, locale) : (unit ?? label(NUMBER_LABEL[PLAIN_FORMATS.find((plain) => plain === format) ?? "plain"]))
     return (
       <MenuSubMenu label={label("DatabaseColumnEditProperty")} icon="settings-2">
-        <MenuSubMenu label={label("DatabaseNumberFormat")} hint={label(NUMBER_LABEL[format])}>
-          {NUMBER_FORMATS.map((choice) => (
+        <MenuSubMenu label={label("DatabaseNumberFormat")} hint={formatHint}>
+          {PLAIN_FORMATS.map((choice) => (
             <MenuCheckItem key={choice} checked={format === choice} onSelect={() => onEdit({ set: { format: choice } })}>
               {label(NUMBER_LABEL[choice])}
+            </MenuCheckItem>
+          ))}
+          <MenuSubMenu label={label("DatabaseNumberUnit")} hint={unit}>
+            <MenuTextField
+              initial={unit ?? ""}
+              label={label("DatabaseNumberUnit")}
+              placeholder={label("DatabaseNumberUnitExample")}
+              maxLength={MAX_UNIT}
+              onCommit={setUnit}
+            />
+          </MenuSubMenu>
+          <MenuSeparator />
+          {currencies.map((code) => (
+            <MenuCheckItem key={code} checked={currency === code} hint={currencySymbol(code, locale)} onSelect={() => onEdit({ set: { format: "currency", currency: code } })}>
+              {currencyName(code, locale)}
             </MenuCheckItem>
           ))}
         </MenuSubMenu>

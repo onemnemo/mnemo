@@ -29,8 +29,8 @@ public static class DatabaseSchemaRestoreEndpoints
     private const int MaxName = 200;
     private const int MaxColor = 32;
 
-    private static readonly string[] PropertyFields = ["name", "type", "deleted", "format", "decimals", "hour12", "default"];
-    private static readonly string[] ConfigFields = ["format", "decimals", "hour12", "default"];
+    private static readonly string[] ConfigFields = ["format", "decimals", "currency", "unit", "hour12", "default"];
+    private static readonly string[] PropertyFields = ["name", "type", "deleted", .. ConfigFields];
     private static readonly string[] OptionFields = ["name", "color", "group", "deleted", SchemaPrevious.AfterOptionId];
 
     public static void MapDatabaseSchemaRestore(this IEndpointRouteBuilder endpoints)

@@ -59,6 +59,12 @@ public sealed record PropertyConfig
 
     public int? Decimals { get; init; }
 
+    /// <summary>The ISO 4217 code a number shows with while its format is currency.</summary>
+    public string? Currency { get; init; }
+
+    /// <summary>The text a number shows after it while its format is unit, such as "km".</summary>
+    public string? Unit { get; init; }
+
     public bool? Hour12 { get; init; }
 
     /// <summary>

@@ -129,6 +129,28 @@ public sealed class DatabasePropertySettingsTests
         Assert.Equal(format, Config(after, "num11111").GetProperty("format").GetString());
     }
 
+    [Theory]
+    [InlineData("currency", "NOK")]
+    [InlineData("unit", "km/h")]
+    [InlineData("unit", "m\u00b2")]
+    public async Task A_currency_and_a_unit_are_set_with_their_format_then_cleared(string format, string value)
+    {
+        await using var h = await SeedAsync();
+
+        var set = Prop(await ReadAsync(await EditAsync(h, "num11111", $$"""{"set":{"format":"{{format}}","{{format}}":"{{value}}"} }""")), "num11111").GetProperty("config");
+        Assert.Equal(format, set.GetProperty("format").GetString());
+        Assert.Equal(value, set.GetProperty(format).GetString());
+
+        // The setting stays when another format is chosen, so the format alone brings it back.
+        await ReadAsync(await EditAsync(h, "num11111", """{"set":{"format":"plain"}}"""));
+        var again = Prop(await ReadAsync(await EditAsync(h, "num11111", $$"""{"set":{"format":"{{format}}"} }""")), "num11111").GetProperty("config");
+        Assert.Equal(value, again.GetProperty(format).GetString());
+
+        var cleared = Prop(await ReadAsync(await EditAsync(h, "num11111", $$"""{"clear":["format","{{format}}"]}""")), "num11111").GetProperty("config");
+        Assert.False(cleared.TryGetProperty("format", out _));
+        Assert.False(cleared.TryGetProperty(format, out _));
+    }
+
     [Fact]
     public async Task Date_settings_are_set_then_cleared()
     {
@@ -198,6 +220,15 @@ public sealed class DatabasePropertySettingsTests
     [InlineData("num11111", """{"set":{"decimals":-1}}""")]
     [InlineData("num11111", """{"set":{"decimals":1.5}}""")]
     [InlineData("num11111", """{"set":{"decimals":"2"}}""")]
+    [InlineData("num11111", """{"set":{"format":"currency"}}""")]
+    [InlineData("num11111", """{"set":{"format":"unit"}}""")]
+    [InlineData("num11111", """{"set":{"currency":"usd"}}""")]
+    [InlineData("num11111", """{"set":{"currency":"EURO"}}""")]
+    [InlineData("num11111", """{"set":{"unit":""}}""")]
+    [InlineData("num11111", """{"set":{"unit":" h"}}""")]
+    [InlineData("num11111", """{"set":{"unit":"2x"}}""")]
+    [InlineData("num11111", """{"set":{"unit":"-h"}}""")]
+    [InlineData("num11111", """{"set":{"unit":"thirteen char"}}""")]
     [InlineData("dat11111", """{"set":{"hour12":"yes"}}""")]
     [InlineData("dat11111", """{"set":{"hour12":1}}""")]
     [InlineData("num11111", """{"set":{"format":null}}""")]
@@ -215,11 +246,13 @@ public sealed class DatabasePropertySettingsTests
     [Theory]
     [InlineData("txt11111", """{"set":{"decimals":2}}""")]
     [InlineData("dat11111", """{"set":{"decimals":2}}""")]
+    [InlineData("txt11111", """{"set":{"currency":"USD"}}""")]
+    [InlineData("dat11111", """{"set":{"unit":"h"}}""")]
     [InlineData("num11111", """{"set":{"hour12":true}}""")]
     [InlineData("txt11111", """{"set":{"hour12":false}}""")]
     [InlineData("num11111", """{"set":{"type":"text","decimals":2}}""")]
     [InlineData("dat11111", """{"set":{"type":"number","hour12":true}}""")]
-    public async Task Decimals_and_hour12_are_refused_on_the_wrong_type(string propertyId, string json)
+    public async Task Number_and_time_settings_are_refused_on_the_wrong_type(string propertyId, string json)
     {
         await using var h = await SeedAsync();
         await AssertRefusedAsync(h, propertyId, json, "database_property_type");

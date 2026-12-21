@@ -11,7 +11,7 @@ type Json = Record<string, unknown>
 
 const isRecord = (value: unknown): value is Json => typeof value === "object" && value !== null && !Array.isArray(value)
 const idOf = (value: unknown): string | null => (isRecord(value) && typeof value.id === "string" ? value.id : null)
-const CONFIG_FIELDS = new Set(["format", "decimals", "hour12", "default"])
+const CONFIG_FIELDS = new Set(["format", "decimals", "currency", "unit", "hour12", "default"])
 
 function find(list: readonly unknown[], id: string): Json | null {
   for (const element of list) if (idOf(element) === id && isRecord(element)) return element

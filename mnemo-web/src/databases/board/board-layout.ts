@@ -1,6 +1,7 @@
 /** The columns of a board from the engine's groups, and the property a board groups by. Pure. */
 
 import { liveProperties, type DatabaseSchema, type Property, type View } from "../model/schema"
+import { isLiveOption } from "../table/option-list"
 import { groupPropertyOf, type ViewGroupResult } from "../view/engine"
 
 const BOARD_GROUP_TYPES: ReadonlySet<string> = new Set(["status", "select", "check"])
@@ -33,15 +34,11 @@ export function boardFallbackGroup(schema: DatabaseSchema): Property | undefined
   return undefined
 }
 
-function liveOption(property: Property, optionId: string): boolean {
-  return (property.config?.options ?? []).some((element) => element.kind === "item" && element.item.id === optionId && element.item.deleted !== true)
-}
-
 /** Whether a card may be dropped into or added to this group. */
 export function groupTakesCards(property: Property, groupKey: string): boolean {
   if (groupKey === "none") return true
   if (groupKey === "check:true" || groupKey === "check:false") return property.type === "check"
-  return groupKey.startsWith("opt:") && liveOption(property, groupKey.slice(4))
+  return groupKey.startsWith("opt:") && isLiveOption(property, groupKey.slice(4))
 }
 
 /**

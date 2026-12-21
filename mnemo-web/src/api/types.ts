@@ -1075,10 +1075,12 @@ export interface EditDatabasePropertyDto {
     options?: NewDatabaseOptionDto[]
     format?: string
     decimals?: number
+    currency?: string
+    unit?: string
     hour12?: boolean
     default?: string
   }
-  clear?: ("format" | "decimals" | "hour12" | "default")[]
+  clear?: ("format" | "decimals" | "currency" | "unit" | "hour12" | "default")[]
 }
 
 /** Mirrors Mnemo.Host/Contracts/Databases/DatabaseSchemaDto.cs AddDatabaseOptionDto. */

@@ -1,6 +1,7 @@
 /** What the date picker shows and writes. Pure: the locale and today are inputs. */
 
 import type { DateValue } from "../model/date"
+import { perLocale } from "./format"
 
 /** The time Include time starts with. */
 export const DEFAULT_TIME = "09:00"
@@ -90,17 +91,17 @@ function validDay(year: number, month: number, day: number): string | null {
 }
 
 /** The order the locale writes a numeric date in, such as ["day", "month", "year"]. */
-function numericOrder(locale: string): ("day" | "month" | "year")[] {
+const numericOrder = perLocale((locale): ("day" | "month" | "year")[] => {
   const parts = new Intl.DateTimeFormat(locale, { year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date(2001, 10, 22))
   return parts.flatMap((part) => (part.type === "day" || part.type === "month" || part.type === "year" ? [part.type] : []))
-}
+})
 
 const TIME = /^(\d{1,2})(?::(\d{2}))?\s*([ap]\.?\s*m\.?)?$/i
 
 const plain = (text: string) => text.toLowerCase().replace(/[\s.]/g, "")
 
 /** The locale's mark for a time before noon and after it, as Intl writes them: "AM", "p. m.", "午後". */
-function dayPeriods(locale: string): { am: string; pm: string } {
+const dayPeriods = perLocale((locale) => {
   const mark = (hour: number) => {
     try {
       const parts = new Intl.DateTimeFormat(locale, { hour: "numeric", hour12: true, timeZone: "UTC" }).formatToParts(new Date(Date.UTC(2026, 0, 1, hour)))
@@ -110,7 +111,7 @@ function dayPeriods(locale: string): { am: string; pm: string } {
     }
   }
   return { am: mark(9), pm: mark(21) }
-}
+})
 
 /** A typed time as HH:mm, or null. Takes 24 hour times and 12 hour times with am or pm or the locale's own marks. */
 export function parseTypedTime(text: string, locale = "en"): string | null {
@@ -137,12 +138,8 @@ export function parseTypedTime(text: string, locale = "en"): string | null {
   return `${pad(hour)}:${pad(minute)}`
 }
 
-const monthsByLocale = new Map<string, ReadonlyMap<string, number>>()
-
 /** The month names of the locale and of English, short and long, each to its number. */
-function monthNames(locale: string): ReadonlyMap<string, number> {
-  let names = monthsByLocale.get(locale)
-  if (names) return names
+const monthNames = perLocale((locale): ReadonlyMap<string, number> => {
   const found = new Map<string, number>()
   for (const each of ["en", locale]) {
     for (const month of ["short", "long"] as const) {
@@ -156,9 +153,8 @@ function monthNames(locale: string): ReadonlyMap<string, number> {
       }
     }
   }
-  monthsByLocale.set(locale, found)
   return found
-}
+})
 
 const MONTH_FIRST = /^(\p{L}+)\.?\s+(\d{1,2}),?\s+(\d{4})(?:[\s,]+(.+))?$/u
 const DAY_FIRST = /^(\d{1,2})\.?\s+(?:de\s+)?(\p{L}+)\.?,?\s+(?:de\s+)?(\d{4})(?:[\s,]+(.+))?$/u

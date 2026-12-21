@@ -42,6 +42,7 @@ const EN = {
   DatabaseColumnEditProperty: "Edit property",
   DatabaseNumberFormat: "Number format",
   DatabaseNumberPercent: "Percent",
+  DatabaseNumberUnit: "Unit",
   DatabaseDecimals: "Decimal places",
   DatabaseDecimalsDefault: "Default",
   DatabaseTimeFormat: "Time format",
@@ -396,6 +397,33 @@ describe("column menu", () => {
     choose("24 hour")
     await settle()
     expect(writes().map((write) => write.body)).toEqual([{ set: { format: "percent" } }, { clear: ["decimals"] }, { set: { hour12: false } }])
+  })
+
+  it("writes a currency and a unit with their format, and lifts an emptied unit", async () => {
+    const number = (config: object) => properties.map((property) => (property.id === "qty" ? { ...property, config } : property))
+    mount([tableView], { props: number({ format: "unit", unit: "h" }) })
+    const openFormats = () => {
+      openMenu("qty")
+      choose("Edit property")
+      act(() => [...document.querySelectorAll<HTMLElement>("[role='menuitem']")].find((el) => el.textContent?.startsWith("Number format"))!.click())
+    }
+    const unit = () => document.querySelector<HTMLInputElement>('input[aria-label="Unit"]')!
+    openFormats()
+    act(() => [...document.querySelectorAll<HTMLElement>("[role^='menuitem']")].find((el) => el.textContent?.startsWith("Norwegian Krone"))!.click())
+    await settle()
+    openFormats()
+    act(() => item("Unith").click())
+    expect(unit().value).toBe("h")
+    type(unit(), " 2 km ")
+    key(unit(), "Enter")
+    type(unit(), "")
+    key(unit(), "Enter")
+    await settle()
+    expect(writes().map((write) => write.body)).toEqual([
+      { set: { format: "currency", currency: "NOK" } },
+      { set: { format: "unit", unit: "km" } },
+      { set: { format: "plain" }, clear: ["unit"] },
+    ])
   })
 
   it("copies a column into this view, reads the rows again and takes the copy back on undo", async () => {

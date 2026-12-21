@@ -570,10 +570,11 @@ public static partial class DatabaseSchemaEndpoints
 
     /// <summary>
     /// Changes one property. <c>set</c> takes <c>name</c>, <c>type</c>, <c>deleted</c>, <c>options</c> (to
-    /// append), <c>format</c>, <c>decimals</c>, <c>hour12</c> and <c>default</c>; <c>clear</c> takes the last
-    /// four. A format must be in the vocabulary of the property's type after the edit (number: plain,
-    /// separators, percent; date: medium, iso), decimals is 0 to 5, and a default must name a live option
-    /// of a status property. A change to select, multi or status turns the property's text, number and date
+    /// append), <c>format</c>, <c>decimals</c>, <c>currency</c>, <c>unit</c>, <c>hour12</c> and
+    /// <c>default</c>; <c>clear</c> takes the last six. A format must be in the vocabulary of the property's
+    /// type after the edit (number: plain, separators, percent, currency, unit; date: medium, iso), decimals
+    /// is 0 to 5, a currency is a three letter code, and a default must name a live option of a status
+    /// property. The formats currency and unit need the setting of the same name, given or already stored. A change to select, multi or status turns the property's text, number and date
     /// cells into options in the same write (see <see cref="OptionsFromValues"/>); row edit times stay as they
     /// were, as for the permanent delete, because the change is to the column, not to a row.
     /// </summary>
@@ -585,7 +586,7 @@ public static partial class DatabaseSchemaEndpoints
         INoteService notes,
         CancellationToken cancellationToken)
     {
-        string[] settingKeys = ["format", "decimals", "hour12", "default"];
+        string[] settingKeys = ["format", "decimals", "currency", "unit", "hour12", "default"];
         if (CheckKeys(body.Set, body.Clear, ["name", "type", "deleted", "options", .. settingKeys], settingKeys) is { } keys)
             return keys;
         if (ReadText(body.Set, "name", MaxName, out var name) is { } nameRefusal)
@@ -606,6 +607,14 @@ public static partial class DatabaseSchemaEndpoints
             return formatRefusal;
         if (ReadDecimals(body.Set, out var decimals) is { } decimalsRefusal)
             return decimalsRefusal;
+        if (ReadText(body.Set, "currency", MaxName, out var currency) is { } currencyRefusal)
+            return currencyRefusal;
+        if (currency is not null && !PropertySettings.IsCurrencyCode(currency))
+            return Invalid("'currency' must be a code of three capital letters, such as USD.");
+        if (ReadText(body.Set, "unit", MaxName, out var unit) is { } unitRefusal)
+            return unitRefusal;
+        if (unit is not null && !PropertySettings.IsUnit(unit))
+            return Invalid($"'unit' must be 1 to {PropertySettings.MaxUnit} characters and cannot start with a digit, a sign or a decimal mark.");
         if (ReadFlag(body.Set, "hour12", out var hour12) is { } hour12Refusal)
             return hour12Refusal;
         if (ReadText(body.Set, "default", MaxName, out var defaultOption) is { } defaultRefusal)
@@ -670,11 +679,15 @@ public static partial class DatabaseSchemaEndpoints
                     config = config with { Format = null };
                 }
 
-                if ((decimals is not null && resultType != PropertyTypes.Number)
+                if (((decimals is not null || currency is not null || unit is not null) && resultType != PropertyTypes.Number)
                     || (hour12 is not null && resultType != PropertyTypes.Date))
-                    return Outcome.Refused(PropertyType("Decimals belong to a number property and hour12 to a date property."));
+                    return Outcome.Refused(PropertyType("Decimals, currency and unit belong to a number property and hour12 to a date property."));
 
                 config = decimals is { } places ? config with { Decimals = places } : clear.Contains("decimals") ? config with { Decimals = null } : config;
+                config = currency is not null ? config with { Currency = currency } : clear.Contains("currency") ? config with { Currency = null } : config;
+                config = unit is not null ? config with { Unit = unit } : clear.Contains("unit") ? config with { Unit = null } : config;
+                if ((format == PropertySettings.NumberCurrency && config.Currency is null) || (format == PropertySettings.NumberUnit && config.Unit is null))
+                    return Outcome.Refused(Invalid($"The format '{format}' needs '{format}' set too."));
                 config = hour12 is { } twelve ? config with { Hour12 = twelve } : clear.Contains("hour12") ? config with { Hour12 = null } : config;
 
                 if (defaultOption is not null)

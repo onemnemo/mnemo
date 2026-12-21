@@ -1304,6 +1304,8 @@
     "DatabaseNumberPlain": "Number",
     "DatabaseNumberSeparators": "Number with separators",
     "DatabaseNumberPercent": "Percentage",
+    "DatabaseNumberUnit": "Unit",
+    "DatabaseNumberUnitExample": "h, kg, km",
     "DatabaseDecimals": "Decimal places",
     "DatabaseDecimalsDefault": "Default",
     "DatabaseDefaultStatus": "Default status"

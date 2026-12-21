@@ -1276,6 +1276,8 @@
     "DatabaseNumberPlain": "数値",
     "DatabaseNumberSeparators": "桁区切り付きの数値",
     "DatabaseNumberPercent": "パーセント",
+    "DatabaseNumberUnit": "単位",
+    "DatabaseNumberUnitExample": "h, kg, km",
     "DatabaseDecimals": "小数点以下の桁数",
     "DatabaseDecimalsDefault": "デフォルト",
     "DatabaseDefaultStatus": "デフォルトのステータス"

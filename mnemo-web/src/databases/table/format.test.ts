@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 
+import type { PropertyConfig } from "../model/schema"
 import { formatDateCell, formatNumberCell } from "./format"
 
 describe("formatNumberCell", () => {
@@ -25,6 +26,26 @@ describe("formatNumberCell", () => {
 
   it("adds a percent sign to the stored number", () => {
     expect(formatNumberCell(50, { format: "percent" }, "en")).toBe("50%")
+  })
+
+  it("writes a currency with its usual decimals, or the ones set", () => {
+    const text = (value: number, config: PropertyConfig, locale = "en") => formatNumberCell(value, { format: "currency", ...config }, locale).replace(/\s/g, " ")
+    expect(text(1250, { currency: "USD" })).toBe("$1,250.00")
+    expect(text(-1250.5, { currency: "USD" })).toBe("-$1,250.50")
+    expect(text(1250, { currency: "USD", decimals: 0 })).toBe("$1,250")
+    expect(text(1250, { currency: "JPY" })).toBe("\u00a51,250")
+    expect(text(1250.5, { currency: "EUR" }, "de")).toBe("1.250,50 \u20ac")
+  })
+
+  it("writes a unit after the number", () => {
+    expect(formatNumberCell(1250.5, { format: "unit", unit: "h" }, "en")).toBe("1,250.5\u00a0h")
+    expect(formatNumberCell(12, { format: "unit", unit: "km", decimals: 1 }, "nb")).toBe("12,0\u00a0km")
+  })
+
+  it("reads a currency or a unit that is missing or broken as plain", () => {
+    expect(formatNumberCell(1250.5, { format: "currency" }, "en")).toBe("1250.5")
+    expect(formatNumberCell(1250.5, { format: "currency", currency: "nope" }, "en")).toBe("1250.5")
+    for (const unit of [" ", "0", "5th", "-h", ",5"]) expect(formatNumberCell(1250.5, { format: "unit", unit }, "en")).toBe("1250.5")
   })
 
   it("uses the decimal places with the default format", () => {

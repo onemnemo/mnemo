@@ -6,20 +6,15 @@ import type { DatabaseRow, WritableCell } from '../api';
 import { convert, read, specOf } from '../model/registry';
 import { type CellValue, isEmptyCell } from '../model/cell';
 import { type DatabaseSchema, type Property, propertyById, type View } from '../model/schema';
+import { isLiveOption } from '../table/option-list';
 import { compileFilter } from './conditions';
 import { groupPropertyOf } from './engine';
 
 /** Only whether a filter is active matters here, and that does not depend on zone or locale. */
 const VALIDITY_CONTEXT = { zone: 'UTC', locale: 'en' };
 
-function optionIsLive(property: Property, id: string): boolean {
-  return (property.config?.options ?? []).some(
-    (element) => element.kind === 'item' && element.item.id === id && element.item.deleted !== true,
-  );
-}
-
 function cellForOption(property: Property, id: string): WritableCell | null {
-  if (!optionIsLive(property, id)) {
+  if (!isLiveOption(property, id)) {
     return null;
   }
   switch (property.type) {
@@ -59,7 +54,8 @@ function cellFromFilter(property: Property, condition: string, value: unknown): 
   }
 }
 
-function cellFromGroup(property: Property, groupKey: string): WritableCell | null {
+/** The cell that puts a row in a group, or null when the group stands for no one value or its option was deleted. */
+export function cellFromGroup(property: Property, groupKey: string): WritableCell | null {
   if (property.type === 'check') {
     return groupKey === 'check:true' || groupKey === 'check:false'
       ? { kind: 'check', value: groupKey === 'check:true' }

@@ -183,6 +183,25 @@ public sealed class DatabaseSchemaRestoreTests
         Assert.Equal(3, property.GetProperty("zzz").GetProperty("keep").GetInt32());
     }
 
+    [Theory]
+    [InlineData("currency", "USD")]
+    [InlineData("unit", "km")]
+    public async Task A_currency_and_a_unit_are_taken_back_and_put_back(string field, string value)
+    {
+        await using var h = await SeedAsync();
+        var edited = await ReadAsync(await PutAsync(h, "/properties/num11111", $$"""{"set":{"format":"{{field}}","{{field}}":"{{value}}"} }"""));
+        var before = edited.GetProperty("previous").GetProperty("properties").EnumerateArray().Single().GetProperty("fields");
+        Assert.Equal(JsonValueKind.Null, before.GetProperty(field).ValueKind);
+
+        var undone = await ReadAsync(await RestoreAsync(h, $$"""[{"kind":"property","propertyId":"num11111","expect":{"format":"{{field}}","{{field}}":"{{value}}"},"set":{"format":"plain"},"clear":["{{field}}"]}]"""));
+        var config = Prop(undone.GetProperty("database"), "num11111").GetProperty("config");
+        Assert.Equal("plain", config.GetProperty("format").GetString());
+        Assert.False(config.TryGetProperty(field, out _));
+
+        var redone = await ReadAsync(await RestoreAsync(h, $$"""[{"kind":"property","propertyId":"num11111","expect":{"format":"plain","{{field}}":null},"set":{"format":"{{field}}","{{field}}":"{{value}}"} }]"""));
+        Assert.Equal(value, Prop(redone.GetProperty("database"), "num11111").GetProperty("config").GetProperty(field).GetString());
+    }
+
     [Fact]
     public async Task A_field_changed_since_is_skipped_and_the_rest_apply()
     {

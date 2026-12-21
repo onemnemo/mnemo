@@ -8,26 +8,28 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { IconButton } from "@/components/ui/icon-button"
 import { Menu, MenuCheckItem, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu"
 import { Segmented } from "@/components/ui/segmented"
+import { intlLocale } from "@/i18n/intl-locale"
+import { useI18nStore } from "@/i18n/store"
 import { useT } from "@/i18n/useT"
 
 import { specOf } from "../model/registry"
 import type { Property, ViewFilter } from "../model/schema"
 import { propertyLabel } from "./column-edits"
 import { OptionPill } from "./CellView"
+import { addDays, todayOf } from "./date-edit"
 import {
   carryValue,
   conditionLabelKey,
-  dayOffsetText,
   daysOf,
-  liveOptionsOf,
   numberTextOf,
   optionIdsOf,
   parseDayText,
-  parseNumberText,
   rangeValueOf,
   textValueOf,
   valueKindOf,
 } from "./filter-model"
+import { parsePropertyNumber } from "./number-input"
+import { liveOptions } from "./option-list"
 import type { ViewActions } from "./use-view-actions"
 
 /** Typed values reach the host this long after the last key, and at once when the popover closes. */
@@ -83,9 +85,10 @@ function TextValue({ filter, onWrite }: { filter: ViewFilter; onWrite: (value: s
   )
 }
 
-function NumberValue({ filter, onWrite }: { filter: ViewFilter; onWrite: (value: number | null) => void }) {
+function NumberValue({ property, filter, onWrite }: { property: Property; filter: ViewFilter; onWrite: (value: number | null) => void }) {
   const t = useT()
-  const [text, setText] = useState(() => numberTextOf(filter.value))
+  const locale = intlLocale(useI18nStore((state) => state.language))
+  const [text, setText] = useState(() => numberTextOf(filter.value, locale))
   return (
     <input
       inputMode="decimal"
@@ -95,11 +98,9 @@ function NumberValue({ filter, onWrite }: { filter: ViewFilter; onWrite: (value:
       onChange={(event) => {
         setText(event.target.value)
         // A half typed number such as "-" waits until it reads as one.
-        if (event.target.value.trim() === "") onWrite(null)
-        else {
-          const parsed = parseNumberText(event.target.value)
-          if (parsed !== null) onWrite(parsed)
-        }
+        const parsed = parsePropertyNumber(event.target.value, property.config, locale)
+        if (parsed.kind === "empty") onWrite(null)
+        else if (parsed.kind === "number") onWrite(parsed.value)
       }}
       className={FIELD_CLASS}
     />
@@ -144,7 +145,7 @@ function DayValue({ filter, onWrite }: { filter: ViewFilter; onWrite: (value: { 
             <MenuItem
               key={preset.key}
               onSelect={() => {
-                const day = dayOffsetText(preset.offset)
+                const day = addDays(todayOf(new Date()), preset.offset)
                 setText(day)
                 onWrite({ start: day }, true)
               }}
@@ -193,7 +194,7 @@ function RangeValue({ filter, onWrite }: { filter: ViewFilter; onWrite: (value: 
 
 function OptionsValue({ property, filter, onChange }: { property: Property; filter: ViewFilter; onChange: (ids: string[]) => void }) {
   const t = useT()
-  const options = liveOptionsOf(property)
+  const options = liveOptions(property)
   // Ticks run on this list, seeded once: two quick ticks both count before the host answers the first.
   const [picked, setPicked] = useState(() => optionIdsOf(filter.value))
   const latest = useRef(picked)
@@ -313,7 +314,7 @@ export function FilterEditor({
       </div>
       <ConditionMenu property={property} filter={filter} onChoose={chooseCondition} />
       {kind === "text" ? <TextValue key={kind} filter={filter} onWrite={setValue} /> : null}
-      {kind === "number" ? <NumberValue key={kind} filter={filter} onWrite={setValue} /> : null}
+      {kind === "number" ? <NumberValue key={kind} property={property} filter={filter} onWrite={setValue} /> : null}
       {kind === "day" ? <DayValue key={kind} filter={filter} onWrite={setValue} /> : null}
       {kind === "range" ? <RangeValue key={kind} filter={filter} onWrite={setValue} /> : null}
       {kind === "options" ? (

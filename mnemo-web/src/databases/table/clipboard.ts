@@ -12,7 +12,7 @@ import type { Property } from "../model/schema"
 import { initialText } from "./field-cell"
 import { ordered, parseTypedDate, wallOf } from "./date-edit"
 import { dateFormatOf, decimalsOf, formatDateCell, formatInstantCell, formatNumberCell, numberFormatOf, tidyNumber } from "./format"
-import { parseNumberInput } from "./number-input"
+import { parseNumberInput, parsePropertyNumber } from "./number-input"
 import { liveOptions } from "./option-list"
 
 // ---- Tab-separated text ------------------------------------------------------------------------------
@@ -246,8 +246,7 @@ export function parseForProperty(property: Property, raw: string, locale: string
   }
   if (text === "") return { kind: "cell", cell: null }
   if (type === "number") {
-    const percent = text.endsWith("%")
-    const parsed = parseNumberInput(percent ? text.slice(0, -1) : text, locale)
+    const parsed = parsePropertyNumber(text, property.config, locale)
     return parsed.kind === "number" ? { kind: "cell", cell: { kind: "number", value: parsed.value } } : { kind: "misfit" }
   }
   if (type === "check") {

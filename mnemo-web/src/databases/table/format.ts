@@ -7,14 +7,29 @@ import type { PropertyConfig } from "../model/schema"
 const WALL = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?$/
 
 /** The number formats the host stores, append only. Anything else reads as plain. */
-export const NUMBER_FORMATS = ["plain", "separators", "percent"] as const
+export const NUMBER_FORMATS = ["plain", "separators", "percent", "currency", "unit"] as const
 export type NumberFormat = (typeof NUMBER_FORMATS)[number]
 export const DATE_FORMATS = ["medium", "iso"] as const
 export type DateFormat = (typeof DATE_FORMATS)[number]
 
 export function numberFormatOf(config: PropertyConfig | undefined): NumberFormat {
   const format = config?.format
+  if (format === "currency") return currencyOf(config) === undefined ? "plain" : format
+  if (format === "unit") return unitOf(config) === undefined ? "plain" : format
   return (NUMBER_FORMATS as readonly string[]).includes(format ?? "") ? (format as NumberFormat) : "plain"
+}
+
+/** The property's currency code, when it has the form `Intl` takes. */
+export function currencyOf(config: PropertyConfig | undefined): string | undefined {
+  return /^[A-Z]{3}$/.test(config?.currency ?? "") ? config?.currency : undefined
+}
+
+/** What would read as a part of the number in front of the unit. */
+export const NOT_A_UNIT_START = /^[\p{Nd}+\-\u2212.,\s]+/u
+
+export function unitOf(config: PropertyConfig | undefined): string | undefined {
+  const unit = config?.unit ?? ""
+  return unit === "" || NOT_A_UNIT_START.test(unit) ? undefined : unit
 }
 
 export function dateFormatOf(config: PropertyConfig | undefined): DateFormat {
@@ -36,18 +51,46 @@ export function tidyNumber(value: number): number {
   return Number.isInteger(value) ? value : Number(value.toPrecision(15))
 }
 
-/** The number as the property asks for it. Percent shows the stored number with a percent sign: 50 is 50%. */
+/** What `make` gives for a locale, made once. The formatters behind it cost far more to build than to use, and a paste reads every value. */
+export function perLocale<T>(make: (locale: string) => T): (locale: string) => T {
+  const made = new Map<string, T>()
+  return (locale) => {
+    let found = made.get(locale)
+    if (found === undefined) {
+      found = make(locale)
+      made.set(locale, found)
+    }
+    return found
+  }
+}
+
+const numberFormatters = new Map<string, Intl.NumberFormat>()
+
+/** Building a formatter costs far more than using one, and every number cell asks for one as it mounts. */
+export function numberFormatter(locale: string, options: Intl.NumberFormatOptions): Intl.NumberFormat {
+  const key = `${locale} ${JSON.stringify(options)}`
+  let made = numberFormatters.get(key)
+  if (!made) {
+    made = new Intl.NumberFormat(locale, options)
+    numberFormatters.set(key, made)
+  }
+  return made
+}
+
+/**
+ * The number as the property asks for it. Percent shows the stored number with a percent sign: 50 is 50%.
+ * A currency without set decimals takes the usual ones of that currency.
+ */
 export function formatNumberCell(value: number, config: PropertyConfig | undefined, locale: string): string {
   const decimals = decimalsOf(config)
   const format = numberFormatOf(config)
-  const percent = format === "percent" ? "%" : ""
   const shown = tidyNumber(value)
   if (decimals === undefined && format === "plain") return formatNumber(shown)
-  const text = new Intl.NumberFormat(locale, {
-    ...(decimals === undefined ? { maximumFractionDigits: 20 } : { minimumFractionDigits: decimals, maximumFractionDigits: decimals }),
-    useGrouping: format === "separators",
-  }).format(shown)
-  return text + percent
+  const places = decimals === undefined ? undefined : { minimumFractionDigits: decimals, maximumFractionDigits: decimals }
+  if (format === "currency") return numberFormatter(locale, { style: "currency", currency: currencyOf(config), ...places }).format(shown)
+  const text = numberFormatter(locale, { ...(places ?? { maximumFractionDigits: 20 }), useGrouping: format === "separators" || format === "unit" }).format(shown)
+  if (format === "percent") return `${text}%`
+  return format === "unit" ? `${text}\u00a0${unitOf(config)}` : text
 }
 
 const dateFormatters = new Map<string, Intl.DateTimeFormat>()

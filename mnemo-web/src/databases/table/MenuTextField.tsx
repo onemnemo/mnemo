@@ -1,28 +1,31 @@
-/** The name field at the top of a menu. It takes the caret as the menu opens and writes what is in it when the menu closes, however it closes. */
+/** A line of text in a menu, such as the name at its top. It takes the caret as the menu opens and writes what is in it when the menu closes, however it closes. */
 
 import { useEffect, useRef } from "react"
 
-export function MenuNameField({
+export function MenuTextField({
   initial,
   label,
   placeholder,
+  maxLength = 200,
   onCommit,
   onEnter,
 }: {
   initial: string
   label: string
   placeholder?: string
-  onCommit: (name: string) => void
-  onEnter: () => void
+  maxLength?: number
+  onCommit: (text: string) => void
+  onEnter?: () => void
 }) {
   const input = useRef<HTMLInputElement>(null)
   const value = useRef(initial)
   const sent = useRef(initial)
   const commit = () => {
-    const name = value.current.trim()
-    if (name === sent.current) return
-    sent.current = name
-    onCommit(name)
+    // The host takes one line without control characters, and a pasted tab is one.
+    const text = value.current.replace(/\p{Cc}+/gu, " ").trim()
+    if (text === sent.current) return
+    sent.current = text
+    onCommit(text)
   }
   // The menu puts focus on itself as it opens, after this field mounts.
   useEffect(() => {
@@ -41,7 +44,7 @@ export function MenuNameField({
       <input
         ref={input}
         defaultValue={initial}
-        maxLength={200}
+        maxLength={maxLength}
         aria-label={label}
         placeholder={placeholder}
         onChange={(event) => {
@@ -55,7 +58,7 @@ export function MenuNameField({
           if (event.key === "Enter") {
             event.preventDefault()
             commit()
-            onEnter()
+            onEnter?.()
           } else if (event.key === "ArrowDown") {
             event.preventDefault()
             event.currentTarget.closest<HTMLElement>("[role='menu']")?.querySelector<HTMLElement>("[role^='menuitem']")?.focus()

@@ -3,14 +3,13 @@
 import type { DatabaseRow, WritableCell } from "../api"
 import { read } from "../model/registry"
 import type { Property } from "../model/schema"
-import { tidyNumber } from "./format"
-import { parseNumberInput } from "./number-input"
+import { editableNumber, parsePropertyNumber } from "./number-input"
 
 export function initialText(row: DatabaseRow, property: Property, locale: string): string {
   const cell = read(row, property)
   if (cell === null) return ""
   if (cell.kind === "text") return cell.value
-  if (cell.kind === "number") return new Intl.NumberFormat(locale, { useGrouping: false, maximumFractionDigits: 20 }).format(tidyNumber(cell.value))
+  if (cell.kind === "number") return editableNumber(cell.value, locale)
   return ""
 }
 
@@ -18,7 +17,7 @@ export function initialText(row: DatabaseRow, property: Property, locale: string
 export function fieldCell(property: Property, text: string, locale: string): WritableCell | null | undefined {
   const type = property.type
   if (type === "number") {
-    const parsed = parseNumberInput(text, locale)
+    const parsed = parsePropertyNumber(text, property.config, locale)
     if (parsed.kind === "empty") return null
     return parsed.kind === "number" ? { kind: "number", value: parsed.value } : undefined
   }

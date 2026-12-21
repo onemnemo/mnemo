@@ -1304,6 +1304,8 @@
     "DatabaseNumberPlain": "Tall",
     "DatabaseNumberSeparators": "Tall med skilletegn",
     "DatabaseNumberPercent": "Prosent",
+    "DatabaseNumberUnit": "Enhet",
+    "DatabaseNumberUnitExample": "t, kg, km",
     "DatabaseDecimals": "Desimaler",
     "DatabaseDecimalsDefault": "Standard",
     "DatabaseDefaultStatus": "Standardstatus"

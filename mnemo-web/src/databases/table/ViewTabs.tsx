@@ -12,7 +12,7 @@ import { rovingIndex } from "@/lib/roving"
 
 import { reorderTarget, slotLeft } from "./column-edits"
 import { capture, DRAG_THRESHOLD, useEscapeWatch } from "./escape-watch"
-import { MenuNameField } from "./MenuNameField"
+import { MenuTextField } from "./MenuTextField"
 import { autoScrollDelta } from "./row-drag"
 import type { TabActions } from "./use-tab-actions"
 
@@ -271,7 +271,7 @@ export function ViewTabs({
                 </button>
               </MenuTrigger>
               <MenuContent className="w-[220px]" opensDialog={afterMenu.opensDialog}>
-                <MenuNameField
+                <MenuTextField
                   initial={view.name}
                   label={t("NotesEditor", "DatabaseViewName")}
                   placeholder={view.label}

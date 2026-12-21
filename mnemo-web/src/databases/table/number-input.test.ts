@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest"
 
-import { parseNumberInput } from "./number-input"
+import type { PropertyConfig } from "../model/schema"
+import { CURRENCIES } from "./currencies"
+import { formatNumberCell } from "./format"
+import { editableNumber, parseNumberInput, parsePropertyNumber } from "./number-input"
 
 const value = (text: string, locale = "en") => {
   const parsed = parseNumberInput(text, locale)
@@ -51,10 +54,56 @@ describe("parseNumberInput", () => {
     expect(value("１，２５０．５", "ja")).toBe(1250.5)
   })
 
-  it("reads commas and dots the way the filter field does", () => {
+  it("reads commas and dots that follow no grouping of the language", () => {
     expect(value("1,5")).toBe(1.5)
     expect(value("1,2,3")).toBe("invalid")
     expect(value("0.250", "de")).toBe(0.25)
     expect(value("0,250")).toBe(0.25)
+  })
+})
+
+describe("editableNumber", () => {
+  it.each(["en", "de", "es", "fr", "ja", "nb"])("writes what the parser reads back in %s", (locale) => {
+    for (const number of [0, 4, -12.5, 1.234, 0.125, 1234, 1234.5, 1234567.891, 1e15]) {
+      expect(value(editableNumber(number, locale), locale)).toBe(number)
+    }
+  })
+})
+
+describe("parsePropertyNumber", () => {
+  const LANGUAGES = ["en", "de", "es", "fr", "ja", "nb"]
+  const read = (text: string, config: PropertyConfig, locale = "en") => {
+    const parsed = parsePropertyNumber(text, config, locale)
+    return parsed.kind === "number" ? parsed.value : parsed.kind
+  }
+  const usd: PropertyConfig = { format: "currency", currency: "USD" }
+  const hours: PropertyConfig = { format: "unit", unit: "h" }
+
+  it.each(LANGUAGES)("reads every currency and unit it writes in %s", (locale) => {
+    for (const config of [...CURRENCIES.map((currency) => ({ format: "currency", currency, decimals: 2 })), hours, { format: "unit", unit: "m\u00b2" }]) {
+      for (const value of [1250.5, -1250.5, 0, 1234567]) expect([config, read(formatNumberCell(value, config, locale), config, locale)]).toEqual([config, value])
+    }
+  })
+
+  it("takes the symbol, the short symbol or the code on either side of the number", () => {
+    for (const text of ["$1,250", "1,250$", "USD 1,250", "1250 usd", "$ 1250", "1250"]) expect(read(text, usd)).toBe(1250)
+    for (const text of ["-$5", "$-5", "\u2212$5", "-5 USD"]) expect(read(text, usd)).toBe(-5)
+    expect(read("$5", { format: "currency", currency: "CAD" })).toBe(5)
+    expect(read("\uffe5\uff11\uff12", { format: "currency", currency: "JPY" }, "ja")).toBe(12)
+  })
+
+  it("takes the unit in any case, with or without a space", () => {
+    for (const text of ["12 h", "12h", "12 H", "12"]) expect(read(text, hours)).toBe(12)
+    expect(read("12 \uffe5", { format: "unit", unit: "\uffe5" }, "ja")).toBe(12)
+  })
+
+  it("refuses what the property does not write", () => {
+    expect(read("\u20ac5", usd)).toBe("invalid")
+    expect(read("12 min", hours)).toBe("invalid")
+    expect(read("$5", {})).toBe("invalid")
+    expect(read("$", usd)).toBe("invalid")
+    expect(read("100", { format: "unit", unit: "0" })).toBe(100)
+    expect(read("h", hours)).toBe("invalid")
+    expect(read("", hours)).toBe("empty")
   })
 })

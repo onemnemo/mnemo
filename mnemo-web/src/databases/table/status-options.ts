@@ -3,6 +3,7 @@
 import type { NewDatabaseOptionDto } from "@/api/types"
 
 import type { Property } from "../model/schema"
+import { liveOptions } from "./option-list"
 
 /** Named in the language in use, since they are stored as text. */
 export function defaultStatusOptions(t: (namespace: string, key: string) => string): NewDatabaseOptionDto[] {
@@ -15,5 +16,5 @@ export function defaultStatusOptions(t: (namespace: string, key: string) => stri
 
 /** True when the property has a live option, so a change to status keeps what it has. */
 export function hasLiveOptions(property: Property): boolean {
-  return (property.config?.options ?? []).some((element) => element.kind === "item" && element.item.deleted !== true)
+  return liveOptions(property).length > 0
 }

@@ -306,6 +306,8 @@ public static class DatabaseSchemaCodec
         string? format = null;
         string? defaultOption = null;
         int? decimals = null;
+        string? currency = null;
+        string? unit = null;
         bool? hour12 = null;
         IReadOnlyList<Element<SelectOption>>? options = null;
         Dictionary<string, JsonElement>? extra = null;
@@ -328,6 +330,16 @@ public static class DatabaseSchemaCodec
                         return false;
                     decimals = places;
                     break;
+                case "currency":
+                    if (!DatabaseJson.TryString(property.Value, out var c))
+                        return false;
+                    currency = c;
+                    break;
+                case "unit":
+                    if (!DatabaseJson.TryString(property.Value, out var u))
+                        return false;
+                    unit = u;
+                    break;
                 case "hour12":
                     if (!DatabaseJson.TryBool(property.Value, out var h))
                         return false;
@@ -349,6 +361,8 @@ public static class DatabaseSchemaCodec
             Format = format,
             Default = defaultOption,
             Decimals = decimals,
+            Currency = currency,
+            Unit = unit,
             Hour12 = hour12,
             Options = options,
             Extra = DatabaseJson.FreezeExtra(extra),
@@ -363,6 +377,10 @@ public static class DatabaseSchemaCodec
             writer.WriteString("format", config.Format);
         if (config.Decimals is { } decimals)
             writer.WriteNumber("decimals", decimals);
+        if (config.Currency is not null)
+            writer.WriteString("currency", config.Currency);
+        if (config.Unit is not null)
+            writer.WriteString("unit", config.Unit);
         if (config.Hour12 is { } hour12)
             writer.WriteBoolean("hour12", hour12);
         if (config.Default is not null)
