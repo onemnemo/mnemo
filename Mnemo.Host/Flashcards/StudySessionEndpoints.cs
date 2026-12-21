@@ -154,9 +154,6 @@ public static class StudySessionEndpoints
             // Uncancellable because stopping between the two steps would strand the session.
             if (await entry.Session.UndoAsync(CancellationToken.None).ConfigureAwait(false))
                 entry.RecordUndo();
-            else
-                // The engine's stack is the truth.
-                entry.ClearUndo();
 
             return Results.Ok(await StudySessionDto.FromEntryAsync(entry, facts, cancellationToken).ConfigureAwait(false));
         }, cancellationToken).ConfigureAwait(false);

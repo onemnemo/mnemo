@@ -119,6 +119,14 @@ internal sealed class StudySessionHttpHarness : IAsyncDisposable
     public Task<IReadOnlyList<FlashcardReviewLog>> ReadReviewsAsync(string deckId) =>
         Store.ReadAsync((conn, ct) => _reviews.ListAllForDeckAsync(conn, deckId, ct));
 
+    public Task SetDueAsync(string cardId, int days)
+    {
+        var clock = new FlashcardClock(TimeProvider.System);
+        return new FlashcardRescheduleService(
+                Store, new CardRepository(), _schedules, new DeckRepository(), new PresetRepository(), _reviews, new FsrsScheduler(clock), clock)
+            .SetDueAsync([cardId], days, matchInterval: false);
+    }
+
     public Task<FlashcardSchedule?> ReadScheduleAsync(string cardId) =>
         Store.ReadAsync((conn, ct) => _schedules.GetAsync(conn, cardId, ct));
 

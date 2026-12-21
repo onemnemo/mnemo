@@ -143,6 +143,33 @@ public sealed class StudySessionHttpTests
     }
 
     [Fact]
+    public async Task ARefusedUndoKeepsTheReviewInTheCountAndTheNextUndoGoesOn()
+    {
+        await using var h = new StudySessionHttpHarness();
+        await h.StartAsync();
+        var (deckId, _) = await h.SeedDeckAsync("alpha", "beta");
+        var session = await StartAsync(h, deckId);
+        var firstId = session.Current!.Id;
+        var afterFirst = await PostAsync(h, session.SessionId, "grade", JsonBody(new { cardId = firstId, grade = "easy" }));
+        var secondId = afterFirst.Current!.Id;
+        await PostAsync(h, session.SessionId, "grade", JsonBody(new { cardId = secondId, grade = "easy" }));
+        await h.SetDueAsync(secondId, 5);
+
+        var refused = await PostAsync(h, session.SessionId, "undo", null);
+
+        Assert.Equal(2, refused.Graded);
+        Assert.True(refused.CanUndo);
+        Assert.Equal(2, (await h.ReadReviewsAsync(deckId)).Count);
+
+        var undone = await PostAsync(h, session.SessionId, "undo", null);
+
+        Assert.Equal(1, undone.Graded);
+        Assert.False(undone.CanUndo);
+        Assert.Equal(firstId, undone.Current!.Id);
+        Assert.Equal(secondId, Assert.Single(await h.ReadReviewsAsync(deckId)).CardId);
+    }
+
+    [Fact]
     public async Task DroppingTheCardOnScreenMovesOnWithoutGradingIt()
     {
         await using var h = new StudySessionHttpHarness();
@@ -347,6 +374,13 @@ public sealed class StudySessionHttpTests
         StudySessionHttpHarness h, string deckId, string mode = "review", string? scope = null)
     {
         var response = await h.Client.PostAsync("/api/study/sessions", JsonBody(new { deckId, mode, scope }));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return Parse<StudySessionDto>(await response.Content.ReadAsStringAsync());
+    }
+
+    private static async Task<StudySessionDto> PostAsync(StudySessionHttpHarness h, string sessionId, string verb, HttpContent? body)
+    {
+        var response = await h.Client.PostAsync($"/api/study/sessions/{sessionId}/{verb}", body);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         return Parse<StudySessionDto>(await response.Content.ReadAsStringAsync());
     }

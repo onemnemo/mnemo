@@ -576,6 +576,7 @@
     "StudySessionEndedTitle": "Study session ended",
     "StudySessionEndedMessage": "The last action wasn’t saved. A new session couldn’t start. Try again from the deck.",
     "StudyUndoErrorTitle": "Couldn’t undo the last review",
+    "StudyUndoRefusedMessage": "The card has changed since the review, so the review was kept.",
     "TestModeChip": "Test",
     "StudyChipNoScheduleTip": "Does not change your schedule",
     "StudyMenuAheadTip": "Grades update due dates",

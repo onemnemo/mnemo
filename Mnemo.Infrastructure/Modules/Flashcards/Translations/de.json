@@ -576,6 +576,7 @@
     "StudySessionEndedTitle": "Lernsitzung beendet",
     "StudySessionEndedMessage": "Die letzte Aktion wurde nicht gespeichert. Eine neue Sitzung konnte nicht gestartet werden. Versuche es erneut vom Stapel aus.",
     "StudyUndoErrorTitle": "Die letzte Wiederholung konnte nicht rückgängig gemacht werden",
+    "StudyUndoRefusedMessage": "Die Karte wurde seit der Wiederholung geändert, daher bleibt die Wiederholung erhalten.",
     "TestModeChip": "Test",
     "StudyChipNoScheduleTip": "Ändert deinen Zeitplan nicht",
     "StudyMenuAheadTip": "Bewertungen ändern die Fälligkeit",

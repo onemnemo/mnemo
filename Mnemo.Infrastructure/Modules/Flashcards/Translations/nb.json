@@ -576,6 +576,7 @@
     "StudySessionEndedTitle": "Studieøkten er avsluttet",
     "StudySessionEndedMessage": "Den siste handlingen ble ikke lagret. En ny økt kunne ikke starte. Prøv igjen fra kortstokken.",
     "StudyUndoErrorTitle": "Kunne ikke angre den siste repetisjonen",
+    "StudyUndoRefusedMessage": "Kortet er endret etter repetisjonen, så repetisjonen er beholdt.",
     "TestModeChip": "Test",
     "StudyChipNoScheduleTip": "Endrer ikke planen din",
     "StudyMenuAheadTip": "Vurderinger oppdaterer forfallsdatoer",

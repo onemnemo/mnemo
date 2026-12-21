@@ -576,6 +576,7 @@
     "StudySessionEndedTitle": "Session d'étude terminée",
     "StudySessionEndedMessage": "La dernière action n'a pas été enregistrée. Impossible de lancer une nouvelle session. Réessayez depuis le paquet.",
     "StudyUndoErrorTitle": "Impossible d'annuler la dernière révision",
+    "StudyUndoRefusedMessage": "La carte a changé depuis la révision, donc la révision est conservée.",
     "TestModeChip": "Test",
     "StudyChipNoScheduleTip": "Ne modifie pas votre planification",
     "StudyMenuAheadTip": "Les évaluations mettent à jour les dates de révision",

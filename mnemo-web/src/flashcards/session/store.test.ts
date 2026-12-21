@@ -149,6 +149,7 @@ describe("useSession undo failure", () => {
     mocks.undoGrade.mockRejectedValueOnce(new ApiError("boom", 500))
     const next = session({ canUndo: false })
     mocks.undoGrade.mockResolvedValueOnce(next)
+    useSession.setState({ session: session({ graded: 1 }) })
 
     await useSession.getState().undo()
     const options = mocks.warning.mock.calls[0][1]
@@ -157,6 +158,48 @@ describe("useSession undo failure", () => {
 
     expect(mocks.undoGrade).toHaveBeenCalledTimes(2)
     expect(useSession.getState().session).toEqual(next)
+  })
+})
+
+describe("useSession undo the host refused", () => {
+  const log = [
+    { cardId: "a", grade: "good" as const },
+    { cardId: "b", grade: "hard" as const },
+  ]
+
+  it("keeps the review and the card as it was, and says why", async () => {
+    useSession.setState({ session: session({ graded: 2 }), log })
+    mocks.undoGrade.mockResolvedValueOnce(session({ graded: 2 }))
+
+    await useSession.getState().undo()
+
+    const state = useSession.getState()
+    expect(state.log.map((entry) => entry.cardId)).toEqual(["a", "b"])
+    expect(state.revealed).toBe(true)
+    expect(state.busy).toBe(false)
+    expect(mocks.warning).toHaveBeenCalledTimes(1)
+    expect(mocks.warning.mock.calls[0][1].primary).toBeUndefined()
+  })
+
+  it("logs no review for a card the host could not grade, so undo finds the right one", async () => {
+    useSession.setState({ session: session({ graded: 1 }), log: [{ cardId: "a", grade: "good" }] })
+    mocks.gradeCard.mockResolvedValueOnce(session({ graded: 1, current: card("c2") }))
+
+    await useSession.getState().grade("easy")
+
+    expect(useSession.getState().log.map((entry) => entry.cardId)).toEqual(["a"])
+  })
+
+  it("lets the next undo take back the review before the kept one", async () => {
+    useSession.setState({ session: session({ graded: 2 }), log })
+    mocks.undoGrade.mockResolvedValueOnce(session({ graded: 2 }))
+    mocks.undoGrade.mockResolvedValueOnce(session({ graded: 1, canUndo: false }))
+
+    await useSession.getState().undo()
+    await useSession.getState().undo()
+
+    expect(useSession.getState().log.map((entry) => entry.cardId)).toEqual(["b"])
+    expect(useSession.getState().session?.canUndo).toBe(false)
   })
 })
 
@@ -177,7 +220,7 @@ describe("useSession overlays", () => {
   it("shows the edited text when undo brings the card back from the next one", async () => {
     useSession.getState().overlayCard(edited)
     mocks.gradeCard.mockResolvedValueOnce(session({ current: card("c2"), graded: 1 }))
-    mocks.undoGrade.mockResolvedValueOnce(snapshot)
+    mocks.undoGrade.mockResolvedValueOnce({ ...snapshot, graded: 0 })
 
     await useSession.getState().grade("good")
     expect(shownCard(useSession.getState())?.id).toBe("c2")

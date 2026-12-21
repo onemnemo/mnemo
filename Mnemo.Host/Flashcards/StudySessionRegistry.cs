@@ -159,8 +159,6 @@ public sealed class StudySessionEntry
 
     public void RecordUndo() => Graded = Math.Max(0, Graded - 1);
 
-    public void ClearUndo() => Graded = 0;
-
     /// <summary>
     /// The token only cancels the wait for the gate. A started mutation runs to completion.
     /// Abandoning a grade halfway would commit the review without advancing the queue.
