@@ -26,8 +26,8 @@ import { newRowCells, newRowClear } from "../view/newRow"
 import { groupCellChange, type RowMove } from "./row-drag"
 
 export interface RowActions {
-  /** Adds a row to the group with the cells the view and group give it, after `afterRowId`, before `beforeRowId`, or at the end. The id of the new row, or null when the host refused. */
-  create: (groupKey: string, afterRowId?: string, beforeRowId?: string) => Promise<string | null>
+  /** Adds a row to the group with the cells the view and group give it, after `afterRowId`, before `beforeRowId`, or at the end. The new row with its history entry, or null when the host refused. */
+  create: (groupKey: string, afterRowId?: string, beforeRowId?: string) => Promise<{ rowId: string; entryId: number } | null>
   duplicate: (rowId: string) => void
   /** Copies each row after itself, as one history entry. */
   duplicateMany: (rowIds: readonly string[]) => Promise<void>
@@ -69,7 +69,7 @@ export function useRowActions(
           })
           recorder.add(createdPart([row]))
           recorder.finish()
-          return row.noteId
+          return { rowId: row.noteId, entryId: recorder.entryId }
         } catch {
           recorder.cancel()
           return null

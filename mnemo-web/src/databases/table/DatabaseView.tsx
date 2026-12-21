@@ -300,22 +300,33 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
     attachToast(databaseId, movedAway.entryId, toastId)
   }, [movedAway, shownIds, rows, schema, selected, t, databaseId])
 
-  // A new row that the view does not show has nothing to start editing.
+  // A new row that a filter hides has nothing to start editing, so a toast opens it instead.
+  const createdEntry = useRef<{ rowId: string; entryId: number } | null>(null)
   useEffect(() => {
-    if (pendingEdit !== null && rows?.some((row) => row.noteId === pendingEdit) && !shownIds.has(pendingEdit)) setPendingEdit(null)
-  }, [pendingEdit, rows, shownIds])
+    if (pendingEdit === null || shownIds.has(pendingEdit) || !rows?.some((row) => row.noteId === pendingEdit)) return
+    setPendingEdit(null)
+    const made = createdEntry.current
+    if (made?.rowId !== pendingEdit) return
+    createdEntry.current = null
+    const toastId = toast.action(t("NotesEditor", "DatabaseRowCreatedHidden"), { primary: { label: t("NotesEditor", "DatabaseRowOpen"), onClick: () => openRow(made.rowId) } })
+    attachToast(databaseId, made.entryId, toastId)
+  }, [pendingEdit, rows, shownIds, t, openRow, databaseId])
 
   const createAndEdit = useCallback(
     (groupKey: string, afterRowId?: string, beforeRowId?: string) => {
       if (collapsedHere.has(groupKey)) toggleGroup(groupKey)
       if (!rowActions) return
       setAwaitingRow(true)
-      void rowActions.create(groupKey, afterRowId, beforeRowId).then((id) => {
+      void rowActions.create(groupKey, afterRowId, beforeRowId).then((made) => {
         setAwaitingRow(false)
-        if (id !== null) setPendingEdit(id)
+        if (made === null) return
+        createdEntry.current = made
+        // An empty row matches no search, so the search ends to show it.
+        toggleSearch(false)
+        setPendingEdit(made.rowId)
       })
     },
-    [rowActions, collapsedHere, toggleGroup],
+    [rowActions, collapsedHere, toggleGroup, toggleSearch],
   )
   const editStarted = useCallback(() => setPendingEdit(null), [])
   const openRowOther = useCallback(
