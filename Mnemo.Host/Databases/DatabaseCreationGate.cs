@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Mnemo.Core.Services;
 using Mnemo.Host.Contracts;
+using Mnemo.Infrastructure.Services.Databases.Persistence;
 using Mnemo.Sync.Setup;
 
 namespace Mnemo.Host.Databases;
@@ -40,13 +41,16 @@ public static class DatabaseCreationGate
         builder.AddEndpointFilter(async (context, next) =>
         {
             var services = context.HttpContext.RequestServices;
-            if (services.GetRequiredService<ISyncEnabled>().IsEnabled)
-            {
-                return Results.Json(
-                    new ErrorDto("databases_sync_on", "Databases cannot be created while sync is on."),
-                    statusCode: StatusCodes.Status403Forbidden);
-            }
-
-            return await next(context).ConfigureAwait(false);
+            return services.GetRequiredService<ISyncEnabled>().IsEnabled
+                ? Refusal()
+                : await next(context).ConfigureAwait(false);
         });
+
+    /// <summary>The same refusal for copying a note, when the copy would bring a database with it. Null when the copy may go on.</summary>
+    public static async Task<IResult?> RefuseCopyAsync(ISyncEnabled sync, IDatabaseStore databases, string noteId, CancellationToken cancellationToken) =>
+        sync.IsEnabled && (await databases.ListByHostAsync(noteId, cancellationToken).ConfigureAwait(false)).Count > 0 ? Refusal() : null;
+
+    private static IResult Refusal() => Results.Json(
+        new ErrorDto("databases_sync_on", "Databases cannot be created while sync is on."),
+        statusCode: StatusCodes.Status403Forbidden);
 }

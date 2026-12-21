@@ -28,6 +28,7 @@ import {
   databaseListKey,
   databaseQueryOptions,
   databaseRowsPageQueryOptions,
+  duplicateDatabase,
   fetchDatabase,
   fetchDatabaseRowsPage,
   trashDatabase,
@@ -106,7 +107,7 @@ export const databaseReadServices: DatabaseReadServices = {
 
 const translate = () => createTranslate(useI18nStore.getState().bundle)
 
-/** Says why a create or a delete was refused, since nothing happens and the row or key would otherwise look dead. */
+/** Says why a create or a copy was refused, since nothing is inserted and the row or key would otherwise look dead. */
 function reportRefusal(error: unknown): void {
   const code = error instanceof ApiError ? error.code : undefined
   if (code === "databases_sync_on") toast.warning(translate()("NotesEditor", "DatabaseSyncOnToast"))
@@ -203,6 +204,19 @@ export function createDatabaseBlockServices(hostNoteId: string): DatabaseBlockSe
       if (databaseIds.some(blocks.isBack)) await returned()
       const gone = [...taken].filter(([id]) => !blocks.isBack(id)).map(([, action]) => action)
       offerUndoDelete(translate(), refresh, gone, blocks.putBack)
+    },
+
+    async copy(databaseIds) {
+      try {
+        const copies = new Map<string, string>()
+        for (const id of databaseIds) copies.set(id, await duplicateDatabase(id, hostNoteId))
+        invalidateLibrary(queryClient)
+        void invalidateNoteLibrary(queryClient)
+        return copies
+      } catch (error) {
+        reportRefusal(error)
+        throw error
+      }
     },
   }
 }

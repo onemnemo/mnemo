@@ -133,6 +133,11 @@ export function trashDatabase(id: string): Promise<TrashActionDto> {
   return apiFetch<TrashActionDto>(`${path(id)}/trash`, { method: "POST" })
 }
 
+/** Copies a database with its rows into a note, which then has to show it. Answers the copy's id. */
+export async function duplicateDatabase(id: string, hostNoteId: string): Promise<string> {
+  return (await apiFetch<{ id: string }>(`${path(id)}/duplicate`, post({ hostNoteId }))).id
+}
+
 /**
  * Moves rows of one database to the trash in one action, so one Undo restores them all. Up to 1,000 rows.
  * A row the trash already holds, or that is not a row of this database any more, comes back in `skipped`

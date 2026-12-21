@@ -1,5 +1,5 @@
-// A database block only names its database, so deleting the block alone would lose the rows.
-// The app does the database's part through a service.
+// A database block only names its database, so deleting or copying the block alone would lose the rows
+// or show the same ones twice. The app does the database's part through a service.
 
 import { Plugin, PluginKey, type EditorState, type Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
@@ -7,6 +7,11 @@ import type { Node as PMNode } from 'prosemirror-model';
 
 import { asOwnUndoStep, undo } from '../history';
 import type { DatabaseBlockServices } from '../registry/types';
+
+/** The copy that stands in for each database, by the id of the original. */
+export type DatabaseCopies = ReadonlyMap<string, string>;
+
+const NO_COPIES: DatabaseCopies = new Map();
 
 const servicesKey = new PluginKey<DatabaseBlockServices | undefined>('mnemo-database-blocks');
 
@@ -42,38 +47,44 @@ export function databaseBlocksPlugin(services: DatabaseBlockServices | undefined
 /** The notes with a delete question on its way or open. A held key would otherwise ask once for each repeat. */
 const asking = new WeakSet<EditorView>();
 
-/** The databases shown in a note. */
-function databasesIn(doc: PMNode): Set<string> {
-  const shown = new Set<string>();
+/** How many blocks show each database. */
+function databasesIn(doc: PMNode): Map<string, number> {
+  const counts = new Map<string, number>();
   doc.descendants((node) => {
     const id = node.type.name === 'database' ? String(node.attrs.databaseId ?? '') : '';
-    if (id !== '') shown.add(id);
+    if (id !== '') counts.set(id, (counts.get(id) ?? 0) + 1);
     return !node.isTextblock;
   });
-  return shown;
+  return counts;
 }
 
 /**
- * Dispatches a delete or a move made of whole blocks. One that takes the last block of a database asks
- * first and sends the database to Trash. It finishes later, so `build` runs again on the state of that moment.
+ * Dispatches a delete, a duplicate or a move made of whole blocks. One that takes the last block of a
+ * database asks first and sends the database to Trash. One that adds a block for a database already in
+ * the note copies the database first. Both finish later, so `build` runs again on the state of that moment.
  *
  * False when there is nothing to dispatch. `done` runs after the dispatch.
  */
 export function dispatchBlockChange(
   view: EditorView,
-  build: (state: EditorState) => Transaction | null,
+  build: (state: EditorState, copies: DatabaseCopies) => Transaction | null,
   done: () => void = () => {},
 ): boolean {
-  const tr = build(view.state);
+  const tr = build(view.state, NO_COPIES);
   if (!tr) return false;
 
   const services = servicesKey.getState(view.state);
-  const before = services ? databasesIn(tr.before) : new Set<string>();
+  const before = services ? databasesIn(tr.before) : new Map<string, number>();
   if (services && before.size > 0) {
     const after = databasesIn(tr.doc);
-    const dropped = [...before].filter((id) => !after.has(id));
+    const dropped = [...before.keys()].filter((id) => !after.has(id));
     if (dropped.length > 0) {
-      if (!asking.has(view)) void deleteAfterAsking(view, services, dropped, build, done);
+      if (!asking.has(view)) void deleteAfterAsking(view, services, dropped, (state) => build(state, NO_COPIES), done);
+      return true;
+    }
+    const doubled = [...after].filter(([id, count]) => count > (before.get(id) ?? 0)).map(([id]) => id);
+    if (doubled.length > 0) {
+      void insertAfterCopying(view, services, doubled, build, done);
       return true;
     }
   }
@@ -117,11 +128,32 @@ async function deleteAfterAsking(
   });
 }
 
+async function insertAfterCopying(
+  view: EditorView,
+  services: DatabaseBlockServices,
+  databaseIds: readonly string[],
+  build: (state: EditorState, copies: DatabaseCopies) => Transaction | null,
+  done: () => void,
+): Promise<void> {
+  let copies: DatabaseCopies;
+  try {
+    copies = await services.copy(databaseIds);
+  } catch {
+    // The service has said why. Without a copy there is nothing to insert.
+    return;
+  }
+  if (view.isDestroyed) return;
+  const tr = build(view.state, copies);
+  if (!tr) return;
+  view.dispatch(tr);
+  done();
+}
+
 /** Puts the database blocks alone back, each below the block it followed, in a note edited since. */
 function putBlocksBack(view: EditorView, before: PMNode, databaseIds: readonly string[]): void {
   const tr = view.state.tr;
   const missing = new Set(databaseIds);
-  for (const id of databasesIn(tr.doc)) missing.delete(id);
+  for (const id of databasesIn(tr.doc).keys()) missing.delete(id);
 
   const ends = new Map<unknown, number>();
   tr.doc.forEach((node, pos) => ends.set(node.attrs.sid, pos + node.nodeSize));

@@ -195,6 +195,11 @@ public sealed record BatchWriteDto(
     string? Title,
     Dictionary<string, JsonElement>? Expect);
 
+/// <summary>The note a copy of a database goes in.</summary>
+public sealed record DuplicateDatabaseDto(string? HostNoteId);
+
+public sealed record DatabaseCopyDto(string Id);
+
 /// <summary>One row a batch creates.</summary>
 public sealed record BatchNewRowDto(string? Title, Dictionary<string, JsonElement>? Set, IReadOnlyList<string>? Clear = null);
 

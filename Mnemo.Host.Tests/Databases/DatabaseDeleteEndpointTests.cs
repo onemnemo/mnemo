@@ -14,7 +14,8 @@ using Xunit;
 namespace Mnemo.Host.Tests.Databases;
 
 /// <summary>
-/// The route behind Delete of a database block, <c>/trash</c> on a database.
+/// The routes behind Delete and Duplicate of a database block and Duplicate of a page: <c>/trash</c> and
+/// <c>/duplicate</c> on a database, and <c>/duplicate</c> on a note.
 /// </summary>
 public sealed class DatabaseDeleteEndpointTests
 {
@@ -131,5 +132,69 @@ public sealed class DatabaseDeleteEndpointTests
         Assert.Equal(2, (await h.Databases.ListRowsAsync("db-1")).Count);
         Assert.Equal(0, await h.Trash.CountAsync());
         Assert.Equal(["host", "r0", "r1"], (await h.Notes.GetAllNoteSummariesAsync()).Select(note => note.NoteId).Order());
+    }
+
+    // ---- Duplicate -----------------------------------------------------------------------------------
+
+    [Fact]
+    public async Task Duplicating_a_database_answers_the_id_of_a_copy_with_its_own_rows()
+    {
+        await using var h = await SeedAsync();
+
+        var id = (await PostAsync(h, "/api/databases/db-1/duplicate", """{"hostNoteId":"host"}""")).GetProperty("id").GetString()!;
+
+        Assert.NotEqual("db-1", id);
+        Assert.Equal(["First", "Second"], (await h.Databases.ListRowsAsync(id)).Select(row => row.Title));
+        Assert.Equal(2, (await h.Databases.ListRowsAsync("db-1")).Count);
+    }
+
+    [Theory]
+    [InlineData("db-1", "{}", HttpStatusCode.BadRequest, "database_host_required")]
+    [InlineData("db-1", """{"hostNoteId":"nope"}""", HttpStatusCode.Conflict, "database_host_unavailable")]
+    [InlineData("nope", """{"hostNoteId":"host"}""", HttpStatusCode.NotFound, "unknown_database")]
+    public async Task A_copy_with_nowhere_to_go_is_refused(string database, string body, HttpStatusCode status, string code)
+    {
+        await using var h = await SeedAsync();
+
+        Assert.Equal(code, (await PostAsync(h, $"/api/databases/{database}/duplicate", body, status)).GetProperty("error").GetString());
+        Assert.Single(await h.Databases.ListAsync());
+    }
+
+    [Fact]
+    public async Task Duplicating_a_page_copies_its_database_and_places_the_copy_last()
+    {
+        await using var h = await SeedAsync();
+
+        var copy = await PostAsync(h, "/api/notes/host/duplicate", """{"title":"Page (copy)"}""");
+
+        var id = copy.GetProperty("id").GetString()!;
+        Assert.Equal("Page (copy)", copy.GetProperty("title").GetString());
+        var database = Assert.Single(await h.Databases.ListByHostAsync(id));
+        Assert.True(await h.Databases.IsLiveAsync(database.Id));
+        Assert.Equal(["First", "Second"], (await h.Databases.ListRowsAsync(database.Id)).Select(row => row.Title));
+        Assert.True((await h.Notes.GetNoteAsync(id))!.Order > (await h.Notes.GetNoteAsync("host"))!.Order);
+    }
+
+    [Fact]
+    public async Task Duplicating_a_page_that_is_gone_or_in_the_trash_is_a_404()
+    {
+        await using var h = await SeedAsync();
+        await h.Store.CaptureNoteAsync("host", "entry");
+
+        Assert.Equal("unknown_note", (await PostAsync(h, "/api/notes/host/duplicate", expected: HttpStatusCode.NotFound)).GetProperty("error").GetString());
+        Assert.Equal("unknown_note", (await PostAsync(h, "/api/notes/nope/duplicate", expected: HttpStatusCode.NotFound)).GetProperty("error").GetString());
+    }
+
+    [Fact]
+    public async Task While_sync_is_on_only_copies_that_would_make_a_database_are_refused()
+    {
+        await using var h = await SeedAsync();
+        await h.Notes.SaveNoteAsync(new Note { NoteId = "plain", Title = "Plain" });
+        h.SyncState.IsEnabled = true;
+
+        Assert.Equal("databases_sync_on", (await PostAsync(h, "/api/databases/db-1/duplicate", """{"hostNoteId":"host"}""", HttpStatusCode.Forbidden)).GetProperty("error").GetString());
+        Assert.Equal("databases_sync_on", (await PostAsync(h, "/api/notes/host/duplicate", expected: HttpStatusCode.Forbidden)).GetProperty("error").GetString());
+        Assert.Equal("Plain", (await PostAsync(h, "/api/notes/plain/duplicate")).GetProperty("title").GetString());
+        await PostAsync(h, "/api/databases/db-1/rows/r0/duplicate");
     }
 }

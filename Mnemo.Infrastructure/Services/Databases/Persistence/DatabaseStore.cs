@@ -601,21 +601,7 @@ public sealed partial class DatabaseStore : IDatabaseStore
 
             var now = _time.GetUtcNow();
             var record = database with { HostNoteId = host.NoteId, CreatedAt = now, UpdatedAt = now };
-            await using (var cmd = write.Connection.CreateCommand())
-            {
-                cmd.Transaction = write.Transaction;
-                cmd.CommandText = DatabaseSqlMap.UpsertDatabaseSql;
-                DatabaseSqlMap.BindDatabase(
-                    cmd,
-                    record,
-                    DatabaseSchemaCodec.EncodeProperties(record.Properties),
-                    DatabaseSchemaCodec.EncodeViews(record.Views),
-                    DatabaseSchemaCodec.EncodeExtra(record.Extra),
-                    now);
-                await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
-            }
-
-            await RecomputeInHostBodyAsync(write, record.Id, record.HostNoteId).ConfigureAwait(false);
+            await InsertDatabaseAsync(write, record).ConfigureAwait(false);
             var made = await InsertRowsAsync(write, record.Id, rows, before: null, after: null, now).ConfigureAwait(false);
             wrote = true;
             return DatabaseResult<DatabaseCreated>.Success(new DatabaseCreated(record, made));
@@ -623,6 +609,26 @@ public sealed partial class DatabaseStore : IDatabaseStore
         if (wrote)
             RaiseCommitted(database.Id);
         return result;
+    }
+
+    /// <summary>Writes a new record whose host is already stored.</summary>
+    private static async Task InsertDatabaseAsync(NoteCommitStore.SharedWrite write, DatabaseRecord record)
+    {
+        await using (var cmd = write.Connection.CreateCommand())
+        {
+            cmd.Transaction = write.Transaction;
+            cmd.CommandText = DatabaseSqlMap.UpsertDatabaseSql;
+            DatabaseSqlMap.BindDatabase(
+                cmd,
+                record,
+                DatabaseSchemaCodec.EncodeProperties(record.Properties),
+                DatabaseSchemaCodec.EncodeViews(record.Views),
+                DatabaseSchemaCodec.EncodeExtra(record.Extra),
+                record.UpdatedAt);
+            await cmd.ExecuteNonQueryAsync(write.CancellationToken).ConfigureAwait(false);
+        }
+
+        await RecomputeInHostBodyAsync(write, record.Id, record.HostNoteId).ConfigureAwait(false);
     }
 
     /// <inheritdoc />

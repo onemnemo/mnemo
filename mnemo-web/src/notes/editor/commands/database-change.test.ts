@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import type { Node as PMNode } from 'prosemirror-model';
 
@@ -21,6 +22,7 @@ type Blocks = Parameters<typeof buildNoteEditState>[0];
 
 const confirmDelete = vi.fn<DatabaseBlockServices['confirmDelete']>();
 const moveToTrash = vi.fn<DatabaseBlockServices['moveToTrash']>();
+const copy = vi.fn<DatabaseBlockServices['copy']>();
 const returned = vi.fn<DatabaseBlockServices['returned']>();
 const views: EditorView[] = [];
 
@@ -30,6 +32,7 @@ beforeEach(() => {
   confirmDelete.mockReset().mockResolvedValue(true);
   moveToTrash.mockReset().mockResolvedValue(undefined);
   returned.mockReset().mockResolvedValue(undefined);
+  copy.mockReset().mockImplementation((ids) => Promise.resolve(new Map(ids.map((id) => [id, `${id}-copy`]))));
 });
 
 afterEach(() => {
@@ -41,7 +44,7 @@ const text = (value: string): Blocks[number] => block('Text', [span(value)]);
 const database = (id: string): Blocks[number] => block('Database', [span('')], { kind: 'database', databaseId: id });
 
 function mount(...blocks: Blocks): { view: EditorView; registry: BlockRegistry } {
-  const built = buildNoteEditState(blocks, { databaseBlocks: { confirmDelete, moveToTrash, returned } });
+  const built = buildNoteEditState(blocks, { databaseBlocks: { confirmDelete, moveToTrash, copy, returned } });
   if (!built.ok) throw new Error('fixture did not build');
   const container = document.createElement('div');
   document.body.appendChild(container);
@@ -141,6 +144,24 @@ describe('deleting a block that shows a database', () => {
     expect(shape(mounted.view)).toEqual(['more a', 'b']);
   });
 
+  it('takes what was selected at the key press when a copy lands while the question is open', async () => {
+    let land = () => {};
+    copy.mockImplementation(() => new Promise((resolve) => (land = () => resolve(new Map([['db', 'db-copy']])))));
+    let answer: (yes: boolean) => void = () => {};
+    confirmDelete.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+    const { view, registry } = mount(text('a'), text('b'), database('db'));
+    setBlockSelection(view, selectAll(orderedSids(view.state.doc, registry).slice(1, 3)));
+    press(view, { key: 'd', ctrlKey: true });
+    press(view, { key: 'Delete' });
+    land();
+    await settled();
+    expect(shape(view)).toEqual(['a', 'b', '#db', 'b', '#db-copy']);
+    answer(true);
+    await settled();
+    expect(shape(view)).toEqual(['a', 'b', '#db-copy']);
+    expect(moveToTrash).toHaveBeenCalledWith(['db'], expect.anything());
+  });
+
   it('asks once while the key is held, and again for a later delete', async () => {
     confirmDelete.mockResolvedValue(false);
     const { view, registry } = mount(text('a'), database('db'));
@@ -207,7 +228,7 @@ describe('putting the blocks back', () => {
   });
 
   it('saves the note again when the undo comes after the save', async () => {
-    const built = buildNoteEditState([text('a'), database('db')], { databaseBlocks: { confirmDelete, moveToTrash, returned } });
+    const built = buildNoteEditState([text('a'), database('db')], { databaseBlocks: { confirmDelete, moveToTrash, copy, returned } });
     if (!built.ok) throw new Error('fixture did not build');
     const saved: string[][] = [];
     const session = createNoteSession({
@@ -240,5 +261,44 @@ describe('putting the blocks back', () => {
     const { view, putBack } = await deleted(text('a'), text('b'), database('db'));
     view.destroy();
     expect(putBack()).toBe(false);
+  });
+});
+
+describe('duplicating a block that shows a database', () => {
+  it('inserts a block for the copy, not a second one for the same database', async () => {
+    const mounted = mount(text('a'), database('db'), text('b'));
+    const done = vi.fn();
+    run(mounted, 1, 'duplicate', done);
+    expect(done).not.toHaveBeenCalled();
+    typeAtStart(mounted.view, 'more ');
+    await settled();
+    expect(shape(mounted.view)).toEqual(['more a', '#db', '#db-copy', 'b']);
+    expect(done).toHaveBeenCalledOnce();
+    expect(new Set(orderedSids(mounted.view.state.doc, mounted.registry)).size).toBe(4);
+  });
+
+  it('copies every database in a marked run once for the key', async () => {
+    const { view, registry } = mount(text('a'), database('one'), database('two'), text('b'));
+    setBlockSelection(view, selectAll(orderedSids(view.state.doc, registry).slice(0, 3)));
+    expect(press(view, { key: 'd', ctrlKey: true })).toBe(true);
+    await settled();
+    expect(copy).toHaveBeenCalledExactlyOnceWith(['one', 'two']);
+    expect(shape(view)).toEqual(['a', '#one', '#two', 'a', '#one-copy', '#two-copy', 'b']);
+  });
+
+  it('inserts nothing when a copy fails', async () => {
+    copy.mockRejectedValue(new Error('refused'));
+    const mounted = mount(text('a'), database('db'));
+    run(mounted, 1, 'duplicate');
+    await settled();
+    expect(shape(mounted.view)).toEqual(['a', '#db']);
+  });
+
+  it('runs at once for a block with no database', () => {
+    const { view } = mount(text('a'), database('db'));
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 2)));
+    press(view, { key: 'd', ctrlKey: true });
+    expect(shape(view)).toEqual(['a', 'a', '#db']);
+    expect(copy).not.toHaveBeenCalled();
   });
 });

@@ -7,6 +7,7 @@ import type { IconName } from '@/components/icon/icon-registry';
 
 import { isListItem } from '../blocks/shared';
 import { indentTransaction, outdentTransaction } from '../commands/list-nesting';
+import type { DatabaseCopies } from '../commands/database-change';
 import { convertBlockType } from '../commands/structure';
 import type { BlockRegistry } from '../registry/build';
 import { walkBlocks } from '../projection/document';
@@ -165,28 +166,38 @@ export function canOutdent(loc: BlockLocation): boolean {
   return isListItem(loc.parent);
 }
 
-/** Cleared so the identity plugin mints a new one for each block. */
-function withFreshIdentity(node: PMNode): PMNode {
+/** Cleared so the identity plugin mints a new one for each block. A copied database takes its original's place. */
+function withFreshIdentity(node: PMNode, copies?: DatabaseCopies): PMNode {
   // Text nodes have no identity and cannot be rebuilt through type.create.
   if (node.isText) return node;
   const carriesIdentity = 'sid' in node.attrs && 'id' in node.attrs;
-  const attrs = carriesIdentity ? { ...node.attrs, id: '', sid: '' } : node.attrs;
+  const copy = node.type.name === 'database' ? copies?.get(String(node.attrs.databaseId)) : undefined;
+  const attrs = {
+    ...node.attrs,
+    ...(carriesIdentity ? { id: '', sid: '' } : {}),
+    ...(copy === undefined ? {} : { databaseId: copy }),
+  };
   if (node.content.childCount === 0) return node.type.create(attrs, null, node.marks);
   const children: PMNode[] = [];
-  node.content.forEach((child) => children.push(withFreshIdentity(child)));
+  node.content.forEach((child) => children.push(withFreshIdentity(child, copies)));
   return node.type.create(attrs, children, node.marks);
 }
 
 /** Two blocks must never share a sid. */
-export function duplicateBlock(state: EditorState, loc: BlockLocation): Transaction {
+export function duplicateBlock(state: EditorState, loc: BlockLocation, copies?: DatabaseCopies): Transaction {
   const { pos, node } = loc;
-  return state.tr.insert(pos + node.nodeSize, withFreshIdentity(node));
+  return state.tr.insert(pos + node.nodeSize, withFreshIdentity(node, copies));
 }
 
-export function duplicateBlockRun(state: EditorState, first: BlockLocation, last: BlockLocation): Transaction {
+export function duplicateBlockRun(
+  state: EditorState,
+  first: BlockLocation,
+  last: BlockLocation,
+  databases?: DatabaseCopies,
+): Transaction {
   const end = last.pos + last.node.nodeSize;
   const copies: PMNode[] = [];
-  state.doc.slice(first.pos, end).content.forEach((node) => copies.push(withFreshIdentity(node)));
+  state.doc.slice(first.pos, end).content.forEach((node) => copies.push(withFreshIdentity(node, databases)));
   return state.tr.insert(end, copies);
 }
 

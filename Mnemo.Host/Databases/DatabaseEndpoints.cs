@@ -259,6 +259,11 @@ public static class DatabaseEndpoints
                 : Refuse(result.Failure!, id);
         }).RequireNotesMigrated().RequireLibraryReady();
 
+        endpoints.MapPost("/api/databases/{id}/duplicate", DuplicateAsync)
+            .RequireNotesMigrated()
+            .RequireLibraryReady()
+            .RequireDatabaseCreation();
+
         endpoints.MapPost("/api/databases/{id}/trash", TrashAsync)
             .RequireNotesMigrated()
             .RequireLibraryReady()
@@ -286,53 +291,46 @@ public static class DatabaseEndpoints
 
     /// <summary>
     /// Copies a row: a new note with the title, emoji, cover, tags and body of the source, the same cells,
-    /// and a place right after the source. Blocks are copied as the notes screen copies them, so ids
-    /// inside the body stay as they were, and a block that points at another page or database points
-    /// there still. The copy is not a favourite. A <c>ref</c> or raw cell cannot be written by this build,
-    /// so the copy goes without it. A row whose note the trash holds, or whose note is not on this
-    /// device, is refused. The held check is best effort: the trash can take the row between the check
-    /// and the write.
+    /// and a place right after the source. A database the row's page holds is copied with it. The copy is not
+    /// a favourite. A row whose note the trash holds, or whose note is not on this device, is refused. The
+    /// held check is best effort: the trash can take the row between the check and the write.
     /// </summary>
     private static async Task<IResult> DuplicateRowAsync(
         string id,
         string noteId,
         IDatabaseStore databases,
-        INoteService notes,
         INoteTrashStore trash,
+        ISyncEnabled sync,
         CancellationToken cancellationToken)
     {
         if (await databases.GetAsync(id, cancellationToken).ConfigureAwait(false) is null)
             return UnknownDatabase(id);
-
-        var source = await databases.GetRowAsync(noteId, cancellationToken).ConfigureAwait(false);
-        if (source is null || source.DatabaseId != id)
+        if (await databases.GetRowDatabaseIdAsync(noteId, cancellationToken).ConfigureAwait(false) != id)
             return UnknownRow(noteId);
-
-        var held = await trash.HeldNoteIdsAsync(cancellationToken).ConfigureAwait(false);
-        if (held.ContainsKey(noteId))
+        if ((await trash.HeldNoteIdsAsync(cancellationToken).ConfigureAwait(false)).ContainsKey(noteId))
             return Results.Conflict(new ErrorDto("database_row_held", "A row in the trash cannot be duplicated."));
+        if (await DatabaseCreationGate.RefuseCopyAsync(sync, databases, noteId, cancellationToken).ConfigureAwait(false) is { } refusal)
+            return refusal;
 
-        if (await notes.GetNoteAsync(noteId).ConfigureAwait(false) is not { } note)
-            return UnknownRow(noteId);
-
-        var copy = JsonSerializer.Deserialize<Note>(JsonSerializer.Serialize(note))!;
-        copy.NoteId = Guid.NewGuid().ToString();
-        copy.Sid = string.Empty;
-        copy.Ver = 0;
-        copy.IsFavorite = false;
-        copy.CreatedAt = default;
-
-        var cells = source.Values
-            .Where(pair => pair.Value is not (RefCell or RawCell))
-            .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
-        var result = await databases
-            .CreateRowsAsync(id, [new NewRow(copy, cells)], noteId, cancellationToken: cancellationToken)
-            .ConfigureAwait(false);
-        if (result.Failure?.Kind == DatabaseFailureKind.NeighbourNotInDatabase)
+        var result = await databases.CopyRowAsync(id, noteId, cancellationToken).ConfigureAwait(false);
+        if (result.Failure?.Kind == DatabaseFailureKind.RowMissing)
             return UnknownRow(noteId);
         return result.IsSuccess
-            ? Results.Ok(DatabaseRowDto.FromModel(result.Value![0], held: false))
+            ? Results.Ok(DatabaseRowDto.FromModel(result.Value!, held: false))
             : Refuse(result.Failure!, id);
+    }
+
+    private static async Task<IResult> DuplicateAsync(
+        string id,
+        DuplicateDatabaseDto body,
+        IDatabaseStore databases,
+        CancellationToken cancellationToken)
+    {
+        if (Blank(body.HostNoteId) is not { } hostNoteId)
+            return Results.BadRequest(new ErrorDto("database_host_required", "The copy needs the note that will hold it."));
+
+        var result = await databases.CopyAsync(id, hostNoteId, cancellationToken).ConfigureAwait(false);
+        return result.IsSuccess ? Results.Ok(new DatabaseCopyDto(result.Value!)) : Refuse(result.Failure!, id);
     }
 
     /// <summary>

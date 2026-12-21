@@ -127,7 +127,7 @@ describe("creation", () => {
   })
 })
 
-describe("deleting with the block", () => {
+describe("deleting and copying with the block", () => {
   const services = createDatabaseBlockServices("note-1")
   const calls: string[] = []
   let databases: Record<string, unknown>
@@ -263,6 +263,14 @@ describe("deleting with the block", () => {
     expect(toastTitles()).toEqual(["That change could not be saved"])
   })
 
+  it("copies into the open note, and says why when it is refused", async () => {
+    expect([...(await services.copy(["a", "b"]))]).toEqual([["a", "a-copy"], ["b", "b-copy"]])
+    expect(vi.mocked(apiFetch).mock.calls[0][1]?.body).toBe('{"hostNoteId":"note-1"}')
+
+    vi.mocked(apiFetch).mockRejectedValue(new ApiError("sync", 403, "databases_sync_on"))
+    await expect(services.copy(["a"])).rejects.toBeInstanceOf(ApiError)
+    expect(toastTitles()).toEqual(["Sync is on."])
+  })
 })
 
 describe("a refused create through the slash row", () => {

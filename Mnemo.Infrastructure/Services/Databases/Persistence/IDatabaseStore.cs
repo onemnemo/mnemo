@@ -203,6 +203,22 @@ public interface IDatabaseStore
     Task<DatabaseResult<DatabaseBatchResult>> ApplyBatchAsync(string databaseId, DatabaseBatch batch, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Copies a database with its views, properties and rows into the note, which has to hold the copy's block
+    /// for it to be live. The copy is inline and has the title the source shows. Row notes are copied with their
+    /// text, and a database one of them hosts is copied too. A row in the trash is left out. Answers the copy's id.
+    /// </summary>
+    Task<DatabaseResult<string>> CopyAsync(string id, string hostNoteId, CancellationToken cancellationToken = default);
+
+    /// <summary>Copies a row to the place right after it, with the databases its note hosts. It does not check whether the row's note is held.</summary>
+    Task<DatabaseResult<DatabaseRow>> CopyRowAsync(string databaseId, string noteId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Copies a note with its text and tags, and every database it hosts, under a new title. The copy is not a
+    /// favourite. Null when the note is missing or in the trash.
+    /// </summary>
+    Task<Note?> CopyNoteAsync(string noteId, string title, int order, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Gives a database whose block is gone from its note a page of its own, so the trash can take that page.
     /// Answers the page's id. Null, with nothing written, when there is no such database, when its note still
     /// has the block, or when nothing was ever put in it.
