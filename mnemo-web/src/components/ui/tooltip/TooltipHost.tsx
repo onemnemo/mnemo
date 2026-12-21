@@ -120,6 +120,11 @@ export function TooltipHost() {
       }
       cancel()
       latch(next)
+      // The hint would lie over the menu or popover the button has open.
+      if (/^(menu|dialog)$/.test(next.anchor.getAttribute("aria-haspopup") ?? "") && next.anchor.getAttribute("aria-expanded") === "true") {
+        hide()
+        return
+      }
       if (immediate || Date.now() - lastHide < WARM_WINDOW) {
         show(next)
         return
