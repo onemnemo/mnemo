@@ -8,14 +8,13 @@ import { useT } from "@/i18n/useT"
 
 import type { Property } from "../model/schema"
 import { currencyName, currencySymbol, CURRENCIES, MAX_UNIT, unitFrom } from "./currencies"
-import { currencyOf, DATE_FORMATS, dateFormatOf, decimalsOf, numberFormatOf, unitOf } from "./format"
+import { currencyOf, dateFormatChoices, dateFormatOf, decimalsOf, numberFormatOf, unitOf } from "./format"
 import { MenuTextField } from "./MenuTextField"
 import { liveOptions, statusDefaultId, statusGroupOf } from "./option-list"
 import { STATUS_GLYPH } from "./status-glyph"
 
 const NUMBER_LABEL = { plain: "DatabaseNumberPlain", separators: "DatabaseNumberSeparators", percent: "DatabaseNumberPercent" } as const
 const PLAIN_FORMATS = ["plain", "separators", "percent"] as const
-const DATE_LABEL = { medium: "DatabaseDateFormatMedium", iso: "DatabaseDateFormatIso" } as const
 const DECIMALS = [0, 1, 2, 3, 4, 5] as const
 
 /** Nothing for a type with no settings. Created and edited have none: the host takes formats on date only. */
@@ -74,14 +73,14 @@ export function PropertySettingsMenu({ property, onEdit }: { property: Property;
     )
   }
   if (property.type === "date") {
-    const format = dateFormatOf(config)
+    const formats = dateFormatChoices(locale, new Date().getFullYear(), dateFormatOf(config))
     const hour12 = config?.hour12
     return (
       <MenuSubMenu label={label("DatabaseColumnEditProperty")} icon="settings-2">
-        <MenuSubMenu label={label("DatabaseDateFormat")} hint={label(DATE_LABEL[format])}>
-          {DATE_FORMATS.map((choice) => (
-            <MenuCheckItem key={choice} checked={format === choice} onSelect={() => onEdit({ set: { format: choice } })}>
-              {label(DATE_LABEL[choice])}
+        <MenuSubMenu label={label("DatabaseDateFormat")} hint={formats.find((choice) => choice.chosen)?.text}>
+          {formats.map(({ format, text, chosen }) => (
+            <MenuCheckItem key={format} checked={chosen} onSelect={() => onEdit({ set: { format } })}>
+              {text}
             </MenuCheckItem>
           ))}
         </MenuSubMenu>

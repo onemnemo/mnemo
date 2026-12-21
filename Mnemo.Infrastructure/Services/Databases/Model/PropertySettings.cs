@@ -14,6 +14,8 @@ public static class PropertySettings
     public const string NumberUnit = "unit";
     public const string DateMedium = "medium";
     public const string DateIso = "iso";
+    public const string DateLong = "long";
+    public const string DateShort = "short";
 
     public const int MinDecimals = 0;
     public const int MaxDecimals = 5;
@@ -23,7 +25,7 @@ public static class PropertySettings
     public static bool IsKnownFormat(string? type, string? format) => type switch
     {
         DatabaseNames.PropertyTypes.Number => format is NumberPlain or NumberSeparators or NumberPercent or NumberCurrency or NumberUnit,
-        DatabaseNames.PropertyTypes.Date => format is DateMedium or DateIso,
+        DatabaseNames.PropertyTypes.Date => format is DateMedium or DateIso or DateLong or DateShort,
         _ => false,
     };
 

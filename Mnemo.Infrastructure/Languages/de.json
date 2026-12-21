@@ -1292,8 +1292,6 @@
     "DatabaseDateEndSwitch": "Enddatum",
     "DatabaseDateIncludeTime": "Mit Uhrzeit",
     "DatabaseDateFormat": "Datumsformat",
-    "DatabaseDateFormatMedium": "Lokales Format",
-    "DatabaseDateFormatIso": "JJJJ-MM-TT",
     "DatabaseTimeFormat": "Zeitformat",
     "DatabaseTime12": "12-Stunden-Format",
     "DatabaseTime24": "24-Stunden-Format",

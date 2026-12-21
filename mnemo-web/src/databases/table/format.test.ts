@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import type { PropertyConfig } from "../model/schema"
-import { formatDateCell, formatNumberCell } from "./format"
+import { dateFormatChoices, formatDateCell, formatNumberCell } from "./format"
 
 describe("formatNumberCell", () => {
   it("writes a plain number and a formatted one", () => {
@@ -58,6 +58,30 @@ describe("formatDateCell", () => {
   it("writes year, month and day in the ISO format, with the time", () => {
     expect(formatDateCell({ start: "2026-12-24" }, "en", undefined, "iso")).toBe("2026-12-24")
     expect(formatDateCell({ start: "2026-12-24T18:30" }, "en", false, "iso")).toBe("2026-12-24 18:30")
+  })
+
+  it("writes the long and the short date, with the time after a space", () => {
+    const text = (format: "long" | "short", locale: string, start = "2026-12-24") => formatDateCell({ start }, locale, false, format)
+    expect([text("long", "en"), text("long", "de"), text("long", "ja")]).toEqual(["December 24, 2026", "24. Dezember 2026", "2026\u5e7412\u670824\u65e5"])
+    expect([text("short", "en"), text("short", "nb"), text("short", "ja")]).toEqual(["12/24/2026", "24.12.2026", "2026/12/24"])
+    expect(text("long", "en", "2026-12-24T18:30")).toBe("December 24, 2026 18:30")
+    expect(formatDateCell({ start: "2026-12-24", end: "2027-01-03" }, "en", undefined, "long", 2026)).toBe("December 24 \u2192 January 3, 2027")
+    expect(formatDateCell({ start: "2026-12-24" }, "en", undefined, "short", 2026)).toBe("12/24/2026")
+  })
+
+  it("offers each way of writing a date once", () => {
+    expect(dateFormatChoices("en", 2026, "iso").map((choice) => [choice.text, choice.chosen])).toEqual([
+      ["Dec 22, 2026", false],
+      ["December 22, 2026", false],
+      ["12/22/2026", false],
+      ["2026-12-22", true],
+    ])
+    // German writes its medium date in digits, so the short one would be there twice.
+    expect(dateFormatChoices("de", 2026, "short").map((choice) => [choice.format, choice.text, choice.chosen])).toEqual([
+      ["medium", "22.12.2026", true],
+      ["long", "22. Dezember 2026", false],
+      ["iso", "2026-12-22", false],
+    ])
   })
 
   it("writes the medium date and a range", () => {

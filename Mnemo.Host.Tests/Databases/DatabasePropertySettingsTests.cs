@@ -130,6 +130,18 @@ public sealed class DatabasePropertySettingsTests
     }
 
     [Theory]
+    [InlineData("medium")]
+    [InlineData("iso")]
+    [InlineData("long")]
+    [InlineData("short")]
+    public async Task Every_date_format_is_stored_as_given(string format)
+    {
+        await using var h = await SeedAsync();
+        var config = Prop(await ReadAsync(await EditAsync(h, "dat11111", $$"""{"set":{"format":"{{format}}"} }""")), "dat11111").GetProperty("config");
+        Assert.Equal(format, config.GetProperty("format").GetString());
+    }
+
+    [Theory]
     [InlineData("currency", "NOK")]
     [InlineData("unit", "km/h")]
     [InlineData("unit", "m\u00b2")]
@@ -213,7 +225,7 @@ public sealed class DatabasePropertySettingsTests
     [InlineData("num11111", """{"set":{"format":""}}""")]
     [InlineData("num11111", """{"set":{"format":5}}""")]
     [InlineData("dat11111", """{"set":{"format":"percent"}}""")]
-    [InlineData("dat11111", """{"set":{"format":"long"}}""")]
+    [InlineData("dat11111", """{"set":{"format":"unit"}}""")]
     [InlineData("txt11111", """{"set":{"format":"plain"}}""")]
     [InlineData("title", """{"set":{"format":"plain"}}""")]
     [InlineData("num11111", """{"set":{"decimals":6}}""")]

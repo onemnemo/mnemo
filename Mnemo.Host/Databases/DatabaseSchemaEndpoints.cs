@@ -572,7 +572,7 @@ public static partial class DatabaseSchemaEndpoints
     /// Changes one property. <c>set</c> takes <c>name</c>, <c>type</c>, <c>deleted</c>, <c>options</c> (to
     /// append), <c>format</c>, <c>decimals</c>, <c>currency</c>, <c>unit</c>, <c>hour12</c> and
     /// <c>default</c>; <c>clear</c> takes the last six. A format must be in the vocabulary of the property's
-    /// type after the edit (number: plain, separators, percent, currency, unit; date: medium, iso), decimals
+    /// type after the edit (number: plain, separators, percent, currency, unit; date: medium, iso, long, short), decimals
     /// is 0 to 5, a currency is a three letter code, and a default must name a live option of a status
     /// property. The formats currency and unit need the setting of the same name, given or already stored. A change to select, multi or status turns the property's text, number and date
     /// cells into options in the same write (see <see cref="OptionsFromValues"/>); row edit times stay as they

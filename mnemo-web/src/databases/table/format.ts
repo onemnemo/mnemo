@@ -9,7 +9,7 @@ const WALL = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?$/
 /** The number formats the host stores, append only. Anything else reads as plain. */
 export const NUMBER_FORMATS = ["plain", "separators", "percent", "currency", "unit"] as const
 export type NumberFormat = (typeof NUMBER_FORMATS)[number]
-export const DATE_FORMATS = ["medium", "iso"] as const
+export const DATE_FORMATS = ["medium", "long", "short", "iso"] as const
 export type DateFormat = (typeof DATE_FORMATS)[number]
 
 export function numberFormatOf(config: PropertyConfig | undefined): NumberFormat {
@@ -33,7 +33,8 @@ export function unitOf(config: PropertyConfig | undefined): string | undefined {
 }
 
 export function dateFormatOf(config: PropertyConfig | undefined): DateFormat {
-  return config?.format === "iso" ? "iso" : "medium"
+  const format = config?.format
+  return (DATE_FORMATS as readonly string[]).includes(format ?? "") ? (format as DateFormat) : "medium"
 }
 
 /** Decimals when the property sets 0 to 5, otherwise undefined: the number shows as stored. */
@@ -134,10 +135,15 @@ function compactDate(date: Date, year: number, hasTime: boolean, locale: string,
 function formatWall(text: string, locale: string, hour12: boolean | undefined, format: DateFormat, thisYear?: number): string {
   const wall = wallDate(text)
   if (!wall) return text
-  if (format === "iso") {
-    if (!wall.hasTime) return text.slice(0, 10)
-    const time = dateFormatter(locale, { timeStyle: "short", hour12, timeZone: "UTC" }).format(wall.date)
-    return `${text.slice(0, 10)} ${time}`
+  if (format !== "medium") {
+    const year = format === "long" && wall.date.getUTCFullYear() === thisYear ? undefined : "numeric"
+    const day =
+      format === "iso"
+        ? text.slice(0, 10)
+        : dateFormatter(locale, { year, month: format === "long" ? "long" : "numeric", day: "numeric", timeZone: "UTC" }).format(wall.date)
+    if (!wall.hasTime) return day
+    // Joined here, because Intl puts a word between a long date and its time, which a paste would have to know.
+    return `${day} ${dateFormatter(locale, { timeStyle: "short", hour12, timeZone: "UTC" }).format(wall.date)}`
   }
   if (thisYear !== undefined) return compactDate(wall.date, wall.date.getUTCFullYear(), wall.hasTime, locale, hour12, thisYear, "UTC")
   return dateFormatter(locale, {
@@ -150,11 +156,18 @@ function formatWall(text: string, locale: string, hour12: boolean | undefined, f
 
 /**
  * A day or a wall time in the property's date format, with the time when there is one, and the end of a range.
- * With `thisYear` the medium format is short, and leaves that year out.
+ * With `thisYear` the medium format is short, and medium and long leave that year out.
  */
 export function formatDateCell(value: DateValue, locale: string, hour12?: boolean, format: DateFormat = "medium", thisYear?: number): string {
   const start = formatWall(value.start, locale, hour12, format, thisYear)
   return value.end === undefined ? start : `${start} \u2192 ${formatWall(value.end, locale, hour12, format, thisYear)}`
+}
+
+/** The date formats to choose from, each written as a day late in `year`. One that reads as an earlier one is left out. */
+export function dateFormatChoices(locale: string, year: number, current: DateFormat): { format: DateFormat; text: string; chosen: boolean }[] {
+  const write = (format: DateFormat) => formatDateCell({ start: `${String(year)}-12-22` }, locale, undefined, format)
+  const texts = [...new Set(DATE_FORMATS.map(write))]
+  return texts.map((text) => ({ format: DATE_FORMATS.find((format) => write(format) === text)!, text, chosen: write(current) === text }))
 }
 
 /** A moment, in the viewer's own zone. With `thisYear` it is short, and leaves that year out. */

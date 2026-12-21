@@ -1292,8 +1292,6 @@
     "DatabaseDateEndSwitch": "Fecha de fin",
     "DatabaseDateIncludeTime": "Incluir hora",
     "DatabaseDateFormat": "Formato de fecha",
-    "DatabaseDateFormatMedium": "Formato local",
-    "DatabaseDateFormatIso": "AAAA-MM-DD",
     "DatabaseTimeFormat": "Formato de hora",
     "DatabaseTime12": "12 horas",
     "DatabaseTime24": "24 horas",

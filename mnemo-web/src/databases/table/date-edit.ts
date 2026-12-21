@@ -170,6 +170,12 @@ function namedMonthDate(text: string, locale: string): { day: string | null; res
   return { day: validDay(Number(match[3]), month, Number(first ? match[2] : match[1])), rest: match[4]?.replace(/^at\s+/i, "") }
 }
 
+/** A Japanese date with its units, as in 2026年12月22日. */
+function kanjiDate(text: string): { day: string | null; rest: string | undefined } | null {
+  const match = /^(\d{4})年(\d{1,2})月(\d{1,2})日(?:\s*(.+))?$/.exec(text)
+  return match && { day: validDay(Number(match[1]), Number(match[2]), Number(match[3])), rest: match[4] }
+}
+
 /**
  * A typed date as a stored day, with its time when one follows: ISO (2026-12-05), the locale's numeric
  * short date (05.12.2026, 12/5/2026) or a date with the month's name. Null when the text is none of them.
@@ -178,7 +184,7 @@ export function parseTypedDate(text: string, locale: string): { day: string; tim
   const trimmed = text.trim()
   const iso = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:[T\s,]+(.+))?$/.exec(trimmed)
   const numeric = /^(\d{1,4})[./\-\s]+(\d{1,2})[./\-\s]+(\d{1,4})\.?(?:[\s,]+(.+))?$/.exec(trimmed)
-  const named = namedMonthDate(trimmed, locale)
+  const named = namedMonthDate(trimmed, locale) ?? kanjiDate(trimmed)
   let day: string | null = null
   let rest: string | undefined
   if (named) {

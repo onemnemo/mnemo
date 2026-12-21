@@ -1292,8 +1292,6 @@
     "DatabaseDateEndSwitch": "Sluttdato",
     "DatabaseDateIncludeTime": "Ta med klokkeslett",
     "DatabaseDateFormat": "Datoformat",
-    "DatabaseDateFormatMedium": "Lokalt format",
-    "DatabaseDateFormatIso": "ÅÅÅÅ-MM-DD",
     "DatabaseTimeFormat": "Tidsformat",
     "DatabaseTime12": "12-timers",
     "DatabaseTime24": "24-timers",

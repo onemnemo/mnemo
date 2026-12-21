@@ -1264,8 +1264,6 @@
     "DatabaseDateEndSwitch": "終了日",
     "DatabaseDateIncludeTime": "時刻を含める",
     "DatabaseDateFormat": "日付形式",
-    "DatabaseDateFormatMedium": "ローカル形式",
-    "DatabaseDateFormatIso": "YYYY-MM-DD",
     "DatabaseTimeFormat": "時刻形式",
     "DatabaseTime12": "12時間制",
     "DatabaseTime24": "24時間制",
