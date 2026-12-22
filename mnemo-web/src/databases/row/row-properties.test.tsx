@@ -111,6 +111,14 @@ describe("values on a row's page", () => {
     expect(harness.writesTo(/\/cells$/)[1].body).toEqual({ clear: ["note"] })
   })
 
+  it("leaves the Return that confirms a conversion to the input method", async () => {
+    mount()
+    act(() => control("note").focus())
+    key(control("note"), "Enter", { keyCode: 229 })
+    await settle()
+    expect(document.querySelector("textarea")).toBeNull()
+  })
+
   it("moves between values with the arrows", () => {
     mount()
     act(() => control("note").focus())

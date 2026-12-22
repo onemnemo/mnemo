@@ -609,6 +609,8 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
                         size="sm"
                         variant="solid"
                         icon={<AppIcon name="plus" size={13} />}
+                        // A board with no column to add to says what it needs, or lists the hidden ones, in its place.
+                        disabled={newRowGroup() === null}
                         onClick={() => {
                           const groupKey = newRowGroup()
                           if (groupKey !== null) createAndEdit(groupKey)

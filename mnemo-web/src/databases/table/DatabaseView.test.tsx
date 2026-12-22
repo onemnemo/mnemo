@@ -275,6 +275,34 @@ describe("DatabaseView", () => {
       scroller.remove()
     })
 
+    it("brings an active row that was scrolled away back before its menu opens", async () => {
+      seed(
+        databaseDto([tableView]),
+        Array.from({ length: 100 }, (_, i) => rowDto(i)),
+      )
+      const { scroller, ref } = rig()
+      mount(ref)
+      const scrollTo = (top?: number) =>
+        act(async () => {
+          if (top !== undefined) scroller.scrollTop = top
+          scroller.dispatchEvent(new Event("scroll"))
+        })
+      await act(async () => {
+        host.querySelector('[data-row-id="r2"] [role="gridcell"]')!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }))
+        window.dispatchEvent(new MouseEvent("pointerup", { bubbles: true }))
+      })
+      await scrollTo(ROW_HEIGHT * 60)
+      expect(host.querySelector('[data-row-id="r2"]')).toBeNull()
+
+      act(() => {
+        host.querySelector('[role="grid"]')!.dispatchEvent(new KeyboardEvent("keydown", { key: "F10", shiftKey: true, bubbles: true, cancelable: true }))
+      })
+      await scrollTo()
+      expect(host.querySelector('[data-row-id="r2"]')).not.toBeNull()
+      expect(document.querySelector("[role='menu']")).not.toBeNull()
+      scroller.remove()
+    })
+
     it("mounts the slice under the scroller's position", () => {
       seed(
         databaseDto([tableView]),

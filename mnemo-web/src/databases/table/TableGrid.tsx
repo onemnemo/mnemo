@@ -7,6 +7,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu"
 import { IconButton } from "@/components/ui/icon-button"
 import { useT } from "@/i18n/useT"
+import { isComposingKey } from "@/lib/composing"
 import { openExternally } from "@/lib/external"
 import { NoteOverhangContext, NoteScrollerContext } from "@/lib/scroller-context"
 import { cn } from "@/lib/utils"
@@ -17,6 +18,7 @@ import { columnWidthOf, reachOf, reachStyle } from "../reach"
 import { useScrollEdges } from "../scroll-edges"
 import type { DatabaseSchema, Property, View } from "../model/schema"
 import { GroupHeader } from "../layout/GroupHeader"
+import { useKeyMenu } from "../layout/use-key-menu"
 import { groupPropertyOf, type ViewGroupResult } from "../view/engine"
 import { newRowCells, newRowClear } from "../view/newRow"
 import { CellEditingContext, type EditorClose, type EditorCommit } from "./cell-editing"
@@ -395,6 +397,8 @@ export function TableGrid({
   const original = useRef("")
 
   const [menuRow, setMenuRow] = useState<string | null>(null)
+  const focusGrid = useCallback(() => gridRef.current?.focus({ preventScroll: true }), [])
+  const { opened: menuOpened, onMenuClosed } = useKeyMenu(focusGrid)
   // The gutter hangs left of the table; where the note has less room than it needs, the add button gives way and the handle and box stay whole.
   const [narrow, setNarrow] = useState(false)
   const selectionRef = useRef(selection)
@@ -626,7 +630,7 @@ export function TableGrid({
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     // Keys typed while a new row is on its way wait for its title field.
-    if (awaitingRef.current && event.target === event.currentTarget && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) {
+    if (awaitingRef.current && event.target === event.currentTarget && !isComposingKey(event)) {
       const plain = !event.ctrlKey && !event.metaKey && !event.altKey
       if (plain && event.key.length === 1) {
         event.preventDefault()
@@ -664,6 +668,9 @@ export function TableGrid({
     ) {
       event.preventDefault()
       event.stopPropagation()
+      menuOpened()
+      // The menu hangs on the row, which may have been scrolled out of the drawn ones.
+      if (activeEntry !== undefined) revealRef.current(activeEntry)
       setMenuRow(stateRef.current.active.rowId)
       return
     }
@@ -671,7 +678,7 @@ export function TableGrid({
     if (event.target === event.currentTarget && !idle.editing && idle.active && !awaitingRef.current) {
       const property = propertyOf(idle.active.columnId)
       // An input method starts its text with this key, so the field opens now and takes the composition.
-      if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) {
+      if (isComposingKey(event)) {
         const kind = editKindOf(property)
         if (layoutRef.current.editable && (property?.type === "title" || kind === "field")) {
           const { rowId, columnId } = idle.active
@@ -717,7 +724,7 @@ export function TableGrid({
     if (event.target !== event.currentTarget && !(event.target instanceof HTMLInputElement)) return
     // A menu or panel opened from the header portals out of the grid but still bubbles through it.
     if (event.target instanceof Node && !event.currentTarget.contains(event.target)) return
-    if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return
+    if (isComposingKey(event)) return
     const previous = stateRef.current
     const result = reduceGridKey(previous, keyInputOf(event), layoutNow())
     if (!result.handled) {
@@ -1285,6 +1292,7 @@ export function TableGrid({
             onLeave={leaveHover}
             onSelect={selectRow}
             onMenu={onGutterMenu}
+            onMenuClosed={onMenuClosed}
             onDragStart={begin}
           />,
         )

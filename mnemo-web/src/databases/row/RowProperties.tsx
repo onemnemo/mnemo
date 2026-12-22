@@ -12,6 +12,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { intlLocale } from "@/i18n/intl-locale"
 import { useI18nStore } from "@/i18n/store"
 import { useT } from "@/i18n/useT"
+import { isComposingKey } from "@/lib/composing"
 import { openExternally } from "@/lib/external"
 import { cn } from "@/lib/utils"
 
@@ -133,7 +134,7 @@ function PropertyList({ databaseId, row, schema, editable }: { databaseId: strin
   }
 
   const onValueKey = (event: KeyboardEvent<HTMLElement>, property: Property) => {
-    if (event.nativeEvent.isComposing) return
+    if (isComposingKey(event)) return
     // The peek steps on these, and Option makes them type a character on a Mac.
     if (event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && (event.code === "KeyJ" || event.code === "KeyK") && list.current?.closest("[data-peek]")) return
     if ((event.key === "ArrowDown" || event.key === "ArrowUp") && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {

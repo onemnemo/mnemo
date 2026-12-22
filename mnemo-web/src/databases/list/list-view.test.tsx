@@ -5,8 +5,12 @@
 import { act } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import { NoteScrollerContext } from "@/lib/scroller-context"
+
 import { entriesForTests, redo, undo } from "../history"
-import { button, click, key, menuItem, pointer, rowDto, settle, ViewHarness } from "../layout/view-test-support"
+import { databaseRowsKey, rowFromDto } from "../api"
+import { DatabaseView } from "../table/DatabaseView"
+import { button, click, found, key, menuItem, pointer, rowDto, settle, ViewHarness } from "../layout/view-test-support"
 
 const hoisted = vi.hoisted(() => ({ undo: vi.fn(), peek: vi.fn(), page: vi.fn() }))
 vi.mock("@/trash/undo", () => ({ useUndoDelete: () => hoisted.undo }))
@@ -61,6 +65,13 @@ describe("list", () => {
     expect(line("r1").textContent).toContain("Row 1")
     expect(line("r1").querySelector("[data-property-id='qty']")?.textContent).toBe("4")
     expect(line("r1").querySelector("[data-property-id='st']")?.textContent).toBe("Reading")
+  })
+
+  it("names the property of a value on hover, and nothing over an empty place", () => {
+    mountList()
+    const hint = (rowId: string) => line(rowId).querySelector<HTMLElement>("[data-property-id='qty']")!.dataset.tooltip
+    expect(hint("r1")).toBe(properties.find((property) => property.id === "qty")!.name)
+    expect(hint("r3")).toBeUndefined()
   })
 
   it("keeps the place of an empty value, so each property lines up", () => {
@@ -130,6 +141,80 @@ describe("list", () => {
     const titles = harness.writes().filter((call) => /\/notes\/r1/.test(call.url))
     expect(titles).toHaveLength(1)
     expect(JSON.stringify(titles[0].body)).toContain("First book")
+  })
+
+  it("leaves a rename from elsewhere alone when F2 is let go of untouched", async () => {
+    mountList()
+    focusGrid()
+    key(grid(), "ArrowDown")
+    key(grid(), "F2")
+    const input = document.querySelector<HTMLInputElement>('input[aria-label="Row name"]')!
+    act(() => {
+      harness.client.setQueryData(databaseRowsKey("db"), harness.rows.map((row) => rowFromDto(row.noteId === "r1" ? { ...row, title: "Renamed elsewhere" } : row)))
+    })
+    await settle()
+    key(input, "Enter")
+    await settle()
+    expect(harness.writes()).toEqual([])
+    expect(line("r1").textContent).toContain("Renamed elsewhere")
+  })
+
+  it("opens the active row's menu from the keyboard and takes the keys back when it closes", async () => {
+    mountList()
+    focusGrid()
+    key(grid(), "F10", { shiftKey: true })
+    expect(menuItem("Duplicate")).toBeUndefined()
+    key(grid(), "ArrowDown")
+    for (const [name, init] of [["F10", { shiftKey: true }], ["ContextMenu", {}]] as const) {
+      expect(key(grid(), name, init).defaultPrevented).toBe(true)
+      const item = await found("the menu", () => menuItem("Duplicate"))
+      expect(document.activeElement).not.toBe(grid())
+      key(item, "Escape")
+      await settle()
+      expect(menuItem("Duplicate")).toBeUndefined()
+      expect(document.activeElement).toBe(grid())
+      expect(active()).toBe("r1")
+    }
+    expect(ticked()).toEqual([])
+  })
+
+  it("brings an active row that was scrolled away back before its menu opens", async () => {
+    const scroller = document.createElement("div")
+    Object.defineProperty(scroller, "clientHeight", { configurable: true, value: 340 })
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      const top = this === scroller ? 0 : 100 - scroller.scrollTop
+      return { top, bottom: top, left: 0, right: 0, width: 0, height: 0, x: 0, y: top, toJSON: () => ({}) }
+    })
+    harness.mount([listView], {
+      rows: Array.from({ length: 100 }, (_, index) => rowDto(index + 1)),
+      props: properties,
+      ui: (
+        <NoteScrollerContext value={{ current: scroller }}>
+          <DatabaseView databaseId="db" editable />
+        </NoteScrollerContext>
+      ),
+    })
+    focusGrid()
+    key(grid(), "ArrowDown")
+    const scrolled = () => act(() => void scroller.dispatchEvent(new Event("scroll")))
+    scroller.scrollTop = 2400
+    scrolled()
+    expect(line("r1")).toBeNull()
+    key(grid(), "F10", { shiftKey: true })
+    scrolled()
+    expect(line("r1")).not.toBeNull()
+    await found("the menu", () => menuItem("Duplicate"))
+  })
+
+  it("leaves the focus in the title field when Rename is chosen from that menu", async () => {
+    mountList()
+    focusGrid()
+    key(grid(), "ArrowDown")
+    key(grid(), "F10", { shiftKey: true })
+    const item = await found("the menu", () => menuItem("Rename"))
+    click(item)
+    await settle()
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("Row name")
   })
 
   it("moves the active row to the Trash with Delete and keeps a row active", async () => {

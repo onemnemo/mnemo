@@ -19,6 +19,7 @@ import { useItemView } from "../layout/use-item-view"
 import type { DatabaseSchema, Property, View } from "../model/schema"
 import { CellEditingContext } from "../table/cell-editing"
 import { editKindOf } from "../table/cell-keys"
+import { propertyLabel } from "../table/column-edits"
 import { CellView } from "../table/CellView"
 import { scrollToReveal } from "../table/grid-keys"
 import { NewRowLine } from "../table/NewRowLine"
@@ -142,6 +143,7 @@ const ListRow = memo(function ListRow({
           key={property.id}
           role="gridcell"
           data-property-id={property.id}
+          data-tooltip={hasValue(row, property) ? propertyLabel(property, t) : undefined}
           style={{ width }}
           className={cn("flex min-w-0 shrink-0 items-center text-[13.5px]", property.type === "number" && "justify-end")}
         >
@@ -244,6 +246,7 @@ export function ListView({
     [entryIndexOf, scrollerOf],
   )
 
+  const [menuRow, setMenuRow] = useState<string | null>(null)
   const items = useItemView({
     containerRef: listRef,
     columns,
@@ -259,6 +262,7 @@ export function ListView({
     reveal,
     pendingEdit,
     onEditStarted,
+    onMenu: setMenuRow,
   })
 
   const editingProperties = useMemo(() => editableProperties(cellEditing ? allProperties : []), [allProperties, cellEditing])
@@ -275,7 +279,6 @@ export function ListView({
   )
 
   const { hover, onEnter: onHover, onLeave: leaveHover, onMove: onPointerMove, clear: clearHover } = useRowHover(scrollerOf)
-  const [menuRow, setMenuRow] = useState<string | null>(null)
   const [menuTarget, setMenuTarget] = useState<string | null>(null)
   const [narrow, setNarrow] = useState(false)
   const [width, setWidth] = useState<number | null>(null)
@@ -420,6 +423,7 @@ export function ListView({
             onLeave={leaveHover}
             onSelect={selectRow}
             onMenu={onGutterMenu}
+            onMenuClosed={items.onMenuClosed}
             onDragStart={begin}
           />,
         )

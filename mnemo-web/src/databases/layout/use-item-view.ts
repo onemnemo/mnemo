@@ -6,10 +6,12 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type MouseEvent, type RefObject } from "react"
 
 import { isMac } from "@/keybinds/chord"
+import { isComposingKey } from "@/lib/composing"
 
 import type { RowOps } from "../table/row-menu"
 import { extendRange, toggleId } from "../table/row-select"
 import { reduceItemKey, type ItemEffect, type ItemKeyInput } from "./item-keys"
+import { useKeyMenu } from "./use-key-menu"
 
 export interface ItemViewOptions {
   containerRef: RefObject<HTMLElement | null>
@@ -30,6 +32,8 @@ export interface ItemViewOptions {
   /** A row made a moment ago whose title starts editing once it shows. */
   pendingEdit: string | null
   onEditStarted: () => void
+  /** Opens a row's menu, for the menu key and Shift+F10. */
+  onMenu: (rowId: string) => void
 }
 
 export interface ItemView {
@@ -46,6 +50,8 @@ export interface ItemView {
   pressItem: (rowId: string, event: MouseEvent) => void
   onKeyDown: (event: KeyboardEvent<HTMLElement>) => void
   onFocus: (event: FocusEvent<HTMLElement>) => void
+  /** Hands the keys back to the view after a row menu they opened, unless the chosen item took the focus. */
+  onMenuClosed: (event: Event) => void
   focusView: () => void
   /** Takes the keys for a press in the view, without making an item active. */
   focusFromPress: () => void
@@ -89,9 +95,12 @@ export function useItemView(options: ItemViewOptions): ItemView {
 
   const order = () => live.current.columns.flat()
 
+  // The title as the rename began, so a field left untouched never writes over a rename from elsewhere.
+  const renamedFrom = useRef("")
   const startRename = useCallback(
     (rowId: string) => {
       if (!live.current.editable) return
+      renamedFrom.current = live.current.titleOf(rowId) ?? ""
       setActive(rowId)
       setEditing(null)
       setRenaming(rowId)
@@ -107,7 +116,7 @@ export function useItemView(options: ItemViewOptions): ItemView {
       setRenaming(null)
       const before = live.current.titleOf(rowId)
       const next = title.trim()
-      if (before !== undefined && next !== before.trim()) live.current.onSetTitle(rowId, next)
+      if (before !== undefined && next !== renamedFrom.current.trim() && next !== before.trim()) live.current.onSetTitle(rowId, next)
       if (refocus) focusView()
     },
     [focusView],
@@ -205,11 +214,23 @@ export function useItemView(options: ItemViewOptions): ItemView {
     }
   }
 
+  const { opened: menuOpened, onMenuClosed } = useKeyMenu(focusView)
+
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     // Keys typed in a title field, a button or a menu stay theirs.
     if (event.target !== event.currentTarget || event.defaultPrevented) return
-    if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return
-    const { columns, topOf, editable, selection, ops } = live.current
+    if (isComposingKey(event)) return
+    const { columns, topOf, editable, selection, ops, onMenu, reveal } = live.current
+    // The row controls are out of the tab order, so these keys open the active row's menu.
+    if (ops && activeRef.current !== null && (event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey))) {
+      event.preventDefault()
+      event.stopPropagation()
+      menuOpened()
+      // The menu hangs on the row, which may have been scrolled out of the drawn ones.
+      reveal(activeRef.current)
+      onMenu(activeRef.current)
+      return
+    }
     const result = reduceItemKey({ active: activeRef.current }, keyInputOf(event), {
       columns,
       topOf,
@@ -270,5 +291,5 @@ export function useItemView(options: ItemViewOptions): ItemView {
     setActive(first)
   }
 
-  return { active, renaming, editing, startRename, finishRename, startEdit, finishEdit, pressItem, onKeyDown, onFocus, focusView, focusFromPress }
+  return { active, renaming, editing, startRename, finishRename, startEdit, finishEdit, pressItem, onKeyDown, onFocus, onMenuClosed, focusView, focusFromPress }
 }

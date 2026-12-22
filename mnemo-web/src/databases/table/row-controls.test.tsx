@@ -633,6 +633,20 @@ describe("keyboard", () => {
     expect(menuLabels()).toEqual(["Open", "Open as page", "Duplicate", "Move to Trash"])
   })
 
+  it("takes the keys back when a menu they opened closes", async () => {
+    mount(tableView)
+    const grid = host.querySelector<HTMLElement>('[role="grid"]')!
+    act(() => host.querySelector<HTMLElement>('[data-row-id="r2"] [data-column-id="qty"]')!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })))
+    act(() => grid.focus())
+    act(() => void grid.dispatchEvent(new KeyboardEvent("keydown", { key: "F10", shiftKey: true, bubbles: true, cancelable: true })))
+    await settle()
+    expect(document.activeElement).not.toBe(grid)
+    act(() => void document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })))
+    await settle()
+    expect(menuLabels()).toEqual([])
+    expect(document.activeElement).toBe(grid)
+  })
+
   it("keeps the gutter controls out of the tab order", () => {
     mount(tableView)
     for (const control of gutter("r1").querySelectorAll("button")) expect(control.tabIndex).toBe(-1)

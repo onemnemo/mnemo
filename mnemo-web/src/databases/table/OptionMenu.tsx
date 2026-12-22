@@ -8,6 +8,7 @@ import { type KeyboardEvent, type RefObject, useContext, useId, useLayoutEffect,
 import { AppIcon } from "@/components/icon/AppIcon"
 import { Menu, MenuCheckItem, MenuContent, MenuItem, MenuRadioGroup, MenuRadioItem, MenuSeparator, MenuSubMenu, MenuTrigger } from "@/components/ui/menu"
 import { useT } from "@/i18n/useT"
+import { isComposingKey } from "@/lib/composing"
 import { cn } from "@/lib/utils"
 import { toast } from "@/stores/toast"
 
@@ -136,7 +137,7 @@ export function OptionMenu({ gridId, cellDomId, row, property, seed, beside, onC
   }
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.nativeEvent.isComposing || event.keyCode === 229) return
+    if (isComposingKey(event)) return
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault()
       if (count > 0) setHighlight((at + (event.key === "ArrowDown" ? 1 : count - 1)) % count)

@@ -5,6 +5,7 @@
 import { act } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import { databaseRowsKey, rowFromDto } from "../api"
 import { entriesForTests, undo } from "../history"
 import { button, click, found, key, menuItem, pointer, rowDto, settle, ViewHarness } from "../layout/view-test-support"
 
@@ -204,6 +205,64 @@ describe("keys", () => {
     await settle()
     expect(JSON.stringify(harness.writes().filter((call) => /\/notes\/r1/.test(call.url)))).toContain("Renamed")
   })
+
+  it("leaves a rename from elsewhere alone when F2 is let go of untouched", async () => {
+    harness.mount([boardView], { rows, props: properties })
+    act(() => board().focus())
+    key(board(), "ArrowDown")
+    key(board(), "F2")
+    const input = document.querySelector<HTMLInputElement>('input[aria-label="Row name"]')!
+    act(() => {
+      harness.client.setQueryData(databaseRowsKey("db"), harness.rows.map((row) => rowFromDto(row.noteId === "r1" ? { ...row, title: "Renamed elsewhere" } : row)))
+    })
+    await settle()
+    key(input, "Enter")
+    await settle()
+    expect(harness.writes()).toEqual([])
+    expect(card("r1").textContent).toContain("Renamed elsewhere")
+  })
+
+  it("opens the active card's menu from the keyboard and takes the keys back when it closes", async () => {
+    harness.mount([boardView], { rows, props: properties })
+    act(() => board().focus())
+    key(board(), "F10", { shiftKey: true })
+    expect(menuItem("Duplicate")).toBeUndefined()
+    key(board(), "ArrowDown")
+    for (const [name, init] of [["F10", { shiftKey: true }], ["ContextMenu", {}]] as const) {
+      expect(key(board(), name, init).defaultPrevented).toBe(true)
+      const item = await found("the menu", () => menuItem("Duplicate"))
+      expect(document.activeElement).not.toBe(board())
+      key(item, "Escape")
+      await settle()
+      expect(menuItem("Duplicate")).toBeUndefined()
+      expect(document.activeElement).toBe(board())
+      expect(active()).toBe("r1")
+    }
+    expect(ticked()).toEqual([])
+  })
+
+  it("opens no second menu when the menu key's own event lands in the open one", async () => {
+    harness.mount([boardView], { rows, props: properties })
+    act(() => board().focus())
+    key(board(), "ArrowDown")
+    key(board(), "ContextMenu")
+    const item = await found("the menu", () => menuItem("Duplicate"))
+    act(() => void item.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })))
+    await settle()
+    expect(item.isConnected).toBe(true)
+    expect(document.querySelectorAll("[role='menu']")).toHaveLength(1)
+  })
+
+  it("leaves the focus in the title field when Rename is chosen from that menu", async () => {
+    harness.mount([boardView], { rows, props: properties })
+    act(() => board().focus())
+    key(board(), "ArrowDown")
+    key(board(), "F10", { shiftKey: true })
+    const item = await found("the menu", () => menuItem("Rename"))
+    click(item)
+    await settle()
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("Row name")
+  })
 })
 
 describe("read only", () => {
@@ -235,6 +294,7 @@ describe("the group a board needs", () => {
   it("offers to add a Status property, which adds it and groups by it as one entry", async () => {
     harness.mount([{ id: "v1", name: "Board", layout: "board", order: "a" }], { rows: [rowDto(1)], props: [properties[0], properties[1]] })
     expect(harness.host.querySelector("[data-board-empty]")?.textContent).toContain("Boards require a Select, Status or Checkbox property for grouping.")
+    expect(button("New")!.disabled).toBe(true)
     // A second press while the first is running adds nothing.
     act(() => {
       button("Add a Status property")!.click()
@@ -327,6 +387,14 @@ describe("hidden columns", () => {
     act(() => document.querySelector<HTMLElement>("button[aria-pressed='true']")!.click())
     await settle()
     for (const call of harness.writesTo(/\/views\/v1$/)) expect(call.body).toMatchObject({ set: { group: { hidden: ["opt:todo"] } } })
+  })
+
+  it("turns New off while no shown column takes a card", async () => {
+    harness.mount([{ ...boardView, group: { propertyId: "s", hidden: ["opt:todo", "opt:doing", "opt:done"] } }], { rows, props: properties })
+    expect(button("New")!.disabled).toBe(true)
+    act(() => button("Show column")!.click())
+    await settle()
+    expect(button("New")!.disabled).toBe(false)
   })
 
   it("adds New to the first column that shows", async () => {
