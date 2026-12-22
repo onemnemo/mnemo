@@ -9,7 +9,7 @@ import { onAppEvent } from "@/events/subscribers"
 import { useI18nStore } from "@/i18n/store"
 import { createTranslate } from "@/i18n/translate"
 import { invalidateLibrary } from "@/library/keys"
-import { invalidateNoteLibrary } from "@/notes/api"
+import { invalidateNoteLibrary, readNoteListOnce } from "@/notes/api"
 import type {
   DatabaseBlockServices,
   DatabaseCreateServices,
@@ -131,9 +131,22 @@ async function titleOfLoss(databaseId: string, hostNoteId: string): Promise<stri
     if (properties.some((property) => property.kind === "raw" || (property.item.deleted !== true && property.item.type !== "title"))) return title
     const { rows, total } = await fetchDatabaseRowsPage(databaseId, FEW_ROWS)
     const blank = total <= rows.length && rows.every((row) => row.title.trim() === "" && Object.keys(row.values).length === 0)
-    return blank ? null : title
+    if (!blank) return title
+    return (await rowPagesWritten(rows.map((row) => row.noteId))) ? title : null
   } catch (error) {
     return isMissing(error) ? null : translate()("NotesEditor", "DatabaseUntitled")
+  }
+}
+
+/** Whether any of the row pages holds text, an emoji, a cover or tags, by the note list. True when the list cannot be read, so the delete asks first. */
+async function rowPagesWritten(noteIds: readonly string[]): Promise<boolean> {
+  try {
+    const ids = new Set(noteIds)
+    return (await readNoteListOnce()).some(
+      (note) => ids.has(note.id) && (note.isEmpty === false || Boolean(note.emoji) || Boolean(note.cover) || note.tags.length > 0),
+    )
+  } catch {
+    return true
   }
 }
 

@@ -12,6 +12,7 @@ import { useToastStore } from "@/stores/toast"
 
 import { EditorState, TextSelection } from "prosemirror-state"
 
+import { noteListKey } from "@/notes/api"
 import { createEditorSchema } from "@/notes/editor/schema"
 import { insertDatabaseInline } from "@/notes/editor/blocks/slash-insert"
 import { registerOpenNote } from "@/notes/save/open-note"
@@ -205,9 +206,29 @@ describe("deleting and copying with the block", () => {
       other: databaseDto({ hostNoteId: "note-2", properties: [text] }),
     }
     vi.mocked(apiFetchResponse).mockImplementation(async () => rowsResponse([rowDto("r", "")], 1))
+    queryClient.setQueryData(noteListKey, [{ id: "r", isEmpty: true, tags: [] }])
     expect(await ask("empty", "other", "gone")).toBeNull()
 
     vi.mocked(apiFetchResponse).mockImplementation(async () => rowsResponse([rowDto("r", ""), rowDto("s", "Dune")], 2))
+    expect(await ask("empty")).toBe("Delete Books?")
+  })
+
+  it("asks about a database whose only content is on untitled row pages", async () => {
+    databases = { empty: databaseDto({ hostNoteId: "note-1", properties: [{ ...text, type: "title" }] }) }
+    vi.mocked(apiFetchResponse).mockImplementation(async () => rowsResponse([rowDto("r", ""), rowDto("s", "")], 2))
+    queryClient.setQueryData(noteListKey, [{ id: "r", isEmpty: true, tags: [] }, { id: "s", isEmpty: false }])
+    expect(await ask("empty")).toBe("Delete Books?")
+
+    queryClient.setQueryData(noteListKey, [{ id: "r", isEmpty: true, tags: [] }, { id: "s", isEmpty: true, tags: [] }])
+    expect(await ask("empty")).toBeNull()
+
+    for (const mark of [{ emoji: "📌" }, { cover: "color:blue" }, { tags: ["later"] }]) {
+      queryClient.setQueryData(noteListKey, [{ id: "r", isEmpty: true, tags: [] }, { id: "s", isEmpty: true, tags: [], ...mark }])
+      expect(await ask("empty")).toBe("Delete Books?")
+    }
+
+    // The note list read fails, so the row pages may hold text.
+    queryClient.removeQueries({ queryKey: noteListKey })
     expect(await ask("empty")).toBe("Delete Books?")
   })
 

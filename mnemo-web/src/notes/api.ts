@@ -188,6 +188,11 @@ function useNoteMetadataMutation<TArgs extends { id: string }>(
   })
 }
 
+/** The note list from the cache when fresh, read once otherwise, for a caller that must not wait on retries. */
+export function readNoteListOnce(): Promise<NoteSummaryDto[]> {
+  return queryClient.fetchQuery({ ...noteListQueryOptions(), retry: false })
+}
+
 export async function readNoteSummary(id: string): Promise<NoteSummaryDto | undefined> {
   const list = await queryClient.fetchQuery(noteListQueryOptions())
   return list.find((note) => note.id === id)

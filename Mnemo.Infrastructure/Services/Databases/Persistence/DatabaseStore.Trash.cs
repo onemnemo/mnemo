@@ -74,7 +74,7 @@ public sealed partial class DatabaseStore
         return Convert.ToInt64(await cmd.ExecuteScalarAsync(write.CancellationToken).ConfigureAwait(false)) != 0;
     }
 
-    /// <summary>Whether nothing was ever put in the database: no property but Name, and rows with no title, cells or text.</summary>
+    /// <summary>Whether nothing was ever put in the database: no property but Name, and rows with no title, cells, text, emoji, cover or tags.</summary>
     private static async Task<bool> IsBlankAsync(NoteCommitStore.SharedWrite write, DatabaseRecord record)
     {
         if (record.Properties.Any(property => property.Item is not { } known || (known.Deleted != true && known.Type != DatabaseNames.PropertyTypes.Title)))
@@ -86,10 +86,16 @@ public sealed partial class DatabaseStore
 
         foreach (var row in rows)
         {
-            if (await write.GetNoteAsync(row.Row.NoteId).ConfigureAwait(false) is { } note && !NoteSummary.IsEmptyBody(note.Content, note.Blocks))
+            if (await write.GetNoteAsync(row.Row.NoteId).ConfigureAwait(false) is { } note && HoldsAnything(note))
                 return false;
         }
 
         return true;
     }
+
+    private static bool HoldsAnything(Note note) =>
+        !string.IsNullOrEmpty(note.Emoji)
+        || !string.IsNullOrEmpty(note.Cover)
+        || note.Tags is { Count: > 0 }
+        || !NoteSummary.IsEmptyBody(note.Content, note.Blocks);
 }
