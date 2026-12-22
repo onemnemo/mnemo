@@ -30,7 +30,7 @@ export function readRules(standard) {
   };
 }
 
-const SUBJECT = /^([a-z]+)\(([a-z0-9-]+)\): (.+)$/;
+const SUBJECT = /^([a-z]+)\(([a-z0-9-]+)\)!?: (.+)$/;
 
 export function subjectNotes(subject, rules) {
   const match = SUBJECT.exec(subject);

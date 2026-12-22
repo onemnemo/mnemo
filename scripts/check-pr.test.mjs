@@ -29,6 +29,7 @@ test("reads the wrapped type and scope lists from the standard", () => {
 
 test("accepts a subject in the standard form", () => {
   assert.deepEqual(subjectProblems("fix(notes): keep the caret in a caption field", rules), []);
+  assert.deepEqual(subjectProblems("feat(notes)!: store blocks in rows", rules), [], "a breaking change");
   assert.deepEqual(subjectNotes("fix(notes): keep the caret in a caption field", rules), []);
 });
 

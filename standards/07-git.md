@@ -29,6 +29,9 @@ perf(notes): mint identity for a pasted run in one grouped step
   `backup`, `pdf`, `proofing`, `keybinds`, `trash`, `app`, `sync`, `databases`, `library`, `import`,
   `storage`, `ui`, `shell`, `theme`, `brand`, `standards`.
 - A new feature area may use a new scope. Add it to the scope list in the same pull request.
+- A breaking change, such as a storage format an older version can't open, has `!` before the colon
+  and a `BREAKING CHANGE:` line at the end of the body. Example:
+  `feat(notes)!: store each block in a separate database row`.
 - The subject says what changed for a user, not which function was edited.
 
 The pull request check reads the "Types in use:" and "Scope is the feature area:" lines above.
