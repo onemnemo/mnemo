@@ -138,6 +138,22 @@ describe("the ink on a root", () => {
     expect(inkOn({ nodeShape: "pill", stroke: "var(--branch-3)" })).toBe("var(--ink)")
   })
 
+  it("is pale on every fill that is dark in the light theme, which are the ones that turn light in the dark theme", () => {
+    expect(inkOn({ fill: "palette.4", textColor: "textPrimary" })).toBe("var(--solid-fg)")
+    expect(inkOn({ fill: "solid", textColor: "textPrimary" })).toBe("var(--solid-fg)")
+    expect(inkOn({ fill: "accent", textColor: "textPrimary" })).toBe("var(--accent-fg)")
+    expect(inkOn({ fill: "surface", textColor: "onSolid" })).toBe("var(--ink)")
+  })
+
+  it("suits a fill written as a hex colour", () => {
+    expect(inkOn({ fill: "#1f3a5f" })).toBe("var(--paper-fg)")
+    expect(inkOn({ fill: "#fd8" })).toBe("var(--paper-ink)")
+  })
+
+  it("leaves a colour chosen for the label alone", () => {
+    expect(inkOn({ fill: "palette.4", textColor: "palette.2" })).toBe("var(--branch-2)")
+  })
+
   describe("under a template that fills the root with the accent", () => {
     const ACCENT: StyleTemplate = { ...DAWN, rootStyle: { ...DAWN.rootStyle, fill: "accent", textColor: "onAccent" } }
     const inkUnderAccent = (own: MindmapElement["style"]): string | undefined =>
@@ -652,6 +668,11 @@ describe("the style a copy takes with it", () => {
     }
     expect(rainbow(doc, "b")?.style.stroke).toBe("#112233")
     expect(rainbow(doc, "b")?.lineColor).toBe("#445566")
+  })
+
+  it("does not keep the ink of a hex fill, which may change on the copy", () => {
+    const doc = { ...SAMPLE, elements: [node("r", { style: { fill: "#1f3a5f" } }), node("a"), node("b"), node("deep")] }
+    expect(rainbow(doc, "r")?.style.textColor).toBe("textPrimary")
   })
 
   it("has no line colour for a root, which has no line", () => {

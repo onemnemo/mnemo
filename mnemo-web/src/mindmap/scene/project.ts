@@ -8,7 +8,7 @@ import { analyzeHierarchy, childrenIds, hiddenDescendantCount, parentLines, type
 import { isAttachmentTarget, isLineShape, resolveLine, type AnchorTarget } from "./line-geometry"
 import { drawnBoundsOf, type DrawnElementBox } from "./element-geometry"
 import { measureNode, type Measurers } from "./measure"
-import { cssColor, washOf } from "./tokens"
+import { cssColor, inkOn, washOf } from "./tokens"
 import {
   edgeKind,
   elementKind,
@@ -124,11 +124,13 @@ export function drawnLookOf(
     const line = lines.get(id)
     const lineStyle = line ? resolveEdgeStyle(line.style, "hierarchy", document.canvas?.edgeDefaults, chainFor(node.rootId)) : null
     const lineColor = cssColor(lineStyle?.color) !== undefined ? lineStyle?.color : style.branchColor
+    const ink = inkOf("node", style, undefined)
     return {
       style: {
         fill: style.fill,
         stroke,
-        textColor: inkOf("node", style),
+        // An ink worked out for a hex fill would outlast a change of the fill.
+        textColor: ink.startsWith("var(--paper-") ? "textPrimary" : ink,
         fontScale: style.fontScale,
         nodeShape: style.nodeShape,
         ...(style.icon ? { icon: style.icon } : {}),
@@ -421,7 +423,7 @@ function buildElement(
     syncConflict: element.meta?.[SYNC_CONFLICT_META_KEY] ?? undefined,
     fill: cssColor(style.fill),
     stroke: cssColor(style.stroke),
-    textColor: cssColor(inkOf(kind, style)),
+    textColor: cssColor(inkOf(kind, style, element.content)),
     depth: context.depth,
     branch: context.branchIndex,
     nodeShape: style.nodeShape,
@@ -458,16 +460,17 @@ function rotationOf(kind: ElementKind, content: MindmapElement["content"]): numb
   return shape.rotation
 }
 
-const INK_FILLS: Readonly<Record<string, string>> = { onAccent: "accent", onSolid: "solid" }
+const PLAIN_INKS: ReadonlySet<string> = new Set(["textPrimary", "onAccent", "onSolid"])
 
-function inkOf(kind: ElementKind, style: ResolvedStyle): string {
-  if (INK_FILLS[style.textColor] !== style.fill) {
+function inkOf(kind: ElementKind, style: ResolvedStyle, content: MindmapElement["content"] | undefined): string {
+  if (!PLAIN_INKS.has(style.textColor)) {
     return style.textColor
   }
   const carded = kind === "node" && (style.nodeShape === "card" || style.nodeShape === "pill")
   // Asked the same way the renderers ask so the ink matches the colour under it.
   const washed = style.nodeShape === "pill" && washOf(cssColor(style.stroke)) !== null
-  return carded && !washed ? style.textColor : "textPrimary"
+  const filledShape = kind === "shape" && !isLineShape((content as ShapeContent).shape)
+  return filledShape || (carded && !washed) ? inkOn(style.fill) : "textPrimary"
 }
 
 function defaultWidth(kind: ElementKind, measured: number): number {
