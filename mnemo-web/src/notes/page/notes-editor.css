@@ -6,6 +6,8 @@
   font-size: 1rem;
   line-height: 1.65;
   color: var(--text-primary);
+  /* Its own stacking context, so Chromium reuses the drawn note while a menu over it animates. */
+  isolation: isolate;
 }
 .notes-doc .ProseMirror {
   outline: none;
