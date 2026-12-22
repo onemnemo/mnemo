@@ -1,5 +1,6 @@
 import type { Node as PMNode } from 'prosemirror-model';
 import type { EditorView } from 'prosemirror-view';
+import { childStart } from '../view/fragment-index';
 import { windowingOf } from '../windowing/live-plugin';
 
 export interface RealizedBlock {
@@ -21,20 +22,9 @@ export function topLevelBlockAt(view: EditorView, pos: number): { pos: number; i
   if (doc.childCount === 0) return null;
 
   const clamped = Math.max(0, Math.min(pos, doc.content.size));
-  const $pos = doc.resolve(clamped);
   // The clamp maps the tail to the last block.
-  const childIndex = $pos.index(0);
-  const index = Math.min(childIndex, doc.childCount - 1);
-
-  // Past the last child the walk is kept since there is nothing to name.
-  let before: number;
-  if (childIndex >= doc.childCount) {
-    before = 0;
-    for (let i = 0; i < index; i++) before += doc.child(i).nodeSize;
-  } else {
-    before = $pos.before(1);
-  }
-  return { pos: before, index, node: doc.child(index) };
+  const index = Math.min(doc.resolve(clamped).index(0), doc.childCount - 1);
+  return { pos: childStart(doc.content, index), index, node: doc.child(index) };
 }
 
 // Null for an empty document or a block with no element yet.

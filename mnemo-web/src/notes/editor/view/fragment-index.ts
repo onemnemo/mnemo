@@ -38,7 +38,7 @@ function ends(fragment: Fragment): Float64Array {
   return cached;
 }
 
-/** Where child `index` of a long fragment starts, read from the kept end offsets. */
+/** Where child `index` of a fragment starts, read from the kept end offsets. The child count gives the end. */
 export function childStart(fragment: Fragment, index: number): number {
   return index === 0 ? 0 : ends(fragment)[index - 1];
 }

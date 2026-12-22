@@ -261,12 +261,7 @@ export function useEditNoteTags() {
   )
 }
 
-// A 409 returns the stored version to rebase on. Keep requestId stable across retries so a lost response is not a conflict.
-export function useCommitNoteContent() {
-  return useNotesMutation(({ id, ...body }: CommitNoteContentDto & { id: string }) => commitNoteContent(id, body))
-}
-
-// A 409 is an answer. apiFetchExpecting returns it instead of throwing.
+// A 409 is an answer with the stored version, so it is returned instead of thrown. Keep requestId stable across retries so a lost response is not a conflict.
 export function commitNoteContent(id: string, body: CommitNoteContentDto): Promise<NoteCommitResultDto> {
   return apiFetchExpecting<NoteCommitResultDto>(`/notes/${id}/content`, [409], {
     method: "PUT",

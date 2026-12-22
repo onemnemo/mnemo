@@ -2,6 +2,7 @@ import type { Node as PMNode } from 'prosemirror-model';
 
 import type { BlockRegistry } from '../registry/build';
 import { containerBlockNames, opaqueBlockNames } from '../blocks/shared';
+import { childStart } from '../view/fragment-index';
 
 export interface LocatedDeepBlock {
   readonly pos: number;
@@ -20,16 +21,8 @@ export function deepestBlockAt(doc: PMNode, registry: BlockRegistry, pos: number
   const $pos = doc.resolve(clamped);
 
   // A position between blocks belongs to the child after it. The tail maps to the last block.
-  const topChildIndex = $pos.index(0);
-  const topIndex = Math.min(topChildIndex, doc.childCount - 1);
-  // Past the last child the walk is kept since there is nothing to name.
-  let topPos: number;
-  if (topChildIndex >= doc.childCount) {
-    topPos = 0;
-    for (let i = 0; i < topIndex; i++) topPos += doc.child(i).nodeSize;
-  } else {
-    topPos = $pos.before(1);
-  }
+  const topIndex = Math.min($pos.index(0), doc.childCount - 1);
+  const topPos = childStart(doc.content, topIndex);
   const topNode = doc.child(topIndex);
 
   let found: { pos: number; node: PMNode; depth: number } | null = null;
