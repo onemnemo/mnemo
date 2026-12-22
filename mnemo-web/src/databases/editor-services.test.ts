@@ -2,9 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { apiFetch, apiFetchResponse, ApiError } from "@/api/client"
 import { queryClient } from "@/app/query-client"
-import { getPageOrigin } from "@/events/origin"
-import { EventType } from "@/events/types"
-import { notifySubscribers, resetSubscribersForTests } from "@/events/subscribers"
+import { resetSubscribersForTests } from "@/events/subscribers"
 import { useI18nStore } from "@/i18n/store"
 import { useSettingsStore } from "@/settings/store"
 import { useDialogStore } from "@/stores/dialog"
@@ -19,7 +17,7 @@ import { registerOpenNote } from "@/notes/save/open-note"
 import { resolveServices } from "@/notes/editor/view/nodeviews"
 
 import * as api from "./api"
-import { createDatabaseBlockServices, createDatabaseCreateServices, databaseReadServices } from "./editor-services"
+import { createDatabaseBlockServices, createDatabaseCreateServices } from "./editor-services"
 import { clearFresh, isFresh } from "./fresh"
 import { newDatabasePage } from "./new-database"
 
@@ -366,158 +364,5 @@ describe("a refused create through the slash row", () => {
 
     expect(dispatch).not.toHaveBeenCalled()
     expect(toastTitles()).toEqual(["Sync is on."])
-  })
-})
-
-describe("reads", () => {
-  it("gives the database with its views in stored order", async () => {
-    vi.mocked(apiFetch).mockResolvedValue(
-      databaseDto({ views: [{ id: "v", name: "Shelf", layout: "board" }, { id: "w", name: "All", layout: "table" }] }),
-    )
-    expect(await databaseReadServices.get("db-1")).toEqual({
-      id: "db-1",
-      title: "Books",
-      placement: "inline",
-      views: [
-        { id: "v", name: "Shelf", layout: "board" },
-        { id: "w", name: "All", layout: "table" },
-      ],
-    })
-  })
-
-  it("reads a view with no name or layout as empty strings, and leaves out one it cannot make sense of", async () => {
-    vi.mocked(apiFetch).mockResolvedValue(databaseDto({ views: ["not a view", { name: "no id" }, { id: "v" }] }))
-    expect((await databaseReadServices.get("db-1"))?.views).toEqual([{ id: "v", name: "", layout: "" }])
-  })
-
-  it("gives the views in the order of their order keys, ties in stored order", async () => {
-    vi.mocked(apiFetch).mockResolvedValue(
-      databaseDto({
-        views: [
-          { id: "c", name: "Third", layout: "list", order: "b" },
-          { id: "a", name: "First", layout: "table", order: "a0" },
-          { id: "b", name: "Second", layout: "board", order: "a0" },
-        ],
-      }),
-    )
-    expect((await databaseReadServices.get("db-1"))?.views.map((view) => view.id)).toEqual(["a", "b", "c"])
-  })
-
-  it("keeps the first of two views that share an id", async () => {
-    vi.mocked(apiFetch).mockResolvedValue(
-      databaseDto({ views: [{ id: "v", name: "First", layout: "table" }, { id: "v", name: "Second", layout: "board" }] }),
-    )
-    expect((await databaseReadServices.get("db-1"))?.views).toEqual([{ id: "v", name: "First", layout: "table" }])
-  })
-
-  it("gives null for a database this device does not have, and rethrows any other failure", async () => {
-    vi.mocked(apiFetch).mockRejectedValueOnce(new ApiError("gone", 404, "unknown_database"))
-    expect(await databaseReadServices.get("db-1")).toBeNull()
-    vi.mocked(apiFetch).mockRejectedValueOnce(new ApiError("down", 500))
-    await expect(databaseReadServices.get("db-1")).rejects.toBeInstanceOf(ApiError)
-  })
-
-  it("asks for the limit it is given and gives back the rows and the total", async () => {
-    vi.mocked(apiFetchResponse).mockResolvedValue(rowsResponse([rowDto("r1", "Dune")], 80))
-    expect(await databaseReadServices.firstRows("db-1", 50)).toEqual({ rows: [{ noteId: "r1", title: "Dune" }], total: 80 })
-    expect(apiFetchResponse).toHaveBeenCalledWith("/databases/db-1/rows?limit=50")
-  })
-
-  it("gives no rows for a database that is gone", async () => {
-    vi.mocked(apiFetchResponse).mockRejectedValue(new ApiError("gone", 404))
-    expect(await databaseReadServices.firstRows("db-1", 50)).toEqual({ rows: [], total: 0 })
-  })
-
-  it("answers blocks that ask for the same database together with one request", async () => {
-    vi.mocked(apiFetch).mockResolvedValue(databaseDto())
-    vi.mocked(apiFetchResponse).mockImplementation(() => Promise.resolve(rowsResponse([rowDto("r1", "Dune")], 1)))
-
-    await Promise.all([
-      databaseReadServices.get("db-1"),
-      databaseReadServices.get("db-1"),
-      databaseReadServices.firstRows("db-1", 50),
-      databaseReadServices.firstRows("db-1", 50),
-    ])
-
-    expect(apiFetch).toHaveBeenCalledTimes(1)
-    expect(apiFetchResponse).toHaveBeenCalledTimes(1)
-  })
-
-  it("reads again on every call, so a refetch after a notice is never answered from the cache", async () => {
-    vi.mocked(apiFetch)
-      .mockResolvedValueOnce(databaseDto({ title: "Books" }))
-      .mockResolvedValueOnce(databaseDto({ title: "Reading" }))
-    expect((await databaseReadServices.get("db-1"))?.title).toBe("Books")
-    expect((await databaseReadServices.get("db-1"))?.title).toBe("Reading")
-  })
-
-  it("keeps a row page per limit, under the database's own key", async () => {
-    vi.mocked(apiFetchResponse).mockImplementation(() => Promise.resolve(rowsResponse([], 0)))
-    await databaseReadServices.firstRows("db-1", 50)
-    await databaseReadServices.firstRows("db-1", 10)
-    expect(apiFetchResponse).toHaveBeenCalledTimes(2)
-    expect(queryClient.getQueryData(api.databaseRowsPageKey("db-1", 50))).toBeDefined()
-    expect(queryClient.getQueryData(api.databaseRowsPageKey("db-1", 10))).toBeDefined()
-
-    await api.invalidateDatabase(queryClient, "db-1")
-    expect(queryClient.getQueryState(api.databaseRowsPageKey("db-1", 50))?.isInvalidated).toBe(true)
-  })
-
-  it("shares the database record with the database page", async () => {
-    vi.mocked(apiFetch).mockResolvedValue(databaseDto())
-    await databaseReadServices.get("db-1")
-    expect(queryClient.getQueryData(api.databaseKey("db-1"))).toMatchObject({ id: "db-1" })
-  })
-})
-
-describe("subscribing", () => {
-  const notice = (scope: string) => ({ type: EventType.LibraryChanged, data: { scope, origins: [], unknown: false } }) as never
-  const noteNotice = (noteId: string, kind = "metadata") =>
-    ({ type: EventType.NoteChanged, data: { noteId, ver: 2, kind, origin: null } }) as never
-  const shown = (noteId: string) => noteId === "row-1"
-
-  it("calls back for the databases scope and for a reconnect, and for nothing else", () => {
-    const listener = vi.fn()
-    const off = databaseReadServices.subscribe(listener, shown)
-    notifySubscribers(notice("library"))
-    notifySubscribers(notice("flashcards"))
-    notifySubscribers(notice("notes"))
-    expect(listener).not.toHaveBeenCalled()
-    notifySubscribers(notice("databases"))
-    expect(listener).toHaveBeenCalledTimes(1)
-    notifySubscribers({ type: EventType.Reconnected, data: {} } as never)
-    expect(listener).toHaveBeenCalledTimes(2)
-
-    off()
-    notifySubscribers(notice("databases"))
-    notifySubscribers(noteNotice("row-1"))
-    expect(listener).toHaveBeenCalledTimes(2)
-  })
-
-  it("makes no read for the save of a note that is not a shown row", () => {
-    const listener = vi.fn()
-    databaseReadServices.subscribe(listener, shown)
-    notifySubscribers(noteNotice("other-note", "content"))
-    notifySubscribers(notice("notes"))
-    expect(listener).not.toHaveBeenCalled()
-  })
-
-  it("makes one read for a rename or a trash of a shown row note", () => {
-    const listener = vi.fn()
-    databaseReadServices.subscribe(listener, shown)
-    notifySubscribers(noteNotice("row-1", "metadata"))
-    expect(listener).toHaveBeenCalledTimes(1)
-    notifySubscribers(noteNotice("row-1", "deleted"))
-    expect(listener).toHaveBeenCalledTimes(2)
-  })
-
-  it("reads again for a note change this window made itself, as a rename here must show", () => {
-    const listener = vi.fn()
-    databaseReadServices.subscribe(listener, shown)
-    notifySubscribers({
-      type: EventType.NoteChanged,
-      data: { noteId: "row-1", ver: 2, kind: "metadata", origin: getPageOrigin() },
-    } as never)
-    expect(listener).toHaveBeenCalledTimes(1)
   })
 })

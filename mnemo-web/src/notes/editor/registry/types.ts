@@ -103,51 +103,9 @@ export interface LinkWarm {
   dispose(): void;
 }
 
-/** A database as a block draws it. */
-export interface DatabaseSnapshot {
-  readonly id: string;
-  /** An inline database's own title, or the note title of a page database. Empty when unnamed. */
-  readonly title: string;
-  readonly placement: 'inline' | 'page' | (string & {});
-  /** The views in the order the database stores them. A view that could not be read is left out. */
-  readonly views: readonly DatabaseViewSummary[];
-}
-
-/** One view of a database as a block draws it. */
-export interface DatabaseViewSummary {
-  readonly id: string;
-  /** Empty for a view nobody has named. */
-  readonly name: string;
-  /** The stored layout, or an empty string when it could not be read. A newer build may add layouts. */
-  readonly layout: string;
-}
-
-/** One row of a database as a block draws it. */
-export interface DatabaseRowSummary {
-  readonly noteId: string;
-  /** Empty for a row nobody has named. */
-  readonly title: string;
-}
-
-/** The reads a database block needs. */
+/** What a database block draws with. */
 export interface DatabaseReadServices {
-  /** The database, or null when this device has no such database. Rejects when the read failed. */
-  get(databaseId: string): Promise<DatabaseSnapshot | null>;
-  /** The first `limit` rows in order and how many rows the database has in all. */
-  firstRows(
-    databaseId: string,
-    limit: number,
-  ): Promise<{ readonly rows: readonly DatabaseRowSummary[]; readonly total: number }>;
-  /**
-   * Calls back when a database may have changed or notices may have been missed, and when a note
-   * `isShown` accepts was renamed or trashed. Returns the unsubscribe.
-   */
-  subscribe(listener: () => void, isShown: (noteId: string) => boolean): () => void;
-  /**
-   * Draws a database in full. Without it the block draws only the loading, missing and error lines and
-   * a table of the Name column, which is what a test or a preview gets.
-   */
-  readonly View?: ComponentType<{ databaseId: string; editable: boolean }>;
+  readonly View: ComponentType<{ databaseId: string; editable: boolean }>;
 }
 
 /** Making databases from the open note. A refusal is shown to the user where it is made, then rejects. */

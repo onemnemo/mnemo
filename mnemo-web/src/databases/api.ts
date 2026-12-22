@@ -55,7 +55,6 @@ export { databaseListKey, databasesKey, fetchDatabases } from "./list"
 export const databaseKey = (id: string) => [...databasesKey, "database", id] as const
 export const databaseRowsKey = (id: string) => [...databaseKey(id), "rows"] as const
 /** A row page sits under the rows key, so a write to the database refetches it with the rest. */
-export const databaseRowsPageKey = (id: string, limit: number) => [...databaseRowsKey(id), "page", limit] as const
 export const databaseRowKey = (id: string, noteId: string) => [...databaseKey(id), "row", noteId] as const
 
 /** A cell this build can write. A `ref` or raw cell is read only, so the type leaves them out. */
@@ -541,15 +540,6 @@ export function databaseRowsQueryOptions(id: string | undefined) {
     queryKey: databaseRowsKey(id ?? ""),
     queryFn: ({ client }) => fetchRowsMerged(client, id!, databaseRowsKey(id!), () => fetchDatabaseRows(id!)),
     enabled: Boolean(id),
-    retry: retryUnlessMissing,
-  })
-}
-
-/** The first rows of a database and its row count, which the block in a note draws. It is not the row list. */
-export function databaseRowsPageQueryOptions(id: string, limit: number) {
-  return queryOptions<{ rows: DatabaseRow[]; total: number }, ApiError>({
-    queryKey: databaseRowsPageKey(id, limit),
-    queryFn: () => fetchDatabaseRowsPage(id, limit),
     retry: retryUnlessMissing,
   })
 }

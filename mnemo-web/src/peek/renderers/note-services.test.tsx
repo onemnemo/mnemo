@@ -45,7 +45,7 @@ beforeEach(() => {
   vi.mocked(apiFetchResponse)
     .mockReset()
     .mockImplementation(() => Promise.resolve(new Response(JSON.stringify([rowDto]), { headers: { "X-Total-Count": "1" } })))
-  useI18nStore.setState({ language: "en", bundle: { NotesEditor: { DatabaseNameColumn: "Name", DatabaseRowUntitled: "Untitled" } } })
+  useI18nStore.setState({ language: "en", bundle: { NotesEditor: { DatabaseRowUntitled: "Untitled" } } })
 })
 
 afterEach(() => {
