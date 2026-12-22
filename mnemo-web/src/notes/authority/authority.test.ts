@@ -208,6 +208,28 @@ describe('local dispatch', () => {
     expect(authority.snapshot().dirty).toBe(false);
   });
 
+  it('counts an edit that stands although applying it threw, and no other', () => {
+    const inner = createHeadlessHandle(stateOf(['hello']));
+    let applies = true;
+    const handle: EditorHandle = {
+      get state() {
+        return inner.state;
+      },
+      apply(tr) {
+        if (applies) inner.apply(tr);
+        throw new Error('plugin view failed');
+      },
+      destroy: () => inner.destroy(),
+    };
+    const authority = createNoteAuthority({ noteId: 'note-1', sid: 'n0001', ver: 7, state: handle.state, handle });
+
+    expect(() => authority.dispatchLocal(handle.state.tr.insertText('x', 1))).toThrow('plugin view failed');
+    expect(authority.status()).toMatchObject({ rev: 1, dirty: true, saveState: 'dirty' });
+    applies = false;
+    expect(() => authority.dispatchLocal(handle.state.tr.insertText('y', 1))).toThrow('plugin view failed');
+    expect(authority.status().rev).toBe(1);
+  });
+
   it('notifies subscribers synchronously', () => {
     const { authority, handle } = localAuthority();
     const seen: number[] = [];
