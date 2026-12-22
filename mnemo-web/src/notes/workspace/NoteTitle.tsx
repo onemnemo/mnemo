@@ -140,12 +140,31 @@ export function NoteTitle({
     return true;
   };
 
+  // What counts as untouched text: the field's text as it took focus, or what it last committed.
+  // The field's own text, since a save of it may not have come back as the title yet.
+  const baseline = useRef<{ text: string; title: string } | null>(null);
+  const startEdit = () => {
+    baseline.current = { text: (ref.current?.textContent ?? '').trim(), title };
+  };
+
   const commit = () => {
     const el = ref.current;
     if (!el) return;
     const next = (el.textContent ?? '').trim();
     if (next === '') el.replaceChildren();
-    if (next !== title.trim()) onCommit(next);
+    const start = baseline.current;
+    // The title was renamed elsewhere while this field was focused, and nothing was typed here.
+    if (start && next === start.text && title !== start.title) {
+      if (el.textContent !== title) {
+        el.textContent = title;
+        startEdit();
+        paint();
+      }
+      return;
+    }
+    // Text typed here is saved even when it matches a title that is about to be replaced.
+    if (next !== title.trim() || (start && next !== start.text)) onCommit(next);
+    baseline.current = { text: next, title };
   };
 
   // Set while Enter lets go of the field, whose text it has already saved.
@@ -213,6 +232,7 @@ export function NoteTitle({
       suppressContentEditableWarning
       spellCheck={false}
       data-placeholder={placeholder}
+      onFocus={startEdit}
       onBlur={() => {
         if (!committed.current) commit();
       }}
