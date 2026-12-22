@@ -6,11 +6,10 @@ import { AppIcon } from "@/components/icon/AppIcon"
 import type { IconName } from "@/components/icon/icon-registry"
 import { IconButton } from "@/components/ui/icon-button"
 import { HINT_CLASS, ICON_CLASS, SEPARATOR_CLASS, itemClass } from "@/components/ui/menu-styles"
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { Popover, PopoverContent, PopoverGroupLabel, PopoverTrigger } from "@/components/ui/popover"
 import { Switch } from "@/components/ui/switch"
 import { tPlural } from "@/i18n/plural"
 import { useT } from "@/i18n/useT"
-import { isComposingKey } from "@/lib/composing"
 import { dialog } from "@/stores/dialog"
 
 import { specOf } from "../model/registry"
@@ -18,9 +17,12 @@ import type { DatabaseSchema, Property, View } from "../model/schema"
 import { propertyLabel, visibleIdsOf } from "./column-edits"
 import { EditProperties } from "./EditProperties"
 import { pickableProperties } from "./filter-model"
-import { groupPropertyOf } from "../view/engine"
+import { MenuTextField } from "./MenuTextField"
+import { groupPropertyOf, type ViewGroupResult } from "../view/engine"
+import { GroupLabel } from "../layout/GroupHeader"
+import { groupLabelText } from "../layout/group-name"
 import { LAYOUTS, layoutInfo } from "../layout/layouts"
-import { canGroupBoard } from "../board/board-layout"
+import { boardColumns, canGroupBoard } from "../board/board-layout"
 import type { ColumnActions } from "./use-column-actions"
 import type { TabActions } from "./use-tab-actions"
 import type { ViewActions } from "./use-view-actions"
@@ -88,11 +90,12 @@ function ChoiceRow({
   )
 }
 
-function GroupPanel({ schema, view, viewActions }: { schema: DatabaseSchema; view: View; viewActions: ViewActions }) {
+function GroupPanel({ schema, view, groups, viewActions }: { schema: DatabaseSchema; view: View; groups: readonly ViewGroupResult[]; viewActions: ViewActions }) {
   const t = useT()
   const grouped = groupPropertyOf(view, schema)
   // A board always groups, and only by a property its columns can come from.
   const board = view.layout === "board"
+  const columns = board && grouped ? boardColumns(groups, grouped) : []
   const pickable = pickableProperties(schema, true).filter((property) => !board || canGroupBoard(property))
   return (
     <div role="group" aria-label={t("NotesEditor", "DatabaseSettingsGroup")}>
@@ -114,6 +117,25 @@ function GroupPanel({ schema, view, viewActions }: { schema: DatabaseSchema; vie
           label={t("NotesEditor", "DatabaseHideEmptyGroups")}
         />
       </label>
+      {columns.length > 0 ? (
+        <>
+          <PopoverGroupLabel>{t("NotesEditor", "DatabaseBoardColumns")}</PopoverGroupLabel>
+          <ul className="m-0 list-none p-0">
+            {columns.map(({ key, group }) => (
+              <li key={key} data-board-column={key} className="flex min-h-[30px] items-center gap-2.5 px-2">
+                <span className="flex min-w-0 flex-1">
+                  <GroupLabel group={group} property={grouped} />
+                </span>
+                <Switch
+                  checked={!view.group?.hidden?.includes(key)}
+                  label={t("NotesEditor", "DatabaseShowProperty", { name: groupLabelText(group, grouped, t) })}
+                  onChange={(on) => viewActions.setColumnHidden(key, !on)}
+                />
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
       {view.group && !board ? (
         <button type="button" onClick={() => viewActions.setGroup(null)} className={`${itemClass()} ${HOVER} w-full`}>
           <AppIcon name="x" size={15} className={ICON_CLASS} />
@@ -124,33 +146,10 @@ function GroupPanel({ schema, view, viewActions }: { schema: DatabaseSchema; vie
   )
 }
 
-/** The view's name, written when the field loses focus or on Return. */
-function NameField({ name, placeholder, onRename }: { name: string; placeholder: string; onRename: (name: string) => void }) {
-  const t = useT()
-  const [value, setValue] = useState(name)
-  return (
-    <label className="mx-0.5 mb-1 flex h-8 items-center rounded-md border border-line px-2 focus-within:border-accent">
-      <input
-        value={value}
-        aria-label={t("NotesEditor", "DatabaseViewName")}
-        placeholder={placeholder}
-        onChange={(event) => setValue(event.target.value)}
-        onBlur={() => onRename(value)}
-        onKeyDown={(event) => {
-          if (event.key === "Enter" && !isComposingKey(event)) {
-            event.preventDefault()
-            onRename(value)
-          }
-        }}
-        className="min-w-0 flex-1 bg-transparent text-[13.5px] text-ink outline-none placeholder:text-ink-3"
-      />
-    </label>
-  )
-}
-
 export function ViewSettings({
   schema,
   view,
+  groups,
   actions,
   viewActions,
   tabActions,
@@ -163,6 +162,8 @@ export function ViewSettings({
 }: {
   schema: DatabaseSchema
   view: View
+  /** The groups the view shows, whose board columns the Group panel turns on and off. */
+  groups: readonly ViewGroupResult[]
   actions: ColumnActions
   viewActions: ViewActions
   tabActions: TabActions
@@ -247,10 +248,16 @@ export function ViewSettings({
         <PopoverTrigger asChild>
           <IconButton icon="settings-2" iconSize={16} label={t("NotesEditor", "DatabaseViewSettings")} />
         </PopoverTrigger>
-        <PopoverContent align="end" label={t("NotesEditor", "DatabaseViewSettings")} className="w-[264px]">
+        <PopoverContent align="end" label={t("NotesEditor", "DatabaseViewSettings")} className="scroll-thin w-[264px] overflow-y-auto">
           {panel === "root" ? (
             <div>
-              <NameField key={view.id} name={view.name ?? ""} placeholder={t("NotesEditor", layout?.viewKey ?? "DatabaseViewUntitled")} onRename={(name) => tabActions.rename(view.id, name)} />
+              <MenuTextField
+                key={view.id}
+                initial={view.name ?? ""}
+                label={t("NotesEditor", "DatabaseViewName")}
+                placeholder={t("NotesEditor", layout?.viewKey ?? "DatabaseViewUntitled")}
+                onCommit={(name) => tabActions.rename(view.id, name)}
+              />
               {rows.map((row) =>
                 row.toggle ? (
                   <label key={row.id} className={itemClass()}>
@@ -318,7 +325,7 @@ export function ViewSettings({
                 <h3 className="text-[13.5px] font-medium text-ink">{t("NotesEditor", PANEL_TITLE[panel])}</h3>
               </div>
               {panel === "properties" ? <EditProperties schema={schema} view={view} actions={actions} onDeleteForGood={deleteForGood} /> : null}
-              {panel === "group" ? <GroupPanel schema={schema} view={view} viewActions={viewActions} /> : null}
+              {panel === "group" ? <GroupPanel schema={schema} view={view} groups={groups} viewActions={viewActions} /> : null}
               {panel === "layout" ? (
                 <div role="group" aria-label={t("NotesEditor", "DatabaseSettingsLayout")}>
                   {LAYOUTS.map((info) => (

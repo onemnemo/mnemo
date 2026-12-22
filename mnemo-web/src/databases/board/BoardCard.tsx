@@ -1,4 +1,4 @@
-/** One card of a board: the title, then each shown property that has a value, one per line. */
+/** One card of a board: the title, then the shown properties that have a value, side by side while they fit. */
 
 import { memo, type ReactNode } from "react"
 
@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils"
 
 import type { DatabaseRow } from "../api"
 import { ItemMenuItems } from "../layout/ItemMenu"
-import { hasValue } from "../layout/item-values"
+import { hasValue, isPlainValue } from "../layout/item-values"
 import { ItemTitleEditor } from "../layout/ItemTitleEditor"
 import { PropertyValue } from "../layout/PropertyValue"
 import type { Property } from "../model/schema"
@@ -94,7 +94,7 @@ function BoardCardImpl({
         onPress(row.noteId, event)
       }}
       className={cn(
-        "group/card relative flex cursor-pointer flex-col gap-2.5 rounded-lg border px-3 py-2.5 text-[14px] select-none",
+        "group/card relative flex cursor-pointer flex-col gap-1.5 rounded-lg border px-3 py-2.5 text-[14px] select-none",
         ghost ? "border-accent bg-surface-float" : selected ? "border-accent bg-accent-wash" : peeked ? "border-line bg-frame-active" : "border-line-soft bg-surface-float hover:border-line",
         active && "outline-2 -outline-offset-1 outline-accent",
         dragging && "opacity-50",
@@ -105,12 +105,12 @@ function BoardCardImpl({
           <ItemTitleEditor initial={row.title} onFinish={onRenamed} />
         </div>
       ) : (
-        <div className="flex min-w-0 items-start gap-1.5 pr-12 leading-[20px] font-medium">
+        <div className="flex min-w-0 items-start gap-1.5 leading-[20px] font-medium">
           {showIcon ? (
             row.emoji ? (
-              <span className="flex h-5 shrink-0 items-center text-[15px] leading-none">{row.emoji}</span>
+              <span className="flex h-5 w-[19px] shrink-0 items-center justify-center text-[15px] leading-none">{row.emoji}</span>
             ) : (
-              <span className="flex h-5 shrink-0 items-center">
+              <span className="flex h-5 w-[19px] shrink-0 items-center justify-center">
                 <AppIcon name="file-text" size={15} className="text-ink-3" />
               </span>
             )
@@ -120,11 +120,16 @@ function BoardCardImpl({
           </span>
         </div>
       )}
-      {shown.map((property) => (
-        <div key={property.id} data-property-id={property.id} className="flex min-w-0 text-[13px]">
-          <PropertyValue row={row} property={property} locale={locale} wrap />
+      {shown.length > 0 ? (
+        // Starts under the title, past the icon.
+        <div className={cn("flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1.5 text-[13px]", showIcon && "pl-[25px]")}>
+          {shown.map((property) => (
+            <div key={property.id} data-property-id={property.id} className={cn("flex max-w-full min-w-0", property.type === "check" && "basis-full")}>
+              <PropertyValue row={row} property={property} locale={locale} wrap muted={isPlainValue(property)} />
+            </div>
+          ))}
         </div>
-      ))}
+      ) : null}
       {ops !== null && !renaming && !ghost ? (
         <span
           // The menu is a portal, and a context menu asked for inside it must not open the card's as well.

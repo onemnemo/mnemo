@@ -31,7 +31,7 @@ import { useDatabaseRows, useDatabaseSchema, useDatabaseView } from "../hooks"
 import { exportViewCsv } from "../export/export-csv"
 import { boardColumns, boardGroupProperty } from "../board/board-layout"
 import type { RowMove } from "./row-drag"
-import { groupPropertyOf } from "../view/engine"
+import { groupPropertyOf, type ViewGroupResult } from "../view/engine"
 import { BoardView } from "../board/BoardView"
 import { isDrawn, LAYOUTS, layoutInfo } from "../layout/layouts"
 import { ListView } from "../list/ListView"
@@ -76,6 +76,7 @@ const NO_KEYS: ReadonlySet<string> = new Set()
 const OPEN_AS_PAGE = "page"
 
 const NO_ROWS: ReadonlySet<string> = new Set()
+const NO_GROUPS: readonly ViewGroupResult[] = []
 
 /** The tool buttons show on hover, and stay while the search field or a panel of theirs is open. */
 const toolsClass = (searchOpen: boolean) =>
@@ -585,6 +586,7 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
                         <ViewSettings
                           schema={schema}
                           view={selected}
+                          groups={result?.groups ?? NO_GROUPS}
                           actions={actions}
                           viewActions={viewActions}
                           tabActions={tabActions}
@@ -609,7 +611,7 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
                         size="sm"
                         variant="solid"
                         icon={<AppIcon name="plus" size={13} />}
-                        // A board with no column to add to says what it needs, or lists the hidden ones, in its place.
+                        // A board with no column to add to says what it needs in its place.
                         disabled={newRowGroup() === null}
                         onClick={() => {
                           const groupKey = newRowGroup()

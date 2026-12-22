@@ -60,6 +60,11 @@ describe("columns and cards", () => {
     expect(cardsIn("opt:done")).toEqual(["r3"])
   })
 
+  it("names each column for a screen reader", () => {
+    harness.mount([boardView], { rows, props: properties })
+    expect([...harness.host.querySelectorAll("[data-column-key]")].map((el) => el.getAttribute("aria-label"))).toEqual(["Not started", "In progress", "Done"])
+  })
+
   it("shows the title and the values a card has, without the column's own property", () => {
     harness.mount([boardView], { rows, props: properties })
     expect(card("r1").textContent).toContain("Row 1")
@@ -341,7 +346,6 @@ describe("hidden columns", () => {
     await settle()
     expect(harness.writesTo(/\/views\/v1$/).map((call) => call.body)).toEqual([{ set: { group: { propertyId: "s", hidden: ["opt:doing"] } } }])
     expect(columnKeys()).toEqual(["opt:todo", "opt:done"])
-    expect(harness.host.querySelector("[data-hidden-column='opt:doing']")).not.toBeNull()
     expect(labels()).toEqual(["View"])
   })
 
@@ -360,13 +364,46 @@ describe("hidden columns", () => {
     expect(harness.writesTo(/\/rows\/trash$/).map((call) => call.body)).toEqual([expect.objectContaining({ noteIds: ["r3"] })])
   })
 
-  it("lists hidden columns at the end and shows one again", async () => {
+  const openColumnOptions = (columnKey: string) => {
+    const trigger = harness.host.querySelector<HTMLElement>(`[data-column-key="${columnKey}"] button[aria-label="Column options"]`)!
+    pointer(trigger, "pointerdown")
+    pointer(trigger, "pointerup")
+  }
+
+  it("leaves hidden columns out of the board", () => {
     harness.mount([hiddenView], { rows, props: properties })
     expect(columnKeys()).toEqual(["opt:doing", "opt:done"])
-    const hidden = harness.host.querySelector<HTMLElement>("[data-hidden-column='opt:todo']")!
-    expect(hidden.textContent).toContain("Not started")
-    expect(hidden.textContent).toContain("2")
-    act(() => hidden.querySelector<HTMLElement>('button[aria-label="Show column"]')!.click())
+    expect(board().textContent).not.toContain("Not started")
+  })
+
+  it("shows a hidden column again from another column's menu", async () => {
+    harness.mount([hiddenView], { rows, props: properties })
+    openColumnOptions("opt:doing")
+    act(() => menuItem("Show column")!.click())
+    await settle()
+    act(() => menuItem("Not started")!.click())
+    await settle()
+    expect(harness.writesTo(/\/views\/v1$/).map((call) => call.body)).toEqual([{ set: { group: { propertyId: "s", hideEmpty: false } } }])
+  })
+
+  it("has no Show column while nothing is hidden", () => {
+    harness.mount([boardView], { rows, props: properties })
+    openColumnOptions("opt:doing")
+    expect(menuItem("Hide column")).toBeDefined()
+    expect(menuItem("Show column")).toBeUndefined()
+  })
+
+  it("turns columns on and off in the view settings", async () => {
+    harness.mount([hiddenView], { rows, props: properties })
+    act(() => button("View settings")!.click())
+    act(() => startsWith("button", "Group")!.click())
+    const list = [...document.querySelectorAll("[data-board-column]")]
+    expect(list.map((el) => [el.getAttribute("data-board-column"), el.querySelector("[role='switch']")!.getAttribute("aria-checked")])).toEqual([
+      ["opt:todo", "false"],
+      ["opt:doing", "true"],
+      ["opt:done", "true"],
+    ])
+    act(() => list[0].querySelector<HTMLElement>("[role='switch']")!.click())
     await settle()
     expect(harness.writesTo(/\/views\/v1$/).map((call) => call.body)).toEqual([{ set: { group: { propertyId: "s", hideEmpty: false } } }])
   })
@@ -392,9 +429,13 @@ describe("hidden columns", () => {
   it("turns New off while no shown column takes a card", async () => {
     harness.mount([{ ...boardView, group: { propertyId: "s", hidden: ["opt:todo", "opt:doing", "opt:done"] } }], { rows, props: properties })
     expect(button("New")!.disabled).toBe(true)
-    act(() => button("Show column")!.click())
+    expect(harness.host.textContent).toContain("Every column is hidden.")
+    pointer(button("Show column")!, "pointerdown")
+    pointer(button("Show column")!, "pointerup")
+    act(() => menuItem("Done")!.click())
     await settle()
     expect(button("New")!.disabled).toBe(false)
+    expect(columnKeys()).toEqual(["opt:done"])
   })
 
   it("adds New to the first column that shows", async () => {
