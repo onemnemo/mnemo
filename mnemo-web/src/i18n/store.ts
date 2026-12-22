@@ -15,13 +15,20 @@ interface I18nState {
   setLanguage: (code: string) => Promise<void>
 }
 
+// Browsers pick fonts, voices and hyphenation by it.
+function markDocument(code: string): void {
+  if (typeof document !== "undefined") document.documentElement.lang = code
+}
+
 async function applyBundle(set: (partial: Partial<I18nState>) => void, code: string): Promise<void> {
   try {
     const bundle = await fetchBundle(code)
     set({ language: code, bundle, ready: true })
+    markDocument(code)
   } catch {
     // A failed load leaves the bundle empty so keys show as they are.
     set({ language: code, ready: true })
+    markDocument(code)
   }
 }
 
