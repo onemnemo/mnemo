@@ -38,6 +38,14 @@ public class Block
     private BlockType _type;
     private BlockPayload _payload = new EmptyPayload();
 
+    /// <summary>The block that shows a database in the page that holds it.</summary>
+    public static Block ForDatabase(string databaseId) => new()
+    {
+        Type = BlockType.Database,
+        Payload = new DatabasePayload(databaseId),
+        Spans = [InlineSpan.Plain(string.Empty)],
+    };
+
     public string Id { get; set; } = Guid.NewGuid().ToString();
 
     /// <summary>Empty until the note assigns one. A new block has no scope yet.</summary>

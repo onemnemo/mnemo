@@ -518,22 +518,13 @@ public static class DatabaseEndpoints
                     return Results.BadRequest(new ErrorDto("unknown_folder", $"No note folder '{folderId}'."));
             }
 
-            var existing = await notes.GetAllNoteSummariesAsync().ConfigureAwait(false);
             newHost = new Note
             {
                 Title = Blank(body.Title) ?? string.Empty,
                 FolderId = folderId,
                 ParentNoteId = parentNoteId,
-                Order = NoteTree.NextNoteOrder(existing, folderId),
-                Blocks =
-                [
-                    new Block
-                    {
-                        Type = BlockType.Database,
-                        Payload = new DatabasePayload(databaseId),
-                        Spans = [InlineSpan.Plain(string.Empty)],
-                    },
-                ],
+                Order = await notes.GetNextNoteOrderAsync(folderId, cancellationToken).ConfigureAwait(false),
+                Blocks = [Block.ForDatabase(databaseId)],
             };
             hostNoteId = newHost.NoteId;
         }

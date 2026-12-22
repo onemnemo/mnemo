@@ -414,6 +414,9 @@ public sealed class NoteTransferImportTests : IAsyncDisposable
                 .ToList());
 
         public Task<IEnumerable<Note>> GetAllNotesAsync() => throw new NotSupportedException();
+        public Task<int> GetNextNoteOrderAsync(string? folderId, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
         public Task<Note?> GetNoteAsync(string noteId) => throw new NotSupportedException();
         public Task<Result> SaveNoteAsync(Note note) => throw new NotSupportedException();
         public Task<Result> DeleteNoteAsync(string noteId) => throw new NotSupportedException();

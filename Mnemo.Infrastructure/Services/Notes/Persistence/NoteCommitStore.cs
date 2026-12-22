@@ -367,32 +367,6 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
             note.Sid = _sids.NextNoteSid(taken);
     }
 
-    /// <summary>Read from the stored rows because loading notes would parse every block for one field.</summary>
-    private static async Task<HashSet<string>> ReadNoteSidsAsync(SqliteConnection conn, SqliteTransaction tx, string exceptNoteId, CancellationToken ct)
-    {
-        var sids = new HashSet<string>(StringComparer.Ordinal);
-
-        await using var cmd = conn.CreateCommand();
-        cmd.Transaction = tx;
-        // The folder rows share the note_ prefix so the underscore is matched literally.
-        cmd.CommandText =
-            @"SELECT COALESCE(json_extract(Value, '$.Sid'), json_extract(Value, '$.sid'))
-              FROM Storage
-              WHERE Key LIKE 'note\_%' ESCAPE '\'
-                AND Key NOT LIKE 'note\_folder\_%' ESCAPE '\'
-                AND Key <> $self";
-        cmd.Parameters.AddWithValue("$self", NoteKey(exceptNoteId));
-
-        await using var reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
-        while (await reader.ReadAsync(ct).ConfigureAwait(false))
-        {
-            if (!await reader.IsDBNullAsync(0, ct).ConfigureAwait(false) && reader.GetString(0) is { Length: > 0 } sid)
-                sids.Add(sid);
-        }
-
-        return sids;
-    }
-
     /// <summary>Leaves ModifiedAt and Ver as the caller set them because a backfill is not an edit.</summary>
     internal Task WriteMigratedAsync(Note note, CancellationToken cancellationToken = default)
     {
@@ -500,6 +474,7 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
             }
             catch
             {
+                DropWrittenSlots();
                 await tx.RollbackAsync(CancellationToken.None).ConfigureAwait(false);
                 throw;
             }
@@ -507,6 +482,7 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
         finally
         {
             _pendingHints.Clear();
+            _writtenSlots.Clear();
             _writeGate.Release();
         }
     }

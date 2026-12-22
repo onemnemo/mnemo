@@ -10,4 +10,7 @@ public interface INoteSummaryStore
 {
     /// <summary>Leaves out any id with no stored row. Keeps the order it was handed because callers sorting on equal keys depend on it.</summary>
     Task<IReadOnlyList<NoteSummary>> ReadSummariesAsync(IReadOnlyList<string> noteIds, CancellationToken cancellationToken = default);
+
+    /// <summary>The order that puts a new note last in the folder, or at the root when it is null or empty. Notes in the trash are not counted.</summary>
+    Task<int> NextOrderAsync(string? folderId, CancellationToken cancellationToken = default);
 }

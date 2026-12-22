@@ -217,7 +217,6 @@ public static class DatabaseCsvImportEndpoints
             events.Publish(new AppEvent(ProgressEvent, new { importId = uploadId, phase = "reading", done = 0, total = 0 }));
             var table = await CsvTables.ReadAsync(await File.ReadAllBytesAsync(path, token).ConfigureAwait(false), token).ConfigureAwait(false);
 
-            var existing = await notes.GetAllNoteSummariesAsync().ConfigureAwait(false);
             var title = string.IsNullOrWhiteSpace(body.Title) ? Path.GetFileNameWithoutExtension(path) : body.Title.Trim();
             if (title.Length > CsvDatabaseBuilder.MaxTitleLength)
                 title = title[..CsvDatabaseBuilder.MaxTitleLength];
@@ -226,16 +225,8 @@ public static class DatabaseCsvImportEndpoints
             {
                 Title = title,
                 FolderId = folderId,
-                Order = NoteTree.NextNoteOrder(existing, folderId),
-                Blocks =
-                [
-                    new Block
-                    {
-                        Type = BlockType.Database,
-                        Payload = new DatabasePayload(databaseId),
-                        Spans = [InlineSpan.Plain(string.Empty)],
-                    },
-                ],
+                Order = await notes.GetNextNoteOrderAsync(folderId, token).ConfigureAwait(false),
+                Blocks = [Block.ForDatabase(databaseId)],
             };
             var built = CsvDatabaseBuilder.Build(table, databaseId, host.NoteId, token);
             var total = built.Rows.Count + 1;

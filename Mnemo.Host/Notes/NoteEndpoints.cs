@@ -59,7 +59,8 @@ public static class NoteEndpoints
         endpoints.MapPost("/api/notes", async (
             CreateNoteDto body,
             INoteService notes,
-            INoteFolderService folderService) =>
+            INoteFolderService folderService,
+            CancellationToken cancellationToken) =>
         {
             var folderId = Blank(body.FolderId);
             var folders = (await folderService.GetAllFoldersAsync().ConfigureAwait(false)).ToList();
@@ -70,13 +71,12 @@ public static class NoteEndpoints
             if (parentNoteId is not null && await notes.GetNoteAsync(parentNoteId).ConfigureAwait(false) is null)
                 return Results.BadRequest(new ErrorDto("unknown_note", $"No note '{parentNoteId}'."));
 
-            var existing = await notes.GetAllNoteSummariesAsync().ConfigureAwait(false);
             var note = new Note
             {
                 Title = body.Title?.Trim() ?? string.Empty,
                 FolderId = folderId,
                 ParentNoteId = parentNoteId,
-                Order = NoteTree.NextNoteOrder(existing, folderId),
+                Order = await notes.GetNextNoteOrderAsync(folderId, cancellationToken).ConfigureAwait(false),
             };
 
             var saved = await notes.SaveNoteAsync(note).ConfigureAwait(false);
@@ -99,9 +99,9 @@ public static class NoteEndpoints
             if (await DatabaseCreationGate.RefuseCopyAsync(sync, databases, id, cancellationToken).ConfigureAwait(false) is { } refusal)
                 return refusal;
 
-            var existing = await notes.GetAllNoteSummariesAsync().ConfigureAwait(false);
+            var order = await notes.GetNextNoteOrderAsync(source.FolderId, cancellationToken).ConfigureAwait(false);
             var copy = await databases
-                .CopyNoteAsync(id, body.Title?.Trim() ?? source.Title, NoteTree.NextNoteOrder(existing, source.FolderId), cancellationToken)
+                .CopyNoteAsync(id, body.Title?.Trim() ?? source.Title, order, cancellationToken)
                 .ConfigureAwait(false);
             if (copy is null)
                 return Results.NotFound(new ErrorDto("unknown_note", $"No note '{id}'."));

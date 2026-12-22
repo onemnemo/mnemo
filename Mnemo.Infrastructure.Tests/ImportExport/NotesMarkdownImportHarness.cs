@@ -207,6 +207,9 @@ internal sealed class FailingSaveNoteService : INoteService
 
     public Task<IReadOnlyList<NoteSummary>> GetAllNoteSummariesAsync() => _inner.GetAllNoteSummariesAsync();
 
+    public Task<int> GetNextNoteOrderAsync(string? folderId, CancellationToken cancellationToken = default) =>
+        _inner.GetNextNoteOrderAsync(folderId, cancellationToken);
+
     public Task<Note?> GetNoteAsync(string noteId) => _inner.GetNoteAsync(noteId);
 
     public Task<Result> SaveNoteAsync(Note note)

@@ -149,9 +149,12 @@ public sealed partial class NoteCommitStore
     }
 
     /// <summary>For a change outside the body. The note keeps the format it has.</summary>
-    private static Task WriteStoredAsync(
-        SqliteConnection conn, SqliteTransaction tx, string noteId, StoredNote stored, CancellationToken ct) =>
-        StorageJson.WriteAsync(conn, tx, NoteKey(noteId), NoteRecord.ToBytes(stored), ct);
+    private Task WriteStoredAsync(
+        SqliteConnection conn, SqliteTransaction tx, string noteId, StoredNote stored, CancellationToken ct)
+    {
+        SetSlot(noteId, stored.Note);
+        return StorageJson.WriteAsync(conn, tx, NoteKey(noteId), NoteRecord.ToBytes(stored), ct);
+    }
 
     /// <summary>For a new body. Every block needs a sid of its own by now, since a sid is the key of its row.</summary>
     private async Task WriteWholeAsync(
