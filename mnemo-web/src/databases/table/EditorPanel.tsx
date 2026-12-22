@@ -3,12 +3,15 @@
  * right-click and pointer presses inside it never reach the row.
  */
 
-import { type ReactNode, useMemo } from "react"
+import { type ReactNode, useMemo, useState } from "react"
 
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover"
 
 import type { EditorClose } from "./cell-editing"
 import { ROW_HEIGHT } from "./use-window"
+
+// The gap to the cell and the distance a popover keeps from the window edge.
+const PANEL_MARGIN = 10
 
 interface Measurable {
   getBoundingClientRect: () => DOMRect
@@ -34,6 +37,12 @@ function useCellAnchor(cellDomId: string, keepPlace: boolean) {
   }, [cellDomId, keepPlace])
 }
 
+/** Whether a panel fits neither under nor over the cell, so that it has to open beside it. */
+function fitsBesideOnly(cell: DOMRect, height: number): boolean {
+  const needed = height + PANEL_MARGIN
+  return cell.top < needed && window.innerHeight - cell.bottom < needed
+}
+
 /** A panel anchored to the cell that closes the editor on a press or focus outside, and on Escape. */
 export function EditorPanel({
   gridId,
@@ -41,6 +50,7 @@ export function EditorPanel({
   onClose,
   cover,
   keepPlace = false,
+  height = 0,
   label,
   className,
   children,
@@ -52,11 +62,14 @@ export function EditorPanel({
   cover: boolean
   /** Stays where the anchor last was when the anchor leaves the page. */
   keepPlace?: boolean
+  /** The panel's full height, for one too tall to fit above or below most cells. */
+  height?: number
   label: string
   className?: string
   children: ReactNode
 }) {
   const anchor = useCellAnchor(cellDomId, keepPlace)
+  const [beside] = useState(() => height > 0 && fitsBesideOnly(anchor.current.getBoundingClientRect(), height))
   const outside = (target: EventTarget | null): EditorClose =>
     target instanceof Element && target.closest("[data-grid-id]")?.getAttribute("data-grid-id") === gridId ? "outside-cell" : "outside-grid"
   return (
@@ -64,7 +77,7 @@ export function EditorPanel({
       <PopoverAnchor virtualRef={anchor} />
       <PopoverContent
         label={label}
-        side="bottom"
+        side={beside ? "right" : "bottom"}
         align="start"
         sideOffset={cover ? -ROW_HEIGHT : 2}
         avoidCollisions={!cover}

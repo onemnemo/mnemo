@@ -38,6 +38,9 @@ import { dateFormatChoices, dateFormatOf, type DateFormat } from "./format"
 
 type End = "start" | "end"
 
+// With the end date and the time format shown.
+const PICKER_HEIGHT = 480
+
 /** The text a date field shows: the locale's numeric date, which it reads back, and the time. */
 function fieldText(wall: string, locale: string, format: DateFormat, hour12: boolean | undefined): string {
   const day = dayOf(wall)
@@ -142,8 +145,9 @@ export function DatePicker({ gridId, cellDomId, row, property, locale, seed, bes
       onClose={onClose}
       cover={false}
       keepPlace={beside}
+      height={PICKER_HEIGHT}
       label={t("NotesEditor", "DatabaseDateCalendar")}
-      className="w-[260px] rounded-pop p-0 data-[state=open]:animate-none"
+      className="scroll-thin w-[260px] overflow-y-auto rounded-pop p-0 data-[state=open]:animate-none"
     >
       <div className="flex flex-col gap-1 border-b border-line-soft p-2">
         <DateField

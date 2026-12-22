@@ -430,6 +430,21 @@ describe("date picker", () => {
     expect(cellWrites()).toEqual([{ row: "r2", body: { set: { due: { t: "date", v: { start: "2026-12-24" } } } } }])
   })
 
+  it("opens beside a cell with too little room above and below", async () => {
+    const rect = (top: number) => vi.spyOn(cell("r1", "due"), "getBoundingClientRect").mockReturnValue(new DOMRect(400, top, 100, 38))
+    mount()
+    rect(300)
+    click(cell("r1", "due"))
+    await settle()
+    expect(panel()!.dataset.side).toMatch(/left|right/)
+    press("Escape", {}, panel()!.querySelector("input")!)
+    await settle()
+    rect(10)
+    click(cell("r1", "due"))
+    await settle()
+    expect(panel()!.dataset.side).toMatch(/top|bottom/)
+  })
+
   it("turns on a range that ends where it starts and clears the value", async () => {
     mount()
     click(cell("r1", "due"))
