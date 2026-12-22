@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
 import { FOCUS } from '@/components/ui/interaction';
 import { useT } from '@/i18n/useT';
+import { isComposingKey } from '@/lib/composing';
 import { cn } from '@/lib/utils';
 import type { BlockRegistry } from '../editor/registry/build';
 import { useNoteFind } from './useNoteFind';
@@ -123,6 +124,7 @@ export function FindReplaceOverlay({ view, registry }: { view: EditorView; regis
 
   const onFindKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     event.stopPropagation();
+    if (isComposingKey(event)) return;
     if (event.key === 'Enter') {
       event.preventDefault();
       if (event.shiftKey) find.previous();
@@ -138,6 +140,7 @@ export function FindReplaceOverlay({ view, registry }: { view: EditorView; regis
 
   const onReplaceKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     event.stopPropagation();
+    if (isComposingKey(event)) return;
     if (event.key === 'Enter') {
       event.preventDefault();
       find.replaceCurrent();

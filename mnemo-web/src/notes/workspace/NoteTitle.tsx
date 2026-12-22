@@ -10,6 +10,7 @@ import {
 } from 'react';
 
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from '@/components/ui/context-menu';
+import { isComposingKey } from '@/lib/composing';
 import { cn } from '@/lib/utils';
 
 import { SpellingMenuRows } from '../proofing/SpellingMenuRows';
@@ -195,8 +196,8 @@ export function NoteTitle({
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLHeadingElement>) => {
+    if (isComposingKey(event)) return;
     const opensMenu =
-      !event.nativeEvent.isComposing &&
       !event.ctrlKey &&
       !event.metaKey &&
       ((event.key === 'Enter' && event.altKey && !event.shiftKey) ||
