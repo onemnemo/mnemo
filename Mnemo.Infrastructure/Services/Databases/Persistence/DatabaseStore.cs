@@ -226,6 +226,32 @@ public sealed partial class DatabaseStore : IDatabaseStore
     private const string HeldNoteIdsSql = "SELECT key FROM json_each((SELECT Value FROM Storage WHERE Key = $trash)) WHERE key IS NOT NULL";
 
     /// <inheritdoc />
+    public Task<IReadOnlySet<string>> ListHiddenRowIdsAsync(CancellationToken cancellationToken = default) =>
+        // No InitializeAsync, so a failed start-up init never puts a write behind a search.
+        _notes.ReadSharedAsync(async (conn, ct) =>
+        {
+            await using var cmd = conn.CreateCommand();
+            cmd.CommandText =
+                $"""
+                WITH RECURSIVE hidden(Id) AS (
+                    SELECT d.Id FROM Databases d
+                    WHERE d.InHostBody = 0
+                       OR NOT EXISTS (SELECT 1 FROM Storage s WHERE s.Key = 'note_' || d.HostNoteId)
+                       OR d.HostNoteId IN ({HeldNoteIdsSql})
+                    -- A database on a row page of a hidden database is hidden with it.
+                    UNION
+                    SELECT d.Id FROM Databases d JOIN DatabaseRows r ON r.NoteId = d.HostNoteId JOIN hidden h ON h.Id = r.DatabaseId)
+                SELECT r.NoteId FROM DatabaseRows r JOIN hidden h ON h.Id = r.DatabaseId
+                """;
+            cmd.Parameters.AddWithValue("$trash", NoteCommitStore.NoteTrashKey);
+            var ids = new HashSet<string>(StringComparer.Ordinal);
+            await using var reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            while (await reader.ReadAsync(ct).ConfigureAwait(false))
+                ids.Add(reader.GetString(0));
+            return (IReadOnlySet<string>)ids;
+        }, cancellationToken);
+
+    /// <inheritdoc />
     public async Task<IReadOnlyList<DatabaseRecord>> ListAsync(CancellationToken cancellationToken = default)
     {
         await InitializeAsync(cancellationToken).ConfigureAwait(false);

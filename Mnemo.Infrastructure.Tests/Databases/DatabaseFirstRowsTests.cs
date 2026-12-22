@@ -59,4 +59,44 @@ public sealed class DatabaseFirstRowsTests
 
         Assert.Null(await kit.Databases.ListFirstRowsAsync("nope", 5));
     }
+
+    [Fact]
+    public async Task Rows_are_hidden_while_their_database_is_and_no_longer()
+    {
+        await using var kit = await SeedAsync();
+        await kit.ExecAsync("INSERT INTO DatabaseRows (NoteId, DatabaseId, SortKey, UpdatedAt) VALUES ('stray', 'gone', 'i', '')");
+        Assert.True(await kit.Databases.IsLiveAsync("db-1") == false);
+
+        var host = (await kit.Notes.LoadAsync("host")).Value!;
+        host.Blocks = [new() { Type = Mnemo.Core.Models.BlockType.Database, Payload = new Mnemo.Core.Models.DatabasePayload("db-1") }];
+        await kit.Notes.PutAsync(host);
+        Assert.True(await kit.Databases.IsLiveAsync("db-1"));
+        Assert.Empty(await kit.Databases.ListHiddenRowIdsAsync());
+
+        await kit.Notes.CaptureNoteAsync("host", "e1");
+        Assert.Equal(Enumerable.Range(0, 12).Select(i => $"row-{i}").Order(), (await kit.Databases.ListHiddenRowIdsAsync()).Order());
+
+        await kit.Notes.RestoreNoteAsync("e1");
+        Assert.Empty(await kit.Databases.ListHiddenRowIdsAsync());
+    }
+
+    [Fact]
+    public async Task Rows_of_a_database_inside_a_row_of_a_trashed_database_are_hidden_too()
+    {
+        await using var kit = await SeedAsync();
+        Assert.True((await kit.Databases.CreateAsync(NewDatabase("ignored", "db-2"), NewNote("inner", "Inner"), NewRows(3, "sub"))).IsSuccess);
+        await kit.ExecAsync("INSERT INTO DatabaseRows (NoteId, DatabaseId, SortKey, UpdatedAt) VALUES ('inner', 'db-1', 'z', '')");
+        foreach (var (noteId, databaseId) in new[] { ("host", "db-1"), ("inner", "db-2") })
+        {
+            var note = (await kit.Notes.LoadAsync(noteId)).Value!;
+            note.Blocks = [new() { Type = Mnemo.Core.Models.BlockType.Database, Payload = new Mnemo.Core.Models.DatabasePayload(databaseId) }];
+            await kit.Notes.PutAsync(note);
+        }
+        Assert.Empty(await kit.Databases.ListHiddenRowIdsAsync());
+
+        await kit.Notes.CaptureNoteAsync("host", "e1");
+
+        var expected = Enumerable.Range(0, 12).Select(i => $"row-{i}").Append("inner").Concat(Enumerable.Range(0, 3).Select(i => $"sub-{i}"));
+        Assert.Equal(expected.Order(), (await kit.Databases.ListHiddenRowIdsAsync()).Order());
+    }
 }

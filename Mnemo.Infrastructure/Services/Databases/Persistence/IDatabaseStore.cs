@@ -196,6 +196,9 @@ public interface IDatabaseStore
     /// </summary>
     Task<FirstRows?> ListFirstRowsAsync(string databaseId, int limit, CancellationToken cancellationToken = default);
 
+    /// <summary>The note ids of the rows whose database is not live, by the rule of <see cref="IsLiveAsync"/>, and of the rows of any database inside such a row. A row of a database that does not exist is not among them.</summary>
+    Task<IReadOnlySet<string>> ListHiddenRowIdsAsync(CancellationToken cancellationToken = default);
+
     /// <summary>
     /// The ids among <paramref name="noteIds"/> that are rows of the database, from one read. A row is
     /// counted whether or not its note is here or held.
