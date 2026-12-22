@@ -33,6 +33,9 @@ const STRINGS: Record<string, string> = {
   PeekOpenInSidePeek: "Open in side peek",
   PeekLabel: "Side peek",
   CmdStudy: "Study due cards",
+  NewPage: "New page",
+  NewDatabase: "New database",
+  NewDeck: "New deck",
 }
 
 vi.mock("@/i18n/useT", () => ({ useT: () => (_ns: string, key: string) => STRINGS[key] ?? key }))
@@ -106,6 +109,36 @@ async function rightClick(row: HTMLElement): Promise<void> {
 }
 
 const menuItems = () => [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].map((item) => item.textContent)
+
+describe("creating from a search", () => {
+  const labels = () => [...document.querySelectorAll('[role="option"]')].map((row) => row.textContent)
+
+  it("suggests a new database beside the other types", async () => {
+    await mount()
+    expect(labels()).toEqual(expect.arrayContaining(["New page", "New database", "New deck"].map((name) => expect.stringContaining(name))))
+  })
+
+  it("lists the create command under the results that match the same word", async () => {
+    mocks.hits = [{ ...note, title: "Database notes" }]
+    await mount()
+    await type("database")
+    expect(labels()).toEqual([expect.stringContaining("Database notes"), expect.stringContaining("New database")])
+  })
+})
+
+describe("a result that arrives after the create row", () => {
+  it("takes the highlight, so Return opens it", async () => {
+    mocks.hits = []
+    await mount()
+    await type("database")
+    expect(rowOf("New database").getAttribute("aria-selected")).toBe("true")
+    mocks.hits = [{ ...note, title: "Database notes" }]
+    // Any store change draws the palette again, now with the list that has loaded.
+    await act(async () => usePaletteStore.setState({ tag: "" }))
+    await press("Enter")
+    expect(mocks.navigateTo).toHaveBeenCalledWith("#/notes/n1")
+  })
+})
 
 describe("the palette's open keys", () => {
   it("opens the highlighted page in a new tab on Ctrl+Enter", async () => {
