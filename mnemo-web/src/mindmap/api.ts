@@ -281,7 +281,10 @@ function foldInto(
     return false
   }
 
-  client.setQueryData<MindmapDocument>(mapKey(id), applyDelta(current, delta, revision, order ?? undefined))
+  client.setQueryData<MindmapDocument>(mapKey(id), {
+    ...applyDelta(current, delta, revision, order ?? undefined),
+    modifiedAt: new Date().toISOString(),
+  })
   return true
 }
 
