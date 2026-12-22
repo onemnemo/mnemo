@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { IconButton } from "@/components/ui/icon-button"
 import { NESTED_MODAL_CLASS } from "@/components/ui/nested-modal"
 import { useT } from "@/i18n/useT"
+import { escapeHandler } from "@/lib/composing"
 import { cn } from "@/lib/utils"
 import { DIALOG_XL_STYLE } from "@/components/ui/dialog-size"
 import { useFocusReturn } from "@/lib/return-focus"
@@ -270,10 +271,10 @@ export function ReviewSettings({
         <Dialog.Content
           {...focusReturn}
           aria-describedby={undefined}
-          onEscapeKeyDown={(event) => {
+          onEscapeKeyDown={escapeHandler((event) => {
             // Radix hears Escape on the document. The dialog declines it while renaming.
             if (document.activeElement?.closest("[data-inline-editor]")) event.preventDefault()
-          }}
+          })}
           style={DIALOG_XL_STYLE}
           className={cn(
             "fixed left-1/2 top-1/2 flex max-w-[calc(100vw-32px)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-dialog border border-line-soft bg-canvas shadow-pop focus:outline-none",

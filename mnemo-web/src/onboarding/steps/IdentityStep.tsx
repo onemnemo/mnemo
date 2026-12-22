@@ -4,6 +4,7 @@ import { AppIcon } from "@/components/icon/AppIcon"
 import { FOCUS } from "@/components/ui/interaction"
 import { TextField } from "@/components/ui/text-field"
 import { useT } from "@/i18n/useT"
+import { isComposingKey } from "@/lib/composing"
 import { cn } from "@/lib/utils"
 import { isCustomProfilePicture } from "@/profile/assets"
 import { ProfileMark } from "@/profile/ProfileMark"
@@ -74,7 +75,7 @@ export function IdentityStep({
         ref={field}
         value={name}
         onChange={(e) => onNameChange(e.target.value)}
-        onKeyDown={(e) => e.key === "Enter" && onSubmit()}
+        onKeyDown={(e) => e.key === "Enter" && !isComposingKey(e) && onSubmit()}
         placeholder={t("Onboarding", "YouPlaceholder")}
         className="h-11 w-full px-3.5 text-[15px] font-medium placeholder:font-normal"
       />

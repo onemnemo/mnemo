@@ -6,7 +6,8 @@ import { describeError } from "@/api/error-copy"
 import { onDirtyCheck } from "@/app/shutdown"
 import { DIALOG_WIDTH_CLASS } from "@/components/ui/dialog-size"
 import { useT } from "@/i18n/useT"
-import { useModalOpen } from "@/lib/modal-open"
+import { escapeHandler } from "@/lib/composing"
+import { usePageCover } from "@/lib/modal"
 import { useFocusReturn } from "@/lib/return-focus"
 import { dialog } from "@/stores/dialog"
 import { toast } from "@/stores/toast"
@@ -51,7 +52,7 @@ const DEFAULT_TYPE_ID = "basic"
 export function FactEditor({ target, onClose }: { target: CardEditorTarget; onClose: () => void }) {
   const t = useT()
   const focusReturn = useFocusReturn()
-  useModalOpen(true)
+  usePageCover(true)
   const fc = (key: string, params?: Record<string, string | number>) => t("Flashcards", key, params)
 
   const isEditMode = target.kind === "edit"
@@ -361,10 +362,10 @@ export function FactEditor({ target, onClose }: { target: CardEditorTarget; onCl
                 event.preventDefault()
                 setFocusFirst((signal) => signal + 1)
               }}
-              onEscapeKeyDown={(event) => {
+              onEscapeKeyDown={escapeHandler((event) => {
                 // Radix catches Escape on the document in capture. Preventing the dismiss lets the field's own handler run.
                 if (document.activeElement?.closest("[data-inline-editor]")) event.preventDefault()
-              }}
+              })}
               onKeyDown={(event) => {
                 if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
                   event.preventDefault()

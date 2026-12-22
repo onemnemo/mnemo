@@ -3,6 +3,7 @@ import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from "rea
 import { AppIcon } from "@/components/icon/AppIcon"
 import { PopoverContent, PopoverGroupLabel } from "@/components/ui/popover"
 import { SearchField } from "@/components/ui/search-field"
+import { isComposingKey } from "@/lib/composing"
 import { cn } from "@/lib/utils"
 
 export interface PickerItem {
@@ -102,7 +103,7 @@ function PickerBody({
     <>
       <div
         onKeyDown={(event) => {
-          if (event.nativeEvent.isComposing) return
+          if (isComposingKey(event)) return
           if (event.key === "ArrowDown") move(current + 1)
           else if (event.key === "ArrowUp") move(current - 1)
           else return

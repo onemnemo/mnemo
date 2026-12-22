@@ -10,6 +10,7 @@ import { IconButton } from "@/components/ui/icon-button"
 import { InfoTip } from "@/components/ui/info-tip"
 import { tPlural } from "@/i18n/plural"
 import { useT } from "@/i18n/useT"
+import { escapeHandler } from "@/lib/composing"
 import { useFocusReturn } from "@/lib/return-focus"
 import { dialog } from "@/stores/dialog"
 import { toast } from "@/stores/toast"
@@ -262,6 +263,7 @@ export function CardTypeManager({
         <Dialog.Content
           ref={content}
           aria-describedby={undefined}
+          onEscapeKeyDown={escapeHandler()}
           onCloseAutoFocus={focusReturn.onCloseAutoFocus}
           onOpenAutoFocus={(event) => {
             focusReturn.onOpenAutoFocus(event)

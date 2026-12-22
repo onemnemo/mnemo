@@ -14,7 +14,7 @@ const api = vi.hoisted(() => ({
 vi.mock('./api', () => api);
 
 const modal = vi.hoisted(() => ({ open: false }));
-vi.mock('@/lib/modal-open', () => ({ isModalOpen: () => modal.open }));
+vi.mock('@/lib/modal', () => ({ isPageCovered: () => modal.open }));
 
 const { attachHeightCache } = await import('./controller');
 

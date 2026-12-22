@@ -109,6 +109,25 @@ function typeInto(el: HTMLTextAreaElement | HTMLInputElement, value: string): vo
   })
 }
 
+describe("Escape", () => {
+  it("keeps the card open when Escape drops a text conversion", async () => {
+    openAdd()
+    await settle()
+    const escape = (isComposing: boolean) =>
+      act(() => {
+        fields()[0].dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", isComposing, bubbles: true, cancelable: true }))
+      })
+
+    escape(true)
+    await settle()
+    expect(fields()).not.toHaveLength(0)
+
+    escape(false)
+    await settle()
+    expect(fields()).toHaveLength(0)
+  })
+})
+
 describe("the footer counts", () => {
   it("says what the form saves as, and shows no added count before anything was added", async () => {
     openAdd()

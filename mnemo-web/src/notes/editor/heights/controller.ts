@@ -1,7 +1,7 @@
 import type { Node as PMNode } from 'prosemirror-model';
 import type { EditorView } from 'prosemirror-view';
 import { whenIdle } from '@/lib/idle';
-import { isModalOpen } from '@/lib/modal-open';
+import { isPageCovered } from '@/lib/modal';
 import type { BlockRegistry } from '../registry/build';
 import { heightEstimator, NOTE_CONTENT_WIDTH, writeReservedHeight } from '../view/reserved-height';
 import { fetchHeights, MAX_BATCH, putHeights } from './api';
@@ -417,7 +417,7 @@ export function attachHeightCache(options: HeightCacheOptions): HeightCache {
     // Swapping blocks would change heights under a held scrollbar thumb. The end of the drag starts the pass again.
     if (windowing?.dragging) return;
     // Each batch blocks the page for a moment, which makes an open dialog feel slow.
-    if (isModalOpen()) {
+    if (isPageCovered()) {
       retryTimer = setTimeout(scheduleFill, MODAL_RETRY_MS);
       return;
     }

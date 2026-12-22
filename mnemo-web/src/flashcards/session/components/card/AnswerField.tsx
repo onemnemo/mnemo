@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, type KeyboardEvent } from "react"
 
 import type { CardDto } from "@/api/types"
 import { useT } from "@/i18n/useT"
+import { isComposingKey } from "@/lib/composing"
 import { cn } from "@/lib/utils"
 
 import type { TestInput } from "./useStudyCard"
@@ -50,7 +51,7 @@ export function AnswerField({
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key !== "Enter" || event.shiftKey) return
     // Enter confirms an IME candidate and must not reveal the answer.
-    if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return
+    if (isComposingKey(event)) return
     event.preventDefault()
     onReveal()
   }

@@ -7,7 +7,8 @@ import { DIALOG_WIDTH_CLASS } from "@/components/ui/dialog-size"
 import { IconButton } from "@/components/ui/icon-button"
 import { useT } from "@/i18n/useT"
 import { isMac } from "@/keybinds/chord"
-import { useModalOpen } from "@/lib/modal-open"
+import { escapeHandler } from "@/lib/composing"
+import { usePageCover } from "@/lib/modal"
 import { useFocusReturn } from "@/lib/return-focus"
 import { cn } from "@/lib/utils"
 
@@ -47,7 +48,7 @@ export function TransferShell({
   const common = (key: string) => t("Common", key)
   const title = common(direction === "import" ? "TransferImportTab" : "TransferExportTab")
   const panelId = useId()
-  useModalOpen(true)
+  usePageCover(true)
 
   // Listens on the document since the dialog is not focused when opened from a menu.
   const confirmRef = useRef(onConfirm)
@@ -72,6 +73,7 @@ export function TransferShell({
         <Dialog.Content
           {...focusReturn}
           aria-describedby={undefined}
+          onEscapeKeyDown={escapeHandler()}
           className={`animate-dialog-in fixed left-1/2 top-1/2 z-50 flex ${DIALOG_WIDTH_CLASS.md} -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-dialog bg-canvas shadow-pop focus:outline-none`}
         >
           {both ? (
