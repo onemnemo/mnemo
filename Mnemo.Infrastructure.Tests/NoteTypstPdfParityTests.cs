@@ -111,6 +111,25 @@ public sealed class NoteTypstPdfParityTests
     }
 
     [Fact]
+    public void Table_with_many_columns_prints_smaller_and_breaks_words_that_do_not_fit()
+    {
+        var cells = Enumerable.Range(0, 12).Select(i => Cell(i == 0 ? "2026-12-22T17:03:15Z" : "ab", "", i)).ToArray();
+        var typ = Compose(NoteWith(TableOf([false], cells)));
+
+        Assert.Contains("#set text(size: 0.6em)\n#table(", typ);
+        Assert.Equal(1, typ.Split("sym.zws").Length - 1);
+    }
+
+    [Fact]
+    public void Table_with_few_columns_and_short_words_prints_as_before()
+    {
+        var typ = Compose(NoteWith(TableOf([false], [Cell("respiration", "", 0), Cell("b", "", 1)])));
+
+        Assert.DoesNotContain("sym.zws", typ);
+        Assert.Contains("inset: 6pt", typ);
+    }
+
+    [Fact]
     public void Untinted_table_has_no_tint_machinery()
     {
         var typ = Compose(NoteWith(TableOf([true], [Cell("a", "", 0), Cell("b", "", 1)])));

@@ -52,6 +52,18 @@ public sealed class TypstNotePdfExportServiceTests
     }
 
     [TypstFact]
+    public async Task WideTable_WithALongValue_Compiles()
+    {
+        Block Cell(string text, int order) => new() { Type = BlockType.TableCell, Order = order, Payload = new TableCellPayload(), Spans = [InlineSpan.Plain(text)] };
+        Block Row(int order, string text) => new() { Type = BlockType.TableRow, Order = order, Children = Enumerable.Range(0, 13).Select(i => Cell(i == 12 ? text : "a", i)).ToList() };
+        Block Table(string text) => new() { Type = BlockType.Table, Payload = new TablePayload([], [true], []), Children = [Row(0, "Edited"), Row(1, text)] };
+
+        var pages = await Service().GeneratePreviewPngPagesAsync(NoteWith(Table("2026-12-22T17:03:15.0000000+00:00")), new NotePdfExportOptions());
+
+        Assert.True(IsPng(Assert.Single(pages)));
+    }
+
+    [TypstFact]
     public async Task GeneratePreviewPngPagesAsync_ReturnsPngPerPage()
     {
         var note = NoteWith(
