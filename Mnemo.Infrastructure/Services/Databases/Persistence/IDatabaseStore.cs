@@ -200,6 +200,12 @@ public interface IDatabaseStore
     Task<IReadOnlySet<string>> ListHiddenRowIdsAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// The rows of every database whose page is in the trash, directly or through the rows above it, each with the
+    /// id of the page in the trash.
+    /// </summary>
+    Task<IReadOnlyDictionary<string, string>> ListTrashedRowIdsAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// The ids among <paramref name="noteIds"/> that are rows of the database, from one read. A row is
     /// counted whether or not its note is here or held.
     /// </summary>

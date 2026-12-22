@@ -252,6 +252,30 @@ public sealed partial class DatabaseStore : IDatabaseStore
         }, cancellationToken);
 
     /// <inheritdoc />
+    public async Task<IReadOnlyDictionary<string, string>> ListTrashedRowIdsAsync(CancellationToken cancellationToken = default)
+    {
+        await InitializeAsync(cancellationToken).ConfigureAwait(false);
+        return await _notes.ReadSharedAsync(async (conn, ct) =>
+        {
+            await using var cmd = conn.CreateCommand();
+            cmd.CommandText =
+                $"""
+                WITH RECURSIVE trashed(Id, Page) AS (
+                    SELECT d.Id, d.HostNoteId FROM Databases d WHERE d.HostNoteId IN ({HeldNoteIdsSql})
+                    UNION
+                    SELECT d.Id, t.Page FROM Databases d JOIN DatabaseRows r ON r.NoteId = d.HostNoteId JOIN trashed t ON t.Id = r.DatabaseId)
+                SELECT r.NoteId, t.Page FROM DatabaseRows r JOIN trashed t ON t.Id = r.DatabaseId
+                """;
+            cmd.Parameters.AddWithValue("$trash", NoteCommitStore.NoteTrashKey);
+            var rows = new Dictionary<string, string>(StringComparer.Ordinal);
+            await using var reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            while (await reader.ReadAsync(ct).ConfigureAwait(false))
+                rows.TryAdd(reader.GetString(0), reader.GetString(1));
+            return (IReadOnlyDictionary<string, string>)rows;
+        }, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
     public async Task<IReadOnlyList<DatabaseRecord>> ListAsync(CancellationToken cancellationToken = default)
     {
         await InitializeAsync(cancellationToken).ConfigureAwait(false);

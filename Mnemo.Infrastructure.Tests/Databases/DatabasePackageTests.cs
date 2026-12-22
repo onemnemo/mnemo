@@ -180,6 +180,32 @@ public sealed class DatabasePackageTests
         Assert.False(await profile.Databases.IsLiveAsync(database.Id));
     }
 
+    [Theory]
+    [InlineData(ImportConflictPolicy.KeepBoth)]
+    [InlineData(ImportConflictPolicy.Skip)]
+    [InlineData(ImportConflictPolicy.Replace)]
+    public async Task A_page_whose_database_page_is_in_the_trash_arrives_with_its_rows_and_the_trashed_rows_stay(ImportConflictPolicy policy)
+    {
+        await using var profile = await Profile.CreateAsync();
+        var (host, database) = await profile.SeedAsync();
+        await using var package = new PackageFile();
+        await profile.ExportAsync(package, host.NoteId);
+        var row = (await profile.Notes.GetNoteAsync("row-1"))!;
+        row.Blocks = [new Block { Type = BlockType.Text, Spans = [InlineSpan.Plain("written after the export")] }];
+        Assert.True((await profile.Notes.SaveNoteAsync(row)).IsSuccess);
+        Assert.NotNull(await profile.Store.CaptureNoteAsync(host.NoteId, "page"));
+
+        var import = await profile.ImportAsync(package, policy);
+
+        Assert.Empty(import.Warnings);
+        var arrived = Assert.Single(await profile.Databases.ListAsync(), d => d.Id != database.Id);
+        Assert.True(await profile.Databases.IsLiveAsync(arrived.Id));
+        Assert.Equal(["Row 0", "Row 1", "Row 2"], (await profile.Databases.ListRowsAsync(arrived.Id)).Select(r => r.Title));
+        Assert.Equal(["row-0", "row-1", "row-2"], (await profile.Databases.ListRowsAsync(database.Id)).Select(r => r.NoteId));
+        var kept = (await profile.Notes.GetNoteAsync("row-1"))!;
+        Assert.Equal("written after the export", Assert.IsType<TextSpan>(Assert.Single(Assert.Single(kept.Blocks!).Spans!)).Text);
+    }
+
     [Fact]
     public async Task Skip_leaves_a_database_that_is_already_here()
     {
