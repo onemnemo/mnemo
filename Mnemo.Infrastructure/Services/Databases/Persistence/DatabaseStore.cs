@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.Data.Sqlite;
 using Mnemo.Core.Models;
 using Mnemo.Core.Services;
+using Mnemo.Infrastructure.Services.Databases.Export;
 using Mnemo.Infrastructure.Services.Databases.Model;
 using Mnemo.Infrastructure.Services.Notes.Persistence;
 using Mnemo.Infrastructure.Storage;
@@ -170,6 +171,59 @@ public sealed partial class DatabaseStore : IDatabaseStore
             return (IReadOnlyList<DatabaseRow>)rows;
         }, cancellationToken).ConfigureAwait(false);
     }
+
+    /// <inheritdoc />
+    public async Task<FirstRows?> ListFirstRowsAsync(string databaseId, int limit, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(databaseId);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
+        await InitializeAsync(cancellationToken).ConfigureAwait(false);
+
+        return await _notes.ReadSharedAsync(async (conn, ct) =>
+        {
+            ct.ThrowIfCancellationRequested();
+            await using var tx = conn.BeginTransaction(deferred: true);
+            if (await ReadDatabaseAsync(conn, tx, databaseId, ct).ConfigureAwait(false) is not { } stored)
+                return null;
+
+            const string shown = $"r.DatabaseId = $db AND r.CreatedAt IS NOT NULL AND r.NoteId NOT IN ({HeldNoteIdsSql})";
+            await using var count = conn.CreateCommand();
+            count.Transaction = tx;
+            count.CommandText = $"SELECT COUNT(*) FROM DatabaseRows r WHERE {shown}";
+            count.Parameters.AddWithValue("$db", databaseId);
+            count.Parameters.AddWithValue("$trash", NoteCommitStore.NoteTrashKey);
+            var total = Convert.ToInt32(await count.ExecuteScalarAsync(ct).ConfigureAwait(false));
+
+            var rows = new List<DatabaseRow>(Math.Min(limit, total));
+            await using (var cmd = conn.CreateCommand())
+            {
+                cmd.Transaction = tx;
+                cmd.CommandText =
+                    $"""
+                    SELECT {DatabaseSqlMap.RowColumns} FROM DatabaseRows WHERE NoteId IN (
+                        SELECT r.NoteId FROM DatabaseRows r
+                        LEFT JOIN DatabaseRowOrders o ON o.DatabaseId = r.DatabaseId AND o.NoteId = r.NoteId AND o.ViewId = $view
+                        WHERE {shown}
+                        ORDER BY COALESCE(o.SortKey, r.SortKey), r.NoteId
+                        LIMIT $limit)
+                    """;
+                cmd.Parameters.AddWithValue("$db", databaseId);
+                cmd.Parameters.AddWithValue("$trash", NoteCommitStore.NoteTrashKey);
+                cmd.Parameters.AddWithValue("$view", (object?)DatabaseTables.FirstView(stored.Record)?.Id ?? DBNull.Value);
+                cmd.Parameters.AddWithValue("$limit", limit);
+                await using var reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+                while (await reader.ReadAsync(ct).ConfigureAwait(false))
+                    rows.Add(DatabaseSqlMap.ReadRow(reader).Row);
+            }
+
+            var orders = await ReadOrdersAsync(conn, tx, databaseId, [.. rows.Select(row => row.NoteId)], ct).ConfigureAwait(false);
+            // The outer query gives no order, and this is the same one.
+            return new FirstRows(DatabaseTables.InFirstViewOrder(stored.Record, [.. rows.Select(row => WithOrders(row, orders))]), total);
+        }, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>The ids the trash holds, with its storage key as <c>$trash</c>. No rows when nothing was ever held.</summary>
+    private const string HeldNoteIdsSql = "SELECT key FROM json_each((SELECT Value FROM Storage WHERE Key = $trash)) WHERE key IS NOT NULL";
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<DatabaseRecord>> ListAsync(CancellationToken cancellationToken = default)

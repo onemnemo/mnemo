@@ -191,6 +191,12 @@ public interface IDatabaseStore
     Task<IReadOnlyList<DatabaseRow>> ListRowsAsync(string databaseId, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// The first <paramref name="limit"/> rows of a database in the order of its first view, with the count of all
+    /// of them, from one read. Leaves out the same rows as <see cref="ListRowsAsync"/>. Null when there is no such database.
+    /// </summary>
+    Task<FirstRows?> ListFirstRowsAsync(string databaseId, int limit, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// The ids among <paramref name="noteIds"/> that are rows of the database, from one read. A row is
     /// counted whether or not its note is here or held.
     /// </summary>

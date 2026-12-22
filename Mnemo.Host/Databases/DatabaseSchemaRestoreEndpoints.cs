@@ -35,9 +35,7 @@ public static class DatabaseSchemaRestoreEndpoints
 
     public static void MapDatabaseSchemaRestore(this IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapPost("/api/databases/{id}/schema/restore", RestoreAsync)
-            .RequireNotesMigrated()
-            .RequireLibraryReady();
+        endpoints.MapPost("/api/databases/{id}/schema/restore", RestoreAsync);
     }
 
     private static async Task<IResult> RestoreAsync(

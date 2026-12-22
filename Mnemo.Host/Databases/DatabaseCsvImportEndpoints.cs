@@ -119,11 +119,12 @@ public static class DatabaseCsvImportEndpoints
 
     public static void MapDatabaseCsvImport(this IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapPost("/api/databases/import/csv/uploads", UploadAsync)
-            .RequireNotesMigrated().RequireLibraryReady().RequireDatabaseCreation();
-        endpoints.MapPost("/api/databases/import/csv", ImportAsync)
-            .RequireNotesMigrated().RequireLibraryReady().RequireDatabaseCreation();
-        // Not gated, so a cancel always gets through.
+        endpoints.MapPost("/api/databases/import/csv/uploads", UploadAsync).RequireDatabaseCreation();
+        endpoints.MapPost("/api/databases/import/csv", ImportAsync).RequireDatabaseCreation();
+    }
+
+    public static void MapDatabaseCsvCancel(this IEndpointRouteBuilder endpoints)
+    {
         endpoints.MapDelete("/api/databases/import/csv/{uploadId}", (string uploadId, CsvImportRuns runs) =>
         {
             if (!TransferStagingStore.IsValidStagingId(uploadId) || !runs.Knows(uploadId))

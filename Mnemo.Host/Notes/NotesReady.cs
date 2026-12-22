@@ -9,7 +9,7 @@ namespace Mnemo.Host.Notes;
 public static class NotesReady
 {
     // Reads are closed too since a reader cannot tell which blocks have sids in a half-migrated corpus.
-    public static RouteHandlerBuilder RequireNotesMigrated(this RouteHandlerBuilder builder) =>
+    public static TBuilder RequireNotesMigrated<TBuilder>(this TBuilder builder) where TBuilder : IEndpointConventionBuilder =>
         builder.AddEndpointFilter(async (context, next) =>
         {
             var migrator = context.HttpContext.RequestServices.GetRequiredService<INoteSidMigrator>();

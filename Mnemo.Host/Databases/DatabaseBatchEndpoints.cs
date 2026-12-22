@@ -51,9 +51,7 @@ public static class DatabaseBatchEndpoints
 
     public static void MapDatabaseBatch(this IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapPost("/api/databases/{id}/cells/batch", ApplyAsync)
-            .RequireNotesMigrated()
-            .RequireLibraryReady();
+        endpoints.MapPost("/api/databases/{id}/cells/batch", ApplyAsync);
     }
 
     private static async Task<IResult> ApplyAsync(

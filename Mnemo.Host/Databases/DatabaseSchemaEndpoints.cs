@@ -37,20 +37,13 @@ public static partial class DatabaseSchemaEndpoints
 
     public static void MapDatabaseSchema(this IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapPost("/api/databases/{id}/properties", AddPropertyAsync)
-            .RequireNotesMigrated().RequireLibraryReady();
-        endpoints.MapPost("/api/databases/{id}/properties/{propertyId}/duplicate", DuplicatePropertyAsync)
-            .RequireNotesMigrated().RequireLibraryReady();
-        endpoints.MapPut("/api/databases/{id}/properties/{propertyId}", EditPropertyAsync)
-            .RequireNotesMigrated().RequireLibraryReady();
-        endpoints.MapDelete("/api/databases/{id}/properties/{propertyId}", DeletePropertyAsync)
-            .RequireNotesMigrated().RequireLibraryReady();
-        endpoints.MapPost("/api/databases/{id}/properties/{propertyId}/options", AddOptionAsync)
-            .RequireNotesMigrated().RequireLibraryReady();
-        endpoints.MapPut("/api/databases/{id}/properties/{propertyId}/options/{optionId}", EditOptionAsync)
-            .RequireNotesMigrated().RequireLibraryReady();
-        endpoints.MapPut("/api/databases/{id}/properties/{propertyId}/options/{optionId}/position", MoveOptionAsync)
-            .RequireNotesMigrated().RequireLibraryReady();
+        endpoints.MapPost("/api/databases/{id}/properties", AddPropertyAsync);
+        endpoints.MapPost("/api/databases/{id}/properties/{propertyId}/duplicate", DuplicatePropertyAsync);
+        endpoints.MapPut("/api/databases/{id}/properties/{propertyId}", EditPropertyAsync);
+        endpoints.MapDelete("/api/databases/{id}/properties/{propertyId}", DeletePropertyAsync);
+        endpoints.MapPost("/api/databases/{id}/properties/{propertyId}/options", AddOptionAsync);
+        endpoints.MapPut("/api/databases/{id}/properties/{propertyId}/options/{optionId}", EditOptionAsync);
+        endpoints.MapPut("/api/databases/{id}/properties/{propertyId}/options/{optionId}/position", MoveOptionAsync);
         endpoints.MapDatabaseViews();
     }
 
