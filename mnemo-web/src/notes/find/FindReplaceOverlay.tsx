@@ -93,6 +93,8 @@ export function FindReplaceOverlay({ view, registry }: { view: EditorView; regis
   const find = useNoteFind(view, registry);
   const anchor = useAnchor(view);
   const findInputRef = useRef<HTMLInputElement>(null);
+  const replaceInputRef = useRef<HTMLInputElement>(null);
+  const wasReplaceOpen = useRef(find.replaceOpen);
   const replaceRowId = useId();
   const compact = anchor.width < COMPACT_BELOW;
 
@@ -103,6 +105,11 @@ export function FindReplaceOverlay({ view, registry }: { view: EditorView; regis
       input?.select();
     }
   }, [find.open]);
+
+  useEffect(() => {
+    if (find.replaceOpen && !wasReplaceOpen.current) replaceInputRef.current?.focus();
+    wasReplaceOpen.current = find.replaceOpen;
+  }, [find.replaceOpen]);
 
   if (!find.open) return null;
 
@@ -217,6 +224,7 @@ export function FindReplaceOverlay({ view, registry }: { view: EditorView; regis
         <div id={replaceRowId} className="flex items-center gap-2 border-t border-line p-2.5">
           <Field icon="corner-down-right">
             <input
+              ref={replaceInputRef}
               className={cn(INPUT, 'notes-find-replace-input')}
               type="text"
               placeholder={t('NotesEditor', 'ReplaceWithPlaceholder')}

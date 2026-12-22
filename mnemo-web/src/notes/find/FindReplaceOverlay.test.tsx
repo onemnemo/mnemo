@@ -127,6 +127,15 @@ describe('the find/replace overlay', () => {
     expect(actions[1]?.textContent).toBe('Replace all');
   });
 
+  it('moves the caret to the replacement when the replace row opens', () => {
+    const view = fakeView();
+    mount(<FindReplaceOverlay view={view} registry={registry} />);
+    expect(document.activeElement).toBe(container.querySelector('.notes-find-input'));
+    findState.replaceOpen = true;
+    mount(<FindReplaceOverlay view={view} registry={registry} />);
+    expect(document.activeElement).toBe(container.querySelector('.notes-find-replace-input'));
+  });
+
   it('counts the current match and marks a query with no matches', () => {
     findState.query = 'enzyme';
     findState.count = 3;
