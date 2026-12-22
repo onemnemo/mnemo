@@ -3,6 +3,7 @@ import { DropdownMenu } from "radix-ui"
 
 import { AppIcon } from "@/components/icon/AppIcon"
 import type { IconName } from "@/components/icon/icon-registry"
+import { escapeHandler } from "@/lib/composing"
 import { cn } from "@/lib/utils"
 
 import { closeFocusHandler, type OpensDialog } from "./menu-focus"
@@ -15,7 +16,6 @@ export function Menu({ modal = false, ...props }: ComponentProps<typeof Dropdown
 
 export const MenuTrigger = DropdownMenu.Trigger
 export const MenuSub = DropdownMenu.Sub
-
 
 export function MenuContent({
   children,
@@ -49,7 +49,7 @@ export function MenuContent({
         sideOffset={4}
         className={cn(CONTENT_CLASS, className)}
         onKeyDown={onKeyDown}
-        onEscapeKeyDown={onEscapeKeyDown}
+        onEscapeKeyDown={escapeHandler(onEscapeKeyDown)}
         onCloseAutoFocus={onCloseAutoFocus ?? closeFocusHandler(opensDialog)}
       >
         {children}
@@ -116,7 +116,7 @@ export function MenuSubMenu({
         </MenuItemBody>
       </DropdownMenu.SubTrigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.SubContent sideOffset={2} alignOffset={-4} className={CONTENT_CLASS}>
+        <DropdownMenu.SubContent sideOffset={2} alignOffset={-4} onEscapeKeyDown={escapeHandler()} className={CONTENT_CLASS}>
           {children}
         </DropdownMenu.SubContent>
       </DropdownMenu.Portal>

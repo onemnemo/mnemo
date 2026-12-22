@@ -228,9 +228,9 @@ function type(input: HTMLInputElement, value: string) {
     input.dispatchEvent(new Event("input", { bubbles: true }))
   })
 }
-const key = (target: Element, name: string) =>
+const key = (target: Element, name: string, init: KeyboardEventInit = {}) =>
   act(() => {
-    target.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true }))
+    target.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true, ...init }))
   })
 
 describe("column menu", () => {
@@ -286,6 +286,26 @@ describe("column menu", () => {
     expect(writes()).toHaveLength(1)
     expect(writes()[0]).toMatchObject({ method: "PUT", body: { set: { name: "Pages read" } } })
     expect(writes()[0].url).toMatch(/\/databases\/db\/properties\/qty$/)
+  })
+
+  it("leaves the keys of an input method alone while the name is converted", async () => {
+    mount([tableView])
+    openMenu("qty")
+    type(nameField(), "ぺーじ")
+    act(() => nameField().focus())
+    // The second is the Return that confirms the conversion as WebKit sends it, after the composition ended.
+    for (const init of [{ isComposing: true }, { keyCode: 229 }]) {
+      key(nameField(), "ArrowDown", init)
+      expect(document.activeElement).toBe(nameField())
+      key(nameField(), "Enter", init)
+      key(nameField(), "Escape", init)
+      await settle()
+      expect(writes()).toHaveLength(0)
+      expect(header("qty").textContent).toBe("ぺーじ")
+    }
+    key(nameField(), "Enter")
+    await settle()
+    expect(writes()[0]).toMatchObject({ body: { set: { name: "ぺーじ" } } })
   })
 
   it("renames on blur, and not again when the menu closes", async () => {
@@ -639,16 +659,20 @@ describe("add property", () => {
     act(() => byLabel("Add property").click())
     const field = document.querySelector<HTMLInputElement>('input[aria-label="Property name"]')!
     type(field, "Pages")
+    // An Escape that drops a conversion keeps the panel and its text.
+    key(field, "Escape", { keyCode: 229 })
+    expect(field.isConnected).toBe(true)
     key(field, "ArrowDown")
     key(field, "ArrowDown")
-    expect(document.querySelector("[data-highlighted]")?.textContent?.trim()).toBe("Number")
+    // The types fill two columns row by row, and Down stays in the column.
+    expect(document.querySelector("[data-highlighted]")?.textContent?.trim()).toBe("Select")
     key(field, "ArrowUp")
     expect(document.querySelector("[data-highlighted]")?.textContent?.trim()).toBe("Text")
     key(field, "ArrowDown")
     key(field, "Enter")
     await settle()
 
-    expect(writes()[0]).toMatchObject({ method: "POST", body: { name: "Pages", type: "number" } })
+    expect(writes()[0]).toMatchObject({ method: "POST", body: { name: "Pages", type: "select" } })
   })
 })
 

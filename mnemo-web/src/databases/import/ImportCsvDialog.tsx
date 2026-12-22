@@ -10,6 +10,7 @@ import { Modal } from "@/components/ui/modal"
 import { Progress } from "@/components/ui/progress"
 import { formatCount, tPlural } from "@/i18n/plural"
 import { useT } from "@/i18n/useT"
+import { isComposingKey } from "@/lib/composing"
 import { invalidateLibrary } from "@/library/keys"
 import { refreshNotesAfterImport } from "@/notes/api"
 import { toast } from "@/stores/toast"
@@ -192,7 +193,7 @@ function ImportCsvDialog({ target, onClose }: { target: CsvImportTarget; onClose
                   maxLength={1000}
                   onChange={(event) => setTitle(event.target.value)}
                   onKeyDown={(event) => {
-                    if (event.key === "Enter") void run(step.upload)
+                    if (event.key === "Enter" && !isComposingKey(event)) void run(step.upload)
                   }}
                   className="min-w-0 flex-1 bg-transparent text-[14px] text-ink outline-none"
                 />

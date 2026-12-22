@@ -2,6 +2,8 @@
 
 import { useRef } from "react"
 
+import { isComposingKey } from "@/lib/composing"
+
 import { TitleEditor } from "../table/TitleEditor"
 
 export function ItemTitleEditor({ initial, onFinish }: { initial: string; onFinish: (title: string, refocus: boolean) => void }) {
@@ -18,7 +20,7 @@ export function ItemTitleEditor({ initial, onFinish }: { initial: string; onFini
       onClick={(event) => event.stopPropagation()}
       onPointerDown={(event) => event.stopPropagation()}
       onKeyDown={(event) => {
-        if ((event.key !== "Enter" && event.key !== "Escape") || event.nativeEvent.isComposing) return
+        if ((event.key !== "Enter" && event.key !== "Escape") || isComposingKey(event)) return
         event.preventDefault()
         event.stopPropagation()
         end(true)

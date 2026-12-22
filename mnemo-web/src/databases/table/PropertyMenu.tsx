@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react"
 import { AppIcon } from "@/components/icon/AppIcon"
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu"
 import { useT } from "@/i18n/useT"
+import { isComposingKey } from "@/lib/composing"
 
 import { specOf } from "../model/registry"
 import type { Property } from "../model/schema"
@@ -27,7 +28,7 @@ function SearchField({ value, label, onChange }: { value: string; label: string;
         placeholder={label}
         onChange={(event) => onChange(event.target.value)}
         onKeyDown={(event) => {
-          if (event.nativeEvent.isComposing) return
+          if (isComposingKey(event)) return
           const first = event.currentTarget.closest<HTMLElement>("[role='menu']")?.querySelector<HTMLElement>("[role^='menuitem']:not([data-disabled])")
           if (event.key === "ArrowDown") {
             event.preventDefault()

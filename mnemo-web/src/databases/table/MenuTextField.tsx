@@ -2,6 +2,8 @@
 
 import { useEffect, useRef } from "react"
 
+import { isComposingKey } from "@/lib/composing"
+
 export function MenuTextField({
   initial,
   label,
@@ -54,7 +56,7 @@ export function MenuTextField({
         onKeyDown={(event) => {
           // The menu would read typed letters as a search for an item and move focus onto it.
           event.stopPropagation()
-          if (event.nativeEvent.isComposing) return
+          if (isComposingKey(event)) return
           if (event.key === "Enter") {
             event.preventDefault()
             commit()
