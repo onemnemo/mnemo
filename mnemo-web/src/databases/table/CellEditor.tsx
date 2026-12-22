@@ -3,6 +3,7 @@
 import { useContext, useLayoutEffect, useRef, useState } from "react"
 
 import { useT } from "@/i18n/useT"
+import { isComposingKey } from "@/lib/composing"
 import { saveOnLeave } from "@/lib/leaving"
 import { cn } from "@/lib/utils"
 
@@ -118,7 +119,7 @@ export function FieldInput({
       placeholder={placeholder}
       onChange={(event) => onChange(event.target.value)}
       onKeyDown={(event) => {
-        if (event.nativeEvent.isComposing || event.keyCode === 229) return
+        if (isComposingKey(event)) return
         onKeyDown?.(event)
         if (event.defaultPrevented) return
         if (event.key === "Enter") {

@@ -2,7 +2,9 @@ using System.Net;
 using System.Net.Http;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.Data.Sqlite;
 using Mnemo.Core.Models;
 using Mnemo.Core.Services;
@@ -588,15 +590,42 @@ public sealed class DatabaseEndpointTests
         Assert.Equal(string.Empty, (await h.Notes.GetNoteAsync("plain"))!.Title);
     }
 
-    [Fact]
-    public async Task The_routes_are_closed_until_the_notes_migration_completes()
+    [Theory]
+    [InlineData(false, "notes_migrating")]
+    [InlineData(true, "library_migrating")]
+    public async Task Every_route_but_the_import_cancel_is_closed_until_both_migrations_complete(bool notesMigrated, string error)
     {
-        await using var h = new DatabaseHttpHarness();
-        await h.StartAsync(migrated: false);
+        await using var h = new DatabaseHttpHarness(library: notesMigrated ? new WaitingLibrary() : null);
+        await h.StartAsync(migrated: notesMigrated);
+        const string cancel = "/api/databases/import/csv/{uploadId}";
+        var routes = h.Routes.Where(r => r.RoutePattern.RawText!.StartsWith("/api/databases", StringComparison.Ordinal)).ToList();
+        Assert.Contains(routes, r => r.RoutePattern.RawText == cancel);
 
-        var response = await h.Client.GetAsync("/api/databases/db-1");
+        foreach (var route in routes)
+        {
+            var path = Regex.Replace(route.RoutePattern.RawText!, "{[^}]+}", "x");
+            var method = new HttpMethod(route.Metadata.GetMetadata<IHttpMethodMetadata>()!.HttpMethods.Single());
+            using var request = new HttpRequestMessage(method, path);
+            if (method != HttpMethod.Get && method != HttpMethod.Delete)
+                request.Content = Body("{}");
 
-        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
-        Assert.Equal("notes_migrating", (await ReadAsync(response)).GetProperty("error").GetString());
+            var response = await h.Client.SendAsync(request);
+
+            if (route.RoutePattern.RawText == cancel)
+                Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+            else
+                await AssertErrorAsync(response, HttpStatusCode.ServiceUnavailable, error);
+        }
+    }
+
+    private sealed class WaitingLibrary : ILibraryMigrator
+    {
+        public bool IsReady => false;
+
+        public string? FailureMessage => null;
+
+        public string? SnapshotPath => null;
+
+        public Task MigrateAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
     }
 }

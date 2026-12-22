@@ -135,7 +135,7 @@ public sealed partial class NoteCommitStore
             if (await FirstStoredAsync(batchIds, ct).ConfigureAwait(false) is { } stored)
                 return Result.Failure($"Note {stored} already exists.");
 
-            var taken = await ReadNoteSidsAsync(Connection, Transaction, string.Empty, ct).ConfigureAwait(false);
+            var taken = await _store.ReadNoteSidsAsync(Connection, Transaction, string.Empty, ct).ConfigureAwait(false);
             var now = DateTime.UtcNow;
 
             await using var insert = Connection.CreateCommand();
@@ -163,6 +163,7 @@ public sealed partial class NoteCommitStore
 
                 key.Value = NoteKey(note.NoteId);
                 value.Value = JsonSerializer.Serialize(note);
+                _store.SetSlot(note.NoteId, note);
                 await insert.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
                 await _store.NotifyNoteWrittenAsync(Connection, Transaction, note, ct).ConfigureAwait(false);
 
@@ -213,8 +214,8 @@ public sealed partial class NoteCommitStore
 
                 stored.Note.Title = title;
                 stored.Note.ModifiedAt = now;
-                await WriteStoredAsync(Connection, Transaction, noteId, stored, ct).ConfigureAwait(false);
-                await _store.NotifyNoteWrittenAsync(Connection, Transaction, stored, null, ct).ConfigureAwait(false);
+                await _store.WriteStoredAsync(Connection, Transaction, noteId, stored, ct).ConfigureAwait(false);
+                await _store.NotifyNoteWrittenAsync(Connection, Transaction, stored, true, ct).ConfigureAwait(false);
                 _store.HintNote(noteId);
                 Renamed.Add((noteId, stored.Note.Ver));
                 done.Add(noteId);
@@ -249,8 +250,8 @@ public sealed partial class NoteCommitStore
 
                 stored.Note.ParentNoteId = parentId;
                 stored.Note.FolderId = folderId;
-                await WriteStoredAsync(Connection, Transaction, noteId, stored, ct).ConfigureAwait(false);
-                await _store.NotifyNoteWrittenAsync(Connection, Transaction, stored, null, ct).ConfigureAwait(false);
+                await _store.WriteStoredAsync(Connection, Transaction, noteId, stored, ct).ConfigureAwait(false);
+                await _store.NotifyNoteWrittenAsync(Connection, Transaction, stored, true, ct).ConfigureAwait(false);
                 _store.HintNote(noteId);
                 done.Add(noteId);
             }

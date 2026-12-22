@@ -5,7 +5,10 @@ using System.Threading;
 using System.Threading.Tasks;
 using Mnemo.Core.Enums;
 using Mnemo.Core.Models;
+using Mnemo.Core.Services;
 using Mnemo.Core.Services.Search;
+using Mnemo.Infrastructure.Services.Databases.Model;
+using Mnemo.Infrastructure.Services.Databases.Persistence;
 using Mnemo.Infrastructure.Services.Library;
 using Mnemo.Infrastructure.Services.Notes.Persistence;
 using Mnemo.Infrastructure.Services.Search;
@@ -125,6 +128,66 @@ public sealed class NotesSearchProviderTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => SearchAsync(h, index, "granite"));
 
         Assert.Single(await SearchAsync(h, index, "granite"));
+    }
+
+    [Fact]
+    public async Task RowsOfATrashedDatabaseDoNotTakeThePlaceOfANoteOrCount()
+    {
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
+        using var index = new NoteTextIndex(h.Store, h.Store);
+        var databases = new DatabaseStore(h.Store, h.Logger);
+        var host = new Note
+        {
+            NoteId = "host",
+            Title = "Stones",
+            Blocks = [new Block { Type = BlockType.Database, Payload = new DatabasePayload("db-1"), Spans = [InlineSpan.Plain("")] }],
+        };
+        var record = new DatabaseRecord("db-1", "host", DatabaseNames.PlacementPage, "", [], [], default, default);
+        // More rows than one page of results. Each is a better match than the note.
+        var rows = Enumerable.Range(0, 60).Select(i => new NewRow(new Note { NoteId = $"row-{i}", Title = "granite" })).ToList();
+        Assert.True((await databases.CreateAsync(record, host, rows)).IsSuccess);
+        await SaveAsync(h, "Geology", "a long text that names granite once");
+        var search = new GlobalSearchService([new NotesSearchProvider(index, new LibraryFolderService(h.LibraryStore), databases, h.Logger)]);
+
+        async Task<SearchResultGroup> FindAsync() =>
+            Assert.Single((await search.SearchAsync(SearchQuery.Create("granite", 50), CancellationToken.None)).Groups);
+
+        var shown = await FindAsync();
+        Assert.Equal(61, shown.TotalMatched);
+        Assert.DoesNotContain(shown.Items, item => item.Title == "Geology");
+
+        await h.Store.CaptureNoteAsync("host", "e1");
+        var trashed = await FindAsync();
+        Assert.Equal(1, trashed.TotalMatched);
+        Assert.Equal("Geology", Assert.Single(trashed.Items).Title);
+
+        await h.Store.RestoreNoteAsync("e1");
+        Assert.Equal(61, (await FindAsync()).TotalMatched);
+    }
+
+    [Fact]
+    public async Task ADatabaseStoreThatFailsLeavesSearchWorkingAndIsLogged()
+    {
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
+        using var index = new NoteTextIndex(h.Store, h.Store);
+        await SaveAsync(h, "Geology", "granite");
+        var logger = new WarningLogger();
+        var provider = new NotesSearchProvider(index, new LibraryFolderService(h.LibraryStore), System.Reflection.DispatchProxy.Create<IDatabaseStore, FailingStore>(), logger);
+
+        Assert.Single(await provider.SearchAsync(SearchQuery.Create("granite"), CancellationToken.None));
+        Assert.Equal(1, logger.Warnings);
+    }
+
+    public class FailingStore : System.Reflection.DispatchProxy
+    {
+        protected override object? Invoke(System.Reflection.MethodInfo? targetMethod, object?[]? args) => throw new InvalidOperationException("boom");
+    }
+
+    private sealed class WarningLogger : ILoggerService
+    {
+        public int Warnings { get; private set; }
+
+        public void Log(LogLevel level, string category, string message, Exception? exception = null) => Warnings += level == LogLevel.Warning ? 1 : 0;
     }
 
     private static async Task<Note> SaveAsync(NoteSidMigrationHarness h, string title, string body)

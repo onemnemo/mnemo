@@ -24,6 +24,13 @@ internal interface INoteWriteParticipant
     Task OnNoteWrittenAsync(SqliteConnection connection, SqliteTransaction transaction, Note note, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Called instead of <see cref="OnNoteWrittenAsync"/> when the databases in the body are the same as before.
+    /// <c>note.Blocks</c> is null and says nothing about the body. A failure is handled the same way.
+    /// </summary>
+    Task OnNoteWrittenBesideDatabasesAsync(SqliteConnection connection, SqliteTransaction transaction, Note note, CancellationToken cancellationToken) =>
+        Task.CompletedTask;
+
+    /// <summary>
     /// Whether a write of <paramref name="noteId"/> must include its blocks even when it left the database blocks
     /// alone. Only reads.
     /// </summary>

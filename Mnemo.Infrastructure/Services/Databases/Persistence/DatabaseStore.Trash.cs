@@ -91,10 +91,16 @@ public sealed partial class DatabaseStore
 
         foreach (var row in rows)
         {
-            if (await write.GetNoteAsync(row.Row.NoteId).ConfigureAwait(false) is { } note && !NoteSummary.IsEmptyBody(note.Content, note.Blocks))
+            if (await write.GetNoteAsync(row.Row.NoteId).ConfigureAwait(false) is { } note && HoldsAnything(note))
                 return false;
         }
 
         return true;
     }
+
+    private static bool HoldsAnything(Note note) =>
+        !string.IsNullOrEmpty(note.Emoji)
+        || !string.IsNullOrEmpty(note.Cover)
+        || note.Tags is { Count: > 0 }
+        || !NoteSummary.IsEmptyBody(note.Content, note.Blocks);
 }

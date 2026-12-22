@@ -35,6 +35,7 @@ export interface RowGutterProps {
   onLeave: (rowId: string) => void
   onSelect: (rowId: string, shift: boolean) => void
   onMenu: (rowId: string | null) => void
+  onMenuClosed?: (event: Event) => void
   onDragStart: (rowId: string, groupKey: string, event: ReactPointerEvent) => void
 }
 
@@ -55,6 +56,7 @@ export const RowGutter = memo(function RowGutter({
   onLeave,
   onSelect,
   onMenu,
+  onMenuClosed,
   onDragStart,
 }: RowGutterProps) {
   const t = useT()
@@ -89,7 +91,12 @@ export const RowGutter = memo(function RowGutter({
               <MenuTrigger asChild>
                 <span aria-hidden className="pointer-events-none absolute inset-0" />
               </MenuTrigger>
-              <MenuContent onCloseAutoFocus={(event) => event.preventDefault()}>
+              <MenuContent
+                onCloseAutoFocus={(event) => {
+                  onMenuClosed?.(event)
+                  event.preventDefault()
+                }}
+              >
                 {menuItems ?? <RowMenuItems rowId={rowId} ops={ops} variant="menu" />}
               </MenuContent>
             </Menu>

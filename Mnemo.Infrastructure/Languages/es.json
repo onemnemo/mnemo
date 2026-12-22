@@ -836,7 +836,6 @@
     "DatabasePage": "Base de datos de página completa",
     "DatabasePageDescription": "Crea una base de datos en su propia página.",
     "DatabaseUntitled": "Base de datos sin título",
-    "DatabaseNameColumn": "Nombre",
     "DatabaseRowUntitled": "Sin título",
     "DatabaseRowTitle": "Nombre de la fila",
     "DatabaseRowOpen": "Abrir",
@@ -865,8 +864,6 @@
     "DatabaseBoardHideColumn": "Ocultar columna",
     "DatabaseBoardHiddenColumns": "Columnas ocultas",
     "DatabaseBoardShowColumn": "Mostrar columna",
-    "DatabaseMoreRows_one": "{count} fila más",
-    "DatabaseMoreRows_other": "{count} filas más",
     "DatabaseGroupCollapse": "Contraer grupo",
     "DatabaseGroupExpand": "Expandir grupo",
     "DatabaseGroupNone": "Sin valor",
@@ -1611,7 +1608,7 @@
     "ChoiceSystem": "Sistema"
   },
   "Topbar": {
-    "SearchPlaceholder": "Buscar notas, tarjetas y mapas mentales",
+    "SearchPlaceholder": "Buscar notas, tarjetas, mapas mentales y bases de datos",
     "SearchLabel": "Buscar",
     "GlobalSearchOverlayHint": "Escribe para buscar notas, tarjetas y mapas mentales.",
     "GamificationXpFormat": "{0:N0} XP",
@@ -1661,8 +1658,6 @@
     "OnlyOnce": "Este widget solo se puede añadir una vez.",
     "RemoveFromHomeFormat": "Quitar {0} de Inicio",
     "NoResultsHint": "Prueba otra búsqueda o categoría.",
-    "CommunityEmpty": "No hay widgets de la comunidad disponibles",
-    "CommunityEmptyHint": "Explora las otras categorías para ver los widgets integrados.",
     "SampleDeckOne": "Biología celular",
     "SampleDeckTwo": "Verbos en español",
     "SampleDeckThree": "Anatomía",
@@ -1772,7 +1767,8 @@
   "WidgetStreak": {
     "Title": "Racha",
     "Description": "Días seguidos de estudio y actividad reciente.",
-    "Days": "días",
+    "Days_one": "día",
+    "Days_other": "días",
     "BestFormat": "Mejor: {0}",
     "ReviewsOnDayOne": "{count} repaso el {1}",
     "ReviewsOnDayMany": "{count} repasos el {1}"

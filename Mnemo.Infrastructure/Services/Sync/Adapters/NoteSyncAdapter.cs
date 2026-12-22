@@ -107,7 +107,7 @@ public sealed class NoteSyncAdapter : ISyncPartialScanAdapter
         if (body is null)
         {
             if (existing is not null)
-                await _trash.DeleteAsync(new[] { new TrashDeleteRequest(NoteTrashSource.TrashKind, entityId) }, cancellationToken).ConfigureAwait(false);
+                await _trash.DeleteAsync(new[] { new TrashDeleteRequest(NoteTrashSource.TrashKind, entityId, Alone: true) }, cancellationToken).ConfigureAwait(false);
             return new SyncApplyResult(SyncApplyStatus.Applied);
         }
 
@@ -121,7 +121,9 @@ public sealed class NoteSyncAdapter : ISyncPartialScanAdapter
         {
             if (existing is not null
                 || !(await _held.HeldNoteIdsAsync(cancellationToken).ConfigureAwait(false)).ContainsKey(entityId)
-                || !await SyncTrashRevival.RestoreOwnAsync(_trash, NoteTrashSource.TrashKind, entityId, cancellationToken).ConfigureAwait(false))
+                || !(await SyncTrashRevival.RestoreOwnAsync(_trash, NoteTrashSource.TrashKind, entityId, cancellationToken).ConfigureAwait(false)
+                    // A sub-page deleted here with the page above it comes back on its own.
+                    || await _held.ReleaseNoteAsync(entityId, cancellationToken).ConfigureAwait(false)))
                 return new SyncApplyResult(SyncApplyStatus.Stale);
             existing = await _notes.GetNoteAsync(entityId).ConfigureAwait(false);
             if (existing is null || !await PutAsync(note, existing, cancellationToken).ConfigureAwait(false))
@@ -134,6 +136,7 @@ public sealed class NoteSyncAdapter : ISyncPartialScanAdapter
 
     private async Task<bool> PutAsync(Note note, Note? existing, CancellationToken cancellationToken)
     {
+        var expected = existing is null ? null : Project(existing);
         if (existing is not null)
         {
             // The sid, version and creation time of the stored note stay.
@@ -143,7 +146,7 @@ public sealed class NoteSyncAdapter : ISyncPartialScanAdapter
             KeepBlockSids(existing.Blocks, note.Blocks);
         }
         // The note can be edited between the check in ApplyAsync and this write. The write compares it again.
-        var put = await _commits.PutIfUnchangedAsync(note, existing?.Ver ?? 0, cancellationToken).ConfigureAwait(false);
+        var put = await _commits.PutIfUnchangedAsync(note, existing?.Ver ?? 0, stored => Project(stored) == expected, cancellationToken).ConfigureAwait(false);
         return put.Outcome == NoteCommitOutcome.Applied;
     }
 

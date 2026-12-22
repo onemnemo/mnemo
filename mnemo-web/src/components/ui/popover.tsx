@@ -1,6 +1,7 @@
 import type { ReactNode } from "react"
 import { Popover as RadixPopover } from "radix-ui"
 
+import { escapeHandler } from "@/lib/composing"
 import { cn } from "@/lib/utils"
 
 export const Popover = RadixPopover.Root
@@ -53,7 +54,7 @@ export function PopoverContent({
         collisionPadding={8}
         onOpenAutoFocus={onOpenAutoFocus}
         onCloseAutoFocus={onCloseAutoFocus}
-        onEscapeKeyDown={onEscapeKeyDown}
+        onEscapeKeyDown={escapeHandler(onEscapeKeyDown)}
         onPointerDownOutside={onPointerDownOutside}
         onFocusOutside={onFocusOutside}
         aria-label={label}

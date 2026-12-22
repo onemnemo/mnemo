@@ -1,4 +1,5 @@
 using Microsoft.Data.Sqlite;
+using System.Text.Json;
 using Mnemo.Core.Models;
 using Mnemo.Core.Services;
 using Mnemo.Host.Assets;
@@ -294,6 +295,8 @@ public sealed class NoteAssetReferenceSourceTests
         public Task<Result> SaveAsync<T>(string key, T data) => throw new NotSupportedException();
 
         public Task<Result> DeleteAsync(string key) => throw new NotSupportedException();
+
+        public Task<Result<bool>> ReplaceAsync(string key, JsonElement? value, Func<JsonElement?, bool> unchanged) => throw new NotSupportedException();
     }
 
     private sealed class FakeNotes(FakeStorage storage) : INoteCommitStore
@@ -324,7 +327,7 @@ public sealed class NoteAssetReferenceSourceTests
 
         public Task<NoteCommitResult> PutAsync(Note note, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
-        public Task<NoteCommitResult> PutIfUnchangedAsync(Note note, long expectedVer, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<NoteCommitResult> PutIfUnchangedAsync(Note note, long expectedVer, Func<Note, bool>? unchanged = null, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
         public Task<bool> DeleteAsync(string noteId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
     }

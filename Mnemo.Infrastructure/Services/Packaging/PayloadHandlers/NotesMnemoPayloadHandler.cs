@@ -127,6 +127,11 @@ public sealed class NotesMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPaylo
         var planned = new List<(Note Source, Note Imported)>(snapshot.Notes.Count);
         var noteIdMap = new Dictionary<string, string>(StringComparer.Ordinal);
         var hosts = await DatabaseHostsAsync(policy == ImportConflictPolicy.Replace ? heldNoteIds : null, cancellationToken).ConfigureAwait(false);
+        // A row of a database in the trash stays there unchanged and the imported note with its id gets a new one.
+        // The rows come back too when a replace takes a deleted database out of the trash.
+        var trashedRows = _databases is null
+            ? new Dictionary<string, string>()
+            : await _databases.ListTrashedRowIdsAsync(cancellationToken).ConfigureAwait(false);
         // A copy of a row goes into a copy of its database. No other row there has its name so it keeps its title.
         // This needs the package's databases and the row's host note to be imported too.
         var rowsHere = hosts is not null
@@ -139,7 +144,9 @@ public sealed class NotesMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPaylo
             cancellationToken.ThrowIfCancellationRequested();
             var imported = CloneNote(note);
             var keepsPlace = false;
-            if (heldNoteIds.ContainsKey(imported.NoteId))
+            if (heldNoteIds.ContainsKey(imported.NoteId)
+                || (trashedRows.TryGetValue(imported.NoteId, out var trashedPage)
+                    && !(policy == ImportConflictPolicy.Replace && DatabaseHolder.IsHolder(trashedPage))))
             {
                 imported.NoteId = Guid.NewGuid().ToString();
             }

@@ -608,6 +608,7 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
                         size="sm"
                         variant="solid"
                         icon={<AppIcon name="plus" size={13} />}
+                        disabled={newRowGroup() === null}
                         onClick={() => {
                           const groupKey = newRowGroup()
                           if (groupKey !== null) createAndEdit(groupKey)

@@ -3,18 +3,14 @@
 import { ApiError } from "@/api/client"
 import type { DatabaseDto } from "@/api/types"
 import { queryClient } from "@/app/query-client"
-import { EventType, type LibraryChangedEventData, type NoteChangedEventData } from "@/events/types"
-import { onAppEvent } from "@/events/subscribers"
 import { useI18nStore } from "@/i18n/store"
 import { createTranslate } from "@/i18n/translate"
 import { invalidateLibrary } from "@/library/keys"
-import { invalidateNoteLibrary } from "@/notes/api"
+import { invalidateNoteLibrary, readNoteListOnce } from "@/notes/api"
 import type {
   DatabaseBlockServices,
   DatabaseCreateServices,
   DatabaseReadServices,
-  DatabaseSnapshot,
-  DatabaseViewSummary,
 } from "@/notes/editor/registry/types"
 import { saveOpenNote } from "@/notes/save/open-note"
 import { dialog } from "@/stores/dialog"
@@ -22,86 +18,15 @@ import { invalidateTrash } from "@/trash/api"
 import type { TrashActionDto } from "@/trash/types"
 import { offerUndoDelete } from "@/trash/undo"
 
-import {
-  databaseQueryOptions,
-  databaseRowsPageQueryOptions,
-  duplicateDatabase,
-  fetchDatabase,
-  fetchDatabaseRowsPage,
-  trashDatabase,
-} from "./api"
+import { duplicateDatabase, fetchDatabase, fetchDatabaseRowsPage, trashDatabase } from "./api"
 import { markFresh } from "./fresh"
-import { decodeSchema, orderedViews } from "./model/schema"
+import { decodeSchema } from "./model/schema"
 import { makeDatabase, reportRefusal } from "./new-database"
 import { DatabaseView } from "./table/DatabaseView"
 
 const isMissing = (error: unknown) => error instanceof ApiError && error.status === 404
 
-/** The tabs follow the views' order. A view that breaks a rule of the stored shape is read only and left out. */
-function readViews(views: readonly unknown[]): DatabaseViewSummary[] {
-  return orderedViews(decodeSchema({ properties: [], views })).map((view) => ({
-    id: view.id,
-    name: view.name ?? "",
-    layout: view.layout ?? "",
-  }))
-}
-
-export const databaseReadServices: DatabaseReadServices = {
-  View: DatabaseView,
-
-  async get(databaseId) {
-    try {
-      // Always read again, and let a read already under way answer the other blocks that ask for the
-      // same database. A failed read is the block's to show, so it is not retried here.
-      const dto = await queryClient.fetchQuery({ ...databaseQueryOptions(databaseId), staleTime: 0, retry: false })
-      const snapshot: DatabaseSnapshot = {
-        id: dto.id,
-        title: dto.title,
-        placement: dto.placement,
-        views: readViews(dto.views),
-      }
-      return snapshot
-    } catch (error) {
-      if (isMissing(error)) return null
-      throw error
-    }
-  },
-
-  async firstRows(databaseId, limit) {
-    try {
-      const page = await queryClient.fetchQuery({
-        ...databaseRowsPageQueryOptions(databaseId, limit),
-        staleTime: 0,
-        retry: false,
-      })
-      return { rows: page.rows.map((row) => ({ noteId: row.noteId, title: row.title })), total: page.total }
-    } catch (error) {
-      // A database that is gone has no rows. `get` reports it as missing, which is what the block shows.
-      if (isMissing(error)) return { rows: [], total: 0 }
-      throw error
-    }
-  },
-
-  subscribe(listener, isShown) {
-    // A row's title is its note's title, so a rename or a trashed row note arrives as a note notice.
-    // Every note save sends a library notice for the notes scope, so only the shown rows are listened for.
-    // A reconnect may have dropped notices, so it reads again like a change does.
-    const offChange = onAppEvent(EventType.LibraryChanged, (event) => {
-      const { scope } = event.data as LibraryChangedEventData
-      if (scope === "databases") listener()
-    })
-    const offNote = onAppEvent(EventType.NoteChanged, (event) => {
-      const { noteId } = event.data as NoteChangedEventData
-      if (isShown(noteId)) listener()
-    })
-    const offReconnect = onAppEvent(EventType.Reconnected, listener)
-    return () => {
-      offChange()
-      offNote()
-      offReconnect()
-    }
-  },
-}
+export const databaseReadServices: DatabaseReadServices = { View: DatabaseView }
 
 const translate = () => createTranslate(useI18nStore.getState().bundle)
 
@@ -130,9 +55,22 @@ async function titleOfLoss(databaseId: string, hostNoteId: string): Promise<stri
     if (properties.some((property) => property.kind === "raw" || (property.item.deleted !== true && property.item.type !== "title"))) return title
     const { rows, total } = await fetchDatabaseRowsPage(databaseId, FEW_ROWS)
     const blank = total <= rows.length && rows.every((row) => row.title.trim() === "" && Object.keys(row.values).length === 0)
-    return blank ? null : title
+    if (!blank) return title
+    return (await rowPagesWritten(rows.map((row) => row.noteId))) ? title : null
   } catch (error) {
     return isMissing(error) ? null : translate()("NotesEditor", "DatabaseUntitled")
+  }
+}
+
+/** Checks the note list for text, emoji, cover or tags on the row pages. Returns true if the list cannot be read. */
+async function rowPagesWritten(noteIds: readonly string[]): Promise<boolean> {
+  try {
+    const ids = new Set(noteIds)
+    return (await readNoteListOnce()).some(
+      (note) => ids.has(note.id) && (note.isEmpty === false || Boolean(note.emoji) || Boolean(note.cover) || note.tags.length > 0),
+    )
+  } catch {
+    return true
   }
 }
 

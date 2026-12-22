@@ -10,6 +10,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Switch } from "@/components/ui/switch"
 import { tPlural } from "@/i18n/plural"
 import { useT } from "@/i18n/useT"
+import { isComposingKey } from "@/lib/composing"
 import { dialog } from "@/stores/dialog"
 
 import { specOf } from "../model/registry"
@@ -134,7 +135,7 @@ function NameField({ name, placeholder, onRename }: { name: string; placeholder:
         onChange={(event) => setValue(event.target.value)}
         onBlur={() => onRename(value)}
         onKeyDown={(event) => {
-          if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+          if (event.key === "Enter" && !isComposingKey(event)) {
             event.preventDefault()
             onRename(value)
           }

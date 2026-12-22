@@ -58,6 +58,9 @@ public sealed record DatabaseRow(
     public IReadOnlyDictionary<string, JsonElement>? Extra { get; init; }
 }
 
+/// <summary>The first rows of a database and how many it has in all.</summary>
+public sealed record FirstRows(IReadOnlyList<DatabaseRow> Rows, int Total);
+
 /// <summary>
 /// A row to create with its note and cells. The store sets the note's parent and folder from the host.
 /// </summary>

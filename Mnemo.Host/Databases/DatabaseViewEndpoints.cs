@@ -28,30 +28,18 @@ public static partial class DatabaseSchemaEndpoints
 
     private static void MapDatabaseViews(this IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapPost("/api/databases/{id}/views", AddViewAsync)
-            .RequireNotesMigrated().RequireLibraryReady();
-        endpoints.MapPut("/api/databases/{id}/views/{viewId}", EditViewAsync)
-            .RequireNotesMigrated().RequireLibraryReady();
-        endpoints.MapDelete("/api/databases/{id}/views/{viewId}", DeleteViewAsync)
-            .RequireNotesMigrated().RequireLibraryReady();
-        endpoints.MapPut("/api/databases/{id}/views/{viewId}/position", MoveViewAsync)
-            .RequireNotesMigrated().RequireLibraryReady();
-        endpoints.MapPost("/api/databases/{id}/views/{viewId}/duplicate", DuplicateViewAsync)
-            .RequireNotesMigrated().RequireLibraryReady();
-        endpoints.MapPost("/api/databases/{id}/views/{viewId}/filters", AddFilterAsync)
-            .RequireNotesMigrated().RequireLibraryReady();
-        endpoints.MapPut("/api/databases/{id}/views/{viewId}/filters/{filterId}", EditFilterAsync)
-            .RequireNotesMigrated().RequireLibraryReady();
-        endpoints.MapDelete("/api/databases/{id}/views/{viewId}/filters/{filterId}", DeleteFilterAsync)
-            .RequireNotesMigrated().RequireLibraryReady();
-        endpoints.MapPost("/api/databases/{id}/views/{viewId}/sorts", AddSortAsync)
-            .RequireNotesMigrated().RequireLibraryReady();
-        endpoints.MapPut("/api/databases/{id}/views/{viewId}/sorts/{sortId}", EditSortAsync)
-            .RequireNotesMigrated().RequireLibraryReady();
-        endpoints.MapPut("/api/databases/{id}/views/{viewId}/sorts/{sortId}/position", MoveSortAsync)
-            .RequireNotesMigrated().RequireLibraryReady();
-        endpoints.MapDelete("/api/databases/{id}/views/{viewId}/sorts/{sortId}", DeleteSortAsync)
-            .RequireNotesMigrated().RequireLibraryReady();
+        endpoints.MapPost("/api/databases/{id}/views", AddViewAsync);
+        endpoints.MapPut("/api/databases/{id}/views/{viewId}", EditViewAsync);
+        endpoints.MapDelete("/api/databases/{id}/views/{viewId}", DeleteViewAsync);
+        endpoints.MapPut("/api/databases/{id}/views/{viewId}/position", MoveViewAsync);
+        endpoints.MapPost("/api/databases/{id}/views/{viewId}/duplicate", DuplicateViewAsync);
+        endpoints.MapPost("/api/databases/{id}/views/{viewId}/filters", AddFilterAsync);
+        endpoints.MapPut("/api/databases/{id}/views/{viewId}/filters/{filterId}", EditFilterAsync);
+        endpoints.MapDelete("/api/databases/{id}/views/{viewId}/filters/{filterId}", DeleteFilterAsync);
+        endpoints.MapPost("/api/databases/{id}/views/{viewId}/sorts", AddSortAsync);
+        endpoints.MapPut("/api/databases/{id}/views/{viewId}/sorts/{sortId}", EditSortAsync);
+        endpoints.MapPut("/api/databases/{id}/views/{viewId}/sorts/{sortId}/position", MoveSortAsync);
+        endpoints.MapDelete("/api/databases/{id}/views/{viewId}/sorts/{sortId}", DeleteSortAsync);
     }
 
     // ---- Refusals ----------------------------------------------------------------------------------
@@ -68,6 +56,7 @@ public static partial class DatabaseSchemaEndpoints
     private static IResult LastView() =>
         Results.Conflict(new ErrorDto("database_last_view", "A database keeps at least one view this version can show."));
 
+    // ---- Finding and replacing ---------------------------------------------------------------------
 
     /// <summary>The view a route names. Returns the refusal when it is missing or cannot be read.</summary>
     private static (int Index, DatabaseView? View, IResult? Refusal) ViewTarget(DatabaseRecord record, string viewId)

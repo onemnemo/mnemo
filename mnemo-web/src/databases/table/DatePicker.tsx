@@ -6,6 +6,7 @@ import { AppIcon } from "@/components/icon/AppIcon"
 import { Menu, MenuContent, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "@/components/ui/menu"
 import { Switch } from "@/components/ui/switch"
 import { useT } from "@/i18n/useT"
+import { isComposingKey } from "@/lib/composing"
 import { saveOnLeave } from "@/lib/leaving"
 import { cn } from "@/lib/utils"
 
@@ -363,7 +364,7 @@ function DateField({
       }}
       onBlur={() => void commit()}
       onKeyDown={(event) => {
-        if (event.nativeEvent.isComposing || event.keyCode === 229) return
+        if (isComposingKey(event)) return
         if (event.key === "Enter") {
           event.preventDefault()
           enter()

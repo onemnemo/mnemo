@@ -826,7 +826,6 @@
     "DatabasePage": "フルページデータベース",
     "DatabasePageDescription": "専用のページにデータベースを作成します。",
     "DatabaseUntitled": "無題のデータベース",
-    "DatabaseNameColumn": "名前",
     "DatabaseRowUntitled": "無題",
     "DatabaseRowTitle": "行の名前",
     "DatabaseRowOpen": "開く",
@@ -855,7 +854,6 @@
     "DatabaseBoardHideColumn": "列を非表示",
     "DatabaseBoardHiddenColumns": "非表示の列",
     "DatabaseBoardShowColumn": "列を表示",
-    "DatabaseMoreRows_other": "ほか {count} 行",
     "DatabaseGroupCollapse": "グループを折りたたむ",
     "DatabaseGroupExpand": "グループを展開",
     "DatabaseGroupNone": "値なし",
@@ -1580,7 +1578,7 @@
     "ChoiceSystem": "システム"
   },
   "Topbar": {
-    "SearchPlaceholder": "ノート、カード、マインドマップを検索",
+    "SearchPlaceholder": "ノート、カード、マインドマップ、データベースを検索",
     "SearchLabel": "検索",
     "GlobalSearchOverlayHint": "ノート、カード、マインドマップを検索",
     "GamificationXpFormat": "{0:N0} XP",
@@ -1630,8 +1628,6 @@
     "OnlyOnce": "このウィジェットは1つしか置けません",
     "RemoveFromHomeFormat": "{0}をホームから削除",
     "NoResultsHint": "別の検索やカテゴリをお試しください。",
-    "CommunityEmpty": "コミュニティのウィジェットはありません",
-    "CommunityEmptyHint": "ほかのカテゴリで内蔵ウィジェットを探してください。",
     "SampleDeckOne": "細胞生物学",
     "SampleDeckTwo": "スペイン語の動詞",
     "SampleDeckThree": "解剖学",
@@ -1741,7 +1737,7 @@
   "WidgetStreak": {
     "Title": "連続日数",
     "Description": "連続学習日数と最近の学習状況。",
-    "Days": "日",
+    "Days_other": "日",
     "BestFormat": "最高: {0}",
     "ReviewsOnDayOne": "{1} は {count} 回の復習",
     "ReviewsOnDayMany": "{1} は {count} 回の復習"

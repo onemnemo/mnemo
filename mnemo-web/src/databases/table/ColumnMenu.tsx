@@ -6,6 +6,7 @@ import { AppIcon } from "@/components/icon/AppIcon"
 import { MenuCheckItem, MenuContent, MenuItem, MenuSeparator, MenuSubMenu } from "@/components/ui/menu"
 import type { EditDatabasePropertyDto } from "@/api/types"
 import { useT } from "@/i18n/useT"
+import { isComposingKey } from "@/lib/composing"
 
 import { specOf } from "../model/registry"
 import type { Property, View } from "../model/schema"
@@ -60,6 +61,7 @@ export function NameField({
         onKeyDown={(event) => {
           // The menu would read typed letters as a search for an item and move focus onto it.
           event.stopPropagation()
+          if (isComposingKey(event)) return
           if (event.key === "Enter") {
             event.preventDefault()
             onEnter()

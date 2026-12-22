@@ -3,6 +3,7 @@ using Microsoft.Data.Sqlite;
 using Mnemo.Core.Models;
 using Mnemo.Core.Models.Trash;
 using Mnemo.Core.Services;
+using Mnemo.Infrastructure.Services.Databases.Persistence;
 using Mnemo.Infrastructure.Services.Notes.Persistence;
 using static Mnemo.Infrastructure.Tests.Databases.NoteStoreKit;
 
@@ -160,20 +161,157 @@ public sealed class DatabaseLifecycleTests
     }
 
     [Fact]
-    public async Task A_damaged_host_saved_as_block_rows_can_still_be_renamed_and_asks_for_a_repair()
+    public async Task A_damaged_host_saved_as_block_rows_can_still_be_renamed_and_asks_for_a_repair_when_its_database_is_removed()
     {
         await using var kit = new NoteStoreKit(blockRows: true);
         await kit.Notes.PutAsync(HostWith("host", TextBlock("a"), DatabaseBlock("db-1")));
         await CreateInlineAsync(kit, "host", "db-1");
-        await kit.ExecAsync("DELETE FROM NoteBlocks WHERE NoteId = 'host' AND Sid = (SELECT MIN(Sid) FROM NoteBlocks WHERE NoteId = 'host')");
+        await kit.ExecAsync("DELETE FROM NoteBlocks WHERE NoteId = 'host' AND Sid = (SELECT json_extract(Sids, '$[0]') FROM NoteBlockOrder WHERE NoteId = 'host')");
 
         var stored = (await kit.StoredNotesAsync())["host"];
         var result = await kit.Notes.UpdateMetadataAsync("host", NoteMetadata.FromNote(stored) with { Title = "Renamed" });
 
         Assert.Equal(NoteCommitOutcome.Applied, result.Outcome);
         Assert.Equal("Renamed", (await kit.StoredNotesAsync())["host"].Title);
+        Assert.Equal(1, await InHostBodyAsync(kit, "db-1"));
+
+        // Taking the database out needs the rest of the body. That cannot be read.
+        var sids = System.Text.Json.JsonSerializer.Deserialize<List<string>>((await kit.TextAsync("SELECT Sids FROM NoteBlockOrder WHERE NoteId = 'host'"))!)!;
+        var removal = new NoteContentChange(1, 1, 1, Mnemo.Core.Identity.BlockSids.HashOf([sids[0]]), []);
+        Assert.Equal(NoteCommitOutcome.Applied, (await kit.Notes.CommitChangeAsync("host", removal, stored.Ver, "remove")).Outcome);
         Assert.Equal("true", await kit.TextAsync(RepairKeySql));
         Assert.Equal(1, await InHostBodyAsync(kit, "db-1"));
+    }
+
+    /// <summary>Counts how often the store hands the whole body over, on top of the real bookkeeping.</summary>
+    private sealed class CountingParticipant : INoteWriteParticipant
+    {
+        private readonly DatabaseNoteParticipant _inner = new();
+
+        public int Bodies { get; private set; }
+
+        public int Heads { get; private set; }
+
+        public Exception? FailNext { get; set; }
+
+        public Task OnNoteWrittenAsync(SqliteConnection connection, SqliteTransaction transaction, Note note, CancellationToken cancellationToken)
+        {
+            Bodies++;
+            if (FailNext is { } failure)
+            {
+                FailNext = null;
+                throw failure;
+            }
+
+            return _inner.OnNoteWrittenAsync(connection, transaction, note, cancellationToken);
+        }
+
+        public Task OnNoteWrittenBesideDatabasesAsync(SqliteConnection connection, SqliteTransaction transaction, Note note, CancellationToken cancellationToken)
+        {
+            Heads++;
+            return _inner.OnNoteWrittenBesideDatabasesAsync(connection, transaction, note, cancellationToken);
+        }
+
+        public Task<bool> NeedsBodyAsync(SqliteConnection connection, SqliteTransaction transaction, string noteId, CancellationToken cancellationToken) =>
+            _inner.NeedsBodyAsync(connection, transaction, noteId, cancellationToken);
+
+        public Task<DestroyExpansion> ExpandDestroySetAsync(SqliteConnection connection, SqliteTransaction transaction, IReadOnlyCollection<string> ids, string? purgingEntryId, CancellationToken cancellationToken) =>
+            _inner.ExpandDestroySetAsync(connection, transaction, ids, purgingEntryId, cancellationToken);
+
+        public Task OnNotesDestroyedAsync(SqliteConnection connection, SqliteTransaction transaction, IReadOnlyCollection<string> destroyed, IReadOnlyCollection<string> detached, IReadOnlyCollection<string> databases, CancellationToken cancellationToken) =>
+            _inner.OnNotesDestroyedAsync(connection, transaction, destroyed, detached, databases, cancellationToken);
+
+        public Task<IReadOnlySet<string>> FindOwnedNotesAsync(SqliteConnection connection, SqliteTransaction? transaction, IReadOnlyCollection<string> noteIds, CancellationToken cancellationToken) =>
+            _inner.FindOwnedNotesAsync(connection, transaction, noteIds, cancellationToken);
+    }
+
+    private static async Task<(NoteStoreKit Kit, CountingParticipant Counter)> HostWithCounterAsync()
+    {
+        var kit = new NoteStoreKit(blockRows: true);
+        await kit.Notes.PutAsync(HostWith("host", TextBlock("a"), DatabaseBlock("db-1"), TextBlock("b")));
+        await CreateInlineAsync(kit, "host", "db-1");
+        var counter = new CountingParticipant();
+        kit.Notes.AttachParticipant(counter);
+        return (kit, counter);
+    }
+
+    [Fact]
+    public async Task Typing_in_and_renaming_a_host_does_not_read_its_body()
+    {
+        var (kit, counter) = await HostWithCounterAsync();
+        await using var _ = kit;
+
+        await ChangeBlocksAsync(kit, "host", 0, 1, [TextBlock("typed")]);
+        await ChangeBlocksAsync(kit, "host", 3, 0, [TextBlock("added")]);
+        await kit.Notes.RenameAsync("host", "Renamed");
+        await kit.Notes.EditTagsAsync("host", ["t"], []);
+
+        Assert.Equal((0, 4), (counter.Bodies, counter.Heads));
+        Assert.Equal(1, await InHostBodyAsync(kit, "db-1"));
+        Assert.True(await kit.Databases.IsLiveAsync("db-1"));
+    }
+
+    [Fact]
+    public async Task A_block_save_that_removes_replaces_or_returns_the_database_is_followed()
+    {
+        var (kit, _) = await HostWithCounterAsync();
+        await using var __ = kit;
+
+        await ChangeBlocksAsync(kit, "host", 1, 1, []);
+        Assert.Equal(0, await InHostBodyAsync(kit, "db-1"));
+
+        await ChangeBlocksAsync(kit, "host", 1, 0, [DatabaseBlock("db-1")]);
+        Assert.Equal(1, await InHostBodyAsync(kit, "db-1"));
+
+        var sid = (await kit.Notes.LoadAsync("host")).Value!.Blocks![1].Sid;
+        var text = TextBlock("turned into text");
+        text.Sid = sid;
+        await ChangeBlocksAsync(kit, "host", 1, 1, [text]);
+        Assert.Equal(0, await InHostBodyAsync(kit, "db-1"));
+    }
+
+    [Fact]
+    public async Task A_database_inside_another_block_is_seen_when_that_block_goes()
+    {
+        await using var kit = new NoteStoreKit(blockRows: true);
+        var column = TextBlock("parent");
+        column.Children = [DatabaseBlock("db-1")];
+        await kit.Notes.PutAsync(HostWith("host", TextBlock("a"), column));
+        await CreateInlineAsync(kit, "host", "db-1");
+        Assert.Equal(1, await InHostBodyAsync(kit, "db-1"));
+
+        await ChangeBlocksAsync(kit, "host", 1, 1, []);
+
+        Assert.Equal(0, await InHostBodyAsync(kit, "db-1"));
+    }
+
+    [Fact]
+    public async Task A_removal_that_failed_is_picked_up_by_the_next_save_and_hands_the_database_over()
+    {
+        var (kit, counter) = await HostWithCounterAsync();
+        await using var _ = kit;
+        await kit.Notes.PutAsync(HostWith("other", DatabaseBlock("db-1")));
+
+        counter.FailNext = new InvalidOperationException("boom");
+        await ChangeBlocksAsync(kit, "host", 1, 1, []);
+        Assert.Equal(1, await InHostBodyAsync(kit, "db-1"));
+        Assert.Equal("true", await kit.TextAsync(RepairKeySql));
+
+        await ChangeBlocksAsync(kit, "host", 0, 1, [TextBlock("typed")]);
+
+        Assert.Equal("other", await kit.TextAsync("SELECT HostNoteId FROM Databases WHERE Id = 'db-1'"));
+    }
+
+    [Fact]
+    public async Task Emptying_a_host_with_a_whole_save_without_blocks_is_followed()
+    {
+        var (kit, _) = await HostWithCounterAsync();
+        await using var __ = kit;
+        var ver = (await kit.StoredNotesAsync())["host"].Ver;
+
+        Assert.Equal(NoteCommitOutcome.Applied, (await kit.Notes.CommitAsync("host", null, ver, "empty")).Outcome);
+
+        Assert.Equal(0, await InHostBodyAsync(kit, "db-1"));
     }
 
     private static async Task ChangeBlocksAsync(NoteStoreKit kit, string noteId, int from, int removed, List<Block> inserted)

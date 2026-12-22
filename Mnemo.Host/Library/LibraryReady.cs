@@ -9,7 +9,7 @@ namespace Mnemo.Host.Library;
 public static class LibraryReady
 {
     /// <summary>Returns 503 because the client can act on it.</summary>
-    public static RouteHandlerBuilder RequireLibraryReady(this RouteHandlerBuilder builder) =>
+    public static TBuilder RequireLibraryReady<TBuilder>(this TBuilder builder) where TBuilder : IEndpointConventionBuilder =>
         builder.AddEndpointFilter(async (context, next) =>
         {
             var migrator = context.HttpContext.RequestServices.GetService<ILibraryMigrator>();

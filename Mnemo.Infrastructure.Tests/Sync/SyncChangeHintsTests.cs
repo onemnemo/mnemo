@@ -136,6 +136,28 @@ public sealed class SyncChangeHintsTests : IDisposable
     }
 
     [Fact]
+    public async Task A_tag_edit_hints_and_announces_the_note_only_when_its_tags_change()
+    {
+        var hints = new RecordingHints();
+        await using var store = await NewNoteStoreAsync(hints);
+        await store.PutAsync(new Note { NoteId = "n1", Title = "T", Tags = ["a"] });
+        hints.Seen.Clear();
+        var changes = new List<NoteChange>();
+        store.Changed += (_, change) => changes.Add(change);
+
+        Assert.Equal(NoteCommitOutcome.Applied, (await store.EditTagsAsync("n1", ["A"], ["gone"])).Outcome);
+        Assert.Equal(NoteCommitOutcome.Applied, (await store.RenameTagAsync("n1", "gone", "b")).Outcome);
+        Assert.Empty(hints.Seen);
+        Assert.Empty(changes);
+
+        await store.EditTagsAsync("n1", ["b"], []);
+        await store.RenameTagAsync("n1", "b", "c");
+
+        Assert.Equal(new[] { NoteHint("n1"), NoteHint("n1") }, hints.Seen);
+        Assert.Equal(2, changes.Count);
+    }
+
+    [Fact]
     public async Task Metadata_and_delete_hint_the_note()
     {
         var hints = new RecordingHints();

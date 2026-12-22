@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.Data.Sqlite;
 using Mnemo.Core.Models;
 using Mnemo.Core.Services;
+using Mnemo.Infrastructure.Services.Databases.Export;
 using Mnemo.Infrastructure.Services.Databases.Model;
 using Mnemo.Infrastructure.Services.Notes.Persistence;
 using Mnemo.Infrastructure.Storage;
@@ -9,9 +10,9 @@ using Mnemo.Infrastructure.Storage;
 namespace Mnemo.Infrastructure.Services.Databases.Persistence;
 
 /// <summary>
-/// SQLite-backed <see cref="IDatabaseStore"/>. It has no connection of its own. Writes run on the note store's writer
-/// through <see cref="NoteCommitStore.WriteSharedAsync{T}"/>. A database and the notes it makes then share one gate
-/// and one transaction. Reads open short-lived connections.
+/// SQLite-backed <see cref="IDatabaseStore"/>. It has no connection of its own: writes run on the
+/// note store's writer through <see cref="NoteCommitStore.WriteSharedAsync{T}"/>, so a database and the
+/// notes it makes share one gate and one transaction, and reads open short-lived connections.
 /// </summary>
 public sealed partial class DatabaseStore : IDatabaseStore
 {
@@ -25,7 +26,6 @@ public sealed partial class DatabaseStore : IDatabaseStore
     /// <param name="notes">The note store whose writer and gate every write here uses.</param>
     /// <param name="time">Clock the stamps come from. Defaults to the system clock.</param>
     /// <param name="origin">Names the writer behind each <see cref="Committed"/> notice. Optional.</param>
-    /// <param name="sids">Makes the ids of the options a batch adds. Defaults to random ones.</param>
     public DatabaseStore(NoteCommitStore notes, ILoggerService logger, TimeProvider? time = null, IChangeOriginAccessor? origin = null)
     {
         _notes = notes;
@@ -37,10 +37,7 @@ public sealed partial class DatabaseStore : IDatabaseStore
     /// <inheritdoc />
     public event EventHandler<DatabaseCommit>? Committed;
 
-    /// <summary>
-    /// Raises <see cref="Committed"/> with the current writer. A null id means any database. A failing handler is
-    /// logged and never fails the write.
-    /// </summary>
+    /// <summary>Raises <see cref="Committed"/> for a database, or for any of them when it is null, with the current writer. A failing handler is logged and never fails the write.</summary>
     private void RaiseCommitted(string? databaseId)
     {
         try
@@ -73,7 +70,7 @@ public sealed partial class DatabaseStore : IDatabaseStore
                 return true;
             }, cancellationToken).ConfigureAwait(false);
 
-            // Note writes may only start reporting to the tables now that the tables exist.
+            // Only now do the tables exist, so only now may a note write start telling them about notes.
             _notes.AttachParticipant(new DatabaseNoteParticipant());
             _initialized = true;
         }
@@ -88,7 +85,7 @@ public sealed partial class DatabaseStore : IDatabaseStore
         }
     }
 
-    /// <summary>Records <see cref="DatabaseStoreSchema.TargetVersion"/> when the file is on an older version or on none.</summary>
+    /// <summary>Brings the tables to <see cref="DatabaseStoreSchema.TargetVersion"/>.</summary>
     private async Task EnsureSchemaVersionAsync(NoteCommitStore.SharedWrite write)
     {
         var ct = write.CancellationToken;
@@ -114,6 +111,7 @@ public sealed partial class DatabaseStore : IDatabaseStore
         await insert.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
     }
 
+    // ---- Reads -----------------------------------------------------------------------------------
 
     /// <inheritdoc />
     public async Task<DatabaseRecord?> GetAsync(string id, CancellationToken cancellationToken = default)
@@ -153,7 +151,7 @@ public sealed partial class DatabaseStore : IDatabaseStore
         var held = await _notes.HeldNoteIdsAsync(cancellationToken).ConfigureAwait(false);
         return await _notes.ReadSharedAsync(async (conn, ct) =>
         {
-            // One deferred transaction. A row is then never read without the entry written with it.
+            // One deferred transaction, so a row is never read without the entry written with it.
             ct.ThrowIfCancellationRequested();
             await using var tx = conn.BeginTransaction(deferred: true);
             var orders = await ReadOrdersAsync(conn, tx, databaseId, null, ct).ConfigureAwait(false);
@@ -171,6 +169,109 @@ public sealed partial class DatabaseStore : IDatabaseStore
             }
 
             return (IReadOnlyList<DatabaseRow>)rows;
+        }, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public async Task<FirstRows?> ListFirstRowsAsync(string databaseId, int limit, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(databaseId);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
+        await InitializeAsync(cancellationToken).ConfigureAwait(false);
+
+        return await _notes.ReadSharedAsync(async (conn, ct) =>
+        {
+            ct.ThrowIfCancellationRequested();
+            await using var tx = conn.BeginTransaction(deferred: true);
+            if (await ReadDatabaseAsync(conn, tx, databaseId, ct).ConfigureAwait(false) is not { } stored)
+                return null;
+
+            const string shown = $"r.DatabaseId = $db AND r.CreatedAt IS NOT NULL AND r.NoteId NOT IN ({HeldNoteIdsSql})";
+            await using var count = conn.CreateCommand();
+            count.Transaction = tx;
+            count.CommandText = $"SELECT COUNT(*) FROM DatabaseRows r WHERE {shown}";
+            count.Parameters.AddWithValue("$db", databaseId);
+            count.Parameters.AddWithValue("$trash", NoteCommitStore.NoteTrashKey);
+            var total = Convert.ToInt32(await count.ExecuteScalarAsync(ct).ConfigureAwait(false));
+
+            var rows = new List<DatabaseRow>(Math.Min(limit, total));
+            await using (var cmd = conn.CreateCommand())
+            {
+                cmd.Transaction = tx;
+                cmd.CommandText =
+                    $"""
+                    SELECT {DatabaseSqlMap.RowColumns} FROM DatabaseRows WHERE NoteId IN (
+                        SELECT r.NoteId FROM DatabaseRows r
+                        LEFT JOIN DatabaseRowOrders o ON o.DatabaseId = r.DatabaseId AND o.NoteId = r.NoteId AND o.ViewId = $view
+                        WHERE {shown}
+                        ORDER BY COALESCE(o.SortKey, r.SortKey), r.NoteId
+                        LIMIT $limit)
+                    """;
+                cmd.Parameters.AddWithValue("$db", databaseId);
+                cmd.Parameters.AddWithValue("$trash", NoteCommitStore.NoteTrashKey);
+                cmd.Parameters.AddWithValue("$view", (object?)DatabaseTables.FirstView(stored.Record)?.Id ?? DBNull.Value);
+                cmd.Parameters.AddWithValue("$limit", limit);
+                await using var reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+                while (await reader.ReadAsync(ct).ConfigureAwait(false))
+                    rows.Add(DatabaseSqlMap.ReadRow(reader).Row);
+            }
+
+            var orders = await ReadOrdersAsync(conn, tx, databaseId, [.. rows.Select(row => row.NoteId)], ct).ConfigureAwait(false);
+            // The outer query gives no order, and this is the same one.
+            return new FirstRows(DatabaseTables.InFirstViewOrder(stored.Record, [.. rows.Select(row => WithOrders(row, orders))]), total);
+        }, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>The ids the trash holds, with its storage key as <c>$trash</c>. No rows when nothing was ever held.</summary>
+    private const string HeldNoteIdsSql = "SELECT key FROM json_each((SELECT Value FROM Storage WHERE Key = $trash)) WHERE key IS NOT NULL";
+
+    /// <inheritdoc />
+    public Task<IReadOnlySet<string>> ListHiddenRowIdsAsync(CancellationToken cancellationToken = default) =>
+        // No InitializeAsync, so a failed start-up init never puts a write behind a search.
+        _notes.ReadSharedAsync(async (conn, ct) =>
+        {
+            await using var cmd = conn.CreateCommand();
+            cmd.CommandText =
+                $"""
+                WITH RECURSIVE hidden(Id) AS (
+                    SELECT d.Id FROM Databases d
+                    WHERE d.InHostBody = 0
+                       OR NOT EXISTS (SELECT 1 FROM Storage s WHERE s.Key = 'note_' || d.HostNoteId)
+                       OR d.HostNoteId IN ({HeldNoteIdsSql})
+                    -- A database on a row page of a hidden database is hidden with it.
+                    UNION
+                    SELECT d.Id FROM Databases d JOIN DatabaseRows r ON r.NoteId = d.HostNoteId JOIN hidden h ON h.Id = r.DatabaseId)
+                SELECT r.NoteId FROM DatabaseRows r JOIN hidden h ON h.Id = r.DatabaseId
+                """;
+            cmd.Parameters.AddWithValue("$trash", NoteCommitStore.NoteTrashKey);
+            var ids = new HashSet<string>(StringComparer.Ordinal);
+            await using var reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            while (await reader.ReadAsync(ct).ConfigureAwait(false))
+                ids.Add(reader.GetString(0));
+            return (IReadOnlySet<string>)ids;
+        }, cancellationToken);
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyDictionary<string, string>> ListTrashedRowIdsAsync(CancellationToken cancellationToken = default)
+    {
+        await InitializeAsync(cancellationToken).ConfigureAwait(false);
+        return await _notes.ReadSharedAsync(async (conn, ct) =>
+        {
+            await using var cmd = conn.CreateCommand();
+            cmd.CommandText =
+                $"""
+                WITH RECURSIVE trashed(Id, Page) AS (
+                    SELECT d.Id, d.HostNoteId FROM Databases d WHERE d.HostNoteId IN ({HeldNoteIdsSql})
+                    UNION
+                    SELECT d.Id, t.Page FROM Databases d JOIN DatabaseRows r ON r.NoteId = d.HostNoteId JOIN trashed t ON t.Id = r.DatabaseId)
+                SELECT r.NoteId, t.Page FROM DatabaseRows r JOIN trashed t ON t.Id = r.DatabaseId
+                """;
+            cmd.Parameters.AddWithValue("$trash", NoteCommitStore.NoteTrashKey);
+            var rows = new Dictionary<string, string>(StringComparer.Ordinal);
+            await using var reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            while (await reader.ReadAsync(ct).ConfigureAwait(false))
+                rows.TryAdd(reader.GetString(0), reader.GetString(1));
+            return (IReadOnlyDictionary<string, string>)rows;
         }, cancellationToken).ConfigureAwait(false);
     }
 
@@ -207,13 +308,13 @@ public sealed partial class DatabaseStore : IDatabaseStore
 
     /// <inheritdoc />
     public Task<IReadOnlyDictionary<string, string>> ListPageDatabaseIdsAsync(CancellationToken cancellationToken = default) =>
-        // The last one read is kept. The query therefore returns the oldest last.
+        // The last one read is kept, so the oldest comes last.
         ReadIdPairsAsync($"SELECT HostNoteId, Id FROM Databases WHERE {IsPage} ORDER BY CreatedAt DESC, Id DESC", cancellationToken);
 
     private const string IsPage = $"Placement = '{DatabaseNames.PlacementPage}' AND InHostBody = 1";
 
     private Task<IReadOnlyDictionary<string, string>> ReadIdPairsAsync(string sql, CancellationToken cancellationToken) =>
-        // No InitializeAsync so a failed start-up init never puts a write behind a note list read.
+        // No InitializeAsync, so a failed start-up init never puts a write behind a note list read.
         _notes.ReadSharedAsync(async (conn, ct) =>
         {
             await using var cmd = conn.CreateCommand();
@@ -311,8 +412,8 @@ public sealed partial class DatabaseStore : IDatabaseStore
         await InitializeAsync(cancellationToken).ConfigureAwait(false);
         return await _notes.ReadSharedAsync(async (conn, ct) =>
         {
-            // One transaction so the trash and the rows come from the same moment. It is deferred because the default
-            // begins immediate and would take the write lock for a read.
+            // One transaction, so the held map and the rows come from the same moment. It is deferred
+            // because the default begins immediate, which would take the write lock for a read.
             ct.ThrowIfCancellationRequested();
             await using var tx = conn.BeginTransaction(deferred: true);
             var held = await NoteCommitStore.ReadHeldNoteIdsAsync(conn, tx, ct).ConfigureAwait(false);
@@ -429,8 +530,8 @@ public sealed partial class DatabaseStore : IDatabaseStore
                 return before;
             var changeValues = decided.ChangeValues;
 
-            // A column keeps its stored text unless the change altered its meaning. A write then never rewrites a
-            // column it did not touch.
+            // A column keeps the text it is stored as unless the change altered what it means, so a
+            // write never rewrites a column it did not touch.
             var properties = Keep(stored.PropertiesJson, DatabaseSchemaCodec.EncodeProperties(before.Properties), DatabaseSchemaCodec.EncodeProperties(proposed.Properties))!;
             var views = Keep(stored.ViewsJson, DatabaseSchemaCodec.EncodeViews(before.Views), DatabaseSchemaCodec.EncodeViews(proposed.Views))!;
             var extra = Keep(stored.ExtraJson, DatabaseSchemaCodec.EncodeExtra(before.Extra), DatabaseSchemaCodec.EncodeExtra(proposed.Extra));
@@ -439,7 +540,7 @@ public sealed partial class DatabaseStore : IDatabaseStore
                 || proposed.HostNoteId != before.HostNoteId || proposed.Placement != before.Placement || proposed.Title != before.Title;
             if (!changed)
             {
-                // The cells can still be behind. This happens when another window has already put the property back.
+                // The cells can still be behind, as when another window has already put the property back.
                 wrote = changeValues is not null
                     && await RewriteRowValuesAsync(write, rows ?? await ReadRowValuesAsync(write, id).ConfigureAwait(false), changeValues).ConfigureAwait(false);
                 return before;
@@ -467,7 +568,7 @@ public sealed partial class DatabaseStore : IDatabaseStore
         return result;
     }
 
-    /// <summary>Every row of a database by sort key and then note id, also one whose note is in the trash or not here.</summary>
+    /// <summary>Every row of a database as stored, whether or not its note is here or held, in sort key then note id order.</summary>
     private static async Task<List<StoredRow>> ReadRowValuesAsync(NoteCommitStore.SharedWrite write, string databaseId)
     {
         var ct = write.CancellationToken;
@@ -488,8 +589,8 @@ public sealed partial class DatabaseStore : IDatabaseStore
     }
 
     /// <summary>
-    /// Rewrites the cells of the given rows and nothing but the cells column. A row whose cells do not change is not
-    /// written. True when any row was written.
+    /// Rewrites the cells of the given rows, changing nothing but the cells column. A row whose cells come back
+    /// as they were is not written. True when any row was.
     /// </summary>
     private static async Task<bool> RewriteRowValuesAsync(
         NoteCommitStore.SharedWrite write,
@@ -565,7 +666,7 @@ public sealed partial class DatabaseStore : IDatabaseStore
             if (!changed)
                 return before;
 
-            // Only a cell change counts as an edit. Moving a row or refreshing its title copy does not.
+            // Only a change to the cells counts as an edit; moving a row or refreshing its title copy does not.
             var updatedAt = valuesChanged ? _time.GetUtcNow() : before.UpdatedAt;
             var updated = proposed with { NoteId = before.NoteId, DatabaseId = before.DatabaseId, UpdatedAt = updatedAt };
             await using var cmd = write.Connection.CreateCommand();
@@ -584,9 +685,10 @@ public sealed partial class DatabaseStore : IDatabaseStore
     private static readonly IReadOnlyDictionary<string, CellValue> NoCells = new Dictionary<string, CellValue>();
 
     /// <summary>
-    /// The cells a row is stored with after a change. An empty cell is dropped and that clears its key, unless it is
-    /// the stored cell untouched. This version never writes a <c>ref</c> cell or one it cannot read. Those must stay
-    /// as stored. Otherwise throws <see cref="ArgumentException"/> naming the property.
+    /// The cells a row is stored with after a change. An empty cell is dropped, which clears its key,
+    /// unless it is the stored cell untouched. A ref or raw cell must stay exactly as stored, present
+    /// and unchanged, because this build reads them and never writes them. Throws
+    /// <see cref="ArgumentException"/> naming the property otherwise.
     /// </summary>
     private static Dictionary<string, CellValue> SettleValues(IReadOnlyDictionary<string, CellValue> before, IReadOnlyDictionary<string, CellValue> proposed)
     {
@@ -610,7 +712,7 @@ public sealed partial class DatabaseStore : IDatabaseStore
         return settled;
     }
 
-    /// <summary>Refuses a create before any note is written when a new row has a cell this version cannot write.</summary>
+    /// <summary>Refuses a create before any note is written when a new row carries a ref or raw cell.</summary>
     private static void SettleNewRows(IReadOnlyList<NewRow> rows)
     {
         foreach (var row in rows)
@@ -619,6 +721,7 @@ public sealed partial class DatabaseStore : IDatabaseStore
 
     private static string? Keep(string? stored, string? before, string? after) => before == after ? stored : after;
 
+    // ---- Creates ---------------------------------------------------------------------------------
 
     /// <inheritdoc />
     public async Task<DatabaseResult<DatabaseCreated>> CreateAsync(
@@ -750,9 +853,9 @@ public sealed partial class DatabaseStore : IDatabaseStore
     private readonly record struct Slot(string? Lower, string? Upper, DatabaseFailure? Failure);
 
     /// <summary>
-    /// Finds the keys the row goes between in a view. A null <paramref name="viewId"/> uses the order rows start in.
-    /// The row goes right after the row above when there is one, else right before the row below and else at the end.
-    /// <paramref name="movingNoteId"/> may not be a neighbour.
+    /// Finds the keys the row goes between in a view, or in the order rows start in when
+    /// <paramref name="viewId"/> is null: right after the row above when there is one, else right before the
+    /// row below, else at the end. <paramref name="movingNoteId"/> may not be a neighbour.
     /// </summary>
     private static async Task<Slot> ResolveSlotAsync(
         NoteCommitStore.SharedWrite write,
@@ -823,9 +926,9 @@ public sealed partial class DatabaseStore : IDatabaseStore
     }
 
     /// <summary>
-    /// Writes one row per new row in order inside <paramref name="slot"/>. Their notes have just been created. With a
-    /// view the slot is a place in that view only. The rows then start after every other row so they are last in the
-    /// other views. They get an entry in the view unless the slot is also at the end.
+    /// Writes one row per new row, whose notes have just been created, in order inside <paramref name="slot"/>.
+    /// With a view, the slot is a place in that view only: the rows start after every other row, so they are
+    /// last in the other views, and get an entry in the view unless the slot is at the end too.
     /// </summary>
     private static async Task<IReadOnlyList<DatabaseRow>> InsertRowsAsync(
         NoteCommitStore.SharedWrite write,
@@ -863,9 +966,7 @@ public sealed partial class DatabaseStore : IDatabaseStore
     /// <summary>A new row with the keys it is stored with.</summary>
     private sealed record KeyedRow(NewRow Row, string SortKey, IReadOnlyDictionary<string, string>? Orders);
 
-    /// <summary>
-    /// Writes new rows with their keys. The projection is copied from the note that has just been created.
-    /// </summary>
+    /// <summary>Writes new rows with their keys. The projection is copied from the note, which has just been created.</summary>
     private static async Task<IReadOnlyList<DatabaseRow>> InsertKeyedRowsAsync(
         NoteCommitStore.SharedWrite write,
         string databaseId,

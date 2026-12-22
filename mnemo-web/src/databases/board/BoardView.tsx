@@ -136,6 +136,7 @@ export function BoardView({
     if (pendingEdit !== null && columnOf.has(pendingEdit) && !shownColumns.some((column) => column.includes(pendingEdit))) reveal(pendingEdit)
   }, [pendingEdit, columnOf, shownColumns, reveal])
 
+  const [menuRow, setMenuRow] = useState<string | null>(null)
   const items = useItemView({
     containerRef: boardRef,
     columns: shownColumns,
@@ -151,6 +152,7 @@ export function BoardView({
     reveal,
     pendingEdit,
     onEditStarted,
+    onMenu: setMenuRow,
   })
 
   const editingProperties = useMemo(() => editableProperties(cellEditing ? allProperties : []), [allProperties, cellEditing])
@@ -177,7 +179,6 @@ export function BoardView({
   )
   const { drag, begin } = useCardDrag({ boardRef, sideScrollerRef: sideRef, ghostRef, scroller: scrollerOf, takesCards, onDrop: dropCard })
 
-  const [menuRow, setMenuRow] = useState<string | null>(null)
   const [addingStatus, setAddingStatus] = useState(false)
   // Two clicks in one task both run before the button is rendered as disabled.
   const addingRef = useRef(false)
@@ -289,6 +290,7 @@ export function BoardView({
                       onEditProperty={editProperty}
                       menuOpen={menuRow === id}
                       onMenuOpenChange={onMenuOpenChange}
+                      onMenuClosed={items.onMenuClosed}
                       onPress={items.pressItem}
                       onRename={items.startRename}
                       onRenamed={items.finishRename}

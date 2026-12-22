@@ -162,6 +162,24 @@ public interface IDatabaseStore
     /// <summary>The rows of a database by sort key and then note id. Leaves out a row whose note is in the trash or not on this device.</summary>
     Task<IReadOnlyList<DatabaseRow>> ListRowsAsync(string databaseId, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// The first <paramref name="limit"/> rows in the order of the first view and the count of all of them. Leaves
+    /// out the same rows as <see cref="ListRowsAsync"/>. Null when there is no such database.
+    /// </summary>
+    Task<FirstRows?> ListFirstRowsAsync(string databaseId, int limit, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The note ids of the rows of every database that is not live by <see cref="IsLiveAsync"/> and of the rows of
+    /// any database inside such a row.
+    /// </summary>
+    Task<IReadOnlySet<string>> ListHiddenRowIdsAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The rows of every database whose page is in the trash, directly or through the rows above it. Each maps to the
+    /// id of the page in the trash.
+    /// </summary>
+    Task<IReadOnlyDictionary<string, string>> ListTrashedRowIdsAsync(CancellationToken cancellationToken = default);
+
     /// <summary>The ids among <paramref name="noteIds"/> that are rows of the database.</summary>
     Task<IReadOnlySet<string>> ListMemberRowIdsAsync(string databaseId, IReadOnlyCollection<string> noteIds, CancellationToken cancellationToken = default);
 

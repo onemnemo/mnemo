@@ -150,9 +150,12 @@ public sealed partial class NoteCommitStore
     }
 
     /// <summary>For a change outside the body. The note keeps the format it has.</summary>
-    private static Task WriteStoredAsync(
-        SqliteConnection conn, SqliteTransaction tx, string noteId, StoredNote stored, CancellationToken ct) =>
-        StorageJson.WriteAsync(conn, tx, NoteKey(noteId), NoteRecord.ToBytes(stored), ct);
+    private Task WriteStoredAsync(
+        SqliteConnection conn, SqliteTransaction tx, string noteId, StoredNote stored, CancellationToken ct)
+    {
+        SetSlot(noteId, stored.Note);
+        return StorageJson.WriteAsync(conn, tx, NoteKey(noteId), NoteRecord.ToBytes(stored), ct);
+    }
 
     /// <summary>
     /// For a new body. The sid of a block is the key of its row. Every block must have its own by now.
@@ -188,7 +191,7 @@ public sealed partial class NoteCommitStore
     }
 
     /// <summary>Refused when the change does not fit the stored blocks.</summary>
-    private async Task<bool> ApplyToRowsAsync(
+    private async Task<BodyWrite> ApplyToRowsAsync(
         SqliteConnection conn,
         SqliteTransaction tx,
         string noteId,
@@ -198,7 +201,7 @@ public sealed partial class NoteCommitStore
         CancellationToken ct)
     {
         if (!Fits(change, count))
-            return false;
+            return BodyWrite.Refused;
 
         var order = await ReadOrderAsync(conn, tx, noteId, count, ct).ConfigureAwait(false);
         var before = order[..change.From];
@@ -207,16 +210,20 @@ public sealed partial class NoteCommitStore
 
         var sids = before.Select(TopSid).Concat(change.Blocks.Select(block => block.Sid)).Concat(after.Select(TopSid));
         if (BlockSids.HashOf(sids) != change.SidHash || BlockSids.TryPrepareForCommit(change.Blocks, _sids) is not null)
-            return false;
+            return BodyWrite.Refused;
 
         string[] sent = [.. change.Blocks.Select(EntryOf)];
         if (SharesSid(sent, before) || SharesSid(sent, after))
-            return false;
+            return BodyWrite.Refused;
 
         var gone = removed.Select(TopSid).ToHashSet(StringComparer.Ordinal);
         // The order list does not name such a row and the insert would fail. The editor sends the whole note instead.
         if (await AnyRowAsync(conn, tx, noteId, change.Blocks.Select(block => block.Sid).Where(sid => !gone.Contains(sid)), ct).ConfigureAwait(false))
-            return false;
+            return BodyWrite.Refused;
+
+        // Read before the rows are overwritten.
+        var touchesDatabases = HoldsDatabaseBlock(change.Blocks)
+            || await RowsHoldDatabaseBlockAsync(conn, tx, noteId, gone, ct).ConfigureAwait(false);
 
         Number(change.Blocks, change.From);
         await using (var insert = BlockCommand(conn, tx, noteId, InsertBlockSql))
@@ -233,7 +240,39 @@ public sealed partial class NoteCommitStore
             await WriteOrderAsync(conn, tx, noteId, [.. before, .. sent, .. after], ct).ConfigureAwait(false);
 
         await WriteStoredAsync(conn, tx, noteId, stored with { BlockRows = change.Count }, ct).ConfigureAwait(false);
-        return true;
+        return touchesDatabases ? BodyWrite.Written : BodyWrite.WrittenBesideDatabases;
+    }
+
+    /// <summary>
+    /// A row that does not parse counts as holding one so the whole body is checked. A missing row fails the write
+    /// later.
+    /// </summary>
+    private static async Task<bool> RowsHoldDatabaseBlockAsync(
+        SqliteConnection conn, SqliteTransaction tx, string noteId, IReadOnlyCollection<string> sids, CancellationToken ct)
+    {
+        if (sids.Count == 0)
+            return false;
+
+        await using var cmd = conn.CreateCommand();
+        cmd.Transaction = tx;
+        cmd.CommandText = "SELECT Value FROM NoteBlocks WHERE NoteId = $note AND Sid IN (SELECT value FROM json_each($sids));";
+        cmd.Parameters.AddWithValue("$note", noteId);
+        cmd.Parameters.AddWithValue("$sids", JsonSerializer.Serialize(sids));
+        await using var reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+        while (await reader.ReadAsync(ct).ConfigureAwait(false))
+        {
+            try
+            {
+                if (StorageJson.Parse<Block>(reader, 0) is not { } block || HoldsDatabaseBlock([block]))
+                    return true;
+            }
+            catch (JsonException)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static bool Fits(NoteContentChange change, int count) =>

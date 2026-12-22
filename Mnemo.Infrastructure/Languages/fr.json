@@ -836,7 +836,6 @@
     "DatabasePage": "Base de données pleine page",
     "DatabasePageDescription": "Créer une base de données sur sa propre page.",
     "DatabaseUntitled": "Base de données sans titre",
-    "DatabaseNameColumn": "Nom",
     "DatabaseRowUntitled": "Sans titre",
     "DatabaseRowTitle": "Nom de la ligne",
     "DatabaseRowOpen": "Ouvrir",
@@ -865,8 +864,6 @@
     "DatabaseBoardHideColumn": "Masquer la colonne",
     "DatabaseBoardHiddenColumns": "Colonnes masquées",
     "DatabaseBoardShowColumn": "Afficher la colonne",
-    "DatabaseMoreRows_one": "{count} ligne de plus",
-    "DatabaseMoreRows_other": "{count} lignes de plus",
     "DatabaseGroupCollapse": "Réduire le groupe",
     "DatabaseGroupExpand": "Développer le groupe",
     "DatabaseGroupNone": "Aucune valeur",
@@ -1611,7 +1608,7 @@
     "ChoiceSystem": "Système"
   },
   "Topbar": {
-    "SearchPlaceholder": "Rechercher des notes, cartes et cartes mentales",
+    "SearchPlaceholder": "Rechercher des notes, cartes, cartes mentales et bases de données",
     "SearchLabel": "Rechercher",
     "GlobalSearchOverlayHint": "Rechercher des pages, cartes et cartes mentales",
     "GamificationXpFormat": "{0:N0} XP",
@@ -1661,8 +1658,6 @@
     "OnlyOnce": "Ce widget ne peut être ajouté qu'une fois.",
     "RemoveFromHomeFormat": "Retirer {0} de l'accueil",
     "NoResultsHint": "Essayez une autre recherche ou catégorie.",
-    "CommunityEmpty": "Aucun widget de la communauté disponible",
-    "CommunityEmptyHint": "Parcourez les autres catégories pour les widgets intégrés.",
     "SampleDeckOne": "Biologie cellulaire",
     "SampleDeckTwo": "Verbes espagnols",
     "SampleDeckThree": "Anatomie",
@@ -1772,7 +1767,8 @@
   "WidgetStreak": {
     "Title": "Série",
     "Description": "Jours d'étude consécutifs et activité récente.",
-    "Days": "jours",
+    "Days_one": "jour",
+    "Days_other": "jours",
     "BestFormat": "Meilleure : {0}",
     "ReviewsOnDayOne": "{count} révision le {1}",
     "ReviewsOnDayMany": "{count} révisions le {1}"

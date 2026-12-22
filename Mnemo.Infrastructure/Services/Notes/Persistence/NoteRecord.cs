@@ -50,6 +50,15 @@ internal static class NoteRecord
         }
     }
 
+    /// <summary>Reads the object in place of the blocks of a note with block rows.</summary>
+    internal static int ReadRowCount(ref Utf8JsonReader reader)
+    {
+        using var marker = JsonDocument.ParseValue(ref reader);
+        return marker.RootElement.TryGetProperty(RowsProperty, out var rows) && rows.TryGetInt32(out var count) && count >= 0
+            ? count
+            : throw new JsonException("The note says its blocks are in rows but not how many.");
+    }
+
     private sealed class RowsMarker(int rows) : List<Block>
     {
         public int Rows { get; } = rows;
@@ -60,12 +69,7 @@ internal static class NoteRecord
         public override List<Block> Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
         {
             if (reader.TokenType == JsonTokenType.StartObject)
-            {
-                using var marker = JsonDocument.ParseValue(ref reader);
-                return marker.RootElement.TryGetProperty(RowsProperty, out var rows) && rows.TryGetInt32(out var count) && count >= 0
-                    ? new RowsMarker(count)
-                    : throw new JsonException("The note says its blocks are in rows but not how many.");
-            }
+                return new RowsMarker(ReadRowCount(ref reader));
 
             if (reader.TokenType != JsonTokenType.StartArray)
                 throw new JsonException("The blocks of a note are neither a list nor rows.");

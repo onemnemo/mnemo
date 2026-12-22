@@ -147,7 +147,7 @@ public interface INoteCommitStore
     /// counts body edits. A rename, move or tag edit does not advance it. The tag edits on every note do not change
     /// the modified time either. A caller that must not overwrite those has to compare the note here.
     /// </param>
-    Task<NoteCommitResult> PutIfUnchangedAsync(Note note, long expectedVer, CancellationToken cancellationToken = default);
+    Task<NoteCommitResult> PutIfUnchangedAsync(Note note, long expectedVer, Func<Note, bool>? unchanged = null, CancellationToken cancellationToken = default);
 
     Task<bool> DeleteAsync(string noteId, CancellationToken cancellationToken = default);
 }

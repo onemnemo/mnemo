@@ -5,6 +5,7 @@ import { useEffect, useState } from "react"
 import { IconButton } from "@/components/ui/icon-button"
 import { SearchField } from "@/components/ui/search-field"
 import { useT } from "@/i18n/useT"
+import { isComposingKey } from "@/lib/composing"
 
 import type { DatabaseSchema } from "../model/schema"
 import type { OpenPill } from "./FilterBar"
@@ -29,7 +30,7 @@ function ToolbarSearch({ initial, onSearch, onClose }: { initial: string; onSear
   return (
     <div
       onKeyDownCapture={(event) => {
-        if (event.key !== "Escape" || event.nativeEvent.isComposing) return
+        if (event.key !== "Escape" || isComposingKey(event)) return
         // Keeps the side peek and the note from also handling Escape.
         event.preventDefault()
         event.stopPropagation()

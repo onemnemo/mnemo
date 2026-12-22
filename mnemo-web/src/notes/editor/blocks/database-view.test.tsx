@@ -2,12 +2,13 @@
 
 /** The database block's node view in an editable and a read-only editor. */
 
-import { act, StrictMode } from 'react';
+import { act, StrictMode, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { NodeSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
+import { Tabs } from '@/components/ui/tabs';
 import { useI18nStore } from '@/i18n/store';
 
 import { buildNoteEditState } from '../../edit/build-edit-state';
@@ -30,18 +31,7 @@ beforeAll(() => {
 beforeEach(() => {
   useI18nStore.setState({
     language: 'en',
-    bundle: {
-      NotesEditor: {
-        Database: 'Database',
-        DatabaseNameColumn: 'Name',
-        DatabaseRowUntitled: 'Untitled',
-        DatabaseViews: 'Views',
-        DatabaseViewUntitled: 'Untitled view',
-        DatabaseViewTable: 'Table',
-        DatabaseViewBoard: 'Board',
-        DatabaseLayoutNote: 'Layout note',
-      },
-    },
+    bundle: { NotesEditor: { Database: 'Database' } },
   });
 });
 
@@ -55,25 +45,23 @@ afterEach(() => {
 });
 
 const TWO_VIEWS = [
-  { id: 'v1', name: 'All', layout: 'table' },
-  { id: 'v2', name: 'Shelf', layout: 'board' },
+  { id: 'v1', name: 'All' },
+  { id: 'v2', name: 'Shelf' },
 ];
 
-function reads(views = TWO_VIEWS): DatabaseReadServices & { gets: number } {
-  const counter = { gets: 0 };
-  return Object.assign(counter, {
-    get: () => {
-      counter.gets += 1;
-      return Promise.resolve({
-        id: 'db-1',
-        title: 'Reading list',
-        placement: 'inline',
-        views,
-      });
+/** Services whose view has tabs and a row. The editor around the island must leave them alone. */
+function reads(views = TWO_VIEWS): DatabaseReadServices {
+  return {
+    View: () => {
+      const [selected, setSelected] = useState('v1');
+      return (
+        <>
+          <Tabs label="Views" value={selected} onChange={setSelected} items={views.map((each) => ({ value: each.id, label: each.name }))} />
+          <p data-row data-shown={selected}>Dune</p>
+        </>
+      );
     },
-    firstRows: () => Promise.resolve({ rows: [{ noteId: 'r1', title: 'Dune' }], total: 1 }),
-    subscribe: () => () => {},
-  });
+  };
 }
 
 async function mount(options: { editable: boolean; databases?: DatabaseReadServices; withPortals?: boolean }) {
@@ -128,14 +116,13 @@ describe('the database block in an editor', () => {
   it('draws the database inside an editable note', async () => {
     await mount({ editable: true, databases: reads() });
     expect(blockDom().getAttribute('data-database-island')).toBe('');
-    expect(blockDom().querySelector('thead th')?.textContent).toBe('Name');
-    expect(blockDom().querySelector('tbody td')?.textContent).toBe('Dune');
+    expect(blockDom().querySelector('[data-row]')?.textContent).toBe('Dune');
     expect(blockDom().getAttribute('contenteditable')).toBe('false');
   });
 
   it('draws the same database in a read-only note', async () => {
     await mount({ editable: false, databases: reads() });
-    expect(blockDom().querySelector('tbody td')?.textContent).toBe('Dune');
+    expect(blockDom().querySelector('[data-row]')?.textContent).toBe('Dune');
   });
 
   it('keeps the neutral line when no database services are mounted', async () => {
@@ -149,17 +136,16 @@ describe('the database block in an editor', () => {
     expect(blockDom().textContent).toBe('Database');
   });
 
-  it('does not rebuild the node view when the island renders or reads again', async () => {
-    const services = reads();
-    const { constructions } = await mount({ editable: true, databases: services });
+  it('does not rebuild the node view when the island renders', async () => {
+    const { constructions } = await mount({ editable: true, databases: reads() });
     const first = blockDom();
-    const cell = first.querySelector('tbody td');
+    const cell = first.querySelector('[data-row]');
 
     // Let ProseMirror's own observer see everything the island has written so far.
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(constructions.database).toBe(1);
     expect(blockDom()).toBe(first);
-    expect(first.querySelector('tbody td')).toBe(cell);
+    expect(first.querySelector('[data-row]')).toBe(cell);
     expect(document.querySelectorAll('.notes-database-block')).toHaveLength(1);
   });
 
@@ -179,7 +165,7 @@ describe('the database block in an editor', () => {
     expect(mounted.state.selection.eq(selection)).toBe(true);
     expect(constructions.database).toBe(1);
     expect(blockDom()).toBe(first);
-    expect(first.querySelector('[data-database-layout-note]')).not.toBeNull();
+    expect(first.querySelector('[data-row]')?.getAttribute('data-shown')).toBe('v2');
   });
 
   it('releases the portal when the block leaves the document', async () => {
@@ -219,7 +205,7 @@ describe('the database block view contract', () => {
   });
 
   describe('keys on a focused view tab', () => {
-    const THREE_VIEWS = [...TWO_VIEWS, { id: 'v3', name: 'Later', layout: 'table' }];
+    const THREE_VIEWS = [...TWO_VIEWS, { id: 'v3', name: 'Later' }];
 
     function press(tab: HTMLElement, key: string): KeyboardEvent {
       const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
@@ -289,9 +275,8 @@ describe('the database block view contract', () => {
       seen.push({ databaseId, editable });
       return <p data-testid="view">drawn</p>;
     };
-    await mount({ editable: false, databases: { ...reads(), View } });
+    await mount({ editable: false, databases: { View } });
     expect(blockDom().querySelector('[data-testid="view"]')?.textContent).toBe('drawn');
-    expect(blockDom().querySelector('thead')).toBeNull();
     expect(seen.length).toBeGreaterThan(0);
     expect(seen.every((call) => call.databaseId === 'db-1' && !call.editable)).toBe(true);
   });
@@ -302,7 +287,7 @@ describe('the database block view contract', () => {
       seen.push(editable);
       return null;
     };
-    await mount({ editable: true, databases: { ...reads(), View } });
+    await mount({ editable: true, databases: { View } });
     expect(seen.length).toBeGreaterThan(0);
     expect(seen.every(Boolean)).toBe(true);
   });

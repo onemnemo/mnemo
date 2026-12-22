@@ -37,6 +37,7 @@ export interface BoardCardProps {
   onEditProperty: (rowId: string, propertyId: string) => void
   menuOpen: boolean
   onMenuOpenChange: (rowId: string, open: boolean) => void
+  onMenuClosed?: (event: Event) => void
   onPress: (rowId: string, event: React.MouseEvent) => void
   onRename: (rowId: string) => void
   onRenamed: (title: string, refocus: boolean) => void
@@ -62,6 +63,7 @@ function BoardCardImpl({
   onEditProperty,
   menuOpen,
   onMenuOpenChange,
+  onMenuClosed,
   onPress,
   onRename,
   onRenamed,
@@ -125,6 +127,10 @@ function BoardCardImpl({
       ))}
       {ops !== null && !renaming && !ghost ? (
         <span
+          // The menu is a portal. Stop a right click in it from opening the card's context menu too.
+          onContextMenu={(event) => {
+            if (event.target instanceof Node && !event.currentTarget.contains(event.target)) event.stopPropagation()
+          }}
           className={cn(
             "absolute top-1.5 right-1.5 flex items-center rounded-md border border-line bg-canvas opacity-0 group-hover/card:opacity-100 focus-within:opacity-100",
             menuOpen && "opacity-100",
@@ -135,7 +141,7 @@ function BoardCardImpl({
           {menuOpen ? (
             <Menu open onOpenChange={(open) => onMenuOpenChange(row.noteId, open)}>
               <MenuTrigger asChild>{more}</MenuTrigger>
-              <MenuContent align="start">{menuOf("menu")}</MenuContent>
+              <MenuContent align="start" onCloseAutoFocus={onMenuClosed}>{menuOf("menu")}</MenuContent>
             </Menu>
           ) : (
             more

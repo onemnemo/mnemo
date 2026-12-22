@@ -41,8 +41,9 @@ public sealed partial class NoteCommitStore : INoteTrashStore
                 : await NoteSnapshotAsync(conn, tx, noteId, ct).ConfigureAwait(false);
         }, cancellationToken);
 
-    public Task<TrashSnapshot?> CaptureNoteAsync(string noteId, string entryId, CancellationToken cancellationToken = default) =>
-        WriteAsync(async (conn, tx, ct) =>
+    public async Task<TrashSnapshot?> CaptureNoteAsync(string noteId, string entryId, bool withSubPages = true, CancellationToken cancellationToken = default)
+    {
+        var captured = await WriteAsync(async (conn, tx, ct) =>
         {
             var held = await ReadMapAsync(conn, tx, NoteTrashKey, ct).ConfigureAwait(false);
 
@@ -54,63 +55,122 @@ public sealed partial class NoteCommitStore : INoteTrashStore
             if (snapshot is null)
                 return null;
 
-            held[noteId] = entryId;
+            var subPages = withSubPages ? await LiveSubPagesAsync(conn, tx, noteId, entryId, held, ct).ConfigureAwait(false) : [];
+            List<string> taken = [noteId, .. subPages];
+            foreach (var id in taken)
+                held[id] = entryId;
             await WriteValueAsync(conn, tx, NoteTrashKey, held, ct).ConfigureAwait(false);
             if (_participant is { } participant)
-                await participant.OnNotesHeldAsync(conn, tx, [noteId], ct).ConfigureAwait(false);
-            HintNote(noteId);
-            return snapshot;
-        }, snapshot => snapshot is null ? null : (NoteChangeKind.Deleted, noteId, 0), cancellationToken);
+                await participant.OnNotesHeldAsync(conn, tx, taken, ct).ConfigureAwait(false);
+            foreach (var id in taken)
+                HintNote(id);
+            return snapshot with { ContainedCount = subPages.Count };
+        }, snapshot => snapshot is null ? null : (NoteChangeKind.Deleted, noteId, 0), cancellationToken).ConfigureAwait(false);
+
+        if (captured is { ContainedCount: > 0 })
+            Raise(NoteChangeKind.Library, null, 0);
+        return captured;
+    }
 
     public async Task<TrashRestore> RestoreNoteAsync(string entryId, CancellationToken cancellationToken = default)
     {
-        string? rewritten = null;
+        var rewritten = new List<string>();
         var restore = await WriteAsync(async (conn, tx, ct) =>
         {
             var held = await ReadMapAsync(conn, tx, NoteTrashKey, ct).ConfigureAwait(false);
-            var noteId = held.FirstOrDefault(pair => pair.Value == entryId).Key;
-            if (noteId is null)
-                return new TrashRestore(TrashRestoreOutcome.Missing);
-
-            var stored = await ReadStoredAsync(conn, tx, noteId, ct).ConfigureAwait(false);
-            if (stored is null)
+            var notes = new Dictionary<string, StoredNote>(StringComparer.Ordinal);
+            var marked = held.Where(pair => pair.Value == entryId).Select(pair => pair.Key).ToList();
+            foreach (var noteId in marked)
             {
-                // Clears the mark so the ledger never points at a row that is gone.
-                held.Remove(noteId);
-                await WriteValueAsync(conn, tx, NoteTrashKey, held, ct).ConfigureAwait(false);
+                if (await ReadStoredAsync(conn, tx, noteId, ct).ConfigureAwait(false) is { } stored)
+                    notes.Add(noteId, stored);
+                else
+                    // Clears the mark so the ledger never points at a row that is gone.
+                    held.Remove(noteId);
+            }
+
+            if (notes.Count == 0)
+            {
+                if (marked.Count > 0)
+                    await WriteValueAsync(conn, tx, NoteTrashKey, held, ct).ConfigureAwait(false);
                 return new TrashRestore(TrashRestoreOutcome.Missing);
             }
 
-            var placement = await ResolvePlacementAsync(conn, tx, stored.Note.FolderId, ct).ConfigureAwait(false);
-            if (placement.Outcome == TrashRestoreOutcome.BlockedByContainer)
-                return new TrashRestore(TrashRestoreOutcome.BlockedByContainer);
-
-            if (placement.Outcome == TrashRestoreOutcome.Rooted)
+            var rooted = new List<string>();
+            var restored = new TrashRestore(TrashRestoreOutcome.Restored);
+            // The deleted page determines where the entry goes. Its sub-pages have their parent in the entry.
+            var top = notes.Keys.FirstOrDefault(id => notes[id].Note.ParentNoteId is not { } parent || !notes.ContainsKey(parent)) ?? notes.Keys.First();
+            foreach (var (noteId, stored) in notes)
             {
+                var placement = await ResolvePlacementAsync(conn, tx, stored.Note.FolderId, ct).ConfigureAwait(false);
+                if (placement.Outcome == TrashRestoreOutcome.BlockedByContainer)
+                    return new TrashRestore(TrashRestoreOutcome.BlockedByContainer);
+                if (placement.Outcome == TrashRestoreOutcome.Rooted)
+                    rooted.Add(noteId);
+                if (noteId == top)
+                    restored = new TrashRestore(placement.Outcome, placement.FolderId, placement.FolderName);
+            }
+
+            foreach (var noteId in rooted)
+            {
+                var stored = notes[noteId];
                 stored.Note.FolderId = null;
                 await WriteStoredAsync(conn, tx, noteId, stored, ct).ConfigureAwait(false);
-                await NotifyNoteWrittenAsync(conn, tx, stored, null, ct).ConfigureAwait(false);
-                rewritten = noteId;
+                await NotifyNoteWrittenAsync(conn, tx, stored, true, ct).ConfigureAwait(false);
+                rewritten.Add(noteId);
             }
+
+            foreach (var noteId in notes.Keys)
+                held.Remove(noteId);
+            await WriteValueAsync(conn, tx, NoteTrashKey, held, ct).ConfigureAwait(false);
+            if (_participant is { } participant)
+                await participant.OnNotesReleasedAsync(conn, tx, notes.Keys, ct).ConfigureAwait(false);
+            foreach (var noteId in notes.Keys)
+                HintNote(noteId);
+
+            return restored;
+        }, cancellationToken).ConfigureAwait(false);
+
+        foreach (var noteId in rewritten)
+            NotesChanged?.Invoke(noteId);
+
+        if (Returned(restore))
+            Raise(NoteChangeKind.Library, null, 0);
+
+        return restore;
+    }
+
+    public async Task<string?> FindNoteEntryAsync(string noteId, CancellationToken cancellationToken = default)
+    {
+        var held = await ReadMapAsync(NoteTrashKey, cancellationToken).ConfigureAwait(false);
+        if (!held.TryGetValue(noteId, out var entryId))
+            return null;
+        return (await ReadFolderEntryIdsAsync(cancellationToken).ConfigureAwait(false)).Contains(entryId) ? null : entryId;
+    }
+
+    public async Task<bool> ReleaseNoteAsync(string noteId, CancellationToken cancellationToken = default)
+    {
+        if (await FindNoteEntryAsync(noteId, cancellationToken).ConfigureAwait(false) is not { } entryId)
+            return false;
+
+        var released = await WriteAsync(async (conn, tx, ct) =>
+        {
+            var held = await ReadMapAsync(conn, tx, NoteTrashKey, ct).ConfigureAwait(false);
+            // The last note of an entry comes back by restoring the entry. No entry is left empty.
+            if (!held.TryGetValue(noteId, out var owner) || owner != entryId || held.Values.Count(id => id == entryId) < 2)
+                return false;
 
             held.Remove(noteId);
             await WriteValueAsync(conn, tx, NoteTrashKey, held, ct).ConfigureAwait(false);
             if (_participant is { } participant)
                 await participant.OnNotesReleasedAsync(conn, tx, [noteId], ct).ConfigureAwait(false);
             HintNote(noteId);
-
-            return placement.Outcome == TrashRestoreOutcome.Rooted
-                ? new TrashRestore(TrashRestoreOutcome.Rooted)
-                : new TrashRestore(TrashRestoreOutcome.Restored, placement.FolderId, placement.FolderName);
+            return true;
         }, cancellationToken).ConfigureAwait(false);
 
-        if (rewritten is not null)
-            NotesChanged?.Invoke(rewritten);
-
-        if (Returned(restore))
+        if (released)
             Raise(NoteChangeKind.Library, null, 0);
-
-        return restore;
+        return released;
     }
 
     public async Task PurgeNoteAsync(string entryId, CancellationToken cancellationToken = default)
@@ -231,6 +291,74 @@ public sealed partial class NoteCommitStore : INoteTrashStore
         if (owned.Count > 0)
             filed.RemoveAll(owned.Contains);
         return filed;
+    }
+
+    /// <summary>
+    /// The pages shown under a page at any depth that no other entry holds. A sub-page in another folder is left out
+    /// because it is shown there on its own. Database rows and everything under them are left out too. They follow
+    /// their database and it can move to another page.
+    /// </summary>
+    private async Task<List<string>> LiveSubPagesAsync(
+        SqliteConnection conn,
+        SqliteTransaction tx,
+        string noteId,
+        string entryId,
+        IReadOnlyDictionary<string, string> held,
+        CancellationToken ct)
+    {
+        await RequireParticipantWhenRecordsExistAsync(conn, tx, _participant, ct).ConfigureAwait(false);
+        await RefreshSlotsAsync(conn, tx, ct).ConfigureAwait(false);
+
+        var found = new List<string>();
+        var seen = new HashSet<string>(StringComparer.Ordinal) { noteId };
+        HashSet<string>? folders = null;
+        List<string> level = [noteId];
+        while (level.Count > 0)
+        {
+            var parents = level.ToHashSet(StringComparer.Ordinal);
+            var next = new List<string>();
+            foreach (var (id, slot) in _slots)
+            {
+                if (slot.ParentNoteId is not { } parent || !parents.Contains(parent) || !seen.Add(id))
+                    continue;
+                if (held.TryGetValue(id, out var owner) && owner != entryId)
+                    continue;
+
+                var parentFolder = _slots.GetValueOrDefault(parent).FolderId;
+                if (slot.FolderId != parentFolder)
+                {
+                    // The library draws a note at the root when its folder is gone.
+                    folders ??= await ReadFolderIdsAsync(conn, tx, ct).ConfigureAwait(false);
+                    if (folders.Contains(slot.FolderId ?? string.Empty) || folders.Contains(parentFolder ?? string.Empty))
+                        continue;
+                }
+
+                next.Add(id);
+            }
+
+            if (_participant is { } participant && next.Count > 0)
+            {
+                var rows = await participant.FindOwnedNotesAsync(conn, tx, next, ct).ConfigureAwait(false);
+                next.RemoveAll(rows.Contains);
+            }
+
+            found.AddRange(next);
+            level = next;
+        }
+
+        return found;
+    }
+
+    private static async Task<HashSet<string>> ReadFolderIdsAsync(SqliteConnection conn, SqliteTransaction tx, CancellationToken ct)
+    {
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        await using var cmd = conn.CreateCommand();
+        cmd.Transaction = tx;
+        cmd.CommandText = "SELECT Id FROM LibraryFolders;";
+        await using var reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+        while (await reader.ReadAsync(ct).ConfigureAwait(false))
+            ids.Add(reader.GetString(0));
+        return ids;
     }
 
     internal static async Task ReleaseNotesAsync(

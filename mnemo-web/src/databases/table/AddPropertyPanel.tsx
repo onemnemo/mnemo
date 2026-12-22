@@ -6,9 +6,13 @@ import { AppIcon } from "@/components/icon/AppIcon"
 import { ICON_CLASS, itemClass } from "@/components/ui/menu-styles"
 import { PopoverGroupLabel } from "@/components/ui/popover"
 import { useT } from "@/i18n/useT"
+import { isComposingKey } from "@/lib/composing"
 
 import { specOf } from "../model/registry"
 import { TYPE_CHOICES } from "./column-edits"
+import { nextInColumns } from "./type-grid"
+
+const TYPE_COLUMNS = 2
 
 export function AddPropertyPanel({ onCreate }: { onCreate: (name: string, type: string) => void }) {
   const t = useT()
@@ -29,14 +33,14 @@ export function AddPropertyPanel({ onCreate }: { onCreate: (name: string, type: 
           maxLength={200}
           onChange={(event) => setName(event.target.value)}
           onKeyDown={(event) => {
-            if (event.nativeEvent.isComposing) return
+            if (isComposingKey(event)) return
             if (event.key === "Enter") {
               event.preventDefault()
               onCreate(name.trim(), TYPE_CHOICES[active] ?? "text")
             } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
               event.preventDefault()
               const step = event.key === "ArrowDown" ? 1 : -1
-              setActive((current) => (current + step + TYPE_CHOICES.length) % TYPE_CHOICES.length)
+              setActive((current) => nextInColumns(current, step, TYPE_CHOICES.length, TYPE_COLUMNS))
             }
           }}
           aria-label={t("NotesEditor", "DatabaseColumnName")}

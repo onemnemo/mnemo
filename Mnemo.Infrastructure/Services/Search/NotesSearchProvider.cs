@@ -1,12 +1,15 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Collections.Immutable;
 using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using Mnemo.Core.Enums;
 using Mnemo.Core.Services;
 using Mnemo.Core.Services.Search;
+using Mnemo.Infrastructure.Services.Databases.Persistence;
 using Mnemo.Infrastructure.Services.Library;
 
 namespace Mnemo.Infrastructure.Services.Search;
@@ -20,10 +23,15 @@ public sealed class NotesSearchProvider : ISearchProvider
     private readonly INoteTextIndex _index;
     private readonly ILibraryFolderService _folders;
 
-    public NotesSearchProvider(INoteTextIndex index, ILibraryFolderService folders)
+    private readonly IDatabaseStore? _databases;
+    private readonly ILoggerService? _logger;
+
+    public NotesSearchProvider(INoteTextIndex index, ILibraryFolderService folders, IDatabaseStore? databases = null, ILoggerService? logger = null)
     {
         _index = index;
         _folders = folders;
+        _databases = databases;
+        _logger = logger;
     }
 
     public string ProviderId => "notes";
@@ -33,7 +41,11 @@ public sealed class NotesSearchProvider : ISearchProvider
 
     public async Task<IReadOnlyList<SearchResultItem>> SearchAsync(SearchQuery query, CancellationToken cancellationToken)
     {
+        // Removed before anything is counted so rows nobody can open do not take the place of notes.
         var notes = await _index.GetAsync(cancellationToken).ConfigureAwait(false);
+        var hidden = await ReadHiddenAsync(cancellationToken).ConfigureAwait(false);
+        if (hidden.Count > 0)
+            notes = [.. notes.Where(note => !hidden.Contains(note.NoteId))];
         var folders = (await _folders.ListAsync(cancellationToken).ConfigureAwait(false)).ToDictionary(f => f.Id, StringComparer.Ordinal);
         var paths = new ConcurrentDictionary<string, string>(StringComparer.Ordinal);
         var scores = new double[notes.Count];
@@ -99,6 +111,26 @@ public sealed class NotesSearchProvider : ISearchProvider
         }
 
         return results;
+    }
+
+    /// <summary>
+    /// The rows of databases that are not shown. Empty when they cannot be read so search still works when the
+    /// database store fails.
+    /// </summary>
+    private async Task<IReadOnlySet<string>> ReadHiddenAsync(CancellationToken cancellationToken)
+    {
+        if (_databases is null)
+            return ImmutableHashSet<string>.Empty;
+
+        try
+        {
+            return await _databases.ListHiddenRowIdsAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger?.Log(LogLevel.Warning, "Search", "The rows of hidden databases could not be read for a search.", ex);
+            return ImmutableHashSet<string>.Empty;
+        }
     }
 
     private static string? BuildSnippet(string content, IReadOnlyList<string> tokens, bool fuzzy)

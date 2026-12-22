@@ -15,9 +15,21 @@ public interface INoteTrashStore
     /// <summary>Null when the note is not live.</summary>
     Task<TrashSnapshot?> PrepareNoteAsync(string noteId, CancellationToken cancellationToken = default);
 
-    Task<TrashSnapshot?> CaptureNoteAsync(string noteId, string entryId, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// Holds the note and the pages shown under it with the same entry. The snapshot counts those pages.
+    /// </summary>
+    Task<TrashSnapshot?> CaptureNoteAsync(string noteId, string entryId, bool withSubPages = true, CancellationToken cancellationToken = default);
 
-    /// <summary>Roots the note when its folder is gone.</summary>
+    /// <summary>
+    /// The entry that holds the note. It can be its own or that of a page or folder above it. Null when the note is
+    /// not held.
+    /// </summary>
+    Task<string?> FindNoteEntryAsync(string noteId, CancellationToken cancellationToken = default);
+
+    /// <summary>Brings one note back out of the entry of a page above it. The rest of the entry stays held. False when no page entry holds it.</summary>
+    Task<bool> ReleaseNoteAsync(string noteId, CancellationToken cancellationToken = default);
+
+    /// <summary>Brings back every note of the entry. Roots them when their folder is gone.</summary>
     Task<TrashRestore> RestoreNoteAsync(string entryId, CancellationToken cancellationToken = default);
 
     /// <summary>Also removes its index entry and commit mark.</summary>

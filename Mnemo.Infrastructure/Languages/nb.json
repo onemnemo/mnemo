@@ -836,7 +836,6 @@
     "DatabasePage": "Database på hel side",
     "DatabasePageDescription": "Lag en database på en egen side.",
     "DatabaseUntitled": "Database uten tittel",
-    "DatabaseNameColumn": "Navn",
     "DatabaseRowUntitled": "Uten tittel",
     "DatabaseRowTitle": "Radnavn",
     "DatabaseRowOpen": "Åpne",
@@ -865,8 +864,6 @@
     "DatabaseBoardHideColumn": "Skjul kolonne",
     "DatabaseBoardHiddenColumns": "Skjulte kolonner",
     "DatabaseBoardShowColumn": "Vis kolonne",
-    "DatabaseMoreRows_one": "{count} rad til",
-    "DatabaseMoreRows_other": "{count} rader til",
     "DatabaseGroupCollapse": "Skjul gruppe",
     "DatabaseGroupExpand": "Vis gruppe",
     "DatabaseGroupNone": "Ingen verdi",
@@ -1611,7 +1608,7 @@
     "ChoiceSystem": "System"
   },
   "Topbar": {
-    "SearchPlaceholder": "Søk i notater, kort og tankekart",
+    "SearchPlaceholder": "Søk i notater, kort, tankekart og databaser",
     "SearchLabel": "Søk",
     "GlobalSearchOverlayHint": "Søk i sider, kort og tankekart",
     "GamificationXpFormat": "{0:N0} XP",
@@ -1661,8 +1658,6 @@
     "OnlyOnce": "Denne widgeten kan bare legges til én gang.",
     "RemoveFromHomeFormat": "Fjern {0} fra Hjem",
     "NoResultsHint": "Prøv et annet søk eller en annen kategori.",
-    "CommunityEmpty": "Ingen fellesskapswidgets tilgjengelig",
-    "CommunityEmptyHint": "Bla gjennom de andre kategoriene for innebygde widgets.",
     "SampleDeckOne": "Cellebiologi",
     "SampleDeckTwo": "Spanske verb",
     "SampleDeckThree": "Anatomi",
@@ -1772,7 +1767,8 @@
   "WidgetStreak": {
     "Title": "Rekke",
     "Description": "Sammenhengende studiedager og nylig aktivitet.",
-    "Days": "dager",
+    "Days_one": "dag",
+    "Days_other": "dager",
     "BestFormat": "Best: {0}",
     "ReviewsOnDayOne": "{count} repetisjon {1}",
     "ReviewsOnDayMany": "{count} repetisjoner {1}"

@@ -20,22 +20,12 @@ public sealed partial class NoteCommitStore
         var changed = new List<(string NoteId, long Ver)>();
         await WriteAsync(async (conn, tx, ct) =>
         {
-            changed.Clear();
             foreach (var noteId in await ReadTaggedNoteIdsAsync(conn, tx, from, ct).ConfigureAwait(false))
             {
                 if (await ReadForTagsAsync(conn, tx, noteId, ct).ConfigureAwait(false) is not { } stored)
                     continue;
-                var tags = (stored.Note.Tags ?? []).ToList();
-                var at = tags.FindIndex(t => string.Equals(t, from, StringComparison.OrdinalIgnoreCase));
-                if (at < 0)
+                if (RenameTagIn(stored.Note.Tags, from, to) is not { } tags)
                     continue;
-                var existing = tags.FindIndex(t => string.Equals(t, to, StringComparison.OrdinalIgnoreCase));
-                if (existing >= 0 && existing != at)
-                    tags.RemoveAt(at);
-                else if (tags[at] == to)
-                    continue;
-                else
-                    tags[at] = to;
 
                 await SaveTagsAsync(conn, tx, stored, tags, ct).ConfigureAwait(false);
                 changed.Add((noteId, stored.Note.Ver));
@@ -54,7 +44,6 @@ public sealed partial class NoteCommitStore
         var changed = new List<(string NoteId, long Ver)>();
         var places = await WriteAsync(async (conn, tx, ct) =>
         {
-            changed.Clear();
             var removed = new List<NoteTagPlace>();
             foreach (var noteId in await ReadTaggedNoteIdsAsync(conn, tx, tag, ct).ConfigureAwait(false))
             {
@@ -87,7 +76,6 @@ public sealed partial class NoteCommitStore
         var changed = new List<(string NoteId, long Ver)>();
         await WriteAsync(async (conn, tx, ct) =>
         {
-            changed.Clear();
             var held = await ReadMapAsync(conn, tx, NoteTrashKey, ct).ConfigureAwait(false);
             foreach (var place in places)
             {
@@ -111,6 +99,25 @@ public sealed partial class NoteCommitStore
         return Announce(changed);
     }
 
+    /// <summary>
+    /// The tags with one renamed. The old one is dropped when the new name is also present. Null when nothing
+    /// changes.
+    /// </summary>
+    private static List<string>? RenameTagIn(IReadOnlyList<string>? current, string from, string to)
+    {
+        var tags = (current ?? []).ToList();
+        var at = tags.FindIndex(t => string.Equals(t, from, StringComparison.OrdinalIgnoreCase));
+        if (at < 0 || tags[at] == to)
+            return null;
+
+        var existing = tags.FindIndex(t => string.Equals(t, to, StringComparison.OrdinalIgnoreCase));
+        if (existing >= 0 && existing != at)
+            tags.RemoveAt(at);
+        else
+            tags[at] = to;
+        return tags;
+    }
+
     // A note that cannot be read is skipped so one damaged note does not stop the change on the others.
     private async Task<StoredNote?> ReadForTagsAsync(SqliteConnection conn, SqliteTransaction tx, string noteId, CancellationToken ct)
     {
@@ -130,7 +137,7 @@ public sealed partial class NoteCommitStore
         var noteId = stored.Note.NoteId;
         stored.Note.Tags = tags;
         await WriteStoredAsync(conn, tx, noteId, stored, ct).ConfigureAwait(false);
-        await NotifyNoteWrittenAsync(conn, tx, stored, null, ct).ConfigureAwait(false);
+        await NotifyNoteWrittenAsync(conn, tx, stored, true, ct).ConfigureAwait(false);
         HintNote(noteId);
     }
 

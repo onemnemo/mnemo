@@ -1,10 +1,10 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Data.Sqlite;
+using Mnemo.Core.Enums;
 using Mnemo.Core.Models;
 
 namespace Mnemo.Infrastructure.Services.Notes.Persistence;
@@ -12,59 +12,7 @@ namespace Mnemo.Infrastructure.Services.Notes.Persistence;
 /// <summary>Runs off the writer connection so a listing does not queue behind writes.</summary>
 public sealed partial class NoteCommitStore : INoteSummaryStore
 {
-    /// <summary>Keys arrive as a JSON array because a parameter per note would hit SQLite's variable limit. COALESCE defaults cover keys an older build never wrote.</summary>
-    private const string SummarySql =
-        """
-        SELECT
-            Key AS RowKey,
-            COALESCE(json_extract(Value, '$.NoteId'), '') AS NoteId,
-            COALESCE(json_extract(Value, '$.Sid'), '') AS Sid,
-            COALESCE(json_extract(Value, '$.Ver'), 0) AS Ver,
-            COALESCE(json_extract(Value, '$.Title'), '') AS Title,
-            json_extract(Value, '$.FolderId') AS FolderId,
-            json_extract(Value, '$.ParentNoteId') AS ParentNoteId,
-            COALESCE(json_extract(Value, '$.Order'), 0) AS NoteOrder,
-            COALESCE(json_extract(Value, '$.IsFavorite'), 0) AS IsFavorite,
-            json_extract(Value, '$.CreatedAt') AS CreatedAt,
-            json_extract(Value, '$.ModifiedAt') AS ModifiedAt,
-            json_extract(Value, '$.Emoji') AS Emoji,
-            json_extract(Value, '$.Cover') AS Cover,
-            json_extract(Value, '$.CoverCrop') AS CoverCrop,
-            json_extract(Value, '$.Tags') AS Tags,
-            CASE json_type(Value, '$.Blocks')
-                WHEN 'array' THEN json_array_length(Value, '$.Blocks')
-                WHEN 'object' THEN COALESCE(json_extract(Value, '$.Blocks.Rows'), 0)
-                ELSE 0 END AS BlockCount,
-            CASE
-                WHEN json_type(Value, '$.Blocks') = 'array' AND json_array_length(Value, '$.Blocks') = 1 THEN json_extract(Value, '$.Blocks')
-                -- A note with block rows keeps its one block in NoteBlocks.
-                WHEN json_type(Value, '$.Blocks') = 'object' AND json_extract(Value, '$.Blocks.Rows') = 1
-                    THEN (SELECT json_array(json(b.Value)) FROM NoteBlocks AS b WHERE b.NoteId = substr(Key, 6))
-                END AS OnlyBlock,
-            COALESCE(trim(json_extract(Value, '$.Content'), char(9, 10, 11, 12, 13, 32)), '') <> '' AS HasLegacyContent
-        FROM Storage
-        WHERE Key IN (SELECT value FROM json_each($keys))
-        """;
-
-    // The columns of SummarySql are named rather than counted because a miscount would read the next slot.
-    private const int RowKeyColumn = 0;
-    private const int NoteIdColumn = 1;
-    private const int SidColumn = 2;
-    private const int VerColumn = 3;
-    private const int TitleColumn = 4;
-    private const int FolderIdColumn = 5;
-    private const int ParentNoteIdColumn = 6;
-    private const int OrderColumn = 7;
-    private const int IsFavoriteColumn = 8;
-    private const int CreatedAtColumn = 9;
-    private const int ModifiedAtColumn = 10;
-    private const int EmojiColumn = 11;
-    private const int CoverColumn = 12;
-    private const int CoverCropColumn = 13;
-    private const int TagsColumn = 14;
-    private const int BlockCountColumn = 15;
-    private const int OnlyBlockColumn = 16;
-    private const int HasLegacyContentColumn = 17;
+    private const int ParseBatchBytes = 4 * 1024 * 1024;
 
     public async Task<IReadOnlyList<NoteSummary>> ReadSummariesAsync(
         IReadOnlyList<string> noteIds,
@@ -76,106 +24,132 @@ public sealed partial class NoteCommitStore : INoteSummaryStore
 
         await InitializeAsync(cancellationToken).ConfigureAwait(false);
 
-        var keys = new string[noteIds.Count];
-        for (var i = 0; i < noteIds.Count; i++)
-            keys[i] = NoteKey(noteIds[i]);
+        await using var connection = await OpenReaderAsync(cancellationToken).ConfigureAwait(false);
+        // One transaction so a block row and its note are read from the same moment.
+        await using var tx = connection.BeginTransaction(deferred: true);
+        var heads = await ReadHeadsAsync(connection, tx, noteIds, cancellationToken).ConfigureAwait(false);
+        var onlyRows = await ReadOnlyRowsAsync(connection, tx, heads, cancellationToken).ConfigureAwait(false);
 
-        var byKey = new Dictionary<string, NoteSummary>(noteIds.Count, StringComparer.Ordinal);
-
-        await using (var connection = new SqliteConnection(_connectionString))
-        {
-            await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
-
-            await using (var pragma = connection.CreateCommand())
-            {
-                // Waits on a lock like the per-note reads did rather than failing.
-                pragma.CommandText = "PRAGMA busy_timeout=5000;";
-                await pragma.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
-            }
-
-            await using var cmd = connection.CreateCommand();
-            cmd.CommandText = SummarySql;
-            cmd.Parameters.AddWithValue("$keys", JsonSerializer.Serialize(keys));
-
-            await using var reader = await cmd.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
-            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
-            {
-                // Keyed by the row's own key because the id it holds can disagree with it.
-                if (ReadSummary(reader) is { } summary)
-                    byKey[reader.GetString(RowKeyColumn)] = summary;
-            }
-        }
-
-        // Rebuilt in the order asked for so notes sharing a modification instant keep the caller's order.
+        // Kept in the requested order so notes with the same modified time keep the caller's order.
         var summaries = new List<NoteSummary>(noteIds.Count);
-        foreach (var key in keys)
+        foreach (var noteId in noteIds)
         {
-            if (byKey.TryGetValue(key, out var summary))
-                summaries.Add(summary);
+            if (heads.TryGetValue(noteId, out var head))
+                summaries.Add(head.ToSummary(onlyRows.GetValueOrDefault(noteId)));
         }
 
         return summaries;
     }
 
-    /// <summary>Null when a timestamp does not read back because a whole load would leave the note out.</summary>
-    private static NoteSummary? ReadSummary(SqliteDataReader reader)
+    /// <summary>
+    /// Keyed by the id in the storage key because the id inside a row can differ. A row that does not parse is left
+    /// out.
+    /// </summary>
+    private async Task<Dictionary<string, NoteHead>> ReadHeadsAsync(
+        SqliteConnection conn, SqliteTransaction? tx, IReadOnlyCollection<string> noteIds, CancellationToken ct)
     {
-        if (!TryReadTimestamp(reader, CreatedAtColumn, out var createdAt) ||
-            !TryReadTimestamp(reader, ModifiedAtColumn, out var modifiedAt))
+        var keys = new List<string>(noteIds.Count);
+        foreach (var noteId in noteIds)
+            keys.Add(NoteKey(noteId));
+
+        // Parsed while the read goes on. A note saved before block rows is one long value and parsing it takes as
+        // long as reading it.
+        var parsing = new List<Task<List<(string NoteId, NoteHead Head)>>>();
+        var batch = new List<(string NoteId, byte[] Json)>(ReadBatchSize);
+        var batchBytes = 0;
+        await using (var cmd = conn.CreateCommand())
         {
-            return null;
+            cmd.Transaction = tx;
+            // One JSON parameter. One parameter per note would hit the variable limit of SQLite.
+            cmd.CommandText = "SELECT Key, Value FROM Storage WHERE Key IN (SELECT value FROM json_each($keys))";
+            cmd.Parameters.AddWithValue("$keys", JsonSerializer.Serialize(keys));
+            await using var reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            while (await reader.ReadAsync(ct).ConfigureAwait(false))
+            {
+                if (reader.IsDBNull(1))
+                    continue;
+
+                var json = reader.GetFieldValue<byte[]>(1);
+                batch.Add((reader.GetString(0)[NoteKeyPrefix.Length..], json));
+                batchBytes += json.Length;
+                if (batch.Count < ReadBatchSize && batchBytes < ParseBatchBytes)
+                    continue;
+
+                // The read waits when parsing falls behind. A library of long notes is then never all in memory.
+                if (parsing.Count >= Environment.ProcessorCount)
+                    await parsing[^Environment.ProcessorCount].ConfigureAwait(false);
+                var full = batch;
+                batch = new List<(string, byte[])>(ReadBatchSize);
+                batchBytes = 0;
+                parsing.Add(Task.Run(() => ParseHeads(full), ct));
+            }
         }
 
-        return new NoteSummary(
-            reader.GetString(NoteIdColumn),
-            reader.GetString(SidColumn),
-            reader.GetInt64(VerColumn),
-            reader.GetString(TitleColumn),
-            ReadOptional(reader, FolderIdColumn),
-            ReadOptional(reader, ParentNoteIdColumn),
-            reader.GetInt32(OrderColumn),
-            reader.GetBoolean(IsFavoriteColumn),
-            createdAt,
-            modifiedAt,
-            ReadOptional(reader, EmojiColumn),
-            ReadOptional(reader, CoverColumn),
-            ReadOptional(reader, CoverCropColumn),
-            ReadTags(reader, TagsColumn),
-            ReadIsEmpty(reader));
-    }
-
-    private static bool ReadIsEmpty(SqliteDataReader reader) => reader.GetInt32(BlockCountColumn) switch
-    {
-        0 => !reader.GetBoolean(HasLegacyContentColumn),
-        // A damaged note whose one row is missing. Not empty, so it is not hidden as a blank page.
-        1 when reader.IsDBNull(OnlyBlockColumn) => false,
-        1 => NoteSummary.IsEmptyBody(null, JsonSerializer.Deserialize<List<Block>>(reader.GetString(OnlyBlockColumn))),
-        _ => false,
-    };
-
-    private static string? ReadOptional(SqliteDataReader reader, int ordinal) =>
-        reader.IsDBNull(ordinal) ? null : reader.GetString(ordinal);
-
-    /// <summary>Keeps the kind it was written with. Converting an unlabelled value to UTC would shift it by the machine offset.</summary>
-    private static bool TryReadTimestamp(SqliteDataReader reader, int ordinal, out DateTime value)
-    {
-        if (reader.IsDBNull(ordinal))
+        var heads = new Dictionary<string, NoteHead>(noteIds.Count, StringComparer.Ordinal);
+        foreach (var (noteId, head) in ParseHeads(batch))
+            heads[noteId] = head;
+        foreach (var parsed in await Task.WhenAll(parsing).ConfigureAwait(false))
         {
-            // Absent means now because the model stamps a note built without one.
-            value = DateTime.UtcNow;
-            return true;
+            foreach (var (noteId, head) in parsed)
+                heads[noteId] = head;
         }
 
-        return DateTime.TryParse(
-            reader.GetValue(ordinal) as string,
-            CultureInfo.InvariantCulture,
-            DateTimeStyles.RoundtripKind,
-            out value);
+        return heads;
     }
 
-    /// <summary>Absent reads as an empty list because the model does the same for notes written before tags.</summary>
-    private static IReadOnlyList<string> ReadTags(SqliteDataReader reader, int ordinal) =>
-        reader.IsDBNull(ordinal)
-            ? []
-            : JsonSerializer.Deserialize<List<string>>(reader.GetString(ordinal)) ?? [];
+    private List<(string NoteId, NoteHead Head)> ParseHeads(List<(string NoteId, byte[] Json)> notes)
+    {
+        var heads = new List<(string, NoteHead)>(notes.Count);
+        foreach (var (noteId, json) in notes)
+        {
+            try
+            {
+                if (NoteHead.Parse(json) is { } head)
+                    heads.Add((noteId, head));
+            }
+            catch (JsonException ex)
+            {
+                _logger.Log(LogLevel.Warning, "Notes", $"Left note {noteId} out of a list because it does not parse.", ex);
+            }
+        }
+
+        return heads;
+    }
+
+    /// <summary>The blocks of the notes with exactly one block row. They decide whether the note is empty.</summary>
+    private async Task<Dictionary<string, Block>> ReadOnlyRowsAsync(
+        SqliteConnection conn, SqliteTransaction tx, Dictionary<string, NoteHead> heads, CancellationToken ct)
+    {
+        var rows = new Dictionary<string, Block>(StringComparer.Ordinal);
+        var ids = new List<string>();
+        foreach (var (noteId, head) in heads)
+        {
+            if (head.Blocks is { InRows: true, Count: 1 })
+                ids.Add(noteId);
+        }
+
+        if (ids.Count == 0)
+            return rows;
+
+        await using var cmd = conn.CreateCommand();
+        cmd.Transaction = tx;
+        cmd.CommandText = "SELECT NoteId, Value FROM NoteBlocks WHERE NoteId IN (SELECT value FROM json_each($ids))";
+        cmd.Parameters.AddWithValue("$ids", JsonSerializer.Serialize(ids));
+        await using var reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+        while (await reader.ReadAsync(ct).ConfigureAwait(false))
+        {
+            var noteId = reader.GetString(0);
+            try
+            {
+                if (StorageJson.Parse<Block>(reader, 1) is { } block)
+                    rows[noteId] = block;
+            }
+            catch (JsonException ex)
+            {
+                _logger.Log(LogLevel.Warning, "Notes", $"The only block of note {noteId} does not parse, so the note is listed as not empty.", ex);
+            }
+        }
+
+        return rows;
+    }
 }

@@ -3,6 +3,7 @@ using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -50,7 +51,7 @@ internal sealed class DatabaseHttpHarness : IAsyncDisposable
     /// first.</param>
     /// <param name="library">The folder migrator the routes ask. The default is none and that leaves them
     /// open.</param>
-    public DatabaseHttpHarness(bool storedSync = false, ProofingHttpHarness.MemorySettings? settings = null, bool realTrash = false, IDatabaseStore? databases = null, bool initialize = true, Func<ITrashSource, ITrashSource>? wrapTrashSource = null)
+    public DatabaseHttpHarness(bool storedSync = false, ProofingHttpHarness.MemorySettings? settings = null, bool realTrash = false, IDatabaseStore? databases = null, bool initialize = true, Func<ITrashSource, ITrashSource>? wrapTrashSource = null, ILibraryMigrator? library = null)
     {
         _initialize = initialize;
         _directory = Path.Combine(Path.GetTempPath(), "mnemo-host-databases", Guid.NewGuid().ToString("N"));
@@ -77,6 +78,8 @@ internal sealed class DatabaseHttpHarness : IAsyncDisposable
         builder.Services.AddSingleton<INoteTrashStore>(Store);
         builder.Services.AddSingleton<IDatabaseStore>(routed);
         builder.Services.AddSingleton<INoteSidMigrator>(Migrator);
+        if (library is not null)
+            builder.Services.AddSingleton(library);
         if (realTrash)
         {
             TrashDatabase = new TrashDatabase(Logger, Path.Combine(_directory, "trash.db"));
@@ -144,6 +147,9 @@ internal sealed class DatabaseHttpHarness : IAsyncDisposable
     public DatabaseStore Databases { get; }
 
     public NoteSidMigrator Migrator { get; }
+
+    /// <summary>Every mapped route.</summary>
+    public IReadOnlyList<RouteEndpoint> Routes => [.. _app.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()];
 
     public HttpClient Client => _client ?? throw new InvalidOperationException(
         "Call StartAsync before using Client.");

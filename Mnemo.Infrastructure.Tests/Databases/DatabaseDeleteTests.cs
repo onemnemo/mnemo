@@ -188,15 +188,26 @@ public sealed class DatabaseDeleteTests : IAsyncLifetime
     }
 
     [Theory]
-    [InlineData(false, false)]
-    [InlineData(true, true)]
-    public async Task A_database_nothing_was_put_in_is_not_kept(bool textInRow, bool kept)
+    [InlineData("nothing", false)]
+    [InlineData("text", true)]
+    [InlineData("emoji", true)]
+    [InlineData("cover", true)]
+    [InlineData("tags", true)]
+    public async Task A_database_nothing_was_put_in_is_not_kept(string inRow, bool kept)
     {
         var record = NoteStoreKit.NewDatabase("ignored", "db-1") with
         {
             Properties = DatabaseSchemaCodec.DecodeProperties("""[{"id":"title","name":"Name","type":"title","config":{}}]"""),
         };
-        var row = new Note { NoteId = "row", Title = " ", Blocks = textInRow ? [Text("typed")] : [] };
+        var row = new Note
+        {
+            NoteId = "row",
+            Title = " ",
+            Blocks = inRow == "text" ? [Text("typed")] : [],
+            Emoji = inRow == "emoji" ? "📌" : null,
+            Cover = inRow == "cover" ? "color:blue" : null,
+            Tags = inRow == "tags" ? ["later"] : [],
+        };
         var created = await _databases.CreateAsync(record, new Note { NoteId = "host", Title = "Page", Blocks = [DatabaseBlock("db-1")] }, [new NewRow(row)]);
         Assert.True(created.IsSuccess, created.ErrorMessage);
         await WriteBodyAsync("host");
