@@ -9,7 +9,7 @@ import { useBrowseView } from "../store"
 import { BrowseRow, type BrowseRowActions } from "./BrowseRow"
 import { SelectStrip, STRIP_HOVER } from "@/components/ui/select-strip"
 import { useCheckboxDrag } from "@/components/ui/useCheckboxDrag"
-import { BACK_CELL, DECK_CELL, ROW_GRID } from "./rowLayout"
+import { BACK_CELL, DECK_CELL, LAPSES_CELL, ROW_GRID, TABLE_BOX } from "./rowLayout"
 
 export function BrowseTable({
   page,
@@ -42,7 +42,7 @@ export function BrowseTable({
   const current = Math.floor(offset / PAGE_SIZE) + 1
 
   return (
-    <div className="mt-3">
+    <div className={cn(TABLE_BOX, "mt-3")}>
       <div className={cn(ROW_GRID, "h-8 border-b border-line-soft text-[11.5px] text-ink-3")}>
         <SelectStrip onToggle={() => setPageSelection(pageIds, allState !== true)}>
           <Checkbox
@@ -61,7 +61,7 @@ export function BrowseTable({
           {fc("ColDue")}
           <AppIcon name={sortDescending ? "chevron-down" : "chevron-up"} size={10} />
         </button>
-        <span className="text-right">{fc("ColLapses")}</span>
+        <span className={LAPSES_CELL}>{fc("ColLapses")}</span>
         <span />
       </div>
 
