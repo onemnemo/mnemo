@@ -22,8 +22,7 @@ export interface UseNoteSessionResult {
   readonly status: () => NoteStatus | null;
   /** Calls back after each change to the open note. */
   readonly subscribe: (listener: () => void) => () => void;
-  /** Saves the text on screen over the stored version; for the conflict banner. */
-  /** Null when no session is open or it closed during the save. */
+  /** Saves the text on screen over the stored version. Null when no session is open or it closed during the save. */
   readonly keepMine: () => Promise<SaveResult | null>;
 }
 

@@ -123,6 +123,7 @@
     "TransferImportNothingNew": "Nothing new was imported.",
     "TransferImportNothingNewPartialFormat": "Nothing new was imported. Some files couldn’t be imported.\n{0}",
     "TransferExportFinished": "Download started.",
+    "ExportUnsaved": "Some changes couldn’t be saved, so the file leaves them out.",
     "TransferExportFailed": "Couldn’t save the exported file.",
     "Copy": "Copy",
     "Cut": "Cut",

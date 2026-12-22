@@ -292,6 +292,7 @@ describe("the note transfer overlay's folder export", () => {
     expect(api.runNoteExport).toHaveBeenCalledWith(
       { formatId: "notes.mnemo", noteIds: ["n1"], folderIds: ["f1"] },
       expect.objectContaining({ fileName: "Anatomy.mnemo" }),
+      expect.any(Function),
     )
   })
 })

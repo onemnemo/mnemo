@@ -169,7 +169,7 @@ function NoteTransfer({ target, onClose }: { target: NoteTransferTarget; onClose
       const outcome = await runNoteExport({ formatId: exportFormat, noteIds: scope.noteIds, folderIds }, {
         ...exportSaveOptions(common),
         fileName: exportFileName(named ? (scope.fileName ?? scope.label) : null, "notes", selectedExtension),
-      })
+      }, () => toast.warning(common("ExportUnsaved")))
       const told = announceExport(outcome, {
         title: common("ExportCompleteTitle"),
         downloaded: common("TransferExportFinished"),

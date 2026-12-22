@@ -116,6 +116,7 @@
     "TransferImportNothingNew": "新しくインポートされたものはありません。",
     "TransferImportNothingNewPartialFormat": "新しくインポートされたものはありません。一部のファイルはインポートできませんでした。\n{0}",
     "TransferExportFinished": "ダウンロードを開始しました。",
+    "ExportUnsaved": "一部の変更を保存できなかったため、ファイルには含まれません。",
     "TransferExportFailed": "エクスポートしたファイルを保存できませんでした。",
     "Copy": "コピー",
     "Cut": "切り取り",

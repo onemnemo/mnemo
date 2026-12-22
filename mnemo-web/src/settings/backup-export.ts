@@ -1,6 +1,7 @@
 import { describeError } from "@/api/error-copy"
 import { announceExport, chooseExportTarget, exportSaveOptions, saveServerExport } from "@/api/export-file"
 import type { TranslateFn } from "@/i18n/types"
+import { saveOpenNotes } from "@/notes/save/open-note"
 import { toast } from "@/stores/toast"
 
 import { requestBackupExport } from "./backup-api"
@@ -32,6 +33,7 @@ async function runProfileBackup(t: TranslateFn): Promise<void> {
     if (target.status === "declined") return
 
     progressToastId = toast.progress(t("Settings", "BackingUp"), { description: request.fileName })
+    if (!(await saveOpenNotes())) toast.warning(t("Common", "ExportUnsaved"))
     const outcome = await saveServerExport(request, (grant) => requestBackupExport(grant), target)
     announceExport(
       outcome,

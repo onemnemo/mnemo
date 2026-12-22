@@ -1,5 +1,5 @@
 /**
- * A save fires after a quiet period or once the oldest unsaved change has waited a set time. Failed saves retry with backoff. A conflict stops autosave until reload.
+ * A save fires after a quiet period or once the oldest unsaved change has waited a set time. Failed saves retry with backoff. A conflict stops autosave until the user reloads or keeps their text.
  */
 
 import type { NoteAuthority, Persist, SaveResult } from '../authority/authority';

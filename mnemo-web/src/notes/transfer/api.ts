@@ -9,6 +9,7 @@ import type {
   NoteTransferUploadDto,
   TransferFormatDto,
 } from "@/api/types"
+import { saveOpenNotes } from "@/notes/save/open-note"
 
 const formatsKey = ["notes", "transfer", "formats"] as const
 
@@ -48,7 +49,13 @@ export function runNoteImport(body: NoteTransferImportDto): Promise<NoteTransfer
   })
 }
 
-export function runNoteExport(body: NoteTransferExportDto, save: ExportRequest): Promise<ExportOutcome> {
+/** The host exports the notes as stored, so the open ones are saved first. */
+export async function runNoteExport(
+  body: NoteTransferExportDto,
+  save: ExportRequest,
+  onUnsaved: () => void,
+): Promise<ExportOutcome> {
+  if (!(await saveOpenNotes())) onUnsaved()
   return saveServerExport(save, (grant) =>
     exportRequest("/notes/transfer/export", {
       method: "POST",

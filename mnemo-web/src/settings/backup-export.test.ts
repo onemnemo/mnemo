@@ -26,6 +26,7 @@ vi.mock("@/stores/toast", () => ({
 }))
 vi.mock("./backup-api", () => ({ requestBackupExport: mocks.requestBackupExport }))
 
+import { registerOpenNote } from "@/notes/save/open-note"
 import { BACKUP_FILE_EXTENSION, backupFileName, createProfileBackup } from "./backup-export"
 
 const t = (ns: string, key: string, params?: Record<string, string | number>) =>
@@ -72,6 +73,18 @@ describe("creating a profile backup", () => {
       "progress-1",
     )
     expect(mocks.warning).not.toHaveBeenCalled()
+  })
+
+  it("saves the open notes first and warns when one could not be saved", async () => {
+    const close = registerOpenNote("n", async () => {
+      expect(mocks.saveServerExport).not.toHaveBeenCalled()
+      return { status: "failed", error: new Error("offline") }
+    })
+    await createProfileBackup(t)
+    close()
+
+    expect(mocks.warning).toHaveBeenCalledWith("Common.ExportUnsaved")
+    expect(mocks.saveServerExport).toHaveBeenCalledOnce()
   })
 
   it("runs one backup when a second surface starts while the first is still choosing", async () => {

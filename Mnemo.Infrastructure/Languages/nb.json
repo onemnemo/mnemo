@@ -123,6 +123,7 @@
     "TransferImportNothingNew": "Ingenting nytt ble importert.",
     "TransferImportNothingNewPartialFormat": "Ingenting nytt ble importert. Noen filer kunne ikke importeres.\n{0}",
     "TransferExportFinished": "Nedlasting startet.",
+    "ExportUnsaved": "Noen endringer kunne ikke lagres, så de er ikke med i filen.",
     "TransferExportFailed": "Kunne ikke lagre den eksporterte filen.",
     "Copy": "Kopier",
     "Cut": "Klipp ut",
