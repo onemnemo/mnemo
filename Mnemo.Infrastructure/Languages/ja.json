@@ -119,7 +119,8 @@
     "TransferExportFailed": "エクスポートしたファイルを保存できませんでした。",
     "Copy": "コピー",
     "Cut": "切り取り",
-    "Paste": "貼り付け"
+    "Paste": "貼り付け",
+    "Remove": "削除"
   },
   "EmojiPicker": {
     "SearchPlaceholder": "絵文字を検索",

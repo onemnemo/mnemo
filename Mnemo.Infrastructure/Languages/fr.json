@@ -126,7 +126,8 @@
     "TransferExportFailed": "Impossible d'enregistrer le fichier exporté.",
     "Copy": "Copier",
     "Cut": "Couper",
-    "Paste": "Coller"
+    "Paste": "Coller",
+    "Remove": "Retirer"
   },
   "EmojiPicker": {
     "SearchPlaceholder": "Rechercher des émojis",

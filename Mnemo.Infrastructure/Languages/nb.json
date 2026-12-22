@@ -126,7 +126,8 @@
     "TransferExportFailed": "Kunne ikke lagre den eksporterte filen.",
     "Copy": "Kopier",
     "Cut": "Klipp ut",
-    "Paste": "Lim inn"
+    "Paste": "Lim inn",
+    "Remove": "Fjern"
   },
   "EmojiPicker": {
     "SearchPlaceholder": "Søk etter emoji",

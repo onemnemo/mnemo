@@ -216,7 +216,7 @@ function FileRow<Q extends QueuedImport>({
     : uploading
       ? t("Common", "TransferPreparing")
       : [file.path, detail].filter(Boolean).join(", ")
-  const remove = t("Common", "Delete")
+  const remove = t("Common", "Remove")
 
   return (
     <li

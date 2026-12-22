@@ -3,11 +3,11 @@
 # The hash covers every namespace, key and value, so a changed string moves it too.
 
 culture en
-sha256 90d8ec7680941019dd2acb94629de0b8e3c552588218f9265e21a8eff980d867
+sha256 5665d10dcbacf6d0fd76b84c642bc923d67511dbcba29dbc4c7656c27041b4bf
 namespaces 38
-keys 3479
+keys 3480
   App 80
-  Common 127
+  Common 128
   EmojiPicker 16
   Errors 77
   FlashcardMemory 8
@@ -46,11 +46,11 @@ keys 3479
   WidgetToday 13
 
 culture de
-sha256 111b0b2e1a453beee42cc0c1c981c8c958854b35e0e36764663f6c0cf5d6c7f7
+sha256 b702c5d0de7904fe733d5b1f67825ed1806c289287d0fa7ce70c5020d33735de
 namespaces 38
-keys 3479
+keys 3480
   App 80
-  Common 127
+  Common 128
   EmojiPicker 16
   Errors 77
   FlashcardMemory 8
@@ -89,11 +89,11 @@ keys 3479
   WidgetToday 13
 
 culture es
-sha256 6b06ba8d4ff9a69cbd7656e3d168a4cce7d84d3a9cfc9d9a71452ca0e473aa29
+sha256 240581fa7405e2e65db2221d376baa25726b13f11eacfc35209759b1316f3a40
 namespaces 38
-keys 3479
+keys 3480
   App 80
-  Common 127
+  Common 128
   EmojiPicker 16
   Errors 77
   FlashcardMemory 8
@@ -132,11 +132,11 @@ keys 3479
   WidgetToday 13
 
 culture fr
-sha256 43314cf7de9e2740f078abf67853981aaabfd2bed9f87f5529e8f1047f189e08
+sha256 571f0bc6a8a033cedd912c30141e5104a43027907eb3e64daa688f27b4539657
 namespaces 38
-keys 3479
+keys 3480
   App 80
-  Common 127
+  Common 128
   EmojiPicker 16
   Errors 77
   FlashcardMemory 8
@@ -175,11 +175,11 @@ keys 3479
   WidgetToday 13
 
 culture ja
-sha256 04d525f0f03a5ee8539830f4eb31574164dde5c7e9e79ccc0d52fef4edaf3894
+sha256 e6cc999f444d998bddf982c2eb4b021b794bcc8d2e941e8b1ea14f09d2a7f758
 namespaces 38
-keys 3479
+keys 3480
   App 80
-  Common 127
+  Common 128
   EmojiPicker 16
   Errors 77
   FlashcardMemory 8
@@ -218,11 +218,11 @@ keys 3479
   WidgetToday 13
 
 culture nb
-sha256 ac572cfe973b4c4040e30838b5ddff53073b730150a7fcf55629498a128cfc69
+sha256 fe1377261b0eb6484ff51d372845c208f9e2830d27e44fc24a6ea0262406fcc0
 namespaces 38
-keys 3479
+keys 3480
   App 80
-  Common 127
+  Common 128
   EmojiPicker 16
   Errors 77
   FlashcardMemory 8

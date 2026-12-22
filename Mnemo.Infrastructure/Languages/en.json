@@ -126,7 +126,8 @@
     "TransferExportFailed": "Couldn’t save the exported file.",
     "Copy": "Copy",
     "Cut": "Cut",
-    "Paste": "Paste"
+    "Paste": "Paste",
+    "Remove": "Remove"
   },
   "EmojiPicker": {
     "SearchPlaceholder": "Search emoji",

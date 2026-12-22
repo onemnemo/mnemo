@@ -42,6 +42,14 @@ function render(queue: QueuedImport[], dropCount: number | null) {
   )
 }
 
+describe("ImportPanel rows", () => {
+  it("offers to remove a file from the list, not to delete it", () => {
+    render([{ key: "a", name: "cells.csv", path: "C:/cells.csv", sizeBytes: 1, status: "ready" } as QueuedImport], null)
+
+    expect(container.querySelector("li button")!.getAttribute("aria-label")).toBe("Remove cells.csv")
+  })
+})
+
 describe("ImportPanel while files hover", () => {
   it("covers the body with the drop target and says how many files are coming", () => {
     render([], 3)
