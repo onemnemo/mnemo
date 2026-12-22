@@ -1608,7 +1608,7 @@
     "ChoiceSystem": "Système"
   },
   "Topbar": {
-    "SearchPlaceholder": "Rechercher des notes, cartes et cartes mentales",
+    "SearchPlaceholder": "Rechercher des notes, cartes, cartes mentales et bases de données",
     "SearchLabel": "Rechercher",
     "GlobalSearchOverlayHint": "Rechercher des pages, cartes et cartes mentales",
     "GamificationXpFormat": "{0:N0} XP",

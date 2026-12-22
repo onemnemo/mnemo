@@ -1578,7 +1578,7 @@
     "ChoiceSystem": "システム"
   },
   "Topbar": {
-    "SearchPlaceholder": "ノート、カード、マインドマップを検索",
+    "SearchPlaceholder": "ノート、カード、マインドマップ、データベースを検索",
     "SearchLabel": "検索",
     "GlobalSearchOverlayHint": "ノート、カード、マインドマップを検索",
     "GamificationXpFormat": "{0:N0} XP",

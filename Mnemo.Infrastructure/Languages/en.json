@@ -1608,7 +1608,7 @@
     "ChoiceSystem": "System"
   },
   "Topbar": {
-    "SearchPlaceholder": "Search notes, cards and mindmaps",
+    "SearchPlaceholder": "Search notes, cards, mindmaps and databases",
     "SearchLabel": "Search",
     "GlobalSearchOverlayHint": "Search notes, cards and mindmaps",
     "GamificationXpFormat": "{0:N0} XP",

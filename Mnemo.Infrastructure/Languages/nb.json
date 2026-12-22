@@ -1608,7 +1608,7 @@
     "ChoiceSystem": "System"
   },
   "Topbar": {
-    "SearchPlaceholder": "Søk i notater, kort og tankekart",
+    "SearchPlaceholder": "Søk i notater, kort, tankekart og databaser",
     "SearchLabel": "Søk",
     "GlobalSearchOverlayHint": "Søk i sider, kort og tankekart",
     "GamificationXpFormat": "{0:N0} XP",
