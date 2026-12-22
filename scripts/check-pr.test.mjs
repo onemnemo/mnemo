@@ -23,6 +23,8 @@ test("reads the wrapped type and scope lists from the standard", () => {
   assert.ok(rules.scopes.includes("notes"));
   assert.ok(rules.scopes.includes("transfer"), "the scope list continues over several lines");
   assert.ok(rules.scopes.includes("app"));
+  assert.ok(rules.scopes.includes("library"));
+  assert.ok(rules.scopes.includes("standards"), "the list is read to its last line");
 });
 
 test("accepts a subject in the standard form", () => {
