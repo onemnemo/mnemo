@@ -156,7 +156,7 @@ describe("the import queue for all", () => {
     act(() => current.add([{ file: file("r.csv"), path: "" }]))
     await flush()
     expect(current.rows[0].switchable).toBe("database")
-    expect(describeImport(t as never, current.rows[0])).toBe("1 ImportColumns · 2 DatabaseCsvRows")
+    expect(describeImport(t as never, current.rows[0])).toBe("1 ImportColumns, 2 DatabaseCsvRows")
 
     act(() => current.switchKind(current.rows[0].key))
     await flush()
@@ -304,7 +304,7 @@ describe("a package for every module", () => {
     expect(uploadTransferFile).not.toHaveBeenCalled()
     expect(uploadMindmapTransferFile).not.toHaveBeenCalled()
     for (const read of [describeNoteUpload, describeCardsUpload, describeMapUpload]) expect(read).toHaveBeenCalledWith("p1")
-    expect(describeImport(t as never, current.rows[0])).toBe("2 ImportPages · 1 ImportDecks · 1 ImportMaps")
+    expect(describeImport(t as never, current.rows[0])).toBe("2 ImportPages, 1 ImportDecks, 1 ImportMaps")
 
     act(() => current.remove(current.rows[0].key))
     expect(discardNoteUpload).toHaveBeenCalledWith("p1")

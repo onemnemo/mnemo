@@ -14,10 +14,11 @@ describe("formatDeleted", () => {
     expect(formatDeleted(at(19), NOW, "en-GB", TZ)).toBe("Today 09:12")
   })
 
-  it("writes the time on a 24 hour clock in English", () => {
-    expect(formatDeleted(at(19, 21, 5), NOW + 7 * 3600_000, "en", TZ)).toBe("Today 21:05")
-    expect(formatDeleted(at(19), NOW, "en", TZ)).toBe("Today 09:12")
-    expect(formatDeleted(at(19), NOW, "en-US", TZ)).toBe("Today 09:12")
+  it("writes the time on the clock of the language, as other dates do", () => {
+    const plain = (text: string) => text.replace(/\s/g, " ")
+    expect(plain(formatDeleted(at(19, 21, 5), NOW + 7 * 3600_000, "en", TZ))).toBe("Today 9:05 PM")
+    expect(plain(formatDeleted(at(19), NOW, "en-US", TZ))).toBe("Today 9:12 AM")
+    expect(formatDeleted(at(19, 21, 5), NOW + 7 * 3600_000, "de", TZ)).toBe("Heute 21:05")
   })
 
   it("reads the day before as Yesterday with no time", () => {

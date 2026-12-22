@@ -47,6 +47,7 @@ export function MenuContent({
         align={align}
         side={side}
         sideOffset={4}
+        collisionPadding={8}
         className={cn(CONTENT_CLASS, className)}
         onKeyDown={onKeyDown}
         onEscapeKeyDown={escapeHandler(onEscapeKeyDown)}

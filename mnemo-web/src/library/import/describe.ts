@@ -40,12 +40,12 @@ export function describeImport(t: TranslateFn, row: ImportRow): string | null {
         const payload = part.evidence.payloads.find((entry) => entry.payloadType === PAYLOAD_OF[sink])
         return payload ? [tPlural(t, "Common", PACKAGE_KEY[sink], payload.inPackage)] : []
       })
-      .join(" · ") || null
+      .join(", ") || null
   }
   if (first.sink === "database") {
     const detail = databaseDetail(t, first.row)
-    return (row.switchable ? detail : [t("Common", "ImportAsDatabase"), ...detail]).join(" · ") || null
+    return (row.switchable ? detail : [t("Common", "ImportAsDatabase"), ...detail]).join(", ") || null
   }
   const count = typeof first.row.count === "number" ? tPlural(t, "Common", COUNT_KEY[first.sink], first.row.count) : null
-  return [row.switchable ? null : formatName(t, first.row), count].filter(Boolean).join(" · ") || null
+  return [row.switchable ? null : formatName(t, first.row), count].filter(Boolean).join(", ") || null
 }

@@ -215,7 +215,7 @@ function FileRow<Q extends QueuedImport>({
     ? reason
     : uploading
       ? t("Common", "TransferPreparing")
-      : [file.path, detail].filter(Boolean).join(" · ")
+      : [file.path, detail].filter(Boolean).join(", ")
   const remove = t("Common", "Delete")
 
   return (
@@ -231,12 +231,7 @@ function FileRow<Q extends QueuedImport>({
         </div>
         <div className="mt-px flex items-center gap-[5px] text-[12px] text-ink-2">
           {skipped ? <AppIcon name="common/triangle-alert" size={13} className="shrink-0 text-danger" /> : null}
-          {lead && !uploading ? (
-            <>
-              {lead}
-              {second ? <span aria-hidden>·</span> : null}
-            </>
-          ) : null}
+          {uploading ? null : lead}
           <span className="truncate">{second}</span>
         </div>
       </div>

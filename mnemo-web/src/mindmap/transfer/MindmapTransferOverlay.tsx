@@ -113,7 +113,7 @@ function MindmapTransfer({ target, onClose }: { target: MindmapTransferTarget; o
       colliding.has(file.key) ? common("TransferInYourLibrary") : null,
     ]
       .filter(Boolean)
-      .join(" · ")
+      .join(", ")
 
   const doImport = async () => {
     if (busy) {

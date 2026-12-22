@@ -10,7 +10,7 @@ const GLYPH: Record<ToastType, { icon: string; className: string; spin?: boolean
   info: { icon: "info", className: "text-accent-ink" },
   success: { icon: "check", className: "text-accent-fg" },
   warning: { icon: "triangle-alert", className: "text-[var(--state-learn)]" },
-  action: { icon: "circle-alert", className: "text-danger" },
+  action: { icon: "info", className: "text-accent-ink" },
   progress: { icon: "loader-circle", className: "text-ink-3", spin: true },
 }
 

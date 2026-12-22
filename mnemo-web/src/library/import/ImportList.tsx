@@ -39,7 +39,7 @@ export function ImportList({
   return (
     <ImportPanel
       queue={imports.rows}
-      describe={(row) => [describeImport(t, row), marked?.(row) ?? null].filter(Boolean).join(" · ") || null}
+      describe={(row) => [describeImport(t, row), marked?.(row) ?? null].filter(Boolean).join(", ") || null}
       lead={(row) =>
         row.switchable === "database" || row.switchable === "cards" ? (
           <KindMenu kind={row.switchable} disabled={locked} onSwitch={() => imports.switchKind(row.key)} />
