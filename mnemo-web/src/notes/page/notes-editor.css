@@ -1271,9 +1271,12 @@
 /* A block drawn by the island sets its own colours. */
 .notes-database-block[data-database-island] {
   --db-reach: 0px;
-  margin: 6px 0 12px;
+  margin: 20px 0 16px;
   padding: 0;
   color: var(--ink);
+}
+.notes-doc .ProseMirror > .notes-database-block[data-database-island]:first-child {
+  margin-top: 0;
 }
 /* A top-level table or board wider than the text column grows to the right, into the pane's free space. */
 .notes-doc .ProseMirror > .notes-database-block[data-database-island] {

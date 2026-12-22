@@ -321,12 +321,15 @@ export function NoteSurface({
               <RowProperties databaseId={databaseId} noteId={noteId} editable={!deleted} />
             </div>
           ) : null}
-          <NoteTags
-            tags={note.tags}
-            onAdd={(tag) => void editTags.mutateAsync({ id: noteId, add: [tag] })}
-            onRemove={(tag) => void editTags.mutateAsync({ id: noteId, remove: [tag] })}
-          />
-          <div className="mb-4" />
+          {/* The toolbar of a page's database sits close under the title. */}
+          <div className={fill ? '-mt-2' : undefined}>
+            <NoteTags
+              tags={note.tags}
+              onAdd={(tag) => void editTags.mutateAsync({ id: noteId, add: [tag] })}
+              onRemove={(tag) => void editTags.mutateAsync({ id: noteId, remove: [tag] })}
+            />
+          </div>
+          <div className={!fill ? 'mb-4' : note.tags.length > 0 ? 'mb-2' : undefined} />
           {/* Always rendered because ProseMirror mounts into this element. */}
           <EditorContextMenu view={view} registry={registry} services={viewServices} proofing={proofing.actions}>
             <div

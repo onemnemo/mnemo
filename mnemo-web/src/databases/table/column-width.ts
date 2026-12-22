@@ -17,12 +17,14 @@ function columnWidth(view: View, propertyId: string, type: string | undefined): 
 /** The least a column takes when the columns share the room, what it starts from, and the most. */
 const SHARES: Readonly<Record<string, readonly [least: number, start: number, most: number]>> = {
   title: [260, 300, 640],
-  check: [90, 90, 120],
+  check: [120, 120, 140],
   number: [100, 120, 200],
   date: [140, 150, 240],
   status: [140, 150, 240],
   select: [140, 150, 240],
 }
+/** The most a lone Name column takes while the table has no rows, so what comes after it stays close. */
+export const EMPTY_TITLE_WIDTH = 300
 const OTHER_SHARE = [160, 200, 360] as const
 const shareOf = ({ type }: Property) => SHARES[type ?? ""] ?? OTHER_SHARE
 const sum = (widths: readonly number[]) => widths.reduce((total, width) => total + width, 0)

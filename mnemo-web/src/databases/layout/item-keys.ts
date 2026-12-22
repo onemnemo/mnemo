@@ -9,10 +9,10 @@ export interface ItemState {
 }
 
 export interface ItemLayout {
-  /** Row ids of each column in the order shown. A list has one column. */
+  /** The items of each column in the order shown. A list has one column. */
   readonly columns: readonly (readonly string[])[]
   /** How far down its column an item starts, for Left and Right to land at the nearest height. */
-  readonly topOf: (rowId: string) => number
+  readonly topOf: (item: string) => number
   readonly editable: boolean
   /** Some rows are ticked. */
   readonly ticked: boolean
@@ -28,16 +28,16 @@ export interface ItemKeyInput {
 }
 
 export type ItemEffect =
-  | { readonly kind: "open"; readonly rowId: string }
-  | { readonly kind: "rename"; readonly rowId: string }
-  | { readonly kind: "tick"; readonly rowId: string }
+  | { readonly kind: "open"; readonly item: string }
+  | { readonly kind: "rename"; readonly item: string }
+  | { readonly kind: "tick"; readonly item: string }
   /** Ticks every item from one to the other, both included, as a Shift+click does. */
   | { readonly kind: "tick-range"; readonly from: string; readonly to: string }
   | { readonly kind: "tick-all" }
   | { readonly kind: "clear-ticks" }
   /** The ticked rows, or the active one when none is ticked. */
-  | { readonly kind: "trash"; readonly rowId: string | null }
-  | { readonly kind: "duplicate"; readonly rowId: string }
+  | { readonly kind: "trash"; readonly item: string | null }
+  | { readonly kind: "duplicate"; readonly item: string }
 
 export interface ItemKeyResult {
   readonly state: ItemState
@@ -47,10 +47,10 @@ export interface ItemKeyResult {
 
 const IDLE: ItemState = { active: null }
 
-function find(layout: ItemLayout, rowId: string | null): { column: number; index: number } | null {
-  if (rowId === null) return null
+function find(layout: ItemLayout, item: string | null): { column: number; index: number } | null {
+  if (item === null) return null
   for (let column = 0; column < layout.columns.length; column++) {
-    const index = layout.columns[column].indexOf(rowId)
+    const index = layout.columns[column].indexOf(item)
     if (index >= 0) return { column, index }
   }
   return null
@@ -114,24 +114,24 @@ export function reduceItemKey(state: ItemState, input: ItemKeyInput, layout: Ite
     return pass(current)
   }
 
-  const rowId = at.column >= 0 ? layout.columns[at.column][at.index] : null
-  if (rowId === null) return pass(current)
+  const item = at.column >= 0 ? layout.columns[at.column][at.index] : null
+  if (item === null) return pass(current)
   const column = layout.columns[at.column]
 
-  if (key === "Enter" && !shift) return done(current, [{ kind: "open", rowId }])
-  if (key === "F2" && !primary && !shift) return layout.editable ? done(current, [{ kind: "rename", rowId }]) : pass(current)
-  if (key === " " && !primary && !shift) return layout.editable ? done(current, [{ kind: "tick", rowId }]) : pass(current)
+  if (key === "Enter" && !shift) return done(current, [{ kind: "open", item }])
+  if (key === "F2" && !primary && !shift) return layout.editable ? done(current, [{ kind: "rename", item }]) : pass(current)
+  if (key === " " && !primary && !shift) return layout.editable ? done(current, [{ kind: "tick", item }]) : pass(current)
   if ((key === "Delete" || key === "Backspace") && !primary && !shift) {
-    return layout.editable ? done(current, [{ kind: "trash", rowId: layout.ticked ? null : rowId }]) : pass(current)
+    return layout.editable ? done(current, [{ kind: "trash", item: layout.ticked ? null : item }]) : pass(current)
   }
   // With rows ticked the view duplicates those itself.
-  if (primary && !shift && key.toLowerCase() === "d") return layout.editable && !layout.ticked ? done(current, [{ kind: "duplicate", rowId }]) : pass(current)
+  if (primary && !shift && key.toLowerCase() === "d") return layout.editable && !layout.ticked ? done(current, [{ kind: "duplicate", item }]) : pass(current)
 
   if (key === "Home" || key === "End") {
     if (shift) return pass(current)
     if (primary) {
       const target = key === "Home" ? firstItem(layout) : lastItem(layout)
-      return done({ active: target ?? rowId })
+      return done({ active: target ?? item })
     }
     return done({ active: key === "Home" ? column[0] : column[column.length - 1] })
   }
@@ -141,13 +141,13 @@ export function reduceItemKey(state: ItemState, input: ItemKeyInput, layout: Ite
     const next = column[at.index + (key === "ArrowUp" ? -1 : 1)]
     // At an edge the arrow stops here rather than moving the note.
     if (next === undefined) return done(current)
-    if (shift) return layout.editable ? done({ active: next }, [{ kind: "tick-range", from: rowId, to: next }]) : done({ active: next })
+    if (shift) return layout.editable ? done({ active: next }, [{ kind: "tick-range", from: item, to: next }]) : done({ active: next })
     return done({ active: next })
   }
 
   if (key === "ArrowLeft" || key === "ArrowRight") {
     if (primary || shift) return pass(current)
-    const next = beside(layout, at.column, key === "ArrowLeft" ? -1 : 1, layout.topOf(rowId))
+    const next = beside(layout, at.column, key === "ArrowLeft" ? -1 : 1, layout.topOf(item))
     return done(next === null ? current : { active: next })
   }
 

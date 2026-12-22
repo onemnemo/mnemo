@@ -124,7 +124,7 @@ describe("Tabs", () => {
     )
     expect(container.querySelector('[data-slot="tab-underline"]')).toBeNull()
     expect(container.querySelector(".bg-line")).toBeNull()
-    expect(tabs().map((tab) => tab.classList.contains("bg-frame-active"))).toEqual([false, true, false])
+    expect(tabs().map((tab) => tab.classList.contains("bg-frame-hover"))).toEqual([false, true, false])
   })
 
   it("draws the focus ring inside the tab, because the scrolling list would clip an outside ring", () => {

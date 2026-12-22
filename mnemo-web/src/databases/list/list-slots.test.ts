@@ -63,9 +63,9 @@ describe("fittingSlots", () => {
   const slots = [90, 60, 160].map((width) => ({ property: { id: "p", type: "text" } as Property, width }))
 
   it("drops whole properties from the end as the row gets narrower", () => {
-    // 16 of padding, 200 for the title, and 16 before each slot.
-    expect(fittingSlots(slots, 574)).toBe(3)
-    expect(fittingSlots(slots, 573)).toBe(2)
+    // 200 for the title, and 16 before each slot. The row's padding lies outside the width.
+    expect(fittingSlots(slots, 558)).toBe(3)
+    expect(fittingSlots(slots, 557)).toBe(2)
     expect(fittingSlots(slots, 480)).toBe(2)
   })
 

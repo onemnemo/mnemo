@@ -127,10 +127,10 @@ export function filterSummary(property: Property, filter: ViewFilter, t: Transla
 }
 
 /** The names the sort pill lists: the sorts the engine applies, by property name. */
-export function activeSortNames(schema: DatabaseSchema, sorts: readonly ViewSort[], inactive: ReadonlySet<string>, t: TranslateFn): string[] {
+export function activeSorts(schema: DatabaseSchema, sorts: readonly ViewSort[], inactive: ReadonlySet<string>, t: TranslateFn): { id: string; name: string; descending: boolean }[] {
   return sorts.flatMap((sort) => {
     const property = inactive.has(sort.id) ? undefined : usablePropertyOf(schema, sort.propertyId)
-    return property ? [propertyLabel(property, t)] : []
+    return property ? [{ id: sort.id, name: propertyLabel(property, t), descending: sort.direction === "desc" }] : []
   })
 }
 

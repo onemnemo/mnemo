@@ -9,7 +9,17 @@ import { databaseRowsKey, rowFromDto } from "../api"
 import { entriesForTests, undo } from "../history"
 import { button, click, found, key, menuItem, pointer, rowDto, settle, ViewHarness } from "../layout/view-test-support"
 
-const hoisted = vi.hoisted(() => ({ undo: vi.fn(), peek: vi.fn(), page: vi.fn() }))
+const hoisted = vi.hoisted(() => ({ undo: vi.fn(), peek: vi.fn(), page: vi.fn(), drawn: vi.fn() }))
+vi.mock("../layout/item-values", async (original) => {
+  const real = await original<typeof import("../layout/item-values")>()
+  return {
+    ...real,
+    hasValue: (...args: Parameters<typeof real.hasValue>) => {
+      hoisted.drawn(args[0].noteId)
+      return real.hasValue(...args)
+    },
+  }
+})
 vi.mock("@/trash/undo", () => ({ useUndoDelete: () => hoisted.undo }))
 vi.mock("@/peek/store", async (original) => ({ ...(await original<typeof import("@/peek/store")>()), openRowInPeek: hoisted.peek }))
 vi.mock("@/app/router", async (original) => ({ ...(await original<typeof import("@/app/router")>()), navigateTo: hoisted.page }))
@@ -93,6 +103,19 @@ describe("columns and cards", () => {
     act(() => harness.host.querySelector<HTMLElement>("[data-load-more='opt:todo']")!.click())
     expect(cardsIn("opt:todo")).toHaveLength(120)
     expect(harness.host.querySelector("[data-load-more='opt:todo']")).toBeNull()
+  })
+
+  it("draws only the card whose value changed again", async () => {
+    harness.mount([boardView], { rows, props: properties })
+    hoisted.drawn.mockClear()
+    act(() => {
+      harness.client.setQueryData<ReturnType<typeof rowFromDto>[]>(databaseRowsKey("db"), (old) =>
+        old!.map((row) => (row.noteId === "r1" ? { ...row, values: { ...row.values, qty: { kind: "number", value: 5 } } } : row)),
+      )
+    })
+    await settle()
+    expect(card("r1").textContent).toContain("5")
+    expect(new Set(hoisted.drawn.mock.calls.map(([id]) => id as string))).toEqual(new Set(["r1"]))
   })
 
   it("opens a card on a click and ticks it on Ctrl+click", () => {

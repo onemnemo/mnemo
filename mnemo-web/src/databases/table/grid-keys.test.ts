@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { IDLE, indexOfActive, isMultiCell, rangeBetween, rangeOf, reduceGridKey, scrollToReveal, type GridKeyInput, type GridLayout, type GridState } from "./grid-keys"
+import { IDLE, indexOfActive, isMultiCell, rangeBetween, rangeOf, reduceGridKey, sameCell, scrollToReveal, type GridKeyInput, type GridLayout, type GridState } from "./grid-keys"
 
 const layout: GridLayout = { rowIds: ["a", "b", "c"], columnIds: ["title", "qty", "st"], titleColumnId: "title", editable: true }
 const key = (name: string, extra: Partial<GridKeyInput> = {}): GridKeyInput => ({ key: name, shift: false, primary: false, other: false, ...extra })
@@ -50,6 +50,32 @@ describe("moving", () => {
   it("does nothing in a table with no rows", () => {
     const empty = reduceGridKey(IDLE, key("ArrowDown"), { ...layout, rowIds: [] })
     expect(empty.handled).toBe(false)
+  })
+})
+
+describe("a row shown in several groups", () => {
+  // Grouped by a multi-select: "b" holds both options.
+  const grouped: GridLayout = { ...layout, rowIds: ["a", "b", "b", "c"], groupKeys: ["x", "x", "y", "y"] }
+  const inGroup = (rowId: string, groupKey: string) => ({ rowId, groupKey, columnId: "qty" })
+
+  it("steps through each copy and past the last", () => {
+    let state: GridState = { active: inGroup("a", "x"), editing: false }
+    const seen = [1, 2, 3].map(() => {
+      state = reduceGridKey(state, key("ArrowDown"), grouped).state
+      return state.active
+    })
+    expect(seen).toEqual([inGroup("b", "x"), inGroup("b", "y"), inGroup("c", "y")])
+  })
+
+  it("ranges from one copy to the other", () => {
+    const state = rangeBetween(inGroup("b", "x"), inGroup("b", "y"))
+    expect(rangeOf(state, grouped)).toEqual({ rowFrom: 1, rowTo: 2, columnFrom: 1, columnTo: 1 })
+  })
+
+  it("follows a row whose value moved it to another group", () => {
+    expect(indexOfActive({ active: inGroup("c", "x"), editing: false }, grouped)).toEqual({ row: 3, column: 1 })
+    expect(sameCell(grouped, inGroup("c", "x"), inGroup("c", "y"))).toBe(true)
+    expect(sameCell(grouped, inGroup("b", "x"), inGroup("b", "y"))).toBe(false)
   })
 })
 

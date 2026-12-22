@@ -13,14 +13,11 @@ import { cn } from "@/lib/utils"
 import type { DatabaseRow } from "../api"
 import { GroupLabel } from "../layout/GroupHeader"
 import { groupLabelText } from "../layout/group-name"
-import { editableProperties } from "../layout/item-values"
 import { useContentReach } from "../reach"
 import { useScrollEdges } from "../scroll-edges"
-import { RowPropertyEditor } from "../layout/RowPropertyEditor"
+import { ItemPropertyEditor } from "../layout/RowPropertyEditor"
 import { useItemView } from "../layout/use-item-view"
 import type { DatabaseSchema, Property, View } from "../model/schema"
-import { CellEditingContext } from "../table/cell-editing"
-import { editKindOf } from "../table/cell-keys"
 import { NewRowLine } from "../table/NewRowLine"
 import type { RowMove } from "../table/row-drag"
 import type { RowOps } from "../table/row-menu"
@@ -85,7 +82,6 @@ export function BoardView({
 }) {
   const t = useT()
   const boardId = useId()
-  const cellEditing = useContext(CellEditingContext)
   const boardRef = useRef<HTMLDivElement>(null)
   const sideRef = useRef<HTMLDivElement>(null)
   // State as well as a ref, since the scroller mounts late when the board first asks for a group property.
@@ -159,20 +155,11 @@ export function BoardView({
     reveal,
     pendingEdit,
     onEditStarted,
+    allProperties,
     onMenu: setMenuRow,
   })
 
-  const editingProperties = useMemo(() => editableProperties(cellEditing ? allProperties : []), [allProperties, cellEditing])
-  const { startEdit } = items
-  const editProperty = useCallback(
-    (rowId: string, propertyId: string) => {
-      const property = allProperties.find((each) => each.id === propertyId)
-      if (!property || !cellEditing) return
-      if (editKindOf(property) === "toggle") cellEditing.writes.toggle(rowId, propertyId)
-      else startEdit(rowId, propertyId)
-    },
-    [allProperties, cellEditing, startEdit],
-  )
+  const { editingProperties, editProperty } = items
   const takesCards = useCallback((key: string) => columns.some((column) => column.key === key && column.takesCards), [columns])
   const scrollerOf = useCallback(() => provided?.current ?? findVerticalScroller(boardRef.current), [provided])
   const dropCard = useCallback(
@@ -243,8 +230,6 @@ export function BoardView({
     )
   }
 
-  const editingRow = items.editing ? rowOf.get(items.editing.rowId) : undefined
-  const editingProperty = items.editing ? allProperties.find((property) => property.id === items.editing?.propertyId) : undefined
   const activeMounted = items.active !== null && shownColumns.some((column) => column.includes(items.active ?? ""))
 
   return (
@@ -257,12 +242,7 @@ export function BoardView({
       aria-activedescendant={activeMounted && items.active !== null ? cardId(boardId, items.active) : undefined}
       data-database-board
       data-grid-id={boardId}
-      onKeyDown={items.onKeyDown}
-      onFocus={items.onFocus}
-      onPointerDown={(event) => {
-        // The keys belong to the board after a press anywhere in it, as they do to a table's grid.
-        if (event.target instanceof Element && !event.target.closest("input, [role='menu']")) items.focusFromPress()
-      }}
+      {...items.gridProps}
       className="relative outline-none"
     >
       <div ref={setSide} style={reachStyle} className="db-scroll overflow-x-auto pb-2">
@@ -390,17 +370,7 @@ export function BoardView({
             document.body,
           )
         : null}
-      {cellEditing && editingRow && editingProperty && items.editing ? (
-        <RowPropertyEditor
-          key={`${items.editing.rowId}:${items.editing.propertyId}`}
-          gridId={boardId}
-          anchorId={cardId(boardId, items.editing.rowId)}
-          row={editingRow}
-          property={editingProperty}
-          locale={locale}
-          onClose={(how) => items.finishEdit(how !== "outside-grid" && how !== "outside-cell")}
-        />
-      ) : null}
+      <ItemPropertyEditor items={items} gridId={boardId} anchorId={cardId} rowOf={rowOf} properties={allProperties} locale={locale} />
     </div>
   )
 }

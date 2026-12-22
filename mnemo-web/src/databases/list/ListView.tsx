@@ -1,6 +1,6 @@
 /** A list view: one line per row, the title on the left and the shown properties on the right, in groups when grouped. */
 
-import { memo, useCallback, useContext, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react"
+import { memo, useCallback, useContext, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type SyntheticEvent } from "react"
 
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu"
 import { IconButton } from "@/components/ui/icon-button"
@@ -10,15 +10,13 @@ import { cn } from "@/lib/utils"
 
 import type { DatabaseRow } from "../api"
 import { GroupHeader } from "../layout/GroupHeader"
-import { editableProperties, hasValue } from "../layout/item-values"
+import { hasValue, isPlainValue } from "../layout/item-values"
 import { ItemMenuItems } from "../layout/ItemMenu"
 import { ItemTitleEditor } from "../layout/ItemTitleEditor"
 import { PropertyValue } from "../layout/PropertyValue"
-import { RowPropertyEditor } from "../layout/RowPropertyEditor"
+import { ItemPropertyEditor } from "../layout/RowPropertyEditor"
 import { useItemView } from "../layout/use-item-view"
 import type { DatabaseSchema, Property, View } from "../model/schema"
-import { CellEditingContext } from "../table/cell-editing"
-import { editKindOf } from "../table/cell-keys"
 import { propertyLabel } from "../table/column-edits"
 import { CellView } from "../table/CellView"
 import { scrollToReveal } from "../table/grid-keys"
@@ -56,10 +54,15 @@ function entriesOf(groups: readonly ViewGroupResult[], collapsed: ReadonlySet<st
   return entries
 }
 
-/** The DOM id of a list row, which a value editor opens under. */
-const itemId = (listId: string, rowId: string) => `${listId}-item-${rowId}`
+/** The key of a row in one group. A list grouped by a multi-select shows a row once for each option it holds. */
+const itemKey = (groupKey: string, rowId: string) => `${rowId}\n${groupKey}`
+const rowIdOf = (item: string) => item.slice(0, item.indexOf("\n"))
+
+/** The DOM id of a list row, which a value editor opens under. An id takes no spaces, and a text group's key can have some. */
+const itemId = (listId: string, item: string) => `${listId}-item-${item.replace(/\s+/g, "_")}`
 
 interface ListRowProps {
+  item: string
   row: DatabaseRow
   domId: string
   slots: readonly ListSlot[]
@@ -71,7 +74,7 @@ interface ListRowProps {
   hovered: boolean
   dragging: boolean
   renaming: boolean
-  onPress: (rowId: string, event: React.MouseEvent) => void
+  onPress: (item: string, event: React.MouseEvent) => void
   onOpen: (rowId: string) => void
   onHover: (rowId: string) => void
   onLeave: (rowId: string) => void
@@ -79,6 +82,7 @@ interface ListRowProps {
 }
 
 const ListRow = memo(function ListRow({
+  item,
   row,
   domId,
   slots,
@@ -102,6 +106,7 @@ const ListRow = memo(function ListRow({
       id={domId}
       role="row"
       data-row-id={row.noteId}
+      data-item={item}
       aria-selected={selected || undefined}
       data-active={active ? "" : undefined}
       data-peeked={peeked ? "" : undefined}
@@ -110,7 +115,7 @@ const ListRow = memo(function ListRow({
       onPointerLeave={() => onLeave(row.noteId)}
       onClick={(event) => {
         if (event.button !== 0 || (event.target instanceof Element && event.target.closest("button"))) return
-        onPress(row.noteId, event)
+        onPress(item, event)
       }}
       className={cn(
         "group/row flex cursor-pointer items-center gap-4 rounded-md px-2 text-[15px] select-none",
@@ -147,7 +152,7 @@ const ListRow = memo(function ListRow({
           style={{ width }}
           className={cn("flex min-w-0 shrink-0 items-center text-[13.5px]", property.type === "number" && "justify-end")}
         >
-          {hasValue(row, property) ? <PropertyValue row={row} property={property} locale={locale} wrap={false} muted={MUTED_TYPES.has(property.type ?? "")} /> : null}
+          {hasValue(row, property) ? <PropertyValue row={row} property={property} locale={locale} wrap={false} muted={isPlainValue(property)} /> : null}
         </div>
       ))}
     </div>
@@ -155,8 +160,6 @@ const ListRow = memo(function ListRow({
 })
 
 const TITLE: Property = { id: "title", type: "title" }
-
-const MUTED_TYPES: ReadonlySet<string> = new Set(["number", "date", "created", "edited"])
 
 export function ListView({
   schema,
@@ -207,7 +210,6 @@ export function ListView({
   onEditStarted: () => void
 }) {
   const listId = useId()
-  const cellEditing = useContext(CellEditingContext)
   const provided = useContext(NoteScrollerContext)
   const listRef = useRef<HTMLDivElement>(null)
   const bodyRef = useRef<HTMLDivElement>(null)
@@ -220,7 +222,7 @@ export function ListView({
   const entryIndexOf = useMemo(() => {
     const indexes = new Map<string, number>()
     entries.forEach((entry, index) => {
-      if (entry.kind === "row" && !indexes.has(entry.row.noteId)) indexes.set(entry.row.noteId, index)
+      if (entry.kind === "row") indexes.set(itemKey(entry.groupKey, entry.row.noteId), index)
     })
     return indexes
   }, [entries])
@@ -230,12 +232,12 @@ export function ListView({
     return rows
   }, [entries])
   const columns = useMemo(() => [[...entryIndexOf.keys()]], [entryIndexOf])
-  const order = columns[0]
+  const order = useMemo(() => [...rowOf.keys()], [rowOf])
   const scrollerOf = useCallback(() => provided?.current ?? findVerticalScroller(bodyRef.current), [provided])
 
   const reveal = useCallback(
-    (rowId: string) => {
-      const index = entryIndexOf.get(rowId)
+    (item: string) => {
+      const index = entryIndexOf.get(item)
       const body = bodyRef.current
       const scroller = scrollerOf()
       if (index === undefined || !body || !scroller) return
@@ -246,11 +248,12 @@ export function ListView({
     [entryIndexOf, scrollerOf],
   )
 
-  const [menuRow, setMenuRow] = useState<string | null>(null)
+  const [menuItem, setMenuItem] = useState<string | null>(null)
   const items = useItemView({
     containerRef: listRef,
     columns,
-    topOf: (rowId) => (entryIndexOf.get(rowId) ?? 0) * ROW_HEIGHT,
+    rowIdOf,
+    topOf: (item) => (entryIndexOf.get(item) ?? 0) * ROW_HEIGHT,
     editable,
     ops,
     selection,
@@ -262,24 +265,19 @@ export function ListView({
     reveal,
     pendingEdit,
     onEditStarted,
-    onMenu: setMenuRow,
+    allProperties,
+    onMenu: setMenuItem,
   })
 
-  const editingProperties = useMemo(() => editableProperties(cellEditing ? allProperties : []), [allProperties, cellEditing])
-  const { startEdit } = items
-  const editProperty = useCallback(
-    (rowId: string, propertyId: string) => {
-      const property = allProperties.find((each) => each.id === propertyId)
-      if (!property || !cellEditing) return
-      // A box has nothing to open: the menu ticks or unticks it.
-      if (editKindOf(property) === "toggle") cellEditing.writes.toggle(rowId, propertyId)
-      else startEdit(rowId, propertyId)
-    },
-    [allProperties, cellEditing, startEdit],
-  )
+  const { editingProperties, editProperty } = items
 
   const { hover, onEnter: onHover, onLeave: leaveHover, onMove: onPointerMove, clear: clearHover } = useRowHover(scrollerOf)
   const [menuTarget, setMenuTarget] = useState<string | null>(null)
+  // The rows' one menu trigger names only the row, and a row can show in several groups.
+  const pressed = useRef<string | null>(null)
+  const notePressed = (event: SyntheticEvent) => {
+    pressed.current = event.target instanceof Element ? (event.target.closest("[data-item]")?.getAttribute("data-item") ?? null) : null
+  }
   const [narrow, setNarrow] = useState(false)
   const [width, setWidth] = useState<number | null>(null)
   const anchor = useRef<string | null>(null)
@@ -318,12 +316,12 @@ export function ListView({
   )
   const dropOptions = useMemo(() => ({ collapsed, crossGroups: groupAcceptsDrops(groupProperty) }), [collapsed, groupProperty])
   const openMenu = useCallback(
-    (rowId: string) => {
+    (rowId: string, groupKey: string) => {
       if (!selection.has(rowId)) {
         anchor.current = rowId
         onSelectionChange(new Set([rowId]))
       }
-      setMenuRow(rowId)
+      setMenuItem(itemKey(groupKey, rowId))
     },
     [selection, onSelectionChange],
   )
@@ -337,17 +335,24 @@ export function ListView({
     [selection, order, onSelectionChange],
   )
 
-  const onGutterMenu = useCallback((rowId: string | null) => (rowId === null ? setMenuRow(null) : openMenu(rowId)), [openMenu])
+  const onGutterMenu = useCallback((rowId: string | null, groupKey: string) => (rowId === null ? setMenuItem(null) : openMenu(rowId, groupKey)), [openMenu])
 
-  const menuOf = (rowId: string) =>
-    ops ? <ItemMenuItems rowId={rowId} ops={ops} properties={editingProperties} onRename={items.startRename} onEditProperty={editProperty} variant="menu" /> : null
+  const menuOf = (item: string, variant: "menu" | "context") =>
+    ops ? (
+      <ItemMenuItems
+        rowId={rowIdOf(item)}
+        ops={ops}
+        properties={editingProperties}
+        onRename={() => items.startRename(item)}
+        onEditProperty={(_, propertyId) => editProperty(item, propertyId)}
+        variant={variant}
+      />
+    ) : null
 
-  const gutterOn = drag?.id ?? menuRow ?? hover
-  const editingRow = items.editing ? rowOf.get(items.editing.rowId) : undefined
-  const editingProperty = items.editing ? allProperties.find((property) => property.id === items.editing?.propertyId) : undefined
+  const gutterOn = drag?.id ?? (menuItem === null ? hover : rowIdOf(menuItem))
   // Rows with a title being typed or a value being edited stay mounted wherever the window is.
-  const keep = [items.renaming, items.editing?.rowId].flatMap((id) => {
-    const index = id ? entryIndexOf.get(id) : undefined
+  const keep = [items.renaming, items.editing?.item].flatMap((item) => {
+    const index = item ? entryIndexOf.get(item) : undefined
     return index !== undefined && (index < start || index >= end) ? [index] : []
   })
   const mounted = [...new Set([...keep.filter((index) => index < start), ...Array.from({ length: end - start }, (_, at) => start + at), ...keep.filter((index) => index >= end)])]
@@ -383,20 +388,22 @@ export function ListView({
       )
     } else {
       const id = entry.row.noteId
+      const item = itemKey(entry.groupKey, id)
       nodes.push(
         <ListRow
           key={entry.key}
+          item={item}
           row={entry.row}
-          domId={itemId(listId, id)}
+          domId={itemId(listId, item)}
           slots={slots}
           locale={locale}
           showIcon={showIcon}
-          active={items.active === id}
+          active={items.active === item}
           peeked={peeked === id}
           selected={selection.has(id)}
           hovered={gutterOn === id}
           dragging={drag?.id === id}
-          renaming={items.renaming === id}
+          renaming={items.renaming === item}
           onPress={items.pressItem}
           onOpen={onOpenRow}
           onHover={onHover}
@@ -416,9 +423,9 @@ export function ListView({
             selected={selection.has(id)}
             anySelected={selection.size > 0}
             narrow={narrow}
-            menuOpen={menuRow === id}
+            menuOpen={menuItem === item}
             ops={ops}
-            menuItems={menuRow === id ? menuOf(id) : undefined}
+            menuItems={menuItem === item ? menuOf(item, "menu") : undefined}
             onHover={onHover}
             onLeave={leaveHover}
             onSelect={selectRow}
@@ -443,24 +450,27 @@ export function ListView({
       aria-activedescendant={items.active !== null && (items.active === items.renaming || mounted.includes(entryIndexOf.get(items.active) ?? -1)) ? itemId(listId, items.active) : undefined}
       data-database-list
       data-grid-id={listId}
-      onKeyDown={items.onKeyDown}
-      onFocus={items.onFocus}
-      onPointerDown={(event) => {
-        // The keys belong to the list after a press anywhere in it, as they do to a table's grid.
-        if (event.target instanceof Element && !event.target.closest("input, [role='menu']")) items.focusFromPress()
-      }}
+      {...items.gridProps}
       onPointerMove={onPointerMove}
       onPointerLeave={clearHover}
       className="relative outline-none"
     >
       {ops ? (
-        <div role="presentation" style={{ width: GUTTER_WIDTH, height: entries.length * ROW_HEIGHT }} className="absolute top-0 right-full">
+        <div role="presentation" style={{ width: GUTTER_WIDTH, height: entries.length * ROW_HEIGHT }} className="absolute top-0 right-full mr-1">
           {gutters}
         </div>
       ) : null}
       <ContextMenu>
         <ContextMenuTrigger asChild disabled={ops === null}>
-          <RowMenuBody ref={bodyRef} role="rowgroup" data-database-body className="relative" onRow={setMenuTarget}>
+          <RowMenuBody
+            ref={bodyRef}
+            role="rowgroup"
+            data-database-body
+            className="relative -mx-2"
+            onContextMenuCapture={notePressed}
+            onPointerDownCapture={notePressed}
+            onRow={() => setMenuTarget(pressed.current)}
+          >
             {nodes}
             {drag?.place ? (
               <div aria-hidden data-drop-line={drag.place.groupKey} style={{ top: drag.place.slot * ROW_HEIGHT - 1 }} className="pointer-events-none absolute inset-x-0 z-10 h-0.5 bg-accent" />
@@ -468,22 +478,10 @@ export function ListView({
           </RowMenuBody>
         </ContextMenuTrigger>
         {ops && menuTarget !== null && entryIndexOf.has(menuTarget) ? (
-          <ContextMenuContent>
-            <ItemMenuItems rowId={menuTarget} ops={ops} properties={editingProperties} onRename={items.startRename} onEditProperty={editProperty} variant="context" />
-          </ContextMenuContent>
+          <ContextMenuContent>{menuOf(menuTarget, "context")}</ContextMenuContent>
         ) : null}
       </ContextMenu>
-      {cellEditing && editingRow && editingProperty && items.editing ? (
-        <RowPropertyEditor
-          key={`${items.editing.rowId}:${items.editing.propertyId}`}
-          gridId={listId}
-          anchorId={itemId(listId, items.editing.rowId)}
-          row={editingRow}
-          property={editingProperty}
-          locale={locale}
-          onClose={(how) => items.finishEdit(how !== "outside-grid" && how !== "outside-cell")}
-        />
-      ) : null}
+      <ItemPropertyEditor items={items} gridId={listId} anchorId={itemId} rowOf={rowOf} properties={allProperties} locale={locale} />
     </div>
   )
 }

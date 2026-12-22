@@ -15,7 +15,6 @@ export interface ListSlot {
 
 /** The space between two values in a list row. */
 const GAP = 16
-const ROW_PADDING = 16
 const TITLE_LEAST = 200
 /** On a phone the title gives way, so the first property still shows. */
 const NARROW = 480
@@ -135,7 +134,7 @@ export function listSlots(properties: readonly Property[], rows: readonly Databa
 
 /** How many slots a row of this width has room for beside its title. */
 export function fittingSlots(slots: readonly ListSlot[], width: number): number {
-  let room = width - ROW_PADDING - (width < NARROW ? TITLE_LEAST_NARROW : TITLE_LEAST)
+  let room = width - (width < NARROW ? TITLE_LEAST_NARROW : TITLE_LEAST)
   const cut = slots.findIndex((slot) => {
     room -= slot.width + GAP
     return room < 0

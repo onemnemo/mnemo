@@ -1,21 +1,18 @@
 /** Cell writes made from a table. Each one is recorded in the database's history, which Ctrl+Z and the clear toast read. */
 
+import { type QueryClient, useQueryClient } from "@tanstack/react-query"
 import { useCallback, useMemo, useRef } from "react"
 
-import { useT } from "@/i18n/useT"
-import { toast } from "@/stores/toast"
-
-import { tPlural } from "@/i18n/plural"
-
-import { type QueryClient, useQueryClient } from "@tanstack/react-query"
-
 import type { DatabaseDto, NoteSummaryDto } from "@/api/types"
+import { tPlural } from "@/i18n/plural"
+import { useT } from "@/i18n/useT"
 import { noteListKey } from "@/notes/api"
+import { toast } from "@/stores/toast"
 
 import { databaseKey, databaseRowsKey, type DatabaseRow, useApplyDatabaseBatch, useSetDatabaseCells, type WritableCell } from "../api"
 import { BatchLimitError, normalizeCell } from "../batch"
-import { warnPasteTooManyRows } from "../import/store"
 import { attachToast, beginEntry, type CellChange, type TitleChange, undo } from "../history"
+import { warnPasteTooManyRows } from "../import/store"
 import { type CellValue, stringifyCell } from "../model/cell"
 import { createdPart } from "../use-row-verbs"
 import type { Plan } from "./range-plan"

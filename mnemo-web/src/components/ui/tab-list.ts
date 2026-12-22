@@ -14,7 +14,7 @@ export const tabClass = (on: boolean, variant: "underline" | "pill", className?:
     "hover:bg-frame-hover hover:text-ink active:bg-frame-active",
     FOCUS_INSET,
     on ? "font-medium text-ink" : "text-ink-3",
-    on && variant === "pill" && "bg-frame-active hover:bg-frame-active",
+    on && variant === "pill" && "bg-frame-hover hover:bg-frame-active",
     className,
   )
 

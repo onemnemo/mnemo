@@ -258,6 +258,65 @@ describe("list", () => {
   })
 })
 
+describe("a list grouped by a multi-select", () => {
+  const tags = { id: "tags", name: "Tags", type: "multi", config: { options: [{ id: "a", name: "Red" }, { id: "b", name: "Blue" }] } }
+  const grouped = { ...listView, visible: ["title", "tags"], group: { propertyId: "tags" } }
+  const both = rowDto(2, { tags: { t: "multi", v: ["a", "b"] } })
+  const tagged = [rowDto(1, { tags: { t: "multi", v: ["a"] } }), both, rowDto(3, { tags: { t: "multi", v: ["b"] } })]
+  const copies = () => [...harness.host.querySelectorAll<HTMLElement>("[data-row-id='r2']")]
+  const actives = () => [...harness.host.querySelectorAll<HTMLElement>("[data-row-id]")].flatMap((el, at) => (el.dataset.active === undefined ? [] : [at]))
+
+  beforeEach(() => harness.mount([grouped], { rows: tagged, props: [...properties, tags] }))
+
+  it("goes through both copies of a row with the arrow keys", () => {
+    focusGrid()
+    const seen = Array.from({ length: 5 }, () => {
+      key(grid(), "ArrowDown")
+      return actives()
+    })
+    expect(seen).toEqual([[0], [1], [2], [3], [3]])
+  })
+
+  it("renames the copy the keys are on", async () => {
+    focusGrid()
+    for (let press = 0; press < 3; press++) key(grid(), "ArrowDown")
+    key(grid(), "F2")
+    await settle()
+    const fields = document.querySelectorAll('input[aria-label="Row name"]')
+    expect(fields).toHaveLength(1)
+    expect(copies()[1].contains(fields[0])).toBe(true)
+    expect(document.activeElement).toBe(fields[0])
+  })
+
+  it("opens one menu, and the value editor under the copy it was opened from", async () => {
+    const ids = copies().map((el) => el.id)
+    expect(new Set(ids).size).toBe(2)
+    const grip = document.querySelectorAll<HTMLElement>("[data-row-gutter='r2'] [aria-haspopup='menu']")[1]
+    act(() => grip.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2 })))
+    await settle()
+    expect(document.querySelectorAll("[role='menu']")).toHaveLength(1)
+    pointer(menuItem("Edit property")!, "pointerdown")
+    click(menuItem("Edit property")!)
+    await settle()
+    act(() => menuItem("Tags")!.click())
+    await settle()
+    expect(actives()).toEqual([2])
+    expect(grid().getAttribute("aria-activedescendant")).toBe(ids[1])
+  })
+
+  it("keeps the row active when it leaves the group it was active in", async () => {
+    focusGrid()
+    for (let press = 0; press < 3; press++) key(grid(), "ArrowDown")
+    act(() => {
+      harness.client.setQueryData(databaseRowsKey("db"), tagged.map((row) => rowFromDto(row === both ? { ...row, values: { tags: { t: "multi", v: ["a"] } } } : row)))
+    })
+    await settle()
+    expect(active()).toBe("r2")
+    key(grid(), "ArrowDown")
+    expect(active()).toBe("r3")
+  })
+})
+
 describe("views", () => {
   it("switches the layout to Table as one entry that undo reverts", async () => {
     mountList()

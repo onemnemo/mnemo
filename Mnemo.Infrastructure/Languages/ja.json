@@ -936,8 +936,6 @@
     "DatabaseChangeTypeUncounted": "互換性のない値のセルは空で表示されます。元の値は保持されます。",
     "DatabaseRowDuplicate": "複製",
     "DatabaseRowTrash": "ゴミ箱に移動",
-    "DatabaseCount_other": "{count} ページ",
-    "DatabaseCountOf_other": "{count} ページ中 {shown} ページ",
     "DatabaseSelected_other": "{count} 件を選択中",
     "DatabaseSelectedDelete": "ゴミ箱に移動",
     "DatabaseSelectionClear": "選択を解除",

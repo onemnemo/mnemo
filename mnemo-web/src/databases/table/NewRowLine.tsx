@@ -3,17 +3,18 @@
 import { AppIcon } from "@/components/icon/AppIcon"
 import { Button } from "@/components/ui/button"
 import { useT } from "@/i18n/useT"
+import { cn } from "@/lib/utils"
 
-export function NewRowLine({ width, bordered = true, onCreate }: { width?: number; bordered?: boolean; onCreate: () => void }) {
+export function NewRowLine({ width, bordered = true, rowIndex, onCreate }: { width?: number; bordered?: boolean; rowIndex?: number; onCreate: () => void }) {
   const t = useT()
   return (
-    <div role="row" data-new-row style={{ width }} className={bordered ? "h-full border-b border-line-grid" : "h-full"}>
+    <div role="row" aria-rowindex={rowIndex} data-new-row style={{ width }} className={bordered ? "h-full border-b border-line-grid" : "h-full"}>
       <Button
         variant="ghost"
         size="sm"
         icon={<AppIcon name="plus" size={14} />}
         onClick={onCreate}
-        className="h-full w-full justify-start rounded-none px-2.5 text-ink-3"
+        className={cn("h-full w-full justify-start px-2.5 font-normal text-ink-3", bordered ? "rounded-none" : "rounded-md")}
       >
         {t("NotesEditor", "DatabaseNewPage")}
       </Button>

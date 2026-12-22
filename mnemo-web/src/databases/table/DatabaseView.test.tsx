@@ -341,8 +341,8 @@ describe("DatabaseView", () => {
       const headers = [...host.querySelectorAll<HTMLElement>("[data-group-key]")]
       expect(headers.map((header) => header.dataset.groupKey)).toEqual(["none", "opt:o1", "opt:o2"])
       const reading = host.querySelector('[data-group-key="opt:o1"]')!
-      expect(reading.textContent).toBe("Reading2")
-      expect(host.querySelector('[data-group-key="none"]')?.textContent).toBe("No Status1")
+      expect(reading.textContent).toBe("Reading")
+      expect(host.querySelector('[data-group-key="none"]')?.textContent).toBe("No Status")
       expect(rowIds()).toHaveLength(4)
 
       act(() => host.querySelector<HTMLButtonElement>('[data-group-key="opt:o1"] button')!.click())

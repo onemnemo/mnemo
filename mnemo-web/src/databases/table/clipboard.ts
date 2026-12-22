@@ -37,7 +37,6 @@ export function parseTsv(text: string): string[][] {
     if (char === '"' && value === "" && !pending) {
       pending = true
       at++
-      let closed = false
       while (at < end) {
         if (text[at] === '"') {
           if (text[at + 1] === '"') {
@@ -46,12 +45,10 @@ export function parseTsv(text: string): string[][] {
             continue
           }
           at++
-          closed = true
           break
         }
         value += text[at++]
       }
-      if (!closed) pending = true
       continue
     }
     if (char === "\t") {

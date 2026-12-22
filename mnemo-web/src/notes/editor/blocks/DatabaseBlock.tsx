@@ -106,7 +106,7 @@ export function DatabaseHeader({
         )
       )}
       {viewTabs != null && (
-        <div data-slot="database-view-tabs" className="relative mt-1.5 flex items-center gap-2">
+        <div data-slot="database-view-tabs" className={cn('relative flex items-center gap-2', title !== null && 'mt-1.5')}>
           {viewTabs}
           {tools != null && (
             <div className="flex shrink-0 items-center gap-0.5">

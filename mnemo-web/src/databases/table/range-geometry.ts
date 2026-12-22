@@ -22,8 +22,8 @@ export function columnOffsets(widths: readonly number[]): number[] {
  */
 export function rangeRects(
   range: GridRange,
-  rowIds: readonly string[],
-  entryIndexOf: ReadonlyMap<string, number>,
+  /** The entry each row of the layout is drawn at. */
+  rowEntries: readonly number[],
   offsets: readonly number[],
   rowHeight: number,
 ): RangeRect[] {
@@ -36,8 +36,7 @@ export function rangeRects(
     if (runStart >= 0) rects.push({ top: runStart * rowHeight, height: (previous - runStart + 1) * rowHeight, left, width })
   }
   for (let row = range.rowFrom; row <= range.rowTo; row++) {
-    const entry = entryIndexOf.get(rowIds[row])
-    if (entry === undefined) continue
+    const entry = rowEntries[row]
     if (entry !== previous + 1) {
       close()
       runStart = entry

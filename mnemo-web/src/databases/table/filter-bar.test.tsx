@@ -125,7 +125,7 @@ afterEach(() => {
 const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } })
 
 /** Every write answers with `answer`, or with the cached database later stamped, which carries the optimistic change as the host would. */
-function mount(views: unknown[], options: { editable?: boolean; answer?: (call: Call) => DatabaseDto | null; rows?: DatabaseRowDto[]; delayMs?: number } = {}) {
+function mount(views: unknown[], options: { editable?: boolean; answer?: (call: Call) => DatabaseDto | null; rows?: DatabaseRowDto[]; delayMs?: number; barClosed?: boolean } = {}) {
   const dto = databaseDto(views)
   client.setQueryData(databaseKey("db"), dto)
   client.setQueryData(databaseRowsKey("db"), (options.rows ?? rows).map(rowFromDto))
@@ -148,6 +148,9 @@ function mount(views: unknown[], options: { editable?: boolean; answer?: (call: 
       </StrictMode>,
     ),
   )
+  // The bar starts closed, and most of these tests are about what is in it.
+  const opener = host.querySelector<HTMLElement>("button[data-active][aria-expanded='false']")
+  if (opener && !options.barClosed) click(opener)
 }
 
 const writes = (): Call[] =>
@@ -197,20 +200,14 @@ describe("the bar", () => {
     mount([barView])
 
     const bar = host.querySelector("[data-database-bar]")!
-    expect([...bar.querySelectorAll("[data-pill]")].map((el) => el.textContent)).toEqual(["Name, Pages", "Pages greater than 4"])
+    expect([...bar.querySelectorAll("[data-pill]")].map((el) => el.textContent)).toEqual(["NamePages", "Pages greater than 4"])
     expect(bar.lastElementChild?.textContent).toBe("Add filter")
   })
 
-  it("tints the sort pill with the accent and shows the direction of a single sort", () => {
+  it("shows a single sort with its direction", () => {
     mount([{ ...plainView, sorts: [{ id: "s1", propertyId: "qty", direction: "desc" }] }])
-    expect(pill("sort")!.className).toContain("text-accent-ink")
     expect(pill("sort")!.querySelector("svg")!.getAttribute("class")).toContain("lucide-arrow-down")
     expect(pill("f1")).toBeNull()
-  })
-
-  it("shows both arrows once two sorts apply", () => {
-    mount([barView])
-    expect(pill("sort")!.querySelector("svg")!.getAttribute("class")).toContain("lucide-arrow-up-down")
   })
 
   it("is not there while the view has no filter or sort", () => {
@@ -218,18 +215,25 @@ describe("the bar", () => {
     expect(host.querySelector("[data-database-bar]")).toBeNull()
   })
 
-  it("counts the pages, and says how many a filter leaves", () => {
-    const count = () => host.querySelector("[data-row-count]")?.textContent
-    mount([plainView])
-    expect(count()).toBe("3 pages")
-    act(() => root!.unmount())
-    mount([{ ...plainView, filters: [pagesOver4] }])
-    expect(count()).toBe("1 of 3 pages")
+  it("starts closed, with only the buttons marked", () => {
+    mount([{ ...plainView, filters: [pagesOver4] }], { barClosed: true })
+    expect(host.querySelector("[data-database-bar]")).toBeNull()
+    expect(byLabel("Filter")!.hasAttribute("data-active")).toBe(true)
+    expect(byLabel("Sort")!.hasAttribute("data-active")).toBe(false)
+    expect(rowIds()).toHaveLength(1)
   })
 
-  it("reads a count once more than two sorts apply", () => {
-    mount([{ ...plainView, sorts: [...sorts, { id: "s3", propertyId: "st", direction: "asc" }] }])
-    expect(pillText("sort")).toBe("3 sorts")
+  it("shows the direction of every sort", () => {
+    mount([{ ...plainView, sorts }])
+    const arrows = [...pill("sort")!.querySelectorAll("[data-direction]")].map((el) => `${el.getAttribute("data-direction")!} ${el.textContent!}`)
+    expect(arrows).toEqual(sorts.map((sort) => `${sort.direction} ${sort.propertyId === "title" ? "Name" : "Pages"}`))
+  })
+
+  it("has no filter, sort or search button in a database with no pages", () => {
+    mount([plainView], { rows: [] })
+    for (const label of ["Filter", "Sort", "Search"]) expect(byLabel(label)).toBeNull()
+    expect(byLabel("View settings")).not.toBeNull()
+    expect(button("New")).toBeDefined()
   })
 
   it("shows a filter on a deleted or unknown property as a grey pill that can be removed", async () => {
@@ -589,7 +593,7 @@ describe("the toolbar", () => {
     expect(sortRows()).toEqual(["snew"])
   })
 
-  it("hides and shows the bar from the Filter button while filters exist", () => {
+  it("closes and opens the bar from the Filter button while filters exist", () => {
     mount([barView])
     click(byLabel("Filter"))
     expect(host.querySelector("[data-database-bar]")).toBeNull()
@@ -597,9 +601,10 @@ describe("the toolbar", () => {
     expect(host.querySelector("[data-database-bar]")).not.toBeNull()
   })
 
-  it("opens the sort popover from the Sort button while sorts exist", () => {
-    mount([barView])
+  it("opens the bar from the Sort button while sorts exist", () => {
+    mount([barView], { barClosed: true })
     click(byLabel("Sort"))
+    click(pill("sort"))
     expect(sortRows()).toEqual(["s1", "s2"])
   })
 })
@@ -658,11 +663,11 @@ describe("search", () => {
     expect(window.location.hash).toBe("#/notes/r9")
   })
 
-  it("stays in a read only table, which has no other tool", () => {
-    mount([barView], { editable: false })
+  it("stays in a read only table, where Filter and Sort show only what the view has", () => {
+    mount([{ ...plainView, sorts }], { editable: false })
     expect(byLabel("Search")).not.toBeNull()
+    expect(byLabel("Sort")).not.toBeNull()
     expect(byLabel("Filter")).toBeNull()
-    expect(byLabel("Sort")).toBeNull()
     expect(byLabel("View settings")).toBeNull()
   })
 })
@@ -851,7 +856,7 @@ describe("read only", () => {
     mount([barView], { editable: false })
 
     const bar = host.querySelector("[data-database-bar]")!
-    expect([...bar.querySelectorAll("[data-pill]")].map((el) => el.textContent)).toEqual(["Name, Pages", "Pages greater than 4"])
+    expect([...bar.querySelectorAll("[data-pill]")].map((el) => el.textContent)).toEqual(["NamePages", "Pages greater than 4"])
     expect(bar.querySelectorAll("button")).toHaveLength(0)
     expect(bar.textContent).not.toContain("Add filter")
 
@@ -1014,7 +1019,7 @@ describe("the bar and the views", () => {
   const tab = (label: string) => [...document.querySelectorAll<HTMLElement>("[role='tab']")].find((el) => el.textContent?.trim() === label)!
 
   it("opens the filter a property already has from the column menu, and adds no second one", async () => {
-    mount([barView])
+    mount([barView], { barClosed: true })
     openColumnMenu("qty")
     choose("Filter")
     await settle()
@@ -1024,26 +1029,32 @@ describe("the bar and the views", () => {
     expect(host.querySelectorAll("[data-pill]")).toHaveLength(2)
   })
 
-  it("shows the bar again after a switch to another view", () => {
-    mount([barView, { id: "v2", name: "Second", layout: "table", order: "b", sorts: [{ id: "s9", propertyId: "title", direction: "asc" }] }])
+  it("goes from the filters to the sorts with the bar open", () => {
+    mount([barView], { barClosed: true })
+    expect(byLabel("Filter")!.getAttribute("aria-description")).toBe("Pages")
     click(byLabel("Filter"))
-    expect(host.querySelector("[data-database-bar]")).toBeNull()
-
-    click(tab("Second"))
+    click(byLabel("Sort"))
     expect(host.querySelector("[data-database-bar]")).not.toBeNull()
+    expect(sortRows()).toEqual(["s1", "s2"])
   })
 
-  it("shows the hidden bar when a sort is added", async () => {
-    const added = { ...barView, sorts: [...sorts, { id: "s3", propertyId: "st", direction: "asc" }] }
-    mount([barView], { answer: (call) => (call.method === "POST" ? { ...databaseDto([added]), updatedAt: LATER } : null) })
-    click(byLabel("Filter"))
+  it("closes the bar on a switch to another view", () => {
+    mount([barView, { id: "v2", name: "Second", layout: "table", order: "b", sorts: [{ id: "s9", propertyId: "title", direction: "asc" }] }])
+    expect(host.querySelector("[data-database-bar]")).not.toBeNull()
+
+    click(tab("Second"))
     expect(host.querySelector("[data-database-bar]")).toBeNull()
+  })
+
+  it("leaves the bar closed when a column menu adds a sort", async () => {
+    const added = { ...barView, sorts: [...sorts, { id: "s3", propertyId: "st", direction: "asc" }] }
+    mount([barView], { barClosed: true, answer: (call) => (call.method === "POST" ? { ...databaseDto([added]), updatedAt: LATER } : null) })
 
     openColumnMenu("st")
     choose("Sort ascending")
     await settle()
     expect(writes()[0]).toMatchObject({ method: "POST" })
-    expect(host.querySelector("[data-database-bar]")).not.toBeNull()
+    expect(host.querySelector("[data-database-bar]")).toBeNull()
   })
 
   it("switches to the copy after Duplicate view", async () => {

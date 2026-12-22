@@ -36,7 +36,7 @@ export interface RowGutterProps {
   onHover: (rowId: string) => void
   onLeave: (rowId: string) => void
   onSelect: (rowId: string, shift: boolean) => void
-  onMenu: (rowId: string | null) => void
+  onMenu: (rowId: string | null, groupKey: string) => void
   onMenuClosed?: (event: Event) => void
   onDragStart: (rowId: string, groupKey: string, event: ReactPointerEvent) => void
 }
@@ -89,7 +89,7 @@ export const RowGutter = memo(function RowGutter({
         <span className="relative">
           {/* The anchor is inert, so the menu opens from a click that ends the press and not from its start, which belongs to the drag. */}
           {menuOpen ? (
-            <Menu open onOpenChange={(open) => (open ? undefined : onMenu(null))}>
+            <Menu open onOpenChange={(open) => (open ? undefined : onMenu(null, groupKey))}>
               <MenuTrigger asChild>
                 <span aria-hidden className="pointer-events-none absolute inset-0" />
               </MenuTrigger>
@@ -114,11 +114,11 @@ export const RowGutter = memo(function RowGutter({
             onPointerDown={(event) => onDragStart(rowId, groupKey, event)}
             // A keyboard press arrives as a click with no pointer; a pointer press is told apart by the drag.
             onClick={(event) => {
-              if (event.detail === 0) onMenu(rowId)
+              if (event.detail === 0) onMenu(rowId, groupKey)
             }}
             onContextMenu={(event) => {
               event.preventDefault()
-              onMenu(rowId)
+              onMenu(rowId, groupKey)
             }}
           />
         </span>

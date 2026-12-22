@@ -240,115 +240,110 @@ export function ViewSettings({
   ]
 
   return (
-    <>
-      <Popover
-        open={open}
-        onOpenChange={onOpenChange}
-      >
-        <PopoverTrigger asChild>
-          <IconButton icon="settings-2" iconSize={16} label={t("NotesEditor", "DatabaseViewSettings")} />
-        </PopoverTrigger>
-        <PopoverContent align="end" label={t("NotesEditor", "DatabaseViewSettings")} className="scroll-thin w-[264px] overflow-y-auto">
-          {panel === "root" ? (
-            <div>
-              <MenuTextField
-                key={view.id}
-                initial={view.name ?? ""}
-                label={t("NotesEditor", "DatabaseViewName")}
-                placeholder={t("NotesEditor", layout?.viewKey ?? "DatabaseViewUntitled")}
-                onCommit={(name) => tabActions.rename(view.id, name)}
-              />
-              {rows.map((row) =>
-                row.toggle ? (
-                  <label key={row.id} className={itemClass()}>
-                    <RowLabel row={row} />
-                    <Switch checked={row.toggle.checked} onChange={row.toggle.onChange} label={row.label} />
-                  </label>
-                ) : (
-                  <button key={row.id} type="button" onClick={() => row.panel && setPanel(row.panel)} className={`${itemClass()} ${HOVER} w-full`}>
-                    <RowLabel row={row} />
-                    {row.hint ? <span className={HINT_CLASS}>{row.hint}</span> : null}
-                    <AppIcon name="chevron-right" size={12} className={ICON_CLASS} />
-                  </button>
-                ),
-              )}
-              {view.layout === "table" && Object.keys(view.widths ?? {}).length > 0 ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onOpenChange(false)
-                    actions.resetWidths()
-                  }}
-                  className={`${itemClass()} ${HOVER} w-full`}
-                >
-                  <AppIcon name="notes/width" size={15} className={ICON_CLASS} />
-                  <span className="flex-1 truncate text-left">{t("NotesEditor", "DatabaseResetWidths")}</span>
+    <Popover open={open} onOpenChange={onOpenChange}>
+      <PopoverTrigger asChild>
+        <IconButton icon="settings-2" iconSize={16} label={t("NotesEditor", "DatabaseViewSettings")} />
+      </PopoverTrigger>
+      <PopoverContent align="end" label={t("NotesEditor", "DatabaseViewSettings")} className="scroll-thin w-[264px] overflow-y-auto">
+        {panel === "root" ? (
+          <div>
+            <MenuTextField
+              key={view.id}
+              initial={view.name ?? ""}
+              label={t("NotesEditor", "DatabaseViewName")}
+              placeholder={t("NotesEditor", layout?.viewKey ?? "DatabaseViewUntitled")}
+              onCommit={(name) => tabActions.rename(view.id, name)}
+            />
+            {rows.map((row) =>
+              row.toggle ? (
+                <label key={row.id} className={itemClass()}>
+                  <RowLabel row={row} />
+                  <Switch checked={row.toggle.checked} onChange={row.toggle.onChange} label={row.label} />
+                </label>
+              ) : (
+                <button key={row.id} type="button" onClick={() => row.panel && setPanel(row.panel)} className={`${itemClass()} ${HOVER} w-full`}>
+                  <RowLabel row={row} />
+                  {row.hint ? <span className={HINT_CLASS}>{row.hint}</span> : null}
+                  <AppIcon name="chevron-right" size={12} className={ICON_CLASS} />
                 </button>
-              ) : null}
-              <div role="separator" className={SEPARATOR_CLASS} />
+              ),
+            )}
+            {view.layout === "table" && Object.keys(view.widths ?? {}).length > 0 ? (
               <button
                 type="button"
                 onClick={() => {
                   onOpenChange(false)
-                  void tabActions.duplicate(view.id).then((id) => {
-                    if (id !== null) onSwitchView(id)
-                  })
+                  actions.resetWidths()
                 }}
                 className={`${itemClass()} ${HOVER} w-full`}
               >
-                <AppIcon name="copy" size={15} className={ICON_CLASS} />
-                <span className="flex-1 truncate text-left">{t("NotesEditor", "DatabaseDuplicateView")}</span>
+                <AppIcon name="notes/width" size={15} className={ICON_CLASS} />
+                <span className="flex-1 truncate text-left">{t("NotesEditor", "DatabaseResetWidths")}</span>
               </button>
-              <button
-                type="button"
-                onClick={() => {
-                  onOpenChange(false)
-                  onExportCsv()
-                }}
-                className={`${itemClass()} ${HOVER} w-full`}
-              >
-                <AppIcon name="download" size={15} className={ICON_CLASS} />
-                <span className="flex-1 truncate text-left">{t("NotesEditor", "DatabaseExportCsv")}</span>
-              </button>
-              <button type="button" disabled={viewCount <= 1} onClick={() => {
+            ) : null}
+            <div role="separator" className={SEPARATOR_CLASS} />
+            <button
+              type="button"
+              onClick={() => {
                 onOpenChange(false)
-                onDelete(view.id)
-              }} className={`${itemClass(true)} w-full hover:bg-danger-wash disabled:pointer-events-none disabled:opacity-45`}>
-                <AppIcon name="trash-2" size={15} />
-                <span className="flex-1 truncate text-left">{t("NotesEditor", "DatabaseDeleteView")}</span>
-              </button>
+                void tabActions.duplicate(view.id).then((id) => {
+                  if (id !== null) onSwitchView(id)
+                })
+              }}
+              className={`${itemClass()} ${HOVER} w-full`}
+            >
+              <AppIcon name="copy" size={15} className={ICON_CLASS} />
+              <span className="flex-1 truncate text-left">{t("NotesEditor", "DatabaseDuplicateView")}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                onOpenChange(false)
+                onExportCsv()
+              }}
+              className={`${itemClass()} ${HOVER} w-full`}
+            >
+              <AppIcon name="download" size={15} className={ICON_CLASS} />
+              <span className="flex-1 truncate text-left">{t("NotesEditor", "DatabaseExportCsv")}</span>
+            </button>
+            <button type="button" disabled={viewCount <= 1} onClick={() => {
+              onOpenChange(false)
+              onDelete(view.id)
+            }} className={`${itemClass(true)} w-full hover:bg-danger-wash disabled:pointer-events-none disabled:opacity-45`}>
+              <AppIcon name="trash-2" size={15} />
+              <span className="flex-1 truncate text-left">{t("NotesEditor", "DatabaseDeleteView")}</span>
+            </button>
+          </div>
+        ) : (
+          <div>
+            <div className="flex items-center gap-1 pb-1">
+              <IconButton icon="chevron-left" iconSize={14} label={t("Common", "Back")} onClick={() => setPanel("root")} />
+              <h3 className="text-[13.5px] font-medium text-ink">{t("NotesEditor", PANEL_TITLE[panel])}</h3>
             </div>
-          ) : (
-            <div>
-              <div className="flex items-center gap-1 pb-1">
-                <IconButton icon="chevron-left" iconSize={14} label={t("Common", "Back")} onClick={() => setPanel("root")} />
-                <h3 className="text-[13.5px] font-medium text-ink">{t("NotesEditor", PANEL_TITLE[panel])}</h3>
+            {panel === "properties" ? <EditProperties schema={schema} view={view} actions={actions} onDeleteForGood={deleteForGood} /> : null}
+            {panel === "group" ? <GroupPanel schema={schema} view={view} groups={groups} viewActions={viewActions} /> : null}
+            {panel === "layout" ? (
+              <div role="group" aria-label={t("NotesEditor", "DatabaseSettingsLayout")}>
+                {LAYOUTS.map((info) => (
+                  <ChoiceRow
+                    key={info.id}
+                    icon={info.icon}
+                    label={t("NotesEditor", info.layoutKey)}
+                    checked={view.layout === info.id}
+                    onSelect={() => viewActions.setLayout(info.id)}
+                  />
+                ))}
               </div>
-              {panel === "properties" ? <EditProperties schema={schema} view={view} actions={actions} onDeleteForGood={deleteForGood} /> : null}
-              {panel === "group" ? <GroupPanel schema={schema} view={view} groups={groups} viewActions={viewActions} /> : null}
-              {panel === "layout" ? (
-                <div role="group" aria-label={t("NotesEditor", "DatabaseSettingsLayout")}>
-                  {LAYOUTS.map((info) => (
-                    <ChoiceRow
-                      key={info.id}
-                      icon={info.icon}
-                      label={t("NotesEditor", info.layoutKey)}
-                      checked={view.layout === info.id}
-                      onSelect={() => viewActions.setLayout(info.id)}
-                    />
-                  ))}
-                </div>
-              ) : null}
-              {panel === "openIn" ? (
-                <div role="group" aria-label={t("NotesEditor", "DatabaseOpenIn")}>
-                  <ChoiceRow icon="panel-right" label={t("NotesEditor", "DatabaseOpenInPeek")} checked={!openInPage} onSelect={() => viewActions.setOpenIn("peek")} />
-                  <ChoiceRow icon="file-text" label={t("NotesEditor", "DatabaseOpenInPage")} checked={openInPage} onSelect={() => viewActions.setOpenIn("page")} />
-                </div>
-              ) : null}
-            </div>
-          )}
-        </PopoverContent>
-      </Popover>
-    </>
+            ) : null}
+            {panel === "openIn" ? (
+              <div role="group" aria-label={t("NotesEditor", "DatabaseOpenIn")}>
+                <ChoiceRow icon="panel-right" label={t("NotesEditor", "DatabaseOpenInPeek")} checked={!openInPage} onSelect={() => viewActions.setOpenIn("peek")} />
+                <ChoiceRow icon="file-text" label={t("NotesEditor", "DatabaseOpenInPage")} checked={openInPage} onSelect={() => viewActions.setOpenIn("page")} />
+              </div>
+            ) : null}
+          </div>
+        )}
+      </PopoverContent>
+    </Popover>
   )
 }

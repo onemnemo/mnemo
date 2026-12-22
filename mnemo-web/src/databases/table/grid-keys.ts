@@ -5,6 +5,8 @@
 
 export interface GridPosition {
   readonly rowId: string
+  /** The group the row is shown in. A table grouped by a multi-select shows a row once for each option it holds. */
+  readonly groupKey?: string
   readonly columnId: string
 }
 
@@ -34,7 +36,7 @@ export function rangeOf(state: GridState, layout: GridLayout): GridRange | null 
   if (!position) return null
   if (state.all) return { rowFrom: 0, rowTo: layout.rowIds.length - 1, columnFrom: 0, columnTo: layout.columnIds.length - 1 }
   const other = state.anchor
-    ? { row: layout.rowIds.indexOf(state.anchor.rowId), column: layout.columnIds.indexOf(state.anchor.columnId) }
+    ? { row: rowIndexOf(layout, state.anchor), column: layout.columnIds.indexOf(state.anchor.columnId) }
     : null
   const corner = other && other.row !== -1 && other.column !== -1 ? other : position
   return {
@@ -58,17 +60,20 @@ export function isMultiCell(range: GridRange | null): boolean {
 /** The state after the active cell moves to a cell, keeping the anchor so the range grows. The anchor starts at the cell that was active. */
 function extend(state: GridState, layout: GridLayout, row: number, column: number): GridState {
   const anchor = state.anchor && layout.rowIds.includes(state.anchor.rowId) && layout.columnIds.includes(state.anchor.columnId) ? state.anchor : state.active
-  return { active: { rowId: layout.rowIds[row], columnId: layout.columnIds[column] }, anchor, editing: false }
+  return { active: positionAt(layout, row, column), anchor, editing: false }
 }
 
 /** A range from one cell to another, as Shift+click and a drag make it. */
 export function rangeBetween(anchor: GridPosition, active: GridPosition): GridState {
-  return { active, anchor: anchor.rowId === active.rowId && anchor.columnId === active.columnId ? undefined : anchor, editing: false }
+  const one = anchor.rowId === active.rowId && anchor.groupKey === active.groupKey && anchor.columnId === active.columnId
+  return { active, anchor: one ? undefined : anchor, editing: false }
 }
 
 export interface GridLayout {
   /** Row ids in display order, group headers left out. */
   readonly rowIds: readonly string[]
+  /** The group each of `rowIds` is shown in. Left out, every row is there once. */
+  readonly groupKeys?: readonly string[]
   readonly columnIds: readonly string[]
   /** The title column, whose editor the grid runs itself. Null when the view has none. */
   readonly titleColumnId: string | null
@@ -102,8 +107,8 @@ export interface GridResult {
   readonly effects: readonly GridEffect[]
 }
 
-/** The DOM id of a cell, for `aria-activedescendant`. */
-export const cellId = (gridId: string, rowId: string, columnId: string) => `${gridId}-${rowId}-${columnId}`
+/** The DOM id of a cell, for `aria-activedescendant`. An id takes no spaces, and a text group's key can have some. */
+export const cellId = (gridId: string, groupKey: string, rowId: string, columnId: string) => `${gridId}-${groupKey.replace(/\s+/g, "_")}-${rowId}-${columnId}`
 
 export const IDLE: GridState = { active: null, anchor: undefined, editing: false }
 
@@ -121,13 +126,31 @@ function resultOf(state: GridState, handled = true, effects: readonly GridEffect
 }
 
 function at(layout: GridLayout, row: number, column: number): GridState {
-  return { active: { rowId: layout.rowIds[row], columnId: layout.columnIds[column] }, anchor: undefined, editing: false }
+  return { active: positionAt(layout, row, column), anchor: undefined, editing: false }
+}
+
+export function positionAt(layout: GridLayout, row: number, column: number): GridPosition {
+  return { rowId: layout.rowIds[row], groupKey: layout.groupKeys?.[row], columnId: layout.columnIds[column] }
+}
+
+/** The row's index in the group the position names, or its first one when it is no longer in that group, so a changed value does not lose the cell. */
+export function rowIndexOf(layout: GridLayout, position: Omit<GridPosition, "columnId">): number {
+  const { groupKeys } = layout
+  const first = layout.rowIds.indexOf(position.rowId)
+  if (first === -1 || !groupKeys || position.groupKey === undefined) return first
+  for (let row = first; row !== -1; row = layout.rowIds.indexOf(position.rowId, row + 1)) if (groupKeys[row] === position.groupKey) return row
+  return first
+}
+
+/** Whether both positions are the same cell of the layout. */
+export function sameCell(layout: GridLayout, a: GridPosition | null, b: GridPosition | null): boolean {
+  return a !== null && b !== null && a.rowId === b.rowId && a.columnId === b.columnId && rowIndexOf(layout, a) === rowIndexOf(layout, b)
 }
 
 /** Where the active cell is in the layout, or null when there is none or it has left the table. */
 export function indexOfActive(state: GridState, layout: GridLayout): { row: number; column: number } | null {
   if (!state.active) return null
-  const row = layout.rowIds.indexOf(state.active.rowId)
+  const row = rowIndexOf(layout, state.active)
   const column = layout.columnIds.indexOf(state.active.columnId)
   return row === -1 || column === -1 ? null : { row, column }
 }

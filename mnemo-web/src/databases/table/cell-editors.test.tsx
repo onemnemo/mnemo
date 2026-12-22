@@ -338,7 +338,7 @@ describe("field editors", () => {
     expect(parent).not.toHaveBeenCalled()
   })
 
-  it("only makes a text or number cell active on a click, as Notion does", () => {
+  it("only makes a text or number cell active on a click", () => {
     mount()
     click(cell("r1", "qty"))
     expect(activeAt()).toEqual(["r1/qty"])
@@ -473,6 +473,16 @@ describe("keys on an active cell", () => {
     ])
     expect(batchWrites()).toMatchObject([{ noteId: "r1", clear: ["done"] }])
     expect(activeAt()).toEqual(["r1/done"])
+  })
+
+  it("toggles a checkbox once while the key is held", async () => {
+    mount()
+    activate("r2", "done")
+    press(" ")
+    await settle()
+    expect(press(" ", { repeat: true }).defaultPrevented).toBe(true)
+    await settle()
+    expect(cellWrites()).toEqual([{ row: "r2", body: { set: { done: { t: "check", v: true } } } }])
   })
 
   it("closes the clear toast when Ctrl+Z undoes the clear", async () => {

@@ -45,7 +45,7 @@ export function useRowDrag({
   scroller: () => HTMLElement | null
   onDrop: (move: RowMove) => void
   /** The press ended where it began. */
-  onClick: (rowId: string) => void
+  onClick: (rowId: string, groupKey: string) => void
 }): { drag: RowDrag | null; begin: (rowId: string, groupKey: string, event: ReactPointerEvent) => void } {
   const [drag, setDrag] = useState<RowDrag | null>(null)
   const live = useRef({ items, options, scroller, onDrop, onClick })
@@ -138,7 +138,7 @@ export function useRowDrag({
       const onUp = () => {
         const { started, place } = session
         finish()
-        if (!started) live.current.onClick(rowId)
+        if (!started) live.current.onClick(rowId, groupKey)
         else if (place) live.current.onDrop({ rowId, sourceGroupKey: groupKey, place })
       }
       const onCancel = () => finish()
