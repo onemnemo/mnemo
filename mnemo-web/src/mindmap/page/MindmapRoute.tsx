@@ -334,14 +334,16 @@ export function MindmapRoute({ mapId }: { mapId: string | undefined }) {
           siblings.push(box)
         }
       }
+      const nodes = (scene?.elements ?? []).filter((element) => element.kind === "node")
       return placeChild(
         parent,
         grandparentId ? (boxes.get(grandparentId) ?? null) : null,
         siblings,
         size,
+        nodes,
       )
     },
-    [boxes, hierarchy],
+    [boxes, hierarchy, scene],
   )
 
   const pointerOnCanvas = useCallback((): Point | null => {
