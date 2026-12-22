@@ -85,7 +85,8 @@ export function OverviewRoute() {
     if (!isEditMode) return
 
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key !== "Escape") return
+      // A menu that closed on this press has already marked it as handled.
+      if (event.key !== "Escape" || event.defaultPrevented) return
       // The settings dialog handles this press itself.
       if (isModalOpen()) return
 

@@ -2,6 +2,8 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest"
 
+import { useI18nStore } from "@/i18n/store"
+
 import type { ActivityDay } from "../../data/useDailyActivity"
 import { mountWidget, type Mounted } from "../test-mount"
 
@@ -68,5 +70,17 @@ describe("StreakWidget", () => {
 
   it("paints a loading state", () => {
     expect(show(1, { state: "loading", days: [], retry: () => {} }).querySelector("[data-slot=skeleton]")).not.toBeNull()
+  })
+})
+
+describe("the unit", () => {
+  afterEach(() => useI18nStore.setState({ bundle: {} }))
+
+  it("agrees with the count", () => {
+    useI18nStore.setState({ bundle: { WidgetStreak: { Days_one: "day", Days_other: "days" } } })
+    const once = days.map((day, index) => ({ ...day, reviews: index === days.length - 1 ? 4 : 0 }))
+    expect(show(1, { state: "ready", days: once, retry: () => {} }).textContent).toMatch(/1day(?!s)/)
+    mounted?.unmount()
+    expect(show(2).textContent).toContain("12days")
   })
 })

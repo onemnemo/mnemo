@@ -26,9 +26,9 @@ export function DuePanel({
   if (due.total === 0) return <CaughtUpBox ahead={ahead} onAhead={onAhead} />
 
   const legend = [
-    { fill: "bg-state-due", format: "SummaryReviewFormat", value: due.due },
-    { fill: "bg-state-learn", format: "SummaryLearnFormat", value: due.learning },
     { fill: "bg-state-new", format: "SummaryNewFormat", value: due.new },
+    { fill: "bg-state-learn", format: "SummaryLearnFormat", value: due.learning },
+    { fill: "bg-state-due", format: "SummaryReviewFormat", value: due.due },
   ] as const
 
   return (

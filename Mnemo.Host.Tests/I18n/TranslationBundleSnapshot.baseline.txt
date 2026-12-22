@@ -3,9 +3,9 @@
 # The hash covers every namespace, key and value, so a changed string moves it too.
 
 culture en
-sha256 1c125e04d5ca3e4a7fdfba6a99e90aadba33dfe08750f759d7706fe54f88fe39
+sha256 158e49b9983ec8c948fd622588e594c67bcb755accdda1468a1023f35fcad928
 namespaces 38
-keys 3483
+keys 3482
   App 80
   Common 127
   EmojiPicker 16
@@ -39,16 +39,16 @@ keys 3483
   WidgetForecast 7
   WidgetGoals 18
   WidgetLeeches 4
-  WidgetLibrary 37
+  WidgetLibrary 35
   WidgetRecent 6
   WidgetRetention 4
-  WidgetStreak 6
+  WidgetStreak 7
   WidgetToday 13
 
 culture de
-sha256 53defe6667ca41b9651e33ab6a09e7d1fe00048805c73ab6c8d4b61f6161b16d
+sha256 401b22e7583d9ba805aa562136d8600870458be4128a0285279e1491528fff3c
 namespaces 38
-keys 3483
+keys 3482
   App 80
   Common 127
   EmojiPicker 16
@@ -82,16 +82,16 @@ keys 3483
   WidgetForecast 7
   WidgetGoals 18
   WidgetLeeches 4
-  WidgetLibrary 37
+  WidgetLibrary 35
   WidgetRecent 6
   WidgetRetention 4
-  WidgetStreak 6
+  WidgetStreak 7
   WidgetToday 13
 
 culture es
-sha256 7dcd839735cbb745e674e7eebcf6268915193046dd0a8e2250cafe3759670b97
+sha256 9ec09cc08d082742cdc146179cd49e2aebe074a8af7ae6923e1878499400a4a9
 namespaces 38
-keys 3483
+keys 3482
   App 80
   Common 127
   EmojiPicker 16
@@ -125,16 +125,16 @@ keys 3483
   WidgetForecast 7
   WidgetGoals 18
   WidgetLeeches 4
-  WidgetLibrary 37
+  WidgetLibrary 35
   WidgetRecent 6
   WidgetRetention 4
-  WidgetStreak 6
+  WidgetStreak 7
   WidgetToday 13
 
 culture fr
-sha256 8df2cc367c9f2b2b06882cd12b1c233a5eec4b77a841a8bba04dd16bc2c5486a
+sha256 3aa941644491861884439f5c195d01e098cd9bf4c9924ca1f6adfb83702e429a
 namespaces 38
-keys 3483
+keys 3482
   App 80
   Common 127
   EmojiPicker 16
@@ -168,16 +168,16 @@ keys 3483
   WidgetForecast 7
   WidgetGoals 18
   WidgetLeeches 4
-  WidgetLibrary 37
+  WidgetLibrary 35
   WidgetRecent 6
   WidgetRetention 4
-  WidgetStreak 6
+  WidgetStreak 7
   WidgetToday 13
 
 culture ja
-sha256 912920309182a88879362a76711973228a83f1526feab4fe273a93a67187c6e4
+sha256 2c340da66b53c99e2140ba2ff4b22fb67a2c3cbd9686fc810aa7e3a07e8dd8f1
 namespaces 38
-keys 3483
+keys 3482
   App 80
   Common 127
   EmojiPicker 16
@@ -211,16 +211,16 @@ keys 3483
   WidgetForecast 7
   WidgetGoals 18
   WidgetLeeches 4
-  WidgetLibrary 37
+  WidgetLibrary 35
   WidgetRecent 6
   WidgetRetention 4
-  WidgetStreak 6
+  WidgetStreak 7
   WidgetToday 13
 
 culture nb
-sha256 ffcb5c6d6f72de988214240d0be6be8a8eae6954c6f3db825f0b0b5f5b9c7a71
+sha256 5304c4766a9e49ce3051d41de562dad6ebffd8a01c17846ef2ca4bc9d386472e
 namespaces 38
-keys 3483
+keys 3482
   App 80
   Common 127
   EmojiPicker 16
@@ -254,8 +254,8 @@ keys 3483
   WidgetForecast 7
   WidgetGoals 18
   WidgetLeeches 4
-  WidgetLibrary 37
+  WidgetLibrary 35
   WidgetRecent 6
   WidgetRetention 4
-  WidgetStreak 6
+  WidgetStreak 7
   WidgetToday 13

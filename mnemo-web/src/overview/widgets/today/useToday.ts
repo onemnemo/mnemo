@@ -5,11 +5,6 @@ import { useAggregateDueQuery, useDecksQuery } from "@/flashcards/api"
 
 const DECK_ROWS = 6
 
-// Nine seconds a card is the scheduler's own pacing.
-export function estimateMinutes(cards: number): number {
-  return Math.max(1, Math.round((cards * 9) / 60))
-}
-
 export interface TodayDeck {
   id: string
   name: string

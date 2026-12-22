@@ -1658,8 +1658,6 @@
     "OnlyOnce": "This widget can only be added once.",
     "RemoveFromHomeFormat": "Remove {0} from Home",
     "NoResultsHint": "Try another search or category.",
-    "CommunityEmpty": "No community widgets available",
-    "CommunityEmptyHint": "Browse the other categories for built-in widgets.",
     "SampleDeckOne": "Cell biology",
     "SampleDeckTwo": "Spanish verbs",
     "SampleDeckThree": "Anatomy",
@@ -1769,7 +1767,8 @@
   "WidgetStreak": {
     "Title": "Streak",
     "Description": "Consecutive study days and recent activity.",
-    "Days": "days",
+    "Days_one": "day",
+    "Days_other": "days",
     "BestFormat": "Best: {0}",
     "ReviewsOnDayOne": "{count} review on {1}",
     "ReviewsOnDayMany": "{count} reviews on {1}"

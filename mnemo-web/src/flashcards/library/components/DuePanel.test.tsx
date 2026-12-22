@@ -52,11 +52,11 @@ function render(props: Partial<Parameters<typeof DuePanel>[0]> & { due: DueCount
 }
 
 describe("the Today box", () => {
-  it("sets each count in bold in a legend under the bar, due first", () => {
+  it("sets each count in bold in a legend under the bar, in the order Home uses", () => {
     render({ due: busy })
 
     const bold = [...container.querySelectorAll("b")].map((b) => b.textContent)
-    expect(bold).toEqual(["165", "80", "334"])
+    expect(bold).toEqual(["334", "80", "165"])
   })
 
   it("puts the time on its own and drops the deck count and the dots", () => {

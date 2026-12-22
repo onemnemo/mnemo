@@ -12,7 +12,7 @@ vi.mock("./useRecentNotes", () => ({ useRecentNotes: () => state.data }))
 const rows = Array.from({ length: 10 }, (_, index) => ({
   noteId: `n${index}`,
   title: `Note ${index}`,
-  meta: `Biology / Cells · ${index}d`,
+  meta: `Biology / Cells, ${index}d`,
   date: `${index}d`,
   emoji: index === 0 ? "🍋" : null,
 }))

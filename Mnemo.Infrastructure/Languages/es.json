@@ -1658,8 +1658,6 @@
     "OnlyOnce": "Este widget solo se puede añadir una vez.",
     "RemoveFromHomeFormat": "Quitar {0} de Inicio",
     "NoResultsHint": "Prueba otra búsqueda o categoría.",
-    "CommunityEmpty": "No hay widgets de la comunidad disponibles",
-    "CommunityEmptyHint": "Explora las otras categorías para ver los widgets integrados.",
     "SampleDeckOne": "Biología celular",
     "SampleDeckTwo": "Verbos en español",
     "SampleDeckThree": "Anatomía",
@@ -1769,7 +1767,8 @@
   "WidgetStreak": {
     "Title": "Racha",
     "Description": "Días seguidos de estudio y actividad reciente.",
-    "Days": "días",
+    "Days_one": "día",
+    "Days_other": "días",
     "BestFormat": "Mejor: {0}",
     "ReviewsOnDayOne": "{count} repaso el {1}",
     "ReviewsOnDayMany": "{count} repasos el {1}"

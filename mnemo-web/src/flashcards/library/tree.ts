@@ -11,7 +11,7 @@ export const RETENTION_TRACK_WIDTH = 34
 
 export const RETENTION_HIGH_THRESHOLD = 70
 
-// Cards per minute for the banner estimate.
+// Every estimate made before a session has a pace of its own uses this.
 const CARDS_PER_MINUTE = 11
 
 export interface FolderCounts {

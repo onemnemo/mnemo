@@ -1658,8 +1658,6 @@
     "OnlyOnce": "Dieses Widget kann nur einmal hinzugefügt werden.",
     "RemoveFromHomeFormat": "{0} von Start entfernen",
     "NoResultsHint": "Versuche eine andere Suche oder Kategorie.",
-    "CommunityEmpty": "Keine Community-Widgets verfügbar",
-    "CommunityEmptyHint": "Stöbere in den anderen Kategorien nach integrierten Widgets.",
     "SampleDeckOne": "Zellbiologie",
     "SampleDeckTwo": "Spanische Verben",
     "SampleDeckThree": "Anatomie",
@@ -1769,7 +1767,8 @@
   "WidgetStreak": {
     "Title": "Serie",
     "Description": "Lerntage in Folge und letzte Aktivität.",
-    "Days": "Tage",
+    "Days_one": "Tag",
+    "Days_other": "Tage",
     "BestFormat": "Bestwert: {0}",
     "ReviewsOnDayOne": "{count} Wiederholung am {1}",
     "ReviewsOnDayMany": "{count} Wiederholungen am {1}"

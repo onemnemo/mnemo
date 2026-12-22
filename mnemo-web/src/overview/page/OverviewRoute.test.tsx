@@ -289,6 +289,14 @@ describe("OverviewRoute edit mode", () => {
     expect(container.textContent).not.toContain("EditingHint")
   })
 
+  it("keeps editing when a menu has taken the Escape", async () => {
+    await customize()
+    const press = new KeyboardEvent("keydown", { key: "Escape", cancelable: true })
+    press.preventDefault()
+    await act(async () => window.dispatchEvent(press))
+    expect(useOverviewStore.getState().isEditMode).toBe(true)
+  })
+
   it("keeps the board on screen when the last tile is removed, so there is somewhere to add one back", async () => {
     await customize()
     await act(async () => removeTile()?.click())

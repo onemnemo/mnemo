@@ -101,9 +101,10 @@ describe("buildRecentRows", () => {
     expect(buildRecentRows([note("n1", "Krebs", "not a date")], [], [], OPTIONS)).toEqual([])
   })
 
-  it("names the database of a row and leaves out rows without a name or a live database", () => {
-    const row = (id: string, title: string, databaseId: string) => ({ ...note(id, title, "2026-08-10T09:00:00Z"), databaseId })
-    const rows = buildRecentRows([row("a", "Dune", "books"), row("b", " ", "books"), row("c", "Lost", "gone")], [], [], {
+  it("names the database of a row and leaves out rows without a name, an edit or a live database", () => {
+    const row = (id: string, title: string, databaseId: string) => ({ ...note(id, title, "2026-08-10T09:00:00Z"), createdAt: "2026-08-09T09:00:00Z", databaseId })
+    const imported = { ...row("d", "Imported", "books"), createdAt: "2026-08-10T08:59:59.990Z" }
+    const rows = buildRecentRows([imported, row("a", "Dune", "books"), row("b", " ", "books"), row("c", "Lost", "gone")], [], [], {
       ...OPTIONS,
       places: buildPlaces(
         [
