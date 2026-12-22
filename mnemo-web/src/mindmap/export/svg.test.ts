@@ -176,6 +176,7 @@ describe("what a node is drawn as", () => {
 
     expect(picture!.markup).toContain("<clipPath")
     expect(picture!.markup).toContain("clip-path=\"url(#mm-clip-c)\"")
+    expect(picture!.markup).toContain('font-variant-ligatures="none"')
   })
 
   it("sizes the language chip in the face it is set in", () => {
@@ -258,7 +259,7 @@ describe("what a node is drawn as", () => {
     expect(picture!.markup).toContain('<tspan>Buy </tspan><tspan font-weight="700">milk</tspan>')
     expect(picture!.markup).toContain('<tspan font-style="italic" text-decoration="underline"> now</tspan>')
     expect(picture!.markup).toContain('<tspan font-family="&quot;Geist Mono&quot;')
-    expect(picture!.markup).toContain('> x</tspan>')
+    expect(picture!.markup).toContain('font-variant-ligatures="none"> x</tspan>')
   })
 
   it("cuts a formatted label along the lines the projector wrapped it into", () => {

@@ -11,6 +11,8 @@
 @theme inline {
     --font-sans: var(--font-sans);
     --font-mono: var(--font-mono);
+    /* The font draws operators such as -> over the letter before them. */
+    --font-mono--font-feature-settings: "liga" 0, "calt" 0;
     --font-math: var(--font-math);
 
     --radius-sm: var(--radius-sm);
@@ -458,6 +460,7 @@
 }
 .chat-prose code {
     font-family: var(--font-mono);
+    font-variant-ligatures: none;
     font-size: 0.875em;
     background: var(--surface-subtle);
     padding: 0.15em 0.35em;

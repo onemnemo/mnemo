@@ -200,6 +200,12 @@ public sealed class NoteTypstPdfParityTests
     }
 
     [Fact]
+    public void Code_prints_without_ligatures()
+    {
+        Assert.Contains("#show raw: set text(font: (\"Geist Mono\", \"DejaVu Sans Mono\"), ligatures: false)", Compose(NoteWith(CodeOf("csharp"))));
+    }
+
+    [Fact]
     public void Code_numbers_its_lines_only_when_asked()
     {
         Assert.Contains("#show raw.line:", Compose(NoteWith(CodeOf("csharp", numbers: true))));

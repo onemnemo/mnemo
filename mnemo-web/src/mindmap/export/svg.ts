@@ -475,6 +475,7 @@ function openText(x: number, y: number, style: TextStyle, anchor: "start" | "mid
     (style.letterSpacing && style.letterSpacing !== "normal"
       ? ` letter-spacing="${escape(style.letterSpacing)}"`
       : "") +
+    (style.family === MONO_FAMILY ? ' font-variant-ligatures="none"' : "") +
     (style.italic ? ' font-style="italic"' : "") +
     (style.strike ? ' text-decoration="line-through"' : "") +
     ' xml:space="preserve">'
@@ -512,7 +513,7 @@ function fragmentAttributes(piece: Fragment, base: TextStyle, paint: Paint): str
     out += ` text-decoration="${decoration.filter(Boolean).join(" ")}"`
   }
   if (piece.code) {
-    out += ` font-family="${escape(MONO_FAMILY)}"`
+    out += ` font-family="${escape(MONO_FAMILY)}" font-variant-ligatures="none"`
   }
   if (piece.superscript || piece.subscript) {
     out += ` baseline-shift="${piece.superscript ? "super" : "sub"}" font-size="${n(base.size * 0.75)}"`
