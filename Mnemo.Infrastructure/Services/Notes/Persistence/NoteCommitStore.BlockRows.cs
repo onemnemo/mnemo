@@ -187,8 +187,8 @@ public sealed partial class NoteCommitStore
         await WriteStoredAsync(conn, tx, noteId, new StoredNote(note, blocks.Count), ct).ConfigureAwait(false);
     }
 
-    /// <summary>False when the change does not fit the stored blocks. Nothing is written then.</summary>
-    private async Task<bool> ApplyToRowsAsync(
+    /// <summary>Refused when the change does not fit the stored blocks.</summary>
+    private async Task<BodyWrite> ApplyToRowsAsync(
         SqliteConnection conn,
         SqliteTransaction tx,
         string noteId,
@@ -198,7 +198,7 @@ public sealed partial class NoteCommitStore
         CancellationToken ct)
     {
         if (!Fits(change, count))
-            return false;
+            return BodyWrite.Refused;
 
         var order = await ReadOrderAsync(conn, tx, noteId, count, ct).ConfigureAwait(false);
         var before = order[..change.From];
@@ -207,16 +207,20 @@ public sealed partial class NoteCommitStore
 
         var sids = before.Select(TopSid).Concat(change.Blocks.Select(block => block.Sid)).Concat(after.Select(TopSid));
         if (BlockSids.HashOf(sids) != change.SidHash || BlockSids.TryPrepareForCommit(change.Blocks, _sids) is not null)
-            return false;
+            return BodyWrite.Refused;
 
         string[] sent = [.. change.Blocks.Select(EntryOf)];
         if (SharesSid(sent, before) || SharesSid(sent, after))
-            return false;
+            return BodyWrite.Refused;
 
         var gone = removed.Select(TopSid).ToHashSet(StringComparer.Ordinal);
         // A row the list does not name would fail the insert, so the editor sends the whole note instead.
         if (await AnyRowAsync(conn, tx, noteId, change.Blocks.Select(block => block.Sid).Where(sid => !gone.Contains(sid)), ct).ConfigureAwait(false))
-            return false;
+            return BodyWrite.Refused;
+
+        // Looked at before the rows are written over.
+        var touchesDatabases = HoldsDatabaseBlock(change.Blocks)
+            || await RowsHoldDatabaseBlockAsync(conn, tx, noteId, gone, ct).ConfigureAwait(false);
 
         Number(change.Blocks, change.From);
         await using (var insert = BlockCommand(conn, tx, noteId, InsertBlockSql))
@@ -233,7 +237,36 @@ public sealed partial class NoteCommitStore
             await WriteOrderAsync(conn, tx, noteId, [.. before, .. sent, .. after], ct).ConfigureAwait(false);
 
         await WriteStoredAsync(conn, tx, noteId, stored with { BlockRows = change.Count }, ct).ConfigureAwait(false);
-        return true;
+        return touchesDatabases ? BodyWrite.Written : BodyWrite.WrittenBesideDatabases;
+    }
+
+    /// <summary>A row that does not parse counts as holding one, so the whole body is looked at. A missing row fails the write later on.</summary>
+    private static async Task<bool> RowsHoldDatabaseBlockAsync(
+        SqliteConnection conn, SqliteTransaction tx, string noteId, IReadOnlyCollection<string> sids, CancellationToken ct)
+    {
+        if (sids.Count == 0)
+            return false;
+
+        await using var cmd = conn.CreateCommand();
+        cmd.Transaction = tx;
+        cmd.CommandText = "SELECT Value FROM NoteBlocks WHERE NoteId = $note AND Sid IN (SELECT value FROM json_each($sids));";
+        cmd.Parameters.AddWithValue("$note", noteId);
+        cmd.Parameters.AddWithValue("$sids", JsonSerializer.Serialize(sids));
+        await using var reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+        while (await reader.ReadAsync(ct).ConfigureAwait(false))
+        {
+            try
+            {
+                if (StorageJson.Parse<Block>(reader, 0) is not { } block || HoldsDatabaseBlock([block]))
+                    return true;
+            }
+            catch (JsonException)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static bool Fits(NoteContentChange change, int count) =>

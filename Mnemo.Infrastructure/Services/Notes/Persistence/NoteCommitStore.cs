@@ -112,25 +112,25 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
     }
 
     public Task<NoteCommitResult> CommitAsync(string noteId, IReadOnlyList<Block>? blocks, long baseVer, string requestId, CancellationToken cancellationToken = default) =>
-        CommitBlocksAsync(noteId, baseVer, requestId, null, async (conn, tx, stored, ct) =>
+        CommitBlocksAsync(noteId, baseVer, requestId, async (conn, tx, stored, ct) =>
         {
             stored.Note.Blocks = blocks is null ? null : [.. blocks];
             BlockSids.Repair(stored.Note.Blocks, _sids);
             await WriteWholeAsync(conn, tx, noteId, stored.Note, ct).ConfigureAwait(false);
-            return true;
+            return BodyWrite.Written;
         }, cancellationToken);
 
     public Task<NoteCommitResult> CommitChangeAsync(string noteId, NoteContentChange change, long baseVer, string requestId, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(change);
-        return CommitBlocksAsync(noteId, baseVer, requestId, change.Blocks, async (conn, tx, stored, ct) =>
+        return CommitBlocksAsync(noteId, baseVer, requestId, async (conn, tx, stored, ct) =>
         {
             if (stored.BlockRows is { } count)
                 return await ApplyToRowsAsync(conn, tx, noteId, stored, count, change, ct).ConfigureAwait(false);
             if (!TryApply(change, stored.Note))
-                return false;
+                return BodyWrite.Refused;
             await WriteWholeAsync(conn, tx, noteId, stored.Note, ct).ConfigureAwait(false);
-            return true;
+            return BodyWrite.Written;
         }, cancellationToken);
     }
 
@@ -152,14 +152,24 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
         return true;
     }
 
-    /// <param name="added">The blocks a change puts in, when the write does not leave the whole body in hand.</param>
-    /// <param name="write">Writes the new body and the note. False when the body does not fit, with nothing written.</param>
+    /// <summary>What a write did to a body.</summary>
+    private enum BodyWrite
+    {
+        /// <summary>The body does not fit and nothing was written.</summary>
+        Refused,
+
+        Written,
+
+        /// <summary>Written, and no block that holds a database was put in, replaced or removed.</summary>
+        WrittenBesideDatabases,
+    }
+
+    /// <param name="write">Writes the new body and the note.</param>
     private Task<NoteCommitResult> CommitBlocksAsync(
         string noteId,
         long baseVer,
         string requestId,
-        IReadOnlyList<Block>? added,
-        Func<SqliteConnection, SqliteTransaction, StoredNote, CancellationToken, Task<bool>> write,
+        Func<SqliteConnection, SqliteTransaction, StoredNote, CancellationToken, Task<BodyWrite>> write,
         CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(noteId);
@@ -186,12 +196,13 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
             // Only the body is taken from the request so a commit cannot change title sid or folder.
             stored.Note.Ver = ver + 1;
             stored.Note.ModifiedAt = DateTime.UtcNow;
-            if (!await write(conn, tx, stored, ct).ConfigureAwait(false))
+            var body = await write(conn, tx, stored, ct).ConfigureAwait(false);
+            if (body == BodyWrite.Refused)
                 return new NoteCommitResult(NoteCommitOutcome.Mismatch, ver);
 
             await WriteValueAsync(conn, tx, CommitKey(noteId), new NoteCommitMark(requestId, ver + 1), ct).ConfigureAwait(false);
             await EnsureIndexedAsync(conn, tx, noteId, ct).ConfigureAwait(false);
-            await NotifyNoteWrittenAsync(conn, tx, stored, added, ct).ConfigureAwait(false);
+            await NotifyNoteWrittenAsync(conn, tx, stored, body == BodyWrite.WrittenBesideDatabases, ct).ConfigureAwait(false);
 
             HintNote(noteId);
             return new NoteCommitResult(NoteCommitOutcome.Applied, ver + 1);
@@ -203,24 +214,11 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
         ArgumentException.ThrowIfNullOrWhiteSpace(noteId);
         ArgumentNullException.ThrowIfNull(metadata);
 
-        return WriteNoteAsync(noteId, async (conn, tx, ct) =>
+        return EditNoteAsync(noteId, note =>
         {
-            var stored = await ReadStoredAsync(conn, tx, noteId, ct).ConfigureAwait(false);
-            // A held note reads as deleted so writes to one get the same answer as writes to nothing.
-            if (stored is null || await IsNoteHeldAsync(conn, tx, noteId, ct).ConfigureAwait(false))
-                return new NoteCommitResult(NoteCommitOutcome.NotFound, 0);
-
-            metadata.ApplyTo(stored.Note);
-            stored.Note.ModifiedAt = DateTime.UtcNow;
-
-            // The version counts body revisions because open editors hold it as an edit token.
-            await WriteStoredAsync(conn, tx, noteId, stored, ct).ConfigureAwait(false);
-            await EnsureIndexedAsync(conn, tx, noteId, ct).ConfigureAwait(false);
-            await NotifyNoteWrittenAsync(conn, tx, stored, null, ct).ConfigureAwait(false);
-
-            HintNote(noteId);
-            return new NoteCommitResult(NoteCommitOutcome.Applied, stored.Note.Ver);
-        }, result => result.Outcome == NoteCommitOutcome.Applied ? (NoteChangeKind.Metadata, noteId, result.Ver) : null, cancellationToken);
+            metadata.ApplyTo(note);
+            return true;
+        }, cancellationToken);
     }
 
     public Task<NoteCommitResult> RenameAsync(string noteId, string title, CancellationToken cancellationToken = default)
@@ -228,22 +226,11 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
         ArgumentException.ThrowIfNullOrWhiteSpace(noteId);
         ArgumentNullException.ThrowIfNull(title);
 
-        return WriteNoteAsync(noteId, async (conn, tx, ct) =>
+        return EditNoteAsync(noteId, note =>
         {
-            var stored = await ReadStoredAsync(conn, tx, noteId, ct).ConfigureAwait(false);
-            if (stored is null || await IsNoteHeldAsync(conn, tx, noteId, ct).ConfigureAwait(false))
-                return new NoteCommitResult(NoteCommitOutcome.NotFound, 0);
-
-            stored.Note.Title = title;
-            stored.Note.ModifiedAt = DateTime.UtcNow;
-
-            await WriteStoredAsync(conn, tx, noteId, stored, ct).ConfigureAwait(false);
-            await EnsureIndexedAsync(conn, tx, noteId, ct).ConfigureAwait(false);
-            await NotifyNoteWrittenAsync(conn, tx, stored, null, ct).ConfigureAwait(false);
-
-            HintNote(noteId);
-            return new NoteCommitResult(NoteCommitOutcome.Applied, stored.Note.Ver);
-        }, result => result.Outcome == NoteCommitOutcome.Applied ? (NoteChangeKind.Metadata, noteId, result.Ver) : null, cancellationToken);
+            note.Title = title;
+            return true;
+        }, cancellationToken);
     }
 
     public Task<NoteCommitResult> EditTagsAsync(string noteId, IReadOnlyList<string> add, IReadOnlyList<string> remove, CancellationToken cancellationToken = default)
@@ -252,29 +239,20 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
         ArgumentNullException.ThrowIfNull(add);
         ArgumentNullException.ThrowIfNull(remove);
 
-        return WriteNoteAsync(noteId, async (conn, tx, ct) =>
+        return EditNoteAsync(noteId, note =>
         {
-            var stored = await ReadStoredAsync(conn, tx, noteId, ct).ConfigureAwait(false);
-            if (stored is null || await IsNoteHeldAsync(conn, tx, noteId, ct).ConfigureAwait(false))
-                return new NoteCommitResult(NoteCommitOutcome.NotFound, 0);
-
-            var tags = (stored.Note.Tags ?? []).Where(t => !remove.Contains(t, StringComparer.OrdinalIgnoreCase)).ToList();
+            var tags = (note.Tags ?? []).Where(t => !remove.Contains(t, StringComparer.OrdinalIgnoreCase)).ToList();
             foreach (var tag in add)
             {
                 if (!tags.Contains(tag, StringComparer.OrdinalIgnoreCase))
                     tags.Add(tag);
             }
 
-            if (!tags.SequenceEqual(stored.Note.Tags ?? [], StringComparer.Ordinal))
-            {
-                stored.Note.Tags = tags;
-                stored.Note.ModifiedAt = DateTime.UtcNow;
-                await WriteStoredAsync(conn, tx, noteId, stored, ct).ConfigureAwait(false);
-                await NotifyNoteWrittenAsync(conn, tx, stored, null, ct).ConfigureAwait(false);
-            }
-
-            return new NoteCommitResult(NoteCommitOutcome.Applied, stored.Note.Ver);
-        }, result => result.Outcome == NoteCommitOutcome.Applied ? (NoteChangeKind.Metadata, noteId, result.Ver) : null, cancellationToken);
+            if (tags.SequenceEqual(note.Tags ?? [], StringComparer.Ordinal))
+                return false;
+            note.Tags = tags;
+            return true;
+        }, cancellationToken);
     }
 
     public Task<NoteCommitResult> RenameTagAsync(string noteId, string from, string to, CancellationToken cancellationToken = default)
@@ -283,30 +261,43 @@ public sealed partial class NoteCommitStore : INoteCommitStore, IAsyncDisposable
         ArgumentException.ThrowIfNullOrWhiteSpace(from);
         ArgumentException.ThrowIfNullOrWhiteSpace(to);
 
+        return EditNoteAsync(noteId, note =>
+        {
+            if (RenameTagIn(note.Tags, from, to) is not { } tags)
+                return false;
+            note.Tags = tags;
+            return true;
+        }, cancellationToken);
+    }
+
+    /// <summary>
+    /// Changes what a note says about itself and never its body. Nothing is written or announced when
+    /// <paramref name="change"/> returns false, and the answer is still Applied.
+    /// </summary>
+    private Task<NoteCommitResult> EditNoteAsync(string noteId, Func<Note, bool> change, CancellationToken cancellationToken)
+    {
+        var wrote = false;
         return WriteNoteAsync(noteId, async (conn, tx, ct) =>
         {
             var stored = await ReadStoredAsync(conn, tx, noteId, ct).ConfigureAwait(false);
+            // A held note reads as deleted so writes to one get the same answer as writes to nothing.
             if (stored is null || await IsNoteHeldAsync(conn, tx, noteId, ct).ConfigureAwait(false))
                 return new NoteCommitResult(NoteCommitOutcome.NotFound, 0);
 
-            var tags = (stored.Note.Tags ?? []).ToList();
-            var at = tags.FindIndex(t => string.Equals(t, from, StringComparison.OrdinalIgnoreCase));
-            if (at >= 0)
-            {
-                var existing = tags.FindIndex(t => string.Equals(t, to, StringComparison.OrdinalIgnoreCase));
-                if (existing >= 0 && existing != at)
-                    tags.RemoveAt(at);
-                else
-                    tags[at] = to;
+            // The version counts body revisions because open editors hold it as an edit token.
+            var result = new NoteCommitResult(NoteCommitOutcome.Applied, stored.Note.Ver);
+            if (!change(stored.Note))
+                return result;
 
-                stored.Note.Tags = tags;
-                stored.Note.ModifiedAt = DateTime.UtcNow;
-                await WriteStoredAsync(conn, tx, noteId, stored, ct).ConfigureAwait(false);
-                await NotifyNoteWrittenAsync(conn, tx, stored, null, ct).ConfigureAwait(false);
-            }
+            stored.Note.ModifiedAt = DateTime.UtcNow;
+            await WriteStoredAsync(conn, tx, noteId, stored, ct).ConfigureAwait(false);
+            await EnsureIndexedAsync(conn, tx, noteId, ct).ConfigureAwait(false);
+            await NotifyNoteWrittenAsync(conn, tx, stored, true, ct).ConfigureAwait(false);
 
-            return new NoteCommitResult(NoteCommitOutcome.Applied, stored.Note.Ver);
-        }, result => result.Outcome == NoteCommitOutcome.Applied ? (NoteChangeKind.Metadata, noteId, result.Ver) : null, cancellationToken);
+            HintNote(noteId);
+            wrote = true;
+            return result;
+        }, result => wrote ? (NoteChangeKind.Metadata, noteId, result.Ver) : null, cancellationToken);
     }
 
     public Task<NoteCommitResult> PutAsync(Note note, CancellationToken cancellationToken = default) =>

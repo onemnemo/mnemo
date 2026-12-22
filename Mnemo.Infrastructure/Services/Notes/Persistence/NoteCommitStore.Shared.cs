@@ -223,7 +223,7 @@ public sealed partial class NoteCommitStore
                 stored.Note.Title = title;
                 stored.Note.ModifiedAt = now;
                 await _store.WriteStoredAsync(Connection, Transaction, noteId, stored, ct).ConfigureAwait(false);
-                await _store.NotifyNoteWrittenAsync(Connection, Transaction, stored, null, ct).ConfigureAwait(false);
+                await _store.NotifyNoteWrittenAsync(Connection, Transaction, stored, true, ct).ConfigureAwait(false);
                 _store.HintNote(noteId);
                 Renamed.Add((noteId, stored.Note.Ver));
                 done.Add(noteId);
@@ -259,7 +259,7 @@ public sealed partial class NoteCommitStore
                 stored.Note.ParentNoteId = parentId;
                 stored.Note.FolderId = folderId;
                 await _store.WriteStoredAsync(Connection, Transaction, noteId, stored, ct).ConfigureAwait(false);
-                await _store.NotifyNoteWrittenAsync(Connection, Transaction, stored, null, ct).ConfigureAwait(false);
+                await _store.NotifyNoteWrittenAsync(Connection, Transaction, stored, true, ct).ConfigureAwait(false);
                 _store.HintNote(noteId);
                 done.Add(noteId);
             }

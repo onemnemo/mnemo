@@ -89,7 +89,7 @@ public sealed partial class NoteCommitStore : INoteTrashStore
             {
                 stored.Note.FolderId = null;
                 await WriteStoredAsync(conn, tx, noteId, stored, ct).ConfigureAwait(false);
-                await NotifyNoteWrittenAsync(conn, tx, stored, null, ct).ConfigureAwait(false);
+                await NotifyNoteWrittenAsync(conn, tx, stored, true, ct).ConfigureAwait(false);
                 rewritten = noteId;
             }
 

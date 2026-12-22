@@ -74,9 +74,25 @@ internal sealed class DatabaseNoteParticipant : INoteWriteParticipant
     }
 
     /// <inheritdoc />
-    /// <remarks>Only a host needs its body, to see whether it still holds the block.</remarks>
-    public Task<bool> NeedsBodyAsync(SqliteConnection connection, SqliteTransaction transaction, string noteId, CancellationToken cancellationToken) =>
-        HostsAnyAsync(connection, transaction, noteId, cancellationToken);
+    public Task OnNoteWrittenBesideDatabasesAsync(SqliteConnection connection, SqliteTransaction transaction, Note note, CancellationToken cancellationToken) =>
+        SyncProjectionAsync(connection, transaction, note, cancellationToken);
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// Only a host whose <c>InHostBody</c> may be wrong needs its body: one is 0, or a failure left the records
+    /// waiting for a repair. The save then corrects it and hands the database over.
+    /// </remarks>
+    public async Task<bool> NeedsBodyAsync(SqliteConnection connection, SqliteTransaction transaction, string noteId, CancellationToken cancellationToken)
+    {
+        await using var cmd = connection.CreateCommand();
+        cmd.Transaction = transaction;
+        cmd.CommandText =
+            @"SELECT EXISTS (SELECT 1 FROM Databases WHERE HostNoteId = $host
+                AND (InHostBody = 0 OR EXISTS (SELECT 1 FROM Storage WHERE Key = $repair)));";
+        cmd.Parameters.AddWithValue("$host", noteId);
+        cmd.Parameters.AddWithValue("$repair", NoteCommitStore.DatabasesRepairNeededKey);
+        return Convert.ToInt64(await cmd.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false)) != 0;
+    }
 
     internal static async Task<bool> HostsAnyAsync(SqliteConnection conn, SqliteTransaction tx, string noteId, CancellationToken ct)
     {

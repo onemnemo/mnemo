@@ -39,20 +39,26 @@ public sealed partial class NoteCommitStore
     }
 
     /// <summary>
-    /// Tells the participant about a note that may have its blocks in rows. The blocks are read only when the participant
-    /// needs the body or <paramref name="added"/> holds a database block, so a block save stays the size of the block.
+    /// Tells the participant about a note that may have its blocks in rows. The blocks are not read when the write left
+    /// every database block alone, so a block save stays the size of the block.
     /// </summary>
+    /// <param name="besideDatabases">Whether the write is known to have left every database block in the body alone.</param>
     private async Task NotifyNoteWrittenAsync(
-        SqliteConnection conn, SqliteTransaction tx, StoredNote stored, IReadOnlyList<Block>? added, CancellationToken ct)
+        SqliteConnection conn, SqliteTransaction tx, StoredNote stored, bool besideDatabases, CancellationToken ct)
     {
         var participant = _participant;
         if (participant is null)
             return;
 
         var noteId = stored.Note.NoteId;
-        if (stored.Note.Blocks is null && stored.BlockRows is not null
-            && (HoldsDatabaseBlock(added) || await participant.NeedsBodyAsync(conn, tx, noteId, ct).ConfigureAwait(false)))
+        if (stored.Note.Blocks is null && stored.BlockRows is not null)
         {
+            if (besideDatabases && !await participant.NeedsBodyAsync(conn, tx, noteId, ct).ConfigureAwait(false))
+            {
+                await NotifyAsync(conn, tx, noteId, () => participant.OnNoteWrittenBesideDatabasesAsync(conn, tx, stored.Note, ct), ct).ConfigureAwait(false);
+                return;
+            }
+
             // Read again, since a block save changes the count of rows the caller holds.
             try
             {
@@ -78,22 +84,23 @@ public sealed partial class NoteCommitStore
     private static bool HoldsDatabaseBlock(IReadOnlyList<Block>? blocks) =>
         blocks is not null && blocks.Any(block => block.Type == BlockType.Database || HoldsDatabaseBlock(block.Children));
 
+    private Task NotifyNoteWrittenAsync(SqliteConnection conn, SqliteTransaction tx, Note note, CancellationToken ct) =>
+        _participant is { } participant
+            ? NotifyAsync(conn, tx, note.NoteId, () => participant.OnNoteWrittenAsync(conn, tx, note, ct), ct)
+            : Task.CompletedTask;
+
     /// <summary>
     /// Tells the participant about a note just written. The call runs inside a savepoint: when it
     /// throws anything but the caller's cancellation, the savepoint is undone, the failure is logged against the
     /// note id and the repair flag is set, and the note write goes on. If the savepoint cannot be
     /// undone the original exception is rethrown.
     /// </summary>
-    private async Task NotifyNoteWrittenAsync(SqliteConnection conn, SqliteTransaction tx, Note note, CancellationToken ct)
+    private async Task NotifyAsync(SqliteConnection conn, SqliteTransaction tx, string noteId, Func<Task> notify, CancellationToken ct)
     {
-        var participant = _participant;
-        if (participant is null)
-            return;
-
         tx.Save(ParticipantSavepoint);
         try
         {
-            await participant.OnNoteWrittenAsync(conn, tx, note, ct).ConfigureAwait(false);
+            await notify().ConfigureAwait(false);
             tx.Release(ParticipantSavepoint);
             return;
         }
@@ -115,7 +122,7 @@ public sealed partial class NoteCommitStore
                 original.Throw();
             }
 
-            _logger.Error("Databases", $"Database bookkeeping failed for note {note.NoteId}; a repair is needed.", ex);
+            _logger.Error("Databases", $"Database bookkeeping failed for note {noteId}; a repair is needed.", ex);
         }
     }
 

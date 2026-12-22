@@ -22,13 +22,20 @@ internal interface INoteWriteParticipant
     /// than cancellation is rolled back to a savepoint taken before the call, so it never fails the
     /// note write. Cancellation propagates and rolls the whole write back.
     /// <para>
-    /// The blocks of a note stored as block rows are read only when <see cref="NeedsBodyAsync"/> answers true or the
-    /// write may have added a database block. Otherwise <c>note.Blocks</c> is null.
+    /// A write to a note stored as block rows that left its database blocks alone calls
+    /// <see cref="OnNoteWrittenBesideDatabasesAsync"/> instead, unless <see cref="NeedsBodyAsync"/> answers true.
     /// </para>
     /// </summary>
     Task OnNoteWrittenAsync(SqliteConnection connection, SqliteTransaction transaction, Note note, CancellationToken cancellationToken);
 
-    /// <summary>Whether the next write of <paramref name="noteId"/> must come with its blocks. Only reads.</summary>
+    /// <summary>
+    /// Called instead of <see cref="OnNoteWrittenAsync"/> when the databases in the body are the same as before.
+    /// <c>note.Blocks</c> is null and says nothing about the body. A failure is handled the same way.
+    /// </summary>
+    Task OnNoteWrittenBesideDatabasesAsync(SqliteConnection connection, SqliteTransaction transaction, Note note, CancellationToken cancellationToken) =>
+        Task.CompletedTask;
+
+    /// <summary>Whether a write of <paramref name="noteId"/> must come with its blocks even when it left the database blocks alone. Only reads.</summary>
     Task<bool> NeedsBodyAsync(SqliteConnection connection, SqliteTransaction transaction, string noteId, CancellationToken cancellationToken) =>
         Task.FromResult(true);
 
