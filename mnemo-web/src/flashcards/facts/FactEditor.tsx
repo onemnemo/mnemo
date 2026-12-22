@@ -7,6 +7,7 @@ import { onDirtyCheck } from "@/app/shutdown"
 import { DIALOG_WIDTH_CLASS } from "@/components/ui/dialog-size"
 import { useT } from "@/i18n/useT"
 import { useModalOpen } from "@/lib/modal-open"
+import { useFocusReturn } from "@/lib/return-focus"
 import { dialog } from "@/stores/dialog"
 import { toast } from "@/stores/toast"
 
@@ -49,6 +50,7 @@ const DEFAULT_TYPE_ID = "basic"
 
 export function FactEditor({ target, onClose }: { target: CardEditorTarget; onClose: () => void }) {
   const t = useT()
+  const focusReturn = useFocusReturn()
   useModalOpen(true)
   const fc = (key: string, params?: Record<string, string | number>) => t("Flashcards", key, params)
 
@@ -332,7 +334,7 @@ export function FactEditor({ target, onClose }: { target: CardEditorTarget; onCl
   return (
     <Dialog.Root open onOpenChange={(next) => { if (!next) void requestClose() }}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50" />
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-scrim" />
         {occlusion ? (
           <OcclusionLayout
             header={header}
@@ -353,7 +355,9 @@ export function FactEditor({ target, onClose }: { target: CardEditorTarget; onCl
           <>
             <Dialog.Content
               aria-describedby={undefined}
+              onCloseAutoFocus={focusReturn.onCloseAutoFocus}
               onOpenAutoFocus={(event) => {
+                focusReturn.onOpenAutoFocus(event)
                 event.preventDefault()
                 setFocusFirst((signal) => signal + 1)
               }}

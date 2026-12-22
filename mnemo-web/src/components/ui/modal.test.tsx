@@ -50,6 +50,54 @@ describe("Modal focus", () => {
     opener.remove()
   })
 
+  const dialog = (
+    <StrictMode>
+      <Modal open onClose={() => {}} title="Export" closeLabel="Close">
+        <input aria-label="Name" autoFocus />
+      </Modal>
+    </StrictMode>
+  )
+
+  it("gives focus to the menu's button when the item that opened it is gone", () => {
+    const button = document.createElement("button")
+    const menu = document.createElement("div")
+    menu.setAttribute("role", "menu")
+    menu.innerHTML = '<div role="menuitem" tabindex="-1">Export</div>'
+    document.body.append(button, menu)
+    button.focus()
+    menu.querySelector<HTMLElement>('[role="menuitem"]')!.focus()
+    menu.remove()
+    expect(document.activeElement).toBe(document.body)
+
+    act(() => root.render(dialog))
+    act(() => root.render(null))
+    expect(document.activeElement).toBe(button)
+    button.remove()
+  })
+
+  it("leaves focus to a page that took it as the dialog closed", () => {
+    const [button, page] = [document.createElement("button"), document.createElement("input")]
+    document.body.append(button, page)
+    button.focus()
+    act(() => root.render(dialog))
+    page.focus()
+    act(() => root.render(null))
+    expect(document.activeElement).toBe(page)
+    button.remove()
+    page.remove()
+  })
+
+  it("leaves a field alone that the user had clicked away from", () => {
+    const field = document.createElement("input")
+    document.body.appendChild(field)
+    field.focus()
+    field.blur()
+    act(() => root.render(<Modal open onClose={() => {}} title="Export" closeLabel="Close">text</Modal>))
+    act(() => root.render(null))
+    expect(document.activeElement).toBe(document.body)
+    field.remove()
+  })
+
   it("takes focus itself when it has nothing to give it to", () => {
     act(() =>
       root.render(

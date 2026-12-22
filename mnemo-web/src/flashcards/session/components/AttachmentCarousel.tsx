@@ -7,6 +7,7 @@ import { useT } from "@/i18n/useT"
 import { cn } from "@/lib/utils"
 
 import { cardAssetUrl, useImageFailure } from "@/flashcards/editor/assets"
+import { useFocusReturn } from "@/lib/return-focus"
 
 import { forSide } from "./attachment-side"
 
@@ -165,11 +166,14 @@ function ImageZoomDialog({
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
+  const focusReturn = useFocusReturn()
+
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-ink/50" />
         <Dialog.Content
+          {...focusReturn}
           aria-describedby={undefined}
           data-study-image-zoom-surface
           className="fixed inset-0 z-50 flex cursor-zoom-out items-center justify-center p-8 outline-none"

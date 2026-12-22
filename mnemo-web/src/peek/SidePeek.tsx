@@ -8,6 +8,7 @@ import { historyKey } from "@/databases/table/history-keys"
 import { useT } from "@/i18n/useT"
 import { isMac } from "@/keybinds/chord"
 import { startEdgeResize, widthFromArrowKey } from "@/lib/edge-resize"
+import { holdFocusReturn, isInMenu } from "@/lib/return-focus"
 import { cn } from "@/lib/utils"
 import { Z_LAYERS } from "@/lib/z-layers"
 
@@ -39,7 +40,7 @@ export function SidePeek({ barInset = 0 }: { barInset?: number }) {
   const steps = useRowSteps(item)
   const panel = useRef<HTMLElement | null>(null)
   const endDrag = useRef<(() => void) | null>(null)
-  const returnFocus = useRef<HTMLElement | null>(null)
+  const returnFocus = useRef<(() => void) | null>(null)
   const holdsFocus = useRef(false)
   const lastTop = useRef(0)
   const [dragging, setDragging] = useState(false)
@@ -68,22 +69,22 @@ export function SidePeek({ barInset = 0 }: { barInset?: number }) {
   useEffect(() => {
     if (!open) return
     const node = panel.current
-    const active = document.activeElement
-    returnFocus.current = active instanceof HTMLElement ? active : null
+    returnFocus.current = holdFocusReturn(node)
     node?.focus({ preventScroll: true })
     holdsFocus.current = true
-    const onFocusIn = () => {
+    const onFocusIn = (event: FocusEvent) => {
+      if (isInMenu(event.target)) return
       holdsFocus.current = Boolean(node?.contains(document.activeElement))
     }
     document.addEventListener("focusin", onFocusIn)
 
     return () => {
       document.removeEventListener("focusin", onFocusIn)
-      const target = returnFocus.current
+      const giveBack = returnFocus.current
       const held = holdsFocus.current
       returnFocus.current = null
       holdsFocus.current = false
-      if (held && target?.isConnected) target.focus({ preventScroll: true })
+      if (held) giveBack?.()
     }
   }, [open])
 
@@ -106,7 +107,7 @@ export function SidePeek({ barInset = 0 }: { barInset?: number }) {
     const { item: shown } = usePeekStore.getState()
     const active = document.activeElement
     if (shown?.kind !== "note" || !shown.row || shown.stepped || panel.current?.contains(active)) return
-    if (active instanceof HTMLElement && active !== document.body) returnFocus.current = active
+    if (active instanceof HTMLElement && active !== document.body) returnFocus.current = holdFocusReturn(panel.current)
     panel.current?.focus({ preventScroll: true })
   }, [nonce])
 

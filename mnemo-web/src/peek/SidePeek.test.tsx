@@ -149,6 +149,23 @@ describe("the panel", () => {
     expect(document.activeElement).toBe(trigger)
   })
 
+  it("gives focus to the menu's button when a menu item opened it", () => {
+    render()
+    const menu = document.createElement("div")
+    menu.setAttribute("role", "menu")
+    menu.innerHTML = '<div role="menuitem" tabindex="-1">Open</div>'
+    document.body.appendChild(menu)
+    trigger.focus()
+    menu.querySelector<HTMLElement>('[role="menuitem"]')!.focus()
+
+    act(() => usePeekStore.getState().openPeek(NOTE))
+    // The menu takes the focus back while it fades out.
+    menu.querySelector<HTMLElement>('[role="menuitem"]')!.focus()
+    menu.remove()
+    act(() => usePeekStore.getState().closePeek())
+    expect(document.activeElement).toBe(trigger)
+  })
+
   it("names the separator and carries the width range it can be dragged through", () => {
     usePeekStore.setState({ item: NOTE, width: 520 })
     render()

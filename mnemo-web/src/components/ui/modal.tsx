@@ -4,6 +4,7 @@ import { createPortal } from "react-dom"
 import { AppIcon } from "@/components/icon/AppIcon"
 import { DIALOG_WIDTH, DIALOG_XL_STYLE, type DialogSize } from "@/components/ui/dialog-size"
 import { useModalOpen } from "@/lib/modal-open"
+import { holdFocusReturn } from "@/lib/return-focus"
 import { cn } from "@/lib/utils"
 import { Z_LAYERS } from "@/lib/z-layers"
 
@@ -102,12 +103,10 @@ export function Modal({
   // Read on open since focus has moved by the time the dialog closes.
   useEffect(() => {
     if (!open) return
-    const opener = document.activeElement
     const surface = surfaceRef.current
-    if (surface && !surface.contains(opener)) (tabbable(surface)[0] ?? surface).focus()
-    return () => {
-      if (opener instanceof HTMLElement && opener.isConnected) opener.focus()
-    }
+    const returnFocus = holdFocusReturn(surface)
+    if (surface && !surface.contains(document.activeElement)) (tabbable(surface)[0] ?? surface).focus()
+    return returnFocus
   }, [open])
 
   // The queued dialog host has no trigger. Focus is remembered at suspend and restored on resume.

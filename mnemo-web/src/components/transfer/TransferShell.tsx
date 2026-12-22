@@ -8,6 +8,7 @@ import { IconButton } from "@/components/ui/icon-button"
 import { useT } from "@/i18n/useT"
 import { isMac } from "@/keybinds/chord"
 import { useModalOpen } from "@/lib/modal-open"
+import { useFocusReturn } from "@/lib/return-focus"
 import { cn } from "@/lib/utils"
 
 export type TransferDirection = "import" | "export"
@@ -42,6 +43,7 @@ export function TransferShell({
   children: ReactNode
 }) {
   const t = useT()
+  const focusReturn = useFocusReturn()
   const common = (key: string) => t("Common", key)
   const title = common(direction === "import" ? "TransferImportTab" : "TransferExportTab")
   const panelId = useId()
@@ -68,6 +70,7 @@ export function TransferShell({
       <Dialog.Portal>
         <Dialog.Overlay className="animate-scrim-in fixed inset-0 z-50 bg-scrim" />
         <Dialog.Content
+          {...focusReturn}
           aria-describedby={undefined}
           className={`animate-dialog-in fixed left-1/2 top-1/2 z-50 flex ${DIALOG_WIDTH_CLASS.md} -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-dialog bg-canvas shadow-pop focus:outline-none`}
         >

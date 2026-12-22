@@ -142,7 +142,7 @@ async function settle(): Promise<void> {
 const typeButton = () => document.querySelector<HTMLButtonElement>('button[aria-label^="Card type"]')!
 const TYPE_NAMES: Record<string, string> = { basic: "Basic", occlusion: "Image occlusion" }
 const editor = () => document.querySelector<HTMLElement>("[data-occlusion-editor]")
-const classicOverlay = () => document.querySelector(".bg-black\\/50")
+const classicOverlay = () => document.querySelector(".bg-scrim")
 const rows = () => [...document.querySelectorAll<HTMLElement>("[data-card-row]")]
 const buttonNamed = (name: string) => [...document.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent?.startsWith(name))
 

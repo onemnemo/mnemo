@@ -5,6 +5,7 @@ import type { CardTypeDto } from "@/api/types"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { useT } from "@/i18n/useT"
 import { isEditableTarget } from "@/keybinds/chord"
+import { useFocusReturn } from "@/lib/return-focus"
 
 import { cardAssetUrl } from "../../../editor/assets"
 import { EditorFooter } from "../../../editor/components/EditorFooter"
@@ -48,6 +49,7 @@ export interface OcclusionLayoutProps {
 export function OcclusionLayout(props: OcclusionLayoutProps) {
   const { type, draft, loss } = props
   const t = useT()
+  const focusReturn = useFocusReturn()
   const content = useRef<HTMLDivElement>(null)
   useRestoreFocus(content)
 
@@ -118,7 +120,9 @@ export function OcclusionLayout(props: OcclusionLayoutProps) {
       aria-describedby={undefined}
       data-occlusion-editor=""
       className="fixed left-1/2 top-1/2 z-50 flex h-[calc(100vh-3rem)] w-[calc(100vw-3rem)] max-w-[1800px] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-dialog border border-line-soft bg-canvas shadow-pop focus:outline-none"
+      onCloseAutoFocus={focusReturn.onCloseAutoFocus}
       onOpenAutoFocus={(event) => {
+        focusReturn.onOpenAutoFocus(event)
         event.preventDefault()
         content.current?.focus()
       }}
