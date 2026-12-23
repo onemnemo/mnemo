@@ -35,6 +35,14 @@ import {
   statusGroupOf,
 } from "./option-list"
 import { STATUS_GLYPH } from "./status-glyph"
+import { ROW_HEIGHT } from "./use-window"
+
+/** The most the list of options takes before it scrolls. */
+const LIST_HEIGHT = 320
+const HINT_HEIGHT = 36
+const OPTION_HEIGHT = 30
+/** The three headings a status has over its groups. */
+const HEADINGS_HEIGHT = 84
 
 const GROUP_LABEL: Readonly<Record<StatusGroup, string>> = {
   todo: "DatabaseStatusGroupTodo",
@@ -173,6 +181,7 @@ export function OptionMenu({ gridId, cellDomId, row, property, seed, beside, onC
       onClose={onClose}
       cover={!beside}
       keepPlace={beside}
+      height={beside ? 0 : Math.min(LIST_HEIGHT, HINT_HEIGHT + (status ? HEADINGS_HEIGHT : 0) + live.length * OPTION_HEIGHT) + ROW_HEIGHT}
       label={property.name ?? t("NotesEditor", "DatabaseCellEdit")}
       className="w-[max(var(--radix-popper-anchor-width),280px)] max-w-[min(360px,calc(100vw-16px))] rounded-pop p-0 data-[state=open]:animate-none"
     >
@@ -194,7 +203,7 @@ export function OptionMenu({ gridId, cellDomId, row, property, seed, beside, onC
           onKeyDown={onKeyDown}
         />
       </div>
-      <div id={listId} role="listbox" aria-label={property.name ?? ""} aria-multiselectable={multi || undefined} className="max-h-[320px] overflow-y-auto p-1">
+      <div id={listId} role="listbox" aria-label={property.name ?? ""} aria-multiselectable={multi || undefined} className="overflow-y-auto p-1" style={{ maxHeight: LIST_HEIGHT }}>
         <div className="px-2 pb-1 pt-1.5 text-[12px] text-ink-3">
           {t("NotesEditor", status ? "DatabaseOptionHintStatus" : "DatabaseOptionHint")}
         </div>

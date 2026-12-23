@@ -43,6 +43,12 @@ function fitsBesideOnly(cell: DOMRect, height: number): boolean {
   return cell.top < needed && window.innerHeight - cell.bottom < needed
 }
 
+/** Whether a panel laid over the cell runs out of room below it and has more above. */
+function fitsAbove(cell: DOMRect, height: number): boolean {
+  const below = window.innerHeight - cell.top - PANEL_MARGIN
+  return below < height && cell.bottom - PANEL_MARGIN > below
+}
+
 /** A panel anchored to the cell that closes the editor on a press or focus outside, and on Escape. */
 export function EditorPanel({
   gridId,
@@ -62,14 +68,20 @@ export function EditorPanel({
   cover: boolean
   /** Stays where the anchor last was when the anchor leaves the page. */
   keepPlace?: boolean
-  /** The panel's full height, for one too tall to fit above or below most cells. */
+  /** About how tall the panel gets, for one that may not fit where it would open. */
   height?: number
   label: string
   className?: string
   children: ReactNode
 }) {
   const anchor = useCellAnchor(cellDomId, keepPlace)
-  const [beside] = useState(() => height > 0 && fitsBesideOnly(anchor.current.getBoundingClientRect(), height))
+  // Decided once, so the panel does not change sides while its list gets shorter.
+  const [side] = useState<"top" | "right" | "bottom">(() => {
+    if (height === 0) return "bottom"
+    const cell = anchor.current.getBoundingClientRect()
+    if (cover) return fitsAbove(cell, height) ? "top" : "bottom"
+    return fitsBesideOnly(cell, height) ? "right" : "bottom"
+  })
   const outside = (target: EventTarget | null): EditorClose =>
     target instanceof Element && target.closest("[data-grid-id]")?.getAttribute("data-grid-id") === gridId ? "outside-cell" : "outside-grid"
   return (
@@ -77,7 +89,7 @@ export function EditorPanel({
       <PopoverAnchor virtualRef={anchor} />
       <PopoverContent
         label={label}
-        side={beside ? "right" : "bottom"}
+        side={side}
         align="start"
         sideOffset={cover ? -ROW_HEIGHT : 2}
         avoidCollisions={!cover}
