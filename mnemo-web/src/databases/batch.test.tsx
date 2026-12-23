@@ -323,7 +323,9 @@ function mount<T>(use: () => T): { current: T | undefined } {
 
 const tick = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)))
 async function until(check: () => boolean): Promise<void> {
-  for (let attempt = 0; attempt < 80; attempt++) {
+  // Counted in time, since a zero timeout is about 15 ms on Windows and 1 ms on Linux.
+  const deadline = performance.now() + 5000
+  while (performance.now() < deadline) {
     if (check()) return
     await tick()
   }
