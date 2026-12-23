@@ -1,10 +1,8 @@
-/** The columns of a board from the engine's groups, and the property a board groups by. Pure. */
+/** The columns of a board from the engine's groups. Pure. */
 
-import { liveProperties, type DatabaseSchema, type Property, type View } from "../model/schema"
+import type { Property } from "../model/schema"
 import { isLiveOption } from "../table/option-list"
-import { groupPropertyOf, type ViewGroupResult } from "../view/engine"
-
-const BOARD_GROUP_TYPES: ReadonlySet<string> = new Set(["status", "select", "check"])
+import type { ViewGroupResult } from "../view/engine"
 
 /** How many cards a column shows before its Load more line, and how many more each press shows. */
 export const COLUMN_PAGE = 50
@@ -14,24 +12,6 @@ export interface BoardColumn {
   readonly group: ViewGroupResult
   /** False for a deleted or unknown option: its cards stay visible, but nothing is dropped or added there. */
   readonly takesCards: boolean
-}
-
-export const canGroupBoard = (property: Property | undefined): boolean => property !== undefined && BOARD_GROUP_TYPES.has(property.type ?? "")
-
-/** The property the board's columns come from, or undefined when the view's group cannot make columns. */
-export function boardGroupProperty(view: View, schema: DatabaseSchema): Property | undefined {
-  const property = groupPropertyOf(view, schema)
-  return canGroupBoard(property) ? property : undefined
-}
-
-/** The property a view switched to Board groups by: the first Status, else Select, else Checkbox. */
-export function boardFallbackGroup(schema: DatabaseSchema): Property | undefined {
-  const live = liveProperties(schema)
-  for (const type of ["status", "select", "check"]) {
-    const found = live.find((property) => property.type === type)
-    if (found) return found
-  }
-  return undefined
 }
 
 /** Whether a card may be dropped into or added to this group. */

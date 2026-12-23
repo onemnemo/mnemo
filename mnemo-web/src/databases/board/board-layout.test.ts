@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest"
 
 import { decodeSchema, type Property } from "../model/schema"
-import type { ViewGroupResult } from "../view/engine"
-import { boardColumns, boardFallbackGroup, boardGroupProperty, canGroupBoard, groupTakesCards } from "./board-layout"
+import { canGroupBoard, groupPropertyOf, type ViewGroupResult } from "../view/engine"
+import { boardColumns, groupTakesCards } from "./board-layout"
 
 const group = (key: string, count = 0): ViewGroupResult => ({ key, value: null, rows: Array.from({ length: count }, () => ({}) as never), calcs: {} })
 const options = (...ids: string[]) => ({ options: ids.map((id) => ({ kind: "item" as const, item: { id, deleted: id.startsWith("gone") } })) })
@@ -69,14 +69,16 @@ describe("the board's group property", () => {
     expect(canGroupBoard({ id: "n", type: "number" })).toBe(false)
     expect(canGroupBoard(check)).toBe(true)
     const multi = schemaWith([{ id: "m", name: "Tags", type: "multi" }], "m")
-    expect(boardGroupProperty(viewOf(multi), multi)).toBeUndefined()
+    expect(groupPropertyOf(viewOf(multi), multi)).toBeUndefined()
   })
 
+  const fallback = (schema: ReturnType<typeof schemaWith>) => groupPropertyOf(viewOf(schema), schema)
+
   it("falls back to the first Status, then Select, then Checkbox", () => {
-    expect(boardFallbackGroup(schemaWith([{ id: "ok", name: "Done", type: "check" }, { id: "st", name: "Kind", type: "select" }, { id: "s", name: "Status", type: "status" }]))?.id).toBe("s")
-    expect(boardFallbackGroup(schemaWith([{ id: "ok", name: "Done", type: "check" }, { id: "st", name: "Kind", type: "select" }]))?.id).toBe("st")
-    expect(boardFallbackGroup(schemaWith([{ id: "ok", name: "Done", type: "check" }]))?.id).toBe("ok")
-    expect(boardFallbackGroup(schemaWith([{ id: "x", name: "Text", type: "text" }]))).toBeUndefined()
-    expect(boardFallbackGroup(schemaWith([{ id: "s", name: "Status", type: "status", deleted: true }]))).toBeUndefined()
+    expect(fallback(schemaWith([{ id: "ok", name: "Done", type: "check" }, { id: "st", name: "Kind", type: "select" }, { id: "s", name: "Status", type: "status" }]))?.id).toBe("s")
+    expect(fallback(schemaWith([{ id: "ok", name: "Done", type: "check" }, { id: "st", name: "Kind", type: "select" }]))?.id).toBe("st")
+    expect(fallback(schemaWith([{ id: "ok", name: "Done", type: "check" }]))?.id).toBe("ok")
+    expect(fallback(schemaWith([{ id: "x", name: "Text", type: "text" }]))).toBeUndefined()
+    expect(fallback(schemaWith([{ id: "s", name: "Status", type: "status", deleted: true }]))).toBeUndefined()
   })
 })

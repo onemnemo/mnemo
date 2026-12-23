@@ -22,9 +22,9 @@ import { NewRowLine } from "../table/NewRowLine"
 import type { RowMove } from "../table/row-drag"
 import type { RowOps } from "../table/row-menu"
 import { findVerticalScroller } from "../table/use-window"
-import type { ViewGroupResult } from "../view/engine"
+import { groupPropertyOf, type ViewGroupResult } from "../view/engine"
 import { BoardCard } from "./BoardCard"
-import { boardColumns, boardGroupProperty, COLUMN_PAGE, type BoardColumn } from "./board-layout"
+import { boardColumns, COLUMN_PAGE, type BoardColumn } from "./board-layout"
 import { useCardDrag, type CardDrop } from "./use-card-drag"
 
 /** The DOM id of a card, which a value editor opens under. */
@@ -94,7 +94,7 @@ export function BoardView({
   const reachStyle = useContentReach(sideEl)
   const ghostRef = useRef<HTMLDivElement>(null)
   const provided = useContext(NoteScrollerContext)
-  const groupProperty = useMemo(() => boardGroupProperty(view, schema), [view, schema])
+  const groupProperty = useMemo(() => groupPropertyOf(view, schema), [view, schema])
   const showIcon = view.showIcon !== false
   const canEdit = ops !== null
 

@@ -83,7 +83,22 @@ function usableProperty(schema: DatabaseSchema, id: string | undefined): Propert
 /** The property a view groups by, or undefined when it does not group or the group cannot apply. */
 export function groupPropertyOf(view: View, schema: DatabaseSchema): Property | undefined {
   const property = view.group === undefined ? undefined : usableProperty(schema, view.group.propertyId);
+  if (view.layout === 'board' && !canGroupBoard(property)) return boardFallbackGroup(schema);
   return property !== undefined && specOf(property.type)?.groupable === true ? property : undefined;
+}
+
+const BOARD_GROUP_TYPES = ['status', 'select', 'check'];
+
+export const canGroupBoard = (property: Property | undefined): boolean => BOARD_GROUP_TYPES.includes(property?.type ?? '');
+
+/** What a board groups by when its view names nothing it can use. It is not stored, so the view has no grouping left over in another layout. */
+function boardFallbackGroup(schema: DatabaseSchema): Property | undefined {
+  const live = liveProperties(schema);
+  for (const type of BOARD_GROUP_TYPES) {
+    const found = live.find((property) => property.type === type);
+    if (found) return found;
+  }
+  return undefined;
 }
 
 function optionsOf(property: Property): SelectOption[] {

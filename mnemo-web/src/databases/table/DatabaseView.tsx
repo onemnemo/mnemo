@@ -29,7 +29,7 @@ import { openRowInPeek, usePeekStore } from "@/peek/store"
 import { invalidateDatabase, useDatabaseQuery, useRenameDatabase } from "../api"
 import { useDatabaseRows, useDatabaseSchema, useDatabaseView } from "../hooks"
 import { exportViewCsv } from "../export/export-csv"
-import { boardColumns, boardGroupProperty } from "../board/board-layout"
+import { boardColumns } from "../board/board-layout"
 import type { RowMove } from "./row-drag"
 import { groupPropertyOf, type ViewGroupResult } from "../view/engine"
 import { END_VAR } from "../reach"
@@ -464,7 +464,7 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
   )
 
   // A card shows the visible properties under its title, but not the one its column already says.
-  const boardProperty = schema && selected && isBoard ? boardGroupProperty(selected, schema) : undefined
+  const boardProperty = schema && selected && isBoard ? groupPropertyOf(selected, schema) : undefined
   const lineProperties = useMemo(() => columns.filter((property) => property.type !== "title"), [columns])
   const cardProperties = useMemo(() => columns.filter((property) => property.type !== "title" && property.id !== boardProperty?.id), [columns, boardProperty])
   // New adds to the first column that takes cards, which on a board need not be the first group.

@@ -305,21 +305,40 @@ describe("read only", () => {
 })
 
 describe("the group a board needs", () => {
-  it("groups by the first Status when a table switches to Board, as one entry", async () => {
-    harness.mount([{ id: "v1", name: "All", layout: "table", order: "a" }], { rows, props: properties })
+  const switchTo = async (layout: string) => {
     act(() => button("View settings")!.click())
     act(() => startsWith("button", "Layout")!.click())
-    act(() => startsWith("button[aria-pressed]", "Board")!.click())
+    act(() => startsWith("button[aria-pressed]", layout)!.click())
     await settle()
-    expect(harness.writesTo(/\/views\/v1$/).map((call) => call.body)).toEqual([{ set: { layout: "board", group: { propertyId: "s" } } }])
-    expect(labels()).toEqual(["View"])
+    act(() => button("View settings")!.click())
+    await settle()
+  }
+
+  it.each([
+    ["no grouping", {}],
+    ["a grouping chosen by hand", { group: { propertyId: "s", hideEmpty: false } }],
+  ])("leaves a table with %s as it was after a visit to Board", async (_, stored) => {
+    harness.mount([{ id: "v1", name: "All", layout: "table", order: "a", ...stored }], { rows, props: properties })
+    await switchTo("Board")
+    expect(cardsIn("opt:todo")).toEqual(["r1", "r2"])
+    await switchTo("Table")
+    expect(harness.writesTo(/\/views\/v1$/).map((call) => call.body)).toEqual([{ set: { layout: "board" } }, { set: { layout: "table" } }])
+    expect(harness.host.querySelectorAll("[data-group-key]").length > 0).toBe("group" in stored)
     await act(() => undo("db"))
     await settle()
-    const restore = JSON.stringify(harness.writes().at(-1))
-    expect(restore).toContain('"layout":"table"')
+    expect(JSON.stringify(harness.writes().at(-1))).toContain('"layout":"board"')
   })
 
-  it("offers to add a Status property, which adds it and groups by it as one entry", async () => {
+  it("hides a column of a board with no stored grouping", async () => {
+    harness.mount([{ id: "v1", name: "All", layout: "board", order: "a" }], { rows, props: properties })
+    act(() => button("View settings")!.click())
+    act(() => startsWith("button", "Group by")!.click())
+    act(() => document.querySelector<HTMLElement>("[data-board-column='opt:done'] [role='switch']")!.click())
+    await settle()
+    expect(harness.writesTo(/\/views\/v1$/).map((call) => call.body)).toEqual([{ set: { group: { propertyId: "s", hidden: ["opt:done"] } } }])
+  })
+
+  it("offers to add a Status property, which adds it as one entry", async () => {
     harness.mount([{ id: "v1", name: "Board", layout: "board", order: "a" }], { rows: [rowDto(1)], props: [properties[0], properties[1]] })
     expect(harness.host.querySelector("[data-board-empty]")?.textContent).toContain("Boards require a Select, Status or Checkbox property for grouping.")
     expect(button("New")!.disabled).toBe(true)
@@ -332,7 +351,8 @@ describe("the group a board needs", () => {
     const added = harness.writesTo(/\/properties$/)
     expect(added).toHaveLength(1)
     expect(added[0].body).toMatchObject({ name: "Status", type: "status" })
-    expect(harness.writesTo(/\/views\/v1$/).map((call) => call.body)).toEqual([{ set: { group: { propertyId: "pnew" } } }])
+    expect(harness.writesTo(/\/views\/v1$/)).toEqual([])
+    expect(harness.host.querySelector("[data-board-empty]")).toBeNull()
     expect(labels()).toEqual(["Property"])
   })
 
@@ -344,7 +364,7 @@ describe("the group a board needs", () => {
     act(() => menuItem("Board")!.click())
     await settle()
     expect(harness.writesTo(/\/views$/)[0]?.body).toMatchObject({ name: "", layout: "board" })
-    expect(harness.writesTo(/\/views\/vnew$/).map((call) => call.body)).toEqual([{ set: { visible: ["title"], group: { propertyId: "s", hideEmpty: false } } }])
+    expect(harness.writesTo(/\/views\/vnew$/).map((call) => call.body)).toEqual([{ set: { visible: ["title"] } }])
     expect(labels()).toEqual(["View"])
   })
 

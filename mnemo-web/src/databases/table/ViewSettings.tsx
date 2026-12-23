@@ -18,11 +18,11 @@ import { propertyLabel, visibleIdsOf } from "./column-edits"
 import { EditProperties } from "./EditProperties"
 import { pickableProperties } from "./filter-model"
 import { MenuTextField } from "./MenuTextField"
-import { groupPropertyOf, type ViewGroupResult } from "../view/engine"
+import { canGroupBoard, groupPropertyOf, type ViewGroupResult } from "../view/engine"
 import { GroupLabel } from "../layout/GroupHeader"
 import { groupLabelText } from "../layout/group-name"
 import { LAYOUTS, layoutInfo } from "../layout/layouts"
-import { boardColumns, canGroupBoard } from "../board/board-layout"
+import { boardColumns } from "../board/board-layout"
 import type { ColumnActions } from "./use-column-actions"
 import type { TabActions } from "./use-tab-actions"
 import type { ViewActions } from "./use-view-actions"
@@ -112,7 +112,7 @@ function GroupPanel({ schema, view, groups, viewActions }: { schema: DatabaseSch
         <span className="flex-1 truncate">{t("NotesEditor", "DatabaseHideEmptyGroups")}</span>
         <Switch
           checked={view.group?.hideEmpty ?? !board}
-          disabled={view.group === undefined}
+          disabled={grouped === undefined}
           onChange={viewActions.setHideEmpty}
           label={t("NotesEditor", "DatabaseHideEmptyGroups")}
         />
