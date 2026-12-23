@@ -18,7 +18,7 @@ import { databaseListKey } from "@/databases/list"
 import { invalidateLibrary } from "@/library/keys"
 import { databasesIn, movesNote, syncNoteEmptiness, syncNoteMetadata } from "@/notes/metadata-cache"
 import { blocksJsonText } from "@/notes/model/wire"
-import { saveOpenNote } from "@/notes/save/open-note"
+import { saveOpenNote, saveOpenNotes } from "@/notes/save/open-note"
 import type { TrashActionDto } from "@/trash/types"
 
 // A move changes the order and breadcrumbs below it, so most writes invalidate the whole tree.
@@ -388,6 +388,10 @@ export function useDuplicateNote() {
 }
 
 export function useDeleteNote() {
-  return useNotesMutation((id: string) => apiFetch<TrashActionDto>(`/notes/${id}`, { method: "DELETE" }))
+  return useNotesMutation(async (id: string) => {
+    // The pages below the note go with it, and any of them can be open with text not saved yet.
+    await saveOpenNotes()
+    return apiFetch<TrashActionDto>(`/notes/${id}`, { method: "DELETE" })
+  })
 }
 

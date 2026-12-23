@@ -18,11 +18,11 @@ public sealed partial class NoteCommitStore
     // The slots the write in progress set, dropped when it rolls back.
     private readonly HashSet<string> _writtenSlots = new(StringComparer.Ordinal);
 
-    private readonly record struct NoteSlot(string Sid, string? FolderId, int Order);
+    private readonly record struct NoteSlot(string Sid, string? FolderId, int Order, string? ParentNoteId);
 
     private void SetSlot(string noteId, Note note)
     {
-        _slots[noteId] = new NoteSlot(note.Sid ?? string.Empty, note.FolderId, note.Order);
+        _slots[noteId] = new NoteSlot(note.Sid ?? string.Empty, note.FolderId, note.Order, note.ParentNoteId);
         _writtenSlots.Add(noteId);
     }
 
@@ -78,7 +78,7 @@ public sealed partial class NoteCommitStore
     /// <summary>
     /// Matches the slots to the stored notes. Another connection can add or purge a note, so the keys are always
     /// read. That takes the index of the table alone, and only a note without a slot has its value read. A note that
-    /// another connection changes in place keeps its old slot. Its sid cannot change, so the most that comes of it is an order used twice.
+    /// another connection changes in place keeps its old slot. Every note write goes through this store, so that does not happen today.
     /// </summary>
     private async Task RefreshSlotsAsync(SqliteConnection conn, SqliteTransaction? tx, CancellationToken ct)
     {
@@ -120,7 +120,7 @@ public sealed partial class NoteCommitStore
         {
             // A note that does not parse gets an empty slot, so it is not read again on every create.
             var head = heads.GetValueOrDefault(noteId);
-            _slots[noteId] = new NoteSlot(head?.Sid ?? string.Empty, head?.FolderId, head?.Order ?? 0);
+            _slots[noteId] = new NoteSlot(head?.Sid ?? string.Empty, head?.FolderId, head?.Order ?? 0, head?.ParentNoteId);
         }
     }
 }

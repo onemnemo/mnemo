@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { apiFetch, apiSend, ApiError } from "@/api/client"
 import { readNoteSummary } from "@/notes/api"
 import { metadataUpdateOf } from "@/notes/note-metadata"
+import { saveOpenNotes } from "@/notes/save/open-note"
 import type { TrashActionDto } from "@/trash/types"
 
 import { invalidateLibrary, libraryItemsKey, libraryKey } from "./keys"
@@ -81,7 +82,11 @@ function writeFolder({ id, ...body }: FolderWrite): Promise<void> {
 export function useDeleteLibraryFolder() {
   const client = useQueryClient()
   return useMutation<TrashActionDto, ApiError, string>({
-    mutationFn: (id) => apiFetch<TrashActionDto>(`/library/folders/${id}`, { method: "DELETE" }),
+    mutationFn: async (id) => {
+      // A page in the folder can be open with text not saved yet.
+      await saveOpenNotes()
+      return apiFetch<TrashActionDto>(`/library/folders/${id}`, { method: "DELETE" })
+    },
     onSuccess: () => refreshAfterFolderWrite(client),
   })
 }

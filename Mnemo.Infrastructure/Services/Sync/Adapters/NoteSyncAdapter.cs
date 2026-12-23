@@ -110,7 +110,7 @@ public sealed class NoteSyncAdapter : ISyncPartialScanAdapter
         if (body is null)
         {
             if (existing is not null)
-                await _trash.DeleteAsync(new[] { new TrashDeleteRequest(NoteTrashSource.TrashKind, entityId) }, cancellationToken).ConfigureAwait(false);
+                await _trash.DeleteAsync(new[] { new TrashDeleteRequest(NoteTrashSource.TrashKind, entityId, Alone: true) }, cancellationToken).ConfigureAwait(false);
             return new SyncApplyResult(SyncApplyStatus.Applied);
         }
 
@@ -125,7 +125,9 @@ public sealed class NoteSyncAdapter : ISyncPartialScanAdapter
         {
             if (existing is not null
                 || !(await _held.HeldNoteIdsAsync(cancellationToken).ConfigureAwait(false)).ContainsKey(entityId)
-                || !await SyncTrashRevival.RestoreOwnAsync(_trash, NoteTrashSource.TrashKind, entityId, cancellationToken).ConfigureAwait(false))
+                || !(await SyncTrashRevival.RestoreOwnAsync(_trash, NoteTrashSource.TrashKind, entityId, cancellationToken).ConfigureAwait(false)
+                    // A sub-page deleted here with the page above it comes back on its own.
+                    || await _held.ReleaseNoteAsync(entityId, cancellationToken).ConfigureAwait(false)))
                 return new SyncApplyResult(SyncApplyStatus.Stale);
             existing = await _notes.GetNoteAsync(entityId).ConfigureAwait(false);
             if (existing is null || !await PutAsync(note, existing, cancellationToken).ConfigureAwait(false))

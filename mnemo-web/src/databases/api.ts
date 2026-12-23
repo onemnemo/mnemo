@@ -35,6 +35,7 @@ import type {
 } from "@/api/types"
 import { invalidateLibrary } from "@/library/keys"
 import { invalidateNote, invalidateNoteLibrary, noteKey } from "@/notes/api"
+import { saveOpenNotes } from "@/notes/save/open-note"
 import type { TrashActionDto } from "@/trash/types"
 
 import { decodeCell, encodeCell, type CellValue } from "./model/cell"
@@ -160,11 +161,13 @@ export async function duplicateDatabase(id: string, hostNoteId: string): Promise
  * `changed`. A trash that failed partway answers with the rows it took and `action.failedCount`. Callers
  * raise the Undo toast only when `action.entries.length > 0`.
  */
-export function trashDatabaseRows(
+export async function trashDatabaseRows(
   databaseId: string,
   noteIds: readonly string[],
   expect?: TrashDatabaseRowsDto["expect"],
 ): Promise<TrashDatabaseRowsResultDto> {
+  // A row's page can be open with text not saved yet.
+  await saveOpenNotes()
   const body: TrashDatabaseRowsDto = { noteIds: [...noteIds], ...(expect ? { expect } : {}) }
   return apiFetch<TrashDatabaseRowsResultDto>(`${path(databaseId)}/rows/trash`, post(body))
 }

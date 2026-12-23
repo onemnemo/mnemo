@@ -28,7 +28,11 @@ public sealed class NoteTrashSource : ITrashSource
 
     /// <inheritdoc />
     public Task<TrashSnapshot?> CaptureAsync(string itemId, string entryId, CancellationToken cancellationToken = default) =>
-        _store.CaptureNoteAsync(itemId, entryId, cancellationToken);
+        _store.CaptureNoteAsync(itemId, entryId, cancellationToken: cancellationToken);
+
+    /// <inheritdoc />
+    public Task<TrashSnapshot?> CaptureAloneAsync(string itemId, string entryId, CancellationToken cancellationToken = default) =>
+        _store.CaptureNoteAsync(itemId, entryId, withSubPages: false, cancellationToken);
 
     /// <inheritdoc />
     public Task<TrashRestore> RestoreAsync(

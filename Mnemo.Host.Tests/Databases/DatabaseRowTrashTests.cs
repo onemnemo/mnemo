@@ -295,6 +295,22 @@ public sealed class DatabaseRowTrashTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public async Task A_page_under_a_trashed_row_names_the_entry_of_that_row()
+    {
+        await using var h = await SeedAsync();
+        await h.Store.PutAsync(new Note { NoteId = "under", Title = "Under", ParentNoteId = "r0" });
+        var body = await ReadAsync(await PostAsync(h, "db-1", Ids(["r0"])));
+        var entry = Assert.Single(body.GetProperty("action").GetProperty("entries").EnumerateArray());
+
+        var found = await ReadAsync(await h.Client.GetAsync("/api/notes/under/trash-entry"));
+        var live = await ReadAsync(await h.Client.GetAsync("/api/notes/r1/trash-entry"));
+
+        Assert.Equal(1, entry.GetProperty("containedCount").GetInt32());
+        Assert.Equal(entry.GetProperty("id").GetString(), found.GetProperty("entryId").GetString());
+        Assert.Equal(JsonValueKind.Null, live.GetProperty("entryId").ValueKind);
+    }
+
+    [Fact]
     public async Task When_every_row_is_already_held_nothing_is_trashed_and_all_are_skipped()
     {
         await using var h = await SeedAsync();
