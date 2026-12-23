@@ -18,6 +18,9 @@ public sealed class FlashcardChangeBridgeTests
     private static readonly TimeSpan Window = TimeSpan.FromMilliseconds(100);
     private static readonly TimeSpan Quiet = TimeSpan.FromMilliseconds(400);
 
+    /// <summary>Long enough that a slow machine still makes all writes of a burst inside it.</summary>
+    private static readonly TimeSpan BurstWindow = TimeSpan.FromMilliseconds(1500);
+
     [Fact]
     public async Task EveryDeckAndCardRouteMarksTheFlashcardLibraryStale()
     {
@@ -71,7 +74,7 @@ public sealed class FlashcardChangeBridgeTests
     [Fact]
     public async Task ABurstOfWritesIsOneNoticeNamingTheWindowWhenTheyShareOne()
     {
-        await using var fixture = await StoreFixture.CreateAsync();
+        await using var fixture = await StoreFixture.CreateAsync(BurstWindow);
 
         using (fixture.Origin.Use("window-a"))
         {
@@ -84,13 +87,13 @@ public sealed class FlashcardChangeBridgeTests
         Assert.Equal("flashcards", notice.Data.GetProperty("scope").GetString());
         Assert.Equal(["window-a"], notice.Data.GetProperty("origins").EnumerateArray().Select(e => e.GetString()));
         Assert.False(notice.Data.GetProperty("unknown").GetBoolean());
-        Assert.True(await fixture.Probe.StaysQuietAsync(Quiet));
+        Assert.True(await fixture.Probe.StaysQuietAsync(BurstWindow + Quiet));
     }
 
     [Fact]
     public async Task WritesFromTwoWindowsInOneBurstNameBoth()
     {
-        await using var fixture = await StoreFixture.CreateAsync();
+        await using var fixture = await StoreFixture.CreateAsync(BurstWindow);
 
         using (fixture.Origin.Use("window-a"))
             await fixture.Store.WriteAsync(Touch);
@@ -105,7 +108,7 @@ public sealed class FlashcardChangeBridgeTests
     [Fact]
     public async Task OneWriterWithNoWindowMarksTheBurstUnknownWithoutHidingTheOthers()
     {
-        await using var fixture = await StoreFixture.CreateAsync();
+        await using var fixture = await StoreFixture.CreateAsync(BurstWindow);
 
         using (fixture.Origin.Use("window-a"))
             await fixture.Store.WriteAsync(Touch);
@@ -170,13 +173,13 @@ public sealed class FlashcardChangeBridgeTests
         private readonly string _db;
         private readonly FlashcardChangeBridge _bridge;
 
-        private StoreFixture(string db, FlashcardStore store, ChangeOriginAccessor origin, AppEventHub hub)
+        private StoreFixture(string db, FlashcardStore store, ChangeOriginAccessor origin, AppEventHub hub, TimeSpan window)
         {
             _db = db;
             Store = store;
             Origin = origin;
             Probe = new ChangeEventProbe(hub);
-            _bridge = new FlashcardChangeBridge(store, hub, Window);
+            _bridge = new FlashcardChangeBridge(store, hub, window);
         }
 
         public FlashcardStore Store { get; }
@@ -185,13 +188,13 @@ public sealed class FlashcardChangeBridgeTests
 
         public ChangeEventProbe Probe { get; }
 
-        public static async Task<StoreFixture> CreateAsync()
+        public static async Task<StoreFixture> CreateAsync(TimeSpan? window = null)
         {
             var db = Path.Combine(Path.GetTempPath(), $"mnemo_host_fc_events_{Guid.NewGuid():N}.db");
             var origin = new ChangeOriginAccessor();
             var store = new FlashcardStore(new Notes.NoteContentHttpHarness.RecordingLogger(), db, origin: origin);
             await store.InitializeAsync();
-            return new StoreFixture(db, store, origin, new AppEventHub());
+            return new StoreFixture(db, store, origin, new AppEventHub(), window ?? Window);
         }
 
         public async ValueTask DisposeAsync()
