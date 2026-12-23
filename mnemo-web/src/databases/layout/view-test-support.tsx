@@ -114,6 +114,7 @@ export class ViewHarness {
     const noteRow = this.rows.find((each) => each.noteId === noteId)
     if (noteRow) return json({ ...note(noteRow), content: "", blocks: [] })
     if (method === "GET" && /\/notes$/.test(url)) return json(this.rows.map(note))
+    if (/\/proofing\/status/.test(url)) return json({ enabled: false, active: [], languages: [], personalWordCount: 0 })
     if (method === "GET") return json(/\/databases\/db$/.test(url) ? dto : /\/rows$/.test(url) ? this.rows : {})
     const special = this.override?.(url, method, body)
     if (special !== undefined) return json(special)

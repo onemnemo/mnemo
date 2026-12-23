@@ -33,6 +33,21 @@
   padding: 20px 28px 32px;
 }
 
+/* The text takes the rest of the panel, so a click below the last line lands in it. */
+.peek-doc-edit {
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1;
+}
+.peek-doc-edit .notes-doc {
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1;
+}
+.peek-doc-edit .notes-doc > .ProseMirror {
+  flex-grow: 1;
+}
+
 .peek-pagehead {
   padding: 8px 0 22px;
 }

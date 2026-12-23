@@ -15,7 +15,7 @@ export interface SlashRow extends MenuRow {
   readonly candidates: readonly string[];
 }
 
-/** The rows a menu offers. An entry can be unavailable in some editors, such as databases in a peek. */
+/** The rows a menu offers. An entry can be unavailable in some editors, such as databases where none can be made. */
 export function availableRows(
   rows: readonly SlashRow[],
   services: EditorServices | undefined,

@@ -35,7 +35,7 @@ import type {
 } from "@/api/types"
 import { invalidateLibrary } from "@/library/keys"
 import { invalidateNote, invalidateNoteLibrary, noteKey } from "@/notes/api"
-import { saveOpenNotes } from "@/notes/save/open-note"
+import { saveOpenNote, saveOpenNotes } from "@/notes/save/open-note"
 import type { TrashActionDto } from "@/trash/types"
 
 import { decodeCell, encodeCell, type CellValue } from "./model/cell"
@@ -622,7 +622,10 @@ export function useCreateDatabaseRow() {
 export function useDuplicateDatabaseRow() {
   const client = useQueryClient()
   return useMutation<DatabaseRow, ApiError, { databaseId: string; noteId: string }>({
-    mutationFn: ({ databaseId, noteId }) => duplicateDatabaseRow(databaseId, noteId),
+    mutationFn: async ({ databaseId, noteId }) => {
+      await saveOpenNote(noteId)
+      return duplicateDatabaseRow(databaseId, noteId)
+    },
     onSuccess: (row, args) => {
       followRowNotes(client, [row.noteId])
       writeRow(client, args.databaseId, row, "create")

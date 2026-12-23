@@ -9,9 +9,13 @@ import type { NoteStatus, SaveResult, SaveState } from '../authority/authority';
 import { closeNoteAssetSession, openNoteAssetSession } from '../assets/api';
 import { flushForExit, reportLostSave } from '../save/lost-exit';
 import { registerOpenNote } from '../save/open-note';
+import { holdNote, type NotePlace } from './note-places';
 import { createNoteSession, type NoteSession, type NoteSessionOptions } from './session';
 
-export type UseNoteSessionOptions = Omit<NoteSessionOptions, 'mount'>;
+export type UseNoteSessionOptions = Omit<NoteSessionOptions, 'mount'> & {
+  /** Where the editor is. The note counts as open there until its last save is done. */
+  readonly place?: NotePlace;
+};
 
 export interface UseNoteSessionResult {
   readonly ref: RefObject<HTMLDivElement | null>;
@@ -53,6 +57,7 @@ export function useNoteSession(options: UseNoteSessionOptions): UseNoteSessionRe
     });
     // Closing the window unmounts nothing. Cleanup therefore never runs and the host waits on this.
     const unregisterSave = registerOpenNote(options.noteId, () => session.flush());
+    const release = holdNote(latest.current.place ?? 'page', options.noteId);
     const unregister = onShutdown(async () => {
       const result = await flushForExit(() => session.flush());
       await reportLostSave(options.noteId, result, 'shutdown');
@@ -88,7 +93,10 @@ export function useNoteSession(options: UseNoteSessionOptions): UseNoteSessionRe
       void session
         .close()
         // Until then a save asked for from outside joins the closing one.
-        .finally(unregisterSave)
+        .finally(() => {
+          unregisterSave();
+          release();
+        })
         .then(
           (result) => reportLostSave(options.noteId, result, 'close'),
           () => undefined,

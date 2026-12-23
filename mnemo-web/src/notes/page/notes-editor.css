@@ -2121,6 +2121,11 @@
   }
 }
 
+/* Above the side peek while a page is edited in it, and below the app menus. The layers are in lib/z-layers.ts. */
+body[data-peek-editor] :is(.notes-equation-flyout, .notes-link-flyout, .notes-link-chip, .notes-formatting-toolbar, .notes-slash-menu) {
+  z-index: 94;
+}
+
 /* Drawn on the body since block paint containment would clip it. */
 .notes-drop-line {
   position: fixed;

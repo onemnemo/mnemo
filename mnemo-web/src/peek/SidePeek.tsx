@@ -209,16 +209,20 @@ export function SidePeek({ barInset = 0 }: { barInset?: number }) {
         data-peek={placement}
         tabIndex={-1}
         style={style}
+        onKeyDownCapture={(event) => {
+          // Taken on the way down, because the page's editor starts a new line with the same keys.
+          if (!(event.target instanceof Node) || !event.currentTarget.contains(event.target)) return
+          if (!subject.openFull || event.key !== "Enter" || event.altKey || event.shiftKey || !(isMac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey)) return
+          event.preventDefault()
+          event.stopPropagation()
+          subject.openFull()
+        }}
         onKeyDown={(event) => {
           // A menu or a panel opened from here bubbles its keys through, and keeps them.
           if (!(event.target instanceof Node) || !event.currentTarget.contains(event.target)) return
+          // The page's editor has answered it.
+          if (event.defaultPrevented) return
           const typing = isEditableElement(event.target instanceof Element ? event.target : null)
-          if (subject.openFull && event.key === "Enter" && !event.altKey && !event.shiftKey && (isMac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey)) {
-            event.preventDefault()
-            event.stopPropagation()
-            subject.openFull()
-            return
-          }
           const direction = subject.databaseId ? historyKey(event) : null
           if (subject.databaseId && direction !== null) {
             event.preventDefault()

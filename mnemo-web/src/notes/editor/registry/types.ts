@@ -76,9 +76,9 @@ export interface EditorServices {
   isDatabasePage?(noteId: string): boolean;
   readonly notes?: NoteReferenceServices;
   readonly databases?: DatabaseReadServices;
-  /** Makes databases for the slash rows. Only the writable pane has it, so a peek never creates one. */
+  /** Makes databases for the slash rows. Only an editor that takes edits has it. */
   readonly databaseCreation?: DatabaseCreateServices;
-  /** Deletes and copies databases with their blocks. Only the writable pane has it. */
+  /** Deletes and copies databases with their blocks. Only an editor that takes edits has it. */
   readonly databaseBlocks?: DatabaseBlockServices;
   assetUrl(path: string): string | null;
   assetFault(path: string): Promise<AssetFault>;

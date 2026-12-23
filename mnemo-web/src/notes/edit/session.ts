@@ -46,6 +46,8 @@ export interface NoteSessionOptions {
   readonly registry: BlockRegistry;
   readonly persist: Persist;
   readonly services?: Partial<EditorServices>;
+  /** Whether the note takes the keyboard when it opens. On unless set to false. */
+  readonly focusOnOpen?: boolean;
   /** Timing overrides; the defaults are the ones the scheduler documents. */
   readonly autosave?: Omit<AutosaveOptions, 'authority' | 'persist'>;
 }
@@ -129,7 +131,7 @@ export function createNoteSession(options: NoteSessionOptions): NoteSession {
   // whose reader must not wait for it before seeing anything.
   let focusFrame = 0;
   let focusTimer: ReturnType<typeof setTimeout> | undefined;
-  if (!mounted.chunked) {
+  if (!mounted.chunked && options.focusOnOpen !== false) {
     const focusLater = () => {
       focusTimer = setTimeout(() => focusNoteOnOpen(mounted.view), 0);
     };

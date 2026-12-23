@@ -72,7 +72,7 @@ export function databaseBlockView(
   };
 }
 
-/** Only where the host mounts a way to make databases. The peek mounts none, so a row there would do nothing. */
+/** Only where the host mounts a way to make databases. A read-only view mounts none, so a row there would do nothing. */
 function creationAllowed(services: EditorServices | undefined): boolean {
   return services?.databaseCreation !== undefined;
 }

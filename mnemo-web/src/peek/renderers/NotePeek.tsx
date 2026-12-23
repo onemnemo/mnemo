@@ -6,8 +6,10 @@ import { EmptyState } from "@/components/ui/empty-state"
 import { FOCUS } from "@/components/ui/interaction"
 import { Skeleton } from "@/components/ui/skeleton"
 import { RowPeekHead } from "@/databases/row/RowPeekHead"
+import { useRow } from "@/databases/row/use-row"
 import { useT } from "@/i18n/useT"
 import { cn } from "@/lib/utils"
+import { useNoteHeld } from "@/notes/edit/note-places"
 import type { Block } from "@/notes/model/types"
 import { parseBlocks } from "@/notes/model/wire"
 import { ReadOnlyEditor } from "@/notes/page/ReadOnlyEditor"
@@ -19,6 +21,7 @@ import { openFullFromPeek } from "../usePeekSubject"
 import { watchNoteVersion } from "./keep-fresh"
 import { usePeekNoteQuery } from "./note-query"
 import { peekNoteServices } from "./note-services"
+import { RowPageEditor } from "./RowPageEditor"
 
 export const PEEK_MAX_BLOCKS = 2000
 
@@ -54,9 +57,20 @@ export function NotePeek({
   return (
     <>
       {databaseId ? <RowPeekHead databaseId={databaseId} noteId={noteId} title={head?.title ?? ""} emoji={head?.emoji ?? null} /> : null}
-      {settled ? <NoteBody noteId={noteId} refresh={refresh} head={head} isRow={databaseId !== undefined} /> : null}
+      {settled && databaseId !== undefined ? <RowBody databaseId={databaseId} noteId={noteId} refresh={refresh} head={head} /> : null}
+      {settled && databaseId === undefined ? <NoteBody noteId={noteId} refresh={refresh} head={head} isRow={false} /> : null}
     </>
   )
+}
+
+// Editable unless its page is open behind the peek, or it is in the trash.
+function RowBody({ databaseId, noteId, refresh, head }: { databaseId: string; noteId: string; refresh: number; head?: PeekPageHead }) {
+  const onPage = useNoteHeld("page", noteId)
+  const row = useRow(databaseId, noteId)
+  const readOnly = <NoteBody noteId={noteId} refresh={refresh} head={head} isRow />
+  if (row.status === "loading") return null
+  if (onPage || row.status !== "ready" || row.row.held) return readOnly
+  return <RowPageEditor noteId={noteId} maxBlocks={PEEK_MAX_BLOCKS} readOnly={readOnly} />
 }
 
 // Read only. It never starts an authority or autosave. A row has its title and values above it.
