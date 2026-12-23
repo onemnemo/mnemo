@@ -20,6 +20,8 @@ function reportFault(message: string, detail: unknown): void {
 // Call once before the first render.
 export function installGlobalErrorHandlers(): void {
   window.addEventListener("error", (event) => {
+    // The browser measures again on the next frame, so nothing failed.
+    if (event.message.startsWith("ResizeObserver loop")) return
     reportFault("an unhandled error was thrown", event.error ?? event.message)
   })
   window.addEventListener("unhandledrejection", (event) => {
