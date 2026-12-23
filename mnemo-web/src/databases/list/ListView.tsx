@@ -36,7 +36,6 @@ type Entry =
   | { readonly kind: "group"; readonly key: string; readonly group: ViewGroupResult; readonly collapsed: boolean }
   | { readonly kind: "row"; readonly key: string; readonly row: DatabaseRow; readonly groupKey: string }
   | { readonly kind: "new"; readonly key: string; readonly groupKey: string }
-  | { readonly kind: "gap"; readonly key: string }
 
 function entriesOf(groups: readonly ViewGroupResult[], collapsed: ReadonlySet<string>, newLine: boolean): Entry[] {
   const entries: Entry[] = []
@@ -44,10 +43,7 @@ function entriesOf(groups: readonly ViewGroupResult[], collapsed: ReadonlySet<st
     const grouped = group.key !== "all"
     const isCollapsed = grouped && collapsed.has(group.key)
     if (grouped) entries.push({ kind: "group", key: `g:${group.key}`, group, collapsed: isCollapsed })
-    if (isCollapsed) {
-      if (newLine) entries.push({ kind: "gap", key: `s:${group.key}` })
-      continue
-    }
+    if (isCollapsed) continue
     for (const row of group.rows) entries.push({ kind: "row", key: `${group.key}:${row.noteId}`, row, groupKey: group.key })
     if (newLine) entries.push({ kind: "new", key: `n:${group.key}`, groupKey: group.key })
   }
@@ -378,8 +374,6 @@ export function ListView({
           onEnter={clearHover}
         />,
       )
-    } else if (entry.kind === "gap") {
-      nodes.push(<div key={entry.key} aria-hidden style={{ height: ROW_HEIGHT }} />)
     } else if (entry.kind === "new") {
       nodes.push(
         <div key={entry.key} style={{ height: ROW_HEIGHT }} onPointerEnter={clearHover}>

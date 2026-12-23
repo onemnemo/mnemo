@@ -94,6 +94,8 @@ function HeaderCell({
     (index < columns.length - 1 || endRule) && "border-r",
     editing && "hover:bg-frame-hover hover:text-ink",
     dragging && "z-20 bg-canvas opacity-80",
+    // Over the values, which end at the right edge.
+    property.type === "number" && "justify-end",
     tinted && "bg-accent/10 text-ink",
   )
   const label = (
@@ -249,7 +251,10 @@ function HeaderCell({
                     onPointerUp={onPointerUp}
                     onPointerCancel={cancelPress}
                     onLostPointerCapture={cancelPress}
-                    className="flex h-full min-w-0 flex-1 touch-none items-center gap-1.5 text-left outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+                    className={cn(
+                      "flex h-full min-w-0 flex-1 touch-none items-center gap-1.5 text-left outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent",
+                      property.type === "number" && "justify-end",
+                    )}
                   >
                     {label}
                   </button>

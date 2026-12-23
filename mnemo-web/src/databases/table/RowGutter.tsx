@@ -12,7 +12,7 @@ import { RowMenuItems } from "./RowMenu"
 import type { RowOps } from "./row-menu"
 
 /** Wide enough for the three controls; the grid places it just outside the table's left edge. */
-export const GUTTER_WIDTH = 72
+export const GUTTER_WIDTH = 74
 
 export interface RowGutterProps {
   rowId: string
@@ -73,9 +73,9 @@ export const RowGutter = memo(function RowGutter({
       style={{ top, height }}
       onPointerEnter={() => onHover(rowId)}
       onPointerLeave={() => onLeave(rowId)}
-      className={cn("absolute inset-x-0 flex items-center justify-end gap-0.5 pr-1.5", inRange && "bg-accent/10")}
+      className={cn("absolute inset-x-0 flex items-center justify-end pr-1", inRange && "bg-accent/10")}
     >
-      <span className={cn("flex items-center", reveal, active ? "opacity-100" : "opacity-0 focus-within:opacity-100")}>
+      <span className={cn("flex shrink-0 items-center", reveal, active ? "opacity-100" : "opacity-0 focus-within:opacity-100")}>
         {narrow ? null : (
           <IconButton
             icon="plus"
@@ -127,7 +127,7 @@ export const RowGutter = memo(function RowGutter({
         onClickCapture={(event) => {
           shift.current = event.shiftKey
         }}
-        className={cn("grid size-6 place-items-center", reveal, active || selected || anySelected ? "opacity-100" : "opacity-0 focus-within:opacity-100")}
+        className={cn("grid size-6 shrink-0 place-items-center", reveal, active || selected || anySelected ? "opacity-100" : "opacity-0 focus-within:opacity-100")}
       >
         <Checkbox tabIndex={-1} checked={selected} label={t("NotesEditor", "DatabaseRowSelect")} onToggle={() => onSelect(rowId, shift.current)} />
       </span>

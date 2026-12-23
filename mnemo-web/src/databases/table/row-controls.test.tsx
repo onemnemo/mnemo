@@ -577,9 +577,9 @@ describe("drag", () => {
 
   it("sets the value of the group it is dropped in, along with the move", async () => {
     mount(groupedView, { rows: groupedRows })
-    // Entries: none header, r4, new, footer, Reading header, r1, r2, new, footer, Done header, r3, new, footer.
-    dragHandle("r1", 11)
-    pointer(window, "pointerup", { clientX: 5, clientY: LINE(11) })
+    // Entries: none header, r4, new, Reading header, r1, r2, new, Done header, r3, new.
+    dragHandle("r1", 9)
+    pointer(window, "pointerup", { clientX: 5, clientY: LINE(9) })
     await settle()
 
     const cells = writesTo(/\/rows\/r1\/cells$/)
@@ -594,12 +594,12 @@ describe("drag", () => {
     const multi = { id: "st", name: "Tags", type: "multi", config: { options: [{ id: "o1", name: "Reading" }] } }
     const rows = [rowDto(1, { st: { t: "multi", v: ["o1"] } }), rowDto(2, { st: { t: "multi", v: ["o1"] } }), rowDto(3)]
     mount(groupedView, { rows, props: [...properties.slice(0, 2), multi] })
-    // Entries: none header, r3, new, footer, Reading header, r1, r2, new, footer.
+    // Entries: none header, r3, new, Reading header, r1, r2, new.
     dragHandle("r1", 1)
     expect(host.querySelector("[data-drop-line]")).toBeNull()
-    pointer(window, "pointermove", { clientX: 5, clientY: LINE(7), buttons: 1 })
-    expect(host.querySelector<HTMLElement>("[data-drop-line]")?.style.top).toBe(`${String(LINE(7) - 1)}px`)
-    pointer(window, "pointerup", { clientX: 5, clientY: LINE(7) })
+    pointer(window, "pointermove", { clientX: 5, clientY: LINE(6), buttons: 1 })
+    expect(host.querySelector<HTMLElement>("[data-drop-line]")?.style.top).toBe(`${String(LINE(6) - 1)}px`)
+    pointer(window, "pointerup", { clientX: 5, clientY: LINE(6) })
   })
 })
 
@@ -830,8 +830,13 @@ describe("footer", () => {
     expect(host.querySelector("[data-footer] button")).toBeNull()
   })
 
-  it("draws a footer under each group", () => {
+  it("draws no footer under groups until a calculation is chosen", () => {
     mount(groupedView, { rows: groupedRows })
+    expect(host.querySelector("[data-footer]")).toBeNull()
+  })
+
+  it("draws a footer under each group once a calculation is chosen", () => {
+    mount({ ...groupedView, calcs: { qty: "sum" } }, { rows: groupedRows })
     expect(host.querySelectorAll("[data-footer]")).toHaveLength(3)
   })
 })

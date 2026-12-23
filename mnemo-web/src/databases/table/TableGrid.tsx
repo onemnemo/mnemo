@@ -66,7 +66,6 @@ type Entry =
   | { readonly kind: "group"; readonly key: string; readonly group: ViewGroupResult; readonly collapsed: boolean }
   | { readonly kind: "row"; readonly key: string; readonly row: DatabaseRow; readonly groupKey: string }
   | { readonly kind: "new"; readonly key: string; readonly groupKey: string }
-  | { readonly kind: "gap"; readonly key: string }
   | { readonly kind: "footer"; readonly key: string; readonly groupKey: string; readonly values: Readonly<Record<string, number | null>> }
 
 function entriesOf(groups: readonly ViewGroupResult[], collapsed: ReadonlySet<string>, extras: { newLine: boolean; footer: boolean }): Entry[] {
@@ -75,11 +74,7 @@ function entriesOf(groups: readonly ViewGroupResult[], collapsed: ReadonlySet<st
     const grouped = group.key !== "all"
     const isCollapsed = grouped && collapsed.has(group.key)
     if (grouped) entries.push({ kind: "group", key: `g:${group.key}`, group, collapsed: isCollapsed })
-    if (isCollapsed) {
-      // An open group ends with its new line and footer; a closed one keeps a row of space so the next header does not touch it.
-      if (extras.newLine || extras.footer) entries.push({ kind: "gap", key: `s:${group.key}` })
-      continue
-    }
+    if (isCollapsed) continue
     for (const row of group.rows) entries.push({ kind: "row", key: `${group.key}:${row.noteId}`, row, groupKey: group.key })
     if (extras.newLine) entries.push({ kind: "new", key: `n:${group.key}`, groupKey: group.key })
     if (extras.footer) entries.push({ kind: "footer", key: `f:${group.key}`, groupKey: group.key, values: group.calcs })
@@ -329,7 +324,7 @@ export function TableGrid({
   const canEdit = ops !== null
   const canEditRef = useRef(canEdit)
   canEditRef.current = canEdit
-  const anyCalc = Object.keys(view.calcs ?? {}).length > 0
+  const anyCalc = columns.some((property) => view.calcs?.[property.id] !== undefined)
   // While a cell editor is open the rows hold their order and place, so the edited row does not move away.
   const [frozen, setFrozen] = useState<readonly ViewGroupResult[] | null>(null)
   const groupsRef = useRef(groups)
@@ -338,9 +333,11 @@ export function TableGrid({
     () => (frozen && cellEditing ? freezeGroups(frozen, groups, cellEditing.rows) : groups),
     [frozen, groups, cellEditing],
   )
+  // Under every group an empty footer would only be a gap. The column menu has Calculate too.
+  const isGrouped = shownGroups.some((group) => group.key !== "all")
   const entries = useMemo(
-    () => entriesOf(shownGroups, collapsed, { newLine: canEdit, footer: canEdit || anyCalc }),
-    [shownGroups, collapsed, canEdit, anyCalc],
+    () => entriesOf(shownGroups, collapsed, { newLine: canEdit, footer: anyCalc || (canEdit && !isGrouped) }),
+    [shownGroups, collapsed, canEdit, anyCalc, isGrouped],
   )
   const { start, end } = useWindowedRows(entries.length, bodyRef)
 
@@ -1232,7 +1229,6 @@ export function TableGrid({
         />
       )
     }
-    if (entry.kind === "gap") return <div key={entry.key} aria-hidden style={{ height: ROW_HEIGHT }} onPointerEnter={clearHover} />
     if (entry.kind === "new") {
       return (
         <div key={entry.key} style={{ height: ROW_HEIGHT }} onPointerEnter={clearHover}>
@@ -1357,7 +1353,7 @@ export function TableGrid({
           <div
             role="presentation"
             style={{ width: GUTTER_WIDTH, height: HEADER_HEIGHT }}
-            className="absolute top-0 right-full flex items-center justify-end pr-1.5"
+            className="absolute top-0 right-full flex items-center justify-end pr-1"
           >
             <span
               className={cn(
