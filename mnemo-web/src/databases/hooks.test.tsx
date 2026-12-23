@@ -688,8 +688,7 @@ describe("a new view", () => {
     await act(async () => {
       screen.current!.move.mutate({ databaseId: "d1", noteId: "n1", viewId: "v1" })
     })
-    // The move shows before the host answers, and a view copied in between takes the order from before it.
-    await until(() => ids(screen)?.[1] === "n1" && client.isMutating() === 0)
+    await until(() => ids(screen)?.[1] === "n1")
     return { host, screen }
   }
 
@@ -705,11 +704,12 @@ describe("a new view", () => {
     await act(async () => {
       await screen.current!.duplicateView.mutateAsync({ databaseId: "d1", viewId: "v1" })
     })
-    expect(orderIn(screen, "v2")).toEqual(["n2", "n1"])
+    // The screen hears of a cache change one timer later. Both reads are still held here.
+    await until(() => orderIn(screen, "v2")[0] === "n2")
 
     stale.release()
     fresh.release()
-    await until(() => host.count("GET rows") === 3)
+    await until(() => host.count("GET rows") === 3 && client.isFetching() === 0)
     await tick()
     expect(orderIn(screen, "v2")).toEqual(["n2", "n1"])
     expect(screen.current!.view.rows!.find((row) => row.noteId === "n1")!.orders).toEqual({ v1: "m", v2: "m" })
@@ -717,13 +717,17 @@ describe("a new view", () => {
 
   it("sends the open view and copies its order when a view is added", async () => {
     const { host, screen } = await mountMoved()
+    const read = host.hold("GET rows")
 
     await act(async () => {
       await screen.current!.add.mutateAsync({ databaseId: "d1", name: "Table", layout: "table", orderFromViewId: "v1" })
     })
 
+    await until(() => orderIn(screen, "v2")[0] === "n2")
     expect(orderIn(screen, "v2")).toEqual(["n2", "n1"])
     await until(() => host.count("GET rows") === 2)
+    read.release()
+    await until(() => client.isFetching() === 0)
   })
 })
 
