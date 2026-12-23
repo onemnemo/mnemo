@@ -16,6 +16,21 @@ release takes in the sections of its own betas and release candidates.
 
 ## Unreleased
 
+### Changed
+
+- **Databases.** Web links open from lists and boards, and show without `https://`.
+- **Databases.** Numbers on board cards show the name of their property.
+- **Databases.** Tags that do not fit on one line are replaced by an ellipsis instead of being cut.
+- **Databases.** Groups in a table sit closer together. The Calculate row shows under groups once a calculation is chosen from a column's menu.
+- **Databases.** Escape leaves a cell without selecting its row. Press Shift+Space to select the row.
+
+### Fixed
+
+- **Databases.** The tab of a view shows the right name after its layout is changed.
+- **Databases.** A table is no longer grouped after it has been shown as a board.
+- **Databases.** The list of options opens upwards near the bottom of the window.
+- **Databases.** The select all box and the names of number columns line up with the rows below.
+
 ## 0.10.0-rc.1
 
 Version 0.10.0 adds databases, a new sidebar and French, and makes long notes faster.
