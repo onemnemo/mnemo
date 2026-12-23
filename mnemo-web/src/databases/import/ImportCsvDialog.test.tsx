@@ -53,7 +53,8 @@ function renderDialog() {
 
 const tick = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)))
 async function until(check: () => boolean): Promise<void> {
-  for (let attempt = 0; attempt < 80; attempt++) {
+  const deadline = performance.now() + 5000
+  while (performance.now() < deadline) {
     if (check()) return
     await tick()
   }

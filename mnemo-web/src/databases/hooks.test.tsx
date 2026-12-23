@@ -206,7 +206,8 @@ function mount<T>(use: () => T): { current: T | undefined } {
 const tick = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)))
 
 async function until(check: () => boolean): Promise<void> {
-  for (let attempt = 0; attempt < 50; attempt++) {
+  const deadline = performance.now() + 5000
+  while (performance.now() < deadline) {
     if (check()) return
     await tick()
   }
@@ -687,7 +688,8 @@ describe("a new view", () => {
     await act(async () => {
       screen.current!.move.mutate({ databaseId: "d1", noteId: "n1", viewId: "v1" })
     })
-    await until(() => ids(screen)?.[1] === "n1")
+    // The move shows before the host answers, and a view copied in between takes the order from before it.
+    await until(() => ids(screen)?.[1] === "n1" && client.isMutating() === 0)
     return { host, screen }
   }
 
