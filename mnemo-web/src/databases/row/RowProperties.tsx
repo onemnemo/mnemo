@@ -271,8 +271,12 @@ function AddProperty({ databaseId, schema, onAdded }: { databaseId: string; sche
   const t = useT()
   const [open, setOpen] = useState(false)
   const addProperty = useAddDatabaseProperty().mutateAsync
+  const trigger = useRef<HTMLButtonElement>(null)
+  // The new value takes the focus, and it can be there before the popover has faded out.
+  const adding = useRef(false)
 
   const create = (name: string, type: string) => {
+    adding.current = true
     setOpen(false)
     const before = new Set(liveProperties(schema).map((property) => property.id))
     addProperty({ databaseId, name, type, viewId: lastViewId(databaseId, schema), ...(type === "status" ? { options: defaultStatusOptions(t) } : {}) })
@@ -280,13 +284,14 @@ function AddProperty({ databaseId, schema, onAdded }: { databaseId: string; sche
         const made = liveProperties(decodeSchema(database)).find((property) => !before.has(property.id))
         if (made) onAdded(made.id)
       })
-      .catch(() => undefined)
+      .catch(() => trigger.current?.focus())
   }
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <button
+          ref={trigger}
           type="button"
           className={cn("flex h-[34px] items-center gap-2 rounded-md px-2 text-[14px] text-ink-3 transition-colors duration-[var(--duration-fast)] hover:bg-frame-hover hover:text-ink data-[state=open]:bg-frame-hover", FOCUS)}
         >
@@ -294,7 +299,15 @@ function AddProperty({ databaseId, schema, onAdded }: { databaseId: string; sche
           {t("NotesEditor", "DatabaseAddProperty")}
         </button>
       </PopoverTrigger>
-      <PopoverContent align="start" label={t("NotesEditor", "DatabaseAddProperty")} className="scroll-thin overflow-y-auto">
+      <PopoverContent
+        align="start"
+        label={t("NotesEditor", "DatabaseAddProperty")}
+        className="scroll-thin overflow-y-auto"
+        onCloseAutoFocus={(event) => {
+          if (adding.current) event.preventDefault()
+          adding.current = false
+        }}
+      >
         <AddPropertyPanel onCreate={create} />
       </PopoverContent>
     </Popover>
