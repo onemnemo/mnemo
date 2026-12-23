@@ -5,9 +5,9 @@ import { isMac } from "@/keybinds/chord"
 
 import type { TreeRow } from "./tree-model"
 
-// A child page cannot be dragged so it cannot be selected.
+// A page drawn under its parent moves with it, so it cannot be dragged or selected.
 export function isPickable(row: TreeRow): boolean {
-  return row.kind === "folder" || !row.item.parentNoteId
+  return row.kind === "folder" || !row.nested
 }
 
 export function rangeKeys(rows: readonly TreeRow[], keys: readonly string[], from: string, to: string): string[] {
@@ -18,7 +18,7 @@ export function rangeKeys(rows: readonly TreeRow[], keys: readonly string[], fro
   return keys.slice(start, Math.max(a, b) + 1).filter((_, index) => isPickable(rows[start + index]))
 }
 
-// Rows are in tree order so everything deeper than a picked folder is inside it.
+// Rows are in tree order so everything deeper than a picked row is inside it.
 export function resolvePicks(
   rows: readonly TreeRow[],
   keys: readonly string[],
@@ -34,7 +34,7 @@ export function resolvePicks(
     covered.add(keys[index])
     if (inside) return
     outermost.push(row)
-    if (row.kind === "folder") insideDepth = row.depth
+    insideDepth = row.depth
   })
   return { outermost, covered }
 }
@@ -44,9 +44,9 @@ export function togglesPick(event: MouseEvent | KeyboardEvent): boolean {
 }
 
 export interface TreePicks {
-  // Includes the rows inside a picked folder since the folder takes them along.
+  // Includes the rows inside a picked row, which takes them along.
   covered: ReadonlySet<string>
-  // A row inside a picked folder is not counted.
+  // A row inside a picked row is not counted.
   count: number
   // True when the click changed the selection and must not open the row.
   click: (event: MouseEvent, key: string) => boolean

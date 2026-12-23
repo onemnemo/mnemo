@@ -83,6 +83,31 @@ describe("item moves", () => {
     expect(stay.itemMoves).toEqual([])
   })
 
+  it("takes the pages below a page along, and leaves the rows of its database and pages filed elsewhere", () => {
+    const under = (id: string, parentNoteId: string, folderId: string | null, order: number) => ({ ...item(id, "note", folderId, order), parentNoteId })
+    const items = [
+      item("page", "note", null, 0),
+      under("child", "page", null, 4),
+      under("grandchild", "child", null, 7),
+      { ...under("row", "page", null, 0), databaseId: "db" },
+      under("elsewhere", "page", "g", 0),
+      item("beside", "note", null, 1),
+    ]
+    const data = { folders: [...folders, folder("g", null, 1)], items }
+    const plan = planLibraryMoves([itemHandle("note", "page")], { mode: "into", parentId: "f" }, data)
+    expect(plan.itemMoves.map((move) => [move.id, move.folderId, move.order])).toEqual([
+      ["page", "f", 0],
+      ["child", "f", 4],
+      ["grandchild", "f", 7],
+    ])
+  })
+
+  it("leaves sub-pages alone when a page only changes place", () => {
+    const items = [item("a", "note", null, 0), item("b", "note", null, 1), { ...item("child", "note", null, 0), parentNoteId: "b" }]
+    const plan = planLibraryMoves([itemHandle("note", "b")], { mode: "above", parentId: null, refId: "a" }, { folders, items })
+    expect(plan.itemMoves.map((move) => move.id)).toEqual(["b", "a"])
+  })
+
   it("sends an item dropped on the root to the root", () => {
     const items = [item("d", "deck", "f", 0)]
     const plan = planLibraryMove(itemHandle("deck", "d"), { mode: "root", parentId: null }, { folders, items })

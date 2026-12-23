@@ -49,6 +49,21 @@ describe("picking rows", () => {
     ])
   })
 
+  it("lets a page left in another folder than its parent be picked", () => {
+    const apart = buildLibraryTree({
+      folders: [{ id: "a", name: "a", parentId: null, order: 0 }],
+      items: [note("n1", null, 0), note("left", "a", 0, "n1")],
+      filter: "all",
+      collapsed: new Set(),
+      expandedNotes: new Set(),
+    })
+    expect(rangeKeys(apart, apart.map(treeKeyOf), "note:left", "note:left")).toEqual(["note:left"])
+  })
+
+  it("marks the sub-pages a picked page takes along", () => {
+    expect([...resolvePicks(rows, keys, new Set(["note:n2"])).covered]).toEqual(["note:n2", "note:child"])
+  })
+
   it("leaves out what a picked folder already holds", () => {
     expect(outermost("folder:a", "folder:b", "note:n1", "note:n3")).toEqual(["folder:a", "note:n3"])
     expect(outermost("folder:b", "note:n1", "note:n2")).toEqual(["folder:b", "note:n2"])

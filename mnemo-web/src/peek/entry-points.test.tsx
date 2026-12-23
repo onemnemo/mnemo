@@ -61,6 +61,7 @@ const row: ItemRowModel = {
   depth: 0,
   childCount: 0,
   expanded: false,
+  nested: false,
   item: { id: "n1", kind: "note", title: "Cranial nerves", folderId: null, parentNoteId: null, order: 0 },
 }
 

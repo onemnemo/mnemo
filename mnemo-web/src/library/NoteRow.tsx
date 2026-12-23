@@ -47,7 +47,7 @@ export function NoteRow({
 
   const title = item.title.trim() || nt("Untitled")
   usePinWhileEditing(treeKey, rename.editing)
-  const child = Boolean(item.parentNoteId)
+  const child = row.nested
   const handle: TreeDragHandle | null = child
     ? null
     : { key: treeKey, kind: "note", itemKind: "note", id: item.id, label: title }
