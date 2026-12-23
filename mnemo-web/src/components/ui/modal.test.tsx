@@ -282,6 +282,31 @@ describe("Modal escape", () => {
     listbox.remove()
   })
 
+  // The mind map keeps its zoom menu and panels mounted while closed, inert and faded out.
+  it("ignores a closed panel that stays mounted and inert", () => {
+    let closed = 0
+    act(() =>
+      root.render(
+        <StrictMode>
+          <Modal open onClose={() => (closed += 1)} title="Export" closeLabel="Close">
+            content
+          </Modal>
+        </StrictMode>,
+      ),
+    )
+
+    const panel = document.createElement("div")
+    panel.setAttribute("role", "dialog")
+    document.body.appendChild(panel)
+    escape()
+    expect(closed).toBe(0)
+
+    panel.toggleAttribute("inert", true)
+    escape()
+    expect(closed).toBe(1)
+    panel.remove()
+  })
+
   it("lets a queued confirmation consume Escape without closing the modal underneath", async () => {
     let closed = 0
     let answer: boolean | undefined

@@ -5,6 +5,7 @@ import { AppIcon } from "@/components/icon/AppIcon"
 import { DIALOG_WIDTH, DIALOG_XL_STYLE, type DialogSize } from "@/components/ui/dialog-size"
 import { isComposingKey } from "@/lib/composing"
 import { usePageCover } from "@/lib/modal"
+import { isLayerOpen } from "@/lib/open-layer"
 import { holdFocusReturn } from "@/lib/return-focus"
 import { cn } from "@/lib/utils"
 import { Z_LAYERS } from "@/lib/z-layers"
@@ -211,13 +212,12 @@ export function Modal({
   )
 }
 
-// A visible layer counts as open. Radix removes closed menus, and the note editor hides its own. Another dialog counts only if it opened later.
+// Another dialog counts only if it opened later.
 function layerOpenOutside(surface: HTMLElement | null): boolean {
   const layers = document.querySelectorAll<HTMLElement>('[role="dialog"],[role="menu"],[role="listbox"]')
   const own = Number(surface?.dataset.openOrder ?? 0)
   return [...layers].some((layer) => {
-    if (surface?.contains(layer) || layer.closest("[data-hidden], [hidden]")) return false
-    if (typeof layer.checkVisibility === "function" && !layer.checkVisibility()) return false
+    if (surface?.contains(layer) || !isLayerOpen(layer)) return false
     const order = layer.dataset.openOrder
     return order === undefined || Number(order) > own
   })

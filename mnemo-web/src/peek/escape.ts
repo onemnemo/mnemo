@@ -1,3 +1,5 @@
+import { isLayerOpen } from "@/lib/open-layer"
+
 // While a peek is open a bare caret leaves Escape unhandled so focus decides.
 
 const TEXT_INPUT_TYPES = new Set(["text", "search", "url", "email", "password", "tel", "number"])
@@ -29,7 +31,7 @@ export function escapeContextOf(event: KeyboardEvent, closable: boolean): Escape
   const target = event.target
   return {
     defaultPrevented: event.defaultPrevented,
-    overlayOpen: document.querySelector('[role="menu"], [role="dialog"]') !== null,
+    overlayOpen: [...document.querySelectorAll<HTMLElement>('[role="menu"], [role="dialog"]')].some(isLayerOpen),
     focusIsEditable:
       isEditableElement(target instanceof Element ? target : null) ||
       isEditableElement(document.activeElement),
