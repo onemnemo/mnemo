@@ -654,7 +654,7 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
                             key={info.id}
                             icon={info.icon}
                             onSelect={() => {
-                              void addView(info.id, t("NotesEditor", info.viewKey)).then((id) => {
+                              void addView(info.id).then((id) => {
                                 if (id !== null) switchView(id)
                               })
                             }}

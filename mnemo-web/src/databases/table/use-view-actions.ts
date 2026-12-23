@@ -21,7 +21,7 @@ import {
 import { boardFallbackGroup, boardGroupProperty } from "../board/board-layout"
 import type { Recorder } from "../history"
 import { inOneEntry, intoEntry } from "../history-schema"
-import type { Layout } from "../layout/layouts"
+import { type Layout, LAYOUTS } from "../layout/layouts"
 import { decodeSchema, liveProperties, orderedViews, viewById, type DatabaseSchema, type Property, type View } from "../model/schema"
 import { itemsOf, newFilterOf } from "./filter-model"
 import { defaultStatusOptions } from "./status-options"
@@ -53,7 +53,7 @@ export interface ViewActions {
   /** Hides or shows one board column, by its group key. */
   setColumnHidden: (groupKey: string, hidden: boolean) => void
   setOpenIn: (openIn: "peek" | "page") => void
-  /** A switch to Board also groups by a property a board can use, when the view has none. */
+  /** A switch to Board also groups by a property a board can use, when the view has none. A name that is only a layout's name is cleared. */
   setLayout: (layout: Layout) => void
   /** Adds a Status property and groups the view by it, as one history entry. */
   addStatusGroup: () => Promise<void>
@@ -200,7 +200,9 @@ export function useViewActions(
       setLayout: (layout) => {
         if (layout === view.layout) return
         const fallback = layout === "board" && !boardGroupProperty(view, schema) ? boardFallbackGroup(schema) : undefined
-        const set = { layout, ...(fallback ? { group: { propertyId: fallback.id } } : {}) }
+        // Added views used to be stored under their layout's name, which would stay on the tab after the switch.
+        const namedAfterLayout = LAYOUTS.some((info) => t("NotesEditor", info.viewKey) === view.name)
+        const set = { layout, ...(namedAfterLayout ? { name: "" } : {}), ...(fallback ? { group: { propertyId: fallback.id } } : {}) }
         write(set)
       },
       addStatusGroup: async () => {
@@ -240,26 +242,26 @@ export function useAddView(
   databaseId: string,
   schema: DatabaseSchema | undefined,
   orderFromViewId: string | undefined,
-): ((layout: Layout, name: string) => Promise<string | null>) | null {
+): ((layout: Layout) => Promise<string | null>) | null {
   const client = useQueryClient()
   const add = useAddDatabaseView().mutateAsync
   const editView = useEditDatabaseView(databaseId).mutateAsync
   return useMemo(() => {
     if (!schema) return null
-    const addOne = async (layout: Layout, name: string, entry?: Recorder) => {
+    const addOne = async (layout: Layout, entry?: Recorder) => {
       const before = new Set(orderedViews(schema).map((view) => view.id))
-      const request = { databaseId, name, layout, ...(orderFromViewId === undefined ? {} : { orderFromViewId }) }
+      const request = { databaseId, name: "", layout, ...(orderFromViewId === undefined ? {} : { orderFromViewId }) }
       const database = await add(entry ? intoEntry(request, entry) : request)
       const id = orderedViews(decodeSchema(database)).find((view) => !before.has(view.id))?.id
       if (id === undefined) throw new Error("The new view is not in the answer.")
       return id
     }
-    return async (layout: Layout, name: string) => {
+    return async (layout: Layout) => {
       try {
         const set = startOf(layout, schema)
-        if (!set) return await addOne(layout, name)
+        if (!set) return await addOne(layout)
         return await inOneEntry(databaseId, "View", async (entry) => {
-          const id = await addOne(layout, name, entry)
+          const id = await addOne(layout, entry)
           await editView(intoEntry({ databaseId, viewId: id, set }, entry))
           return id
         })

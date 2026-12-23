@@ -343,7 +343,7 @@ describe("the group a board needs", () => {
     pointer(plus, "pointerup")
     act(() => menuItem("Board")!.click())
     await settle()
-    expect(harness.writesTo(/\/views$/)[0]?.body).toMatchObject({ name: "Board", layout: "board" })
+    expect(harness.writesTo(/\/views$/)[0]?.body).toMatchObject({ name: "", layout: "board" })
     expect(harness.writesTo(/\/views\/vnew$/).map((call) => call.body)).toEqual([{ set: { visible: ["title"], group: { propertyId: "s", hideEmpty: false } } }])
     expect(labels()).toEqual(["View"])
   })

@@ -7,7 +7,7 @@ export type Layout = "table" | "board" | "list"
 export interface LayoutInfo {
   readonly id: Layout
   readonly icon: IconName
-  /** The name a view of this layout has when nobody named it, and the name a new one gets. */
+  /** What a view of this layout is called while its stored name is empty. */
   readonly viewKey: string
   /** The name of the layout in the layout picker. */
   readonly layoutKey: string

@@ -350,7 +350,20 @@ describe("views", () => {
     await settle()
     const added = harness.writesTo(/\/views$/)
     expect(added).toHaveLength(1)
-    expect(added[0].body).toMatchObject({ name: "List", layout: "list" })
+    expect(added[0].body).toMatchObject({ name: "", layout: "list" })
+  })
+
+  it.each([
+    ["List", { layout: "table", name: "" }],
+    ["Reading", { layout: "table" }],
+  ])("switches a view named %s to Table and clears only a layout's name", async (name, set) => {
+    harness.mount([{ id: "v1", name, layout: "list", order: "a" }], { rows: [rowDto(1)], props: properties })
+    act(() => button("View settings")!.click())
+    act(() => startsWith("button", "Layout")!.click())
+    act(() => startsWith("button[aria-pressed]", "Table")!.click())
+    await settle()
+    expect(harness.writesTo(/\/views\/v1$/)[0].body).toEqual({ set })
+    expect(document.querySelector("[role=tab]")?.textContent).toBe(name === "List" ? "Table" : name)
   })
 
   it("starts a new list with the title, a status and a date, as one entry", async () => {
