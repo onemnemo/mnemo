@@ -113,14 +113,20 @@ describe("Return", () => {
 })
 
 describe("Escape", () => {
-  it("cancels an edit, then clears the active cell and selects its row", () => {
+  it("cancels an edit, then clears the active cell", () => {
     const cancelled = reduceGridKey(at("b", "title", true), key("Escape"), layout)
     expect(cancelled.state).toEqual(at("b", "title"))
     expect(cancelled.effects).toEqual([{ kind: "cancel" }])
     const cleared = reduceGridKey(cancelled.state, key("Escape"), layout)
     expect(cleared.state).toEqual(IDLE)
     expect(cleared.handled).toBe(true)
-    expect(cleared.effects).toEqual([{ kind: "select", rowId: "b" }])
+    expect(cleared.effects).toEqual([])
+  })
+
+  it("leaves ticking a row to Shift+Space, which keeps the cell", () => {
+    const ticked = reduceGridKey(at("b", "qty"), key(" ", { shift: true }), layout)
+    expect(ticked.state).toEqual(at("b", "qty"))
+    expect(ticked.effects).toEqual([{ kind: "tick", rowId: "b" }])
   })
 
   it("is not the grid's when nothing is active", () => {
@@ -219,7 +225,7 @@ describe("ranges", () => {
     expect(collapsed.state.active).toEqual(pos("b", "qty"))
     expect(collapsed.state.anchor).toBeUndefined()
     expect(collapsed.effects).toEqual([])
-    expect(reduceGridKey(collapsed.state, key("Escape"), big).effects).toEqual([{ kind: "select", rowId: "b" }])
+    expect(reduceGridKey(collapsed.state, key("Escape"), big).state).toEqual(IDLE)
   })
 
   it("collapses to the active cell when the anchor leaves the layout", () => {
@@ -250,7 +256,7 @@ describe("ranges", () => {
 
   it("leaves a stale anchor alone on Escape so the first Escape still leaves the cell", () => {
     const stale: GridState = { active: pos("b", "qty"), anchor: pos("zz", "qty"), editing: false }
-    expect(reduceGridKey(stale, key("Escape"), big).effects).toEqual([{ kind: "select", rowId: "b" }])
+    expect(reduceGridKey(stale, key("Escape"), big).state).toEqual(IDLE)
   })
 
   it("ranges over the rows and columns the layout holds, so rows and columns left out are never in it", () => {

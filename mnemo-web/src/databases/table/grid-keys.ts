@@ -97,8 +97,8 @@ export type GridEffect =
   | { readonly kind: "edit"; readonly seed: string | null }
   | { readonly kind: "commit" }
   | { readonly kind: "cancel" }
-  /** Escape on an active cell leaves it and ticks its row. */
-  | { readonly kind: "select"; readonly rowId: string }
+  /** Shift+Space ticks the active cell's row, or takes the tick away. */
+  | { readonly kind: "tick"; readonly rowId: string }
 
 export interface GridResult {
   readonly state: GridState
@@ -187,9 +187,10 @@ export function reduceGridKey(state: GridState, input: GridKeyInput, layout: Gri
     // A range collapses to its active cell first.
     if (position && rangeOf(state, layout) && isMultiCell(rangeOf(state, layout))) return resultOf(collapsed(state))
     // With nothing to clear the key is not the grid's, so it reaches whatever sits behind it.
-    return state.active ? resultOf(IDLE, true, position ? [{ kind: "select", rowId: layout.rowIds[position.row] }] : []) : resultOf(state, false)
+    return state.active ? resultOf(IDLE) : resultOf(state, false)
   }
   if (input.other) return resultOf(state, false)
+  if (key === " " && input.shift && !input.primary && position) return resultOf(state, true, [{ kind: "tick", rowId: layout.rowIds[position.row] }])
 
   const move = MOVES[key]
   if (position && key.toLowerCase() === "a" && input.primary && !input.shift) return resultOf({ active: state.active, all: true, editing: false })

@@ -216,25 +216,27 @@ describe("the grid", () => {
     expect(activeAt()).toEqual([])
   })
 
-  it("clears the ring on Escape and ticks the row, then clears the tick, then lets go", () => {
+  it("ticks the row on Shift+Space, and Escape clears the tick, then the ring, then lets go", () => {
     mount()
     clickCell("r1", "qty")
-    const first = press("Escape")
-    expect(first.defaultPrevented).toBe(true)
-    expect(activeAt()).toEqual([])
+    expect(press(" ", { shiftKey: true }).defaultPrevented).toBe(true)
     expect(host.querySelector('[data-row-id="r1"]')?.getAttribute("aria-selected")).toBe("true")
-    expect(document.activeElement).toBe(grid())
     expect(press("Escape").defaultPrevented).toBe(true)
     expect(host.querySelector('[data-row-id="r1"]')?.getAttribute("aria-selected")).toBeNull()
+    expect(activeAt()).not.toEqual([])
+    expect(press("Escape").defaultPrevented).toBe(true)
+    expect(activeAt()).toEqual([])
+    expect(host.querySelector('[data-row-id="r1"]')?.getAttribute("aria-selected")).toBeNull()
+    expect(document.activeElement).toBe(grid())
     const third = press("Escape")
     expect(third.defaultPrevented).toBe(false)
     expect(document.activeElement).not.toBe(grid())
   })
 
-  it("does not tick a row on Escape in a read only table", () => {
+  it("does not tick a row on Shift+Space in a read only table", () => {
     mount({ editable: false })
     clickCell("r1", "qty")
-    press("Escape")
+    press(" ", { shiftKey: true })
     expect(host.querySelector('[aria-selected="true"][data-row-id]')).toBeNull()
   })
 

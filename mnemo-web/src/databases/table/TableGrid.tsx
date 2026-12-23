@@ -558,9 +558,9 @@ export function TableGrid({
         } else if (effect.kind === "open") {
           openedFrom.current = previous.active
           onOpenRow(effect.rowId)
-        } else if (effect.kind === "select" && canEditRef.current) {
+        } else if (effect.kind === "tick" && canEditRef.current) {
           anchor.current = effect.rowId
-          onSelectionChange(new Set([effect.rowId]))
+          onSelectionChange(toggleId(selectionRef.current, effect.rowId))
         }
       }
     },
@@ -745,6 +745,11 @@ export function TableGrid({
     if (isComposingKey(event)) return
     const previous = stateRef.current
     const result = reduceGridKey(previous, keyInputOf(event), layoutNow())
+    // A held key ticks the row once.
+    if (event.repeat && result.effects.some((effect) => effect.kind === "tick")) {
+      event.preventDefault()
+      return
+    }
     if (!result.handled) {
       // Tab out of the last cell while editing: the edit ends and the key goes on.
       if (previous.editing && !result.state.editing) finishEdit(result.state)

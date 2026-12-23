@@ -75,7 +75,7 @@ export function cellKeyAction(property: Property | undefined, input: CellKeyInpu
     if (kind === "toggle") return { kind: "toggle" }
     return kind === "none" ? null : { kind: "edit", seed: null }
   }
-  if (key === " " && kind === "toggle") return { kind: "toggle" }
+  if (key === " " && !input.shift && kind === "toggle") return { kind: "toggle" }
   if (key === "Delete" || key === "Backspace") return kind === "none" ? null : { kind: "clear" }
   if (key.length === 1 && key !== " " && (kind === "field" || kind === "menu" || kind === "date")) return { kind: "edit", seed: key }
   return null
