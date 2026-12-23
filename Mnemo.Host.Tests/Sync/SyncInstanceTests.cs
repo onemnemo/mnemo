@@ -74,6 +74,10 @@ public sealed class SyncInstanceTests
     [Fact]
     public async Task An_unfinished_restore_reset_is_finished_before_sync_starts_and_blocks_it_while_it_cannot_be()
     {
+        // Only Windows refuses to delete a file that is open.
+        if (!OperatingSystem.IsWindows())
+            return;
+
         var remote = new FakeSyncStore();
         await using var first = new SyncRig(remote);
         first.Rows.Put("r1", """{"v":1}""");

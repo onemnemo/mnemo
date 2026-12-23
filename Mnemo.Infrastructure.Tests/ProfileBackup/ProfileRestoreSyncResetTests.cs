@@ -59,6 +59,10 @@ public sealed class ProfileRestoreSyncResetTests
     [Fact]
     public async Task A_state_file_that_cannot_be_deleted_still_leaves_sync_off_and_marks_the_reset_unfinished()
     {
+        // Only Windows refuses to delete a file that is open.
+        if (!OperatingSystem.IsWindows())
+            return;
+
         using var target = await TestProfile.CreateAsync("target");
         var sync = await SeedSyncAsync(target.Root);
         var held = new FileStream(SyncFiles.StatePath(sync), FileMode.Open, FileAccess.Read, FileShare.None);
