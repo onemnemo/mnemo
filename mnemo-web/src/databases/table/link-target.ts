@@ -5,6 +5,13 @@ import { isSafeUrl } from "@/notes/editor/schema/safe-url"
 const SCHEME = /^[a-z][a-z0-9+.-]*:/i
 const PHONE = /^[0-9 +\-().]+$/
 
+/** The text a link cell shows. A web address leaves out the scheme and a closing slash. */
+export function linkText(type: string | undefined, text: string): string {
+  if (type !== "url") return text
+  const short = text.trim().replace(/^https?:\/\//i, "").replace(/^([^/?#]+)\/$/, "$1")
+  return short === "" ? text : short
+}
+
 /**
  * The address to open for a link cell, or null when the text must stay plain: empty text, a scheme other
  * than http, https, mailto or tel, or a phone number with other characters. Text with no scheme gets

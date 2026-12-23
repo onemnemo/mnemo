@@ -176,7 +176,7 @@ describe("DatabaseView", () => {
     expect(cells[1]).toBe("12.0")
     expect(cells[2]).toBe("Reading")
     expect(cells[3]).toBe(new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" }).format(new Date(Date.UTC(2026, 2, 4))))
-    expect(cells[5]).toBe("https://example.com")
+    expect(cells[5]).toBe("example.com")
     expect(first.querySelector('[role="checkbox"]')?.getAttribute("data-state")).toBe("checked")
     // An editable table ticks its checkboxes.
     expect(first.querySelector('[role="checkbox"]')?.hasAttribute("data-disabled")).toBe(false)

@@ -78,7 +78,7 @@ describe("columns and cards", () => {
   it("shows the title and the values a card has, without the column's own property", () => {
     harness.mount([boardView], { rows, props: properties })
     expect(card("r1").textContent).toContain("Row 1")
-    expect(card("r1").querySelector("[data-property-id='qty']")?.textContent).toBe("4")
+    expect(card("r1").querySelector("[data-property-id='qty']")?.textContent).toBe("Pages4")
     expect(card("r1").querySelector("[data-property-id='s']")).toBeNull()
     expect(card("r2").querySelectorAll("[data-property-id]")).toHaveLength(0)
   })

@@ -12,7 +12,8 @@ import { databaseRowsKey, rowFromDto } from "../api"
 import { DatabaseView } from "../table/DatabaseView"
 import { button, click, found, key, menuItem, pointer, rowDto, settle, ViewHarness } from "../layout/view-test-support"
 
-const hoisted = vi.hoisted(() => ({ undo: vi.fn(), peek: vi.fn(), page: vi.fn() }))
+const hoisted = vi.hoisted(() => ({ undo: vi.fn(), peek: vi.fn(), page: vi.fn(), external: vi.fn() }))
+vi.mock("@/lib/external", () => ({ openExternally: hoisted.external }))
 vi.mock("@/trash/undo", () => ({ useUndoDelete: () => hoisted.undo }))
 vi.mock("@/peek/store", async (original) => ({ ...(await original<typeof import("@/peek/store")>()), openRowInPeek: hoisted.peek }))
 vi.mock("@/app/router", async (original) => ({ ...(await original<typeof import("@/app/router")>()), navigateTo: hoisted.page }))
@@ -65,6 +66,16 @@ describe("list", () => {
     expect(line("r1").textContent).toContain("Row 1")
     expect(line("r1").querySelector("[data-property-id='qty']")?.textContent).toBe("4")
     expect(line("r1").querySelector("[data-property-id='st']")?.textContent).toBe("Reading")
+  })
+
+  it("opens a pressed link and leaves the page closed", () => {
+    const site = { id: "site", name: "Link", type: "url" }
+    harness.mount([{ ...listView, visible: ["title", "site"] }], { rows: [rowDto(1, { site: { t: "url", v: "https://example.com/a" } })], props: [...properties, site] })
+    const link = line("r1").querySelector<HTMLElement>("[data-cell-link]")!
+    expect(link.textContent).toBe("example.com/a")
+    act(() => link.click())
+    expect(hoisted.external).toHaveBeenCalledExactlyOnceWith("https://example.com/a")
+    expect(hoisted.peek).not.toHaveBeenCalled()
   })
 
   it("names the property of a value on hover, and nothing over an empty place", () => {

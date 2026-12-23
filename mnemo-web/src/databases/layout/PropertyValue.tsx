@@ -1,6 +1,6 @@
 /**
  * One cell of a row drawn read only and compact, for board cards and list rows. Values look as they do
- * in the table, but nothing here edits or follows a link: a press on a card or a list row opens the row.
+ * in the table, but nothing here edits. The view opens a pressed link, and any other press opens the row.
  */
 
 import { memo } from "react"
@@ -12,9 +12,10 @@ import { cn } from "@/lib/utils"
 import type { DatabaseRow } from "../api"
 import { read, readInstant, specOf } from "../model/registry"
 import type { Property } from "../model/schema"
-import { CellView, Pill } from "../table/CellView"
+import { CellView, LINK, Pill, PillLine } from "../table/CellView"
 import { propertyLabel } from "../table/column-edits"
 import { dateFormatOf, formatDateCell, formatInstantCell } from "../table/format"
+import { linkTarget, linkText } from "../table/link-target"
 
 function PropertyValueImpl({
   row,
@@ -39,6 +40,14 @@ function PropertyValueImpl({
   }
   const cell = specOf(property.type) === null ? null : read(row, property)
   if (cell?.kind === "text") {
+    const target = linkTarget(property.type, cell.value)
+    if (target !== null) {
+      return (
+        <span data-cell-link={target} className={LINK}>
+          {linkText(property.type, cell.value)}
+        </span>
+      )
+    }
     return <span className={cn("min-w-0 text-ink", wrap ? "line-clamp-3 break-words whitespace-pre-wrap" : "truncate")}>{cell.value}</span>
   }
   if (cell?.kind === "date") {
@@ -62,12 +71,21 @@ function PropertyValueImpl({
     )
   }
   if (cell?.kind === "multi") {
-    // On one line a pill with no room wraps out of sight, so the ones that show can be read.
+    if (!wrap) return <PillLine property={property} optionIds={cell.optionIds} />
     return (
-      <span className={cn("flex min-w-0 items-center gap-1", "flex-wrap", !wrap && "max-h-5 overflow-hidden")}>
+      <span className="flex min-w-0 flex-wrap items-center gap-1">
         {cell.optionIds.map((id) => (
           <Pill key={id} property={property} optionId={id} />
         ))}
+      </span>
+    )
+  }
+  if (cell?.kind === "number" && wrap) {
+    // A number says nothing without its name, and a card has no column header.
+    return (
+      <span className="flex min-w-0 items-center gap-1.5 text-ink-2">
+        <span className="truncate text-ink-3">{propertyLabel(property, t)}</span>
+        <CellView row={row} property={property} locale={locale} showIcon={false} />
       </span>
     )
   }

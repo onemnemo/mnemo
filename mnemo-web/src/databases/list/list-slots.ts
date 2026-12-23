@@ -5,6 +5,7 @@ import type { DateValue } from "../model/date"
 import { read, readInstant } from "../model/registry"
 import type { Property } from "../model/schema"
 import { dateFormatOf, formatDateCell, formatInstantCell, formatNumberCell } from "../table/format"
+import { linkText } from "../table/link-target"
 import { liveOptions } from "../table/option-list"
 import { hasValue } from "../layout/item-values"
 
@@ -95,7 +96,8 @@ function textSlotWidth(property: Property, rows: readonly DatabaseRow[]): number
   let longest = ""
   for (const row of rows) {
     const cell = read(row, property)
-    if (cell?.kind === "text" && cell.value.length > longest.length) longest = cell.value
+    const text = cell?.kind === "text" ? linkText(property.type, cell.value) : ""
+    if (text.length > longest.length) longest = text
   }
   return between(48, textWidth(longest, VALUE_FONT), 240)
 }

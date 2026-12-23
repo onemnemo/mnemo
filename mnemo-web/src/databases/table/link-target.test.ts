@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { linkTarget } from "./link-target"
+import { linkTarget, linkText } from "./link-target"
 
 describe("linkTarget", () => {
   it("opens web addresses, adding https when there is no scheme", () => {
@@ -32,6 +32,13 @@ describe("linkTarget", () => {
     expect(linkTarget("phone", "+47 (22) 12-34.56")).toBe("tel:+47(22)12-34.56")
     expect(linkTarget("phone", "call me")).toBeNull()
     expect(linkTarget("phone", "javascript:1")).toBeNull()
+  })
+
+  it("shows a web address without its scheme and closing slash", () => {
+    expect(linkText("url", "https://example.com/")).toBe("example.com")
+    expect(linkText("url", "http://example.com/a/")).toBe("example.com/a/")
+    expect(linkText("url", "https://")).toBe("https://")
+    expect(linkText("email", "mailto:sample@example.com")).toBe("mailto:sample@example.com")
   })
 
   it("leaves other types alone", () => {

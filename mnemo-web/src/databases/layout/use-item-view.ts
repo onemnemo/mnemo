@@ -7,6 +7,7 @@ import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, u
 
 import { isMac } from "@/keybinds/chord"
 import { isComposingKey } from "@/lib/composing"
+import { openExternally } from "@/lib/external"
 
 import type { Property } from "../model/schema"
 import { CellEditingContext } from "../table/cell-editing"
@@ -60,7 +61,7 @@ export interface ItemView {
   /** Opens the editor of one value. A box has nothing to open, so it is ticked or unticked. */
   editProperty: (item: string, propertyId: string) => void
   finishEdit: (refocus: boolean) => void
-  /** A press on an item: Primary ticks it, Shift ticks up to it, a plain one opens it. */
+  /** A press on an item: Primary ticks it, Shift ticks up to it, a plain one opens it or the link under the pointer. */
   pressItem: (item: string, event: MouseEvent) => void
   /** The handlers of the view's own element, which holds the keys. */
   gridProps: {
@@ -313,6 +314,11 @@ export function useItemView(options: ItemViewOptions): ItemView {
       if (editable && ops && primary) {
         anchor.current = item
         onSelectionChange(toggleId(selection, rowIdOf(item)))
+        return
+      }
+      const link = event.target instanceof Element ? event.target.closest("[data-cell-link]")?.getAttribute("data-cell-link") : null
+      if (link) {
+        openExternally(link)
         return
       }
       openedFrom.current = item
