@@ -210,9 +210,9 @@ describe('the tag editor', () => {
     pill('math').focus();
     const input = await openEditor('math');
     key(input, 'Escape');
-    await flush();
+    // The popover hands focus back in a timer after it closes.
+    await act(() => vi.waitFor(() => expect(document.activeElement).toBe(pill('math'))));
     expect(document.body.querySelector('input[aria-label="TagName"]')).toBeNull();
-    expect(document.activeElement).toBe(pill('math'));
   });
 
   it('keeps the name on Escape and ignores an unchanged or empty name', async () => {
