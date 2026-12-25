@@ -96,6 +96,8 @@ const numericOrder = perLocale((locale): ("day" | "month" | "year")[] => {
   return parts.flatMap((part) => (part.type === "day" || part.type === "month" || part.type === "year" ? [part.type] : []))
 })
 
+const DOTTED_ORDER: ("day" | "month" | "year")[] = ["day", "month", "year"]
+
 const TIME = /^(\d{1,2})(?::(\d{2}))?\s*([ap]\.?\s*m\.?)?$/i
 
 const plain = (text: string) => text.toLowerCase().replace(/[\s.]/g, "")
@@ -179,6 +181,7 @@ function kanjiDate(text: string): { day: string | null; rest: string | undefined
 /**
  * A typed date as a stored day, with its time when one follows: ISO (2026-12-05), the locale's numeric
  * short date (05.12.2026, 12/5/2026) or a date with the month's name. Null when the text is none of them.
+ * Dates with dots are always day first.
  */
 export function parseTypedDate(text: string, locale: string): { day: string; time: string | null } | null {
   const trimmed = text.trim()
@@ -194,7 +197,8 @@ export function parseTypedDate(text: string, locale: string): { day: string; tim
     day = validDay(Number(iso[1]), Number(iso[2]), Number(iso[3]))
     rest = iso[4]
   } else if (numeric) {
-    const order = numericOrder(locale)
+    const dotted = /^\d{1,2}\.\s*\d{1,2}\./.test(trimmed)
+    const order = dotted ? DOTTED_ORDER : numericOrder(locale)
     const value = (part: "day" | "month" | "year") => Number(numeric[order.indexOf(part) + 1])
     let year = value("year")
     if (numeric[order.indexOf("year") + 1].length <= 2) year += 2000
