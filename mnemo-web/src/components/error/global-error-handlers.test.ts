@@ -25,6 +25,12 @@ describe("the global error handlers", () => {
     expect(reportError).toHaveBeenCalledWith("error", expect.any(String), { detail: "TypeError" })
   })
 
+  it("leaves out the browser's note about a resize measured a frame late", () => {
+    installGlobalErrorHandlers()
+    window.dispatchEvent(new ErrorEvent("error", { message: "ResizeObserver loop completed with undelivered notifications." }))
+    expect(reportError).not.toHaveBeenCalled()
+  })
+
   it("reports an unhandled rejection", () => {
     installGlobalErrorHandlers()
     vi.setSystemTime(Date.now() + 60_000)
