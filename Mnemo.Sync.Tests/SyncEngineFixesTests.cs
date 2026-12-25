@@ -111,7 +111,7 @@ public sealed class SyncEngineFixesTests
         a.Rows.Items.Clear();
         await Assert.ThrowsAsync<SyncPausedException>(() => a.RunAsync());
 
-        await a.RunAsync(confirmBulkDelete: true);
+        await a.RunAsync(confirmedDeletes: new Dictionary<string, int> { ["row"] = 100 });
 
         var b = Device("b");
         await b.RunAsync();

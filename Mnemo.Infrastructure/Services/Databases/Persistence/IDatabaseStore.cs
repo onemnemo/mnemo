@@ -31,6 +31,9 @@ public interface IDatabaseStore
     /// <summary>Every database, in id order. Empty when there are none. One that cannot be read is logged and left out.</summary>
     Task<IReadOnlyList<DatabaseRecord>> ListAsync(CancellationToken cancellationToken = default);
 
+    /// <summary>The host note id of every database by database id. Includes a database whose contents cannot be read.</summary>
+    Task<IReadOnlyDictionary<string, string>> ListHostNoteIdsAsync(CancellationToken cancellationToken = default);
+
     /// <summary>
     /// Whether any database exists. It does not initialize the store. A file with no database table has none. Any
     /// other failure throws.
@@ -61,21 +64,6 @@ public interface IDatabaseStore
     /// returns null or an equal record. The id and the creation time cannot be changed.
     /// </summary>
     Task<DatabaseRecord?> UpdateAsync(string id, Func<DatabaseRecord, DatabaseRecord?> change, CancellationToken cancellationToken = default);
-
-    /// <summary>
-    /// Like <see cref="UpdateAsync"/>, and when <paramref name="change"/> returns a changed record it also
-    /// passes every row of the database, whether or not the row's note is here or held, to
-    /// <paramref name="changeValues"/> (when it is not null). A null from <paramref name="changeValues"/> keeps the row. Rows are
-    /// stored in the same transaction as the record, and a row's <see cref="DatabaseRow.UpdatedAt"/> is
-    /// left as it was. Cells are written as they come back: a ref or raw cell that <paramref name="changeValues"/>
-    /// passes through is kept exactly. Returns null when there is no such database. Both callbacks run
-    /// inside the write gate, so they must not call back into a store.
-    /// </summary>
-    Task<DatabaseRecord?> UpdateWithRowsAsync(
-        string id,
-        Func<DatabaseRecord, DatabaseRecord?> change,
-        Func<DatabaseRow, IReadOnlyDictionary<string, CellValue>?>? changeValues,
-        CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Like <see cref="UpdateAsync"/> and also rewrites the cells of every row with
@@ -235,6 +223,14 @@ public interface IDatabaseStore
     /// block or when nothing was ever put in it.
     /// </summary>
     Task<string?> MoveToHolderAsync(string id, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Removes a database nothing was ever put in, with its row notes, once no note has its block. True when it was
+    /// removed. It stays when a note in the library or the trash has the block or cannot be read. It stays when its
+    /// page changed at or after <paramref name="unchangedSince"/> because an undo there can bring the block back. It
+    /// also stays when a row page has a page or a database of its own.
+    /// </summary>
+    Task<bool> RemoveBlankAsync(string id, DateTimeOffset unchangedSince, CancellationToken cancellationToken = default);
 
     /// <summary>The databases made before the time whose note no longer has their block, in id order.</summary>
     Task<IReadOnlyList<string>> ListDroppedAsync(DateTimeOffset createdBefore, CancellationToken cancellationToken = default);

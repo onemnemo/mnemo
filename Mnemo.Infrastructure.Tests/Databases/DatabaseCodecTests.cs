@@ -10,7 +10,6 @@ public sealed class DatabaseCodecTests
     private static void AssertSameJson(string expected, string actual) =>
         Assert.True(JsonNode.DeepEquals(JsonNode.Parse(expected), JsonNode.Parse(actual)), $"Expected {expected} but got {actual}");
 
-
     [Fact]
     public void Each_tag_decodes_to_its_own_cell_type()
     {
@@ -137,8 +136,6 @@ public sealed class DatabaseCodecTests
         Assert.Empty(CellValueCodec.DecodeValues(""));
     }
 
-    // ---- Properties and options -----------------------------------------------------------------
-
     private const string Properties = """
         [
           {"id":"title","name":"Name","type":"title","config":{},"deleted":false},
@@ -239,8 +236,6 @@ public sealed class DatabaseCodecTests
         Assert.Empty(DatabaseSchemaCodec.DecodeViews(""));
     }
 
-    // ---- Views ------------------------------------------------------------------------------------
-
     private const string Views = """
         [
           {"id":"p8w2n5qr","name":"Table","layout":"table","order":"i","filters":[
@@ -311,8 +306,6 @@ public sealed class DatabaseCodecTests
         Assert.Null(views[0].Item!.Filters![2].Item!.Value);
         Assert.Equal(JsonValueKind.Null, views[0].Item!.Filters![0].Item!.Value!.Value.ValueKind);
     }
-
-    // ---- Ids and extra ------------------------------------------------------------------------------
 
     [Fact]
     public void Collecting_ids_covers_properties_options_views_filters_sorts_and_raw_elements()

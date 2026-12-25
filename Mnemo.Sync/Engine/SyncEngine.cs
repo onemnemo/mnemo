@@ -25,6 +25,10 @@ public sealed record SyncOptions(int BulkDeleteMinimum = 50, double BulkDeleteFr
     public int MaxDeletesPerRun { get; init; } = 100;
 }
 
+/// <summary>A record this run could not apply. It stays pending for the next run.</summary>
+/// <param name="Error">The type of the exception. Its message is left out because it can hold user text.</param>
+public sealed record SyncApplyFailure(string Kind, string EntityId, string Error);
+
 public sealed record SyncRunResult(
     int Emitted,
     int Fetched,
@@ -32,13 +36,16 @@ public sealed record SyncRunResult(
     int Merged,
     int Pending,
     int Quarantined = 0,
-    int Failed = 0,
     int BlobsUploaded = 0,
     int BlobsDownloaded = 0,
     int BlobsWanted = 0,
     int BlobsRejected = 0,
     int BlobsSkipped = 0)
 {
+    public IReadOnlyList<SyncApplyFailure> Failures { get; init; } = Array.Empty<SyncApplyFailure>();
+
+    public int Failed => Failures.Count;
+
     /// <summary>The ids this run wrote into the local stores for each kind.</summary>
     public IReadOnlyDictionary<string, IReadOnlyList<string>> AppliedIds { get; init; } = new Dictionary<string, IReadOnlyList<string>>();
 
@@ -157,6 +164,12 @@ public sealed class SyncEngine
     public Action? Working { get; init; }
 
     /// <summary>
+    /// Called once in a run that wrote records into the local stores. It gets their ids for each kind. It is also
+    /// called when the run fails or is cancelled after that because no later run names those records again.
+    /// </summary>
+    public Action<IReadOnlyDictionary<string, IReadOnlyList<string>>>? Applied { get; init; }
+
+    /// <summary>
     /// Lets a quarantined device be read again after the user has seen why it was set aside. Its cursor stays and the
     /// next run retries the changeset that failed.
     /// </summary>
@@ -186,7 +199,7 @@ public sealed class SyncEngine
     /// <param name="confirmedDeletes">The kind and number of mass deletes the user agreed to. A larger number or
     /// another kind pauses again.</param>
     /// <param name="scan">The adapters to read for local edits. Everything by default.</param>
-    public async Task<SyncRunResult> SyncOnceAsync(CancellationToken cancellationToken, bool confirmBulkDelete = false, SyncScan? scan = null)
+    public async Task<SyncRunResult> SyncOnceAsync(CancellationToken cancellationToken, IReadOnlyDictionary<string, int>? confirmedDeletes = null, SyncScan? scan = null)
     {
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
@@ -202,7 +215,7 @@ public sealed class SyncEngine
             }
             state.LibraryId = _library.LibraryId;
             state.PinnedLibraryVersion = Math.Max(state.PinnedLibraryVersion, _library.HeaderVersion);
-            var run = new SyncRun(_transport, _library, _adapters, _store, _time, _options, state, confirmBulkDelete, _assets, _pending)
+            var run = new SyncRun(_transport, _library, _adapters, _store, _time, _options, state, confirmedDeletes, _assets, _pending)
             {
                 Scan = scan ?? SyncScan.Full,
                 Hints = _hints,
@@ -216,6 +229,11 @@ public sealed class SyncEngine
             catch (SyncTransportException ex) when (SyncPausedException.From(ex) is not null)
             {
                 throw SyncPausedException.From(ex)!;
+            }
+            finally
+            {
+                if (run.AppliedIds is { Count: > 0 } ids)
+                    Applied?.Invoke(ids);
             }
         }
         finally

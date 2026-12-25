@@ -30,7 +30,7 @@ public sealed class SyncLibraryLink
     /// </summary>
     public const int MinimumPassphraseLength = 10;
 
-    private const int ClearRounds = 5;
+    private const int ClearRounds = 6;
 
     private readonly string _syncDirectory;
     private readonly ISecretStore _secrets;
@@ -55,7 +55,7 @@ public sealed class SyncLibraryLink
 
     public async Task<SyncCloud> ProbeAsync(ISyncTransport transport, CancellationToken cancellationToken)
     {
-        if ((await transport.ListAsync("library/", null, cancellationToken).ConfigureAwait(false)).Count > 0)
+        if (await LibrarySession.ListNewestHeaderAsync(transport, cancellationToken).ConfigureAwait(false) is not null)
             return SyncCloud.HasLibrary;
         try
         {
@@ -117,8 +117,7 @@ public sealed class SyncLibraryLink
             ?? throw new PassphraseNeededException("No key ring is kept on this device.");
         if (_resumed is { } last && ReferenceEquals(last.Transport, transport) && last.Ring == ring && last.Session.Header is { Tag: not null } header)
         {
-            var headers = await transport.ListAsync("library/", null, cancellationToken).ConfigureAwait(false);
-            if (headers.Count > 0 && headers.OrderBy(h => h.Name, StringComparer.Ordinal).Last() == header)
+            if (await LibrarySession.ListNewestHeaderAsync(transport, cancellationToken).ConfigureAwait(false) == header)
                 return last.Session;
         }
         _resumed = null;
@@ -154,9 +153,15 @@ public sealed class SyncLibraryLink
         _resumed = null;
         for (var round = 0; round < ClearRounds; round++)
         {
-            var names = await transport.ListAsync("", null, cancellationToken).ConfigureAwait(false);
-            foreach (var info in names)
-                await transport.DeleteAsync(info.Name, cancellationToken).ConfigureAwait(false);
+            var names = (await transport.ListAsync("", null, cancellationToken).ConfigureAwait(false)).Select(i => i.Name).ToList();
+            var records = names.Where(n => !n.StartsWith(LibrarySession.HeaderPrefix, StringComparison.Ordinal)).ToList();
+            if (records.Count > 0)
+            {
+                await transport.DeleteManyAsync(records, cancellationToken).ConfigureAwait(false);
+                continue;
+            }
+            foreach (var name in names)
+                await transport.DeleteAsync(name, cancellationToken).ConfigureAwait(false);
             if (names.Count == 0 && await ProbeAsync(transport, cancellationToken).ConfigureAwait(false) == SyncCloud.Empty)
                 return;
             if (names.Count == 0)

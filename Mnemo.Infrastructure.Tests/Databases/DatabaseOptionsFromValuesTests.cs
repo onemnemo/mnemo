@@ -31,7 +31,6 @@ public sealed class DatabaseOptionsFromValuesTests
 
     private static SelectOption[] OptionsOf(OptionsFromValues.Plan plan) => [.. plan.Options.Select(e => e.Item!)];
 
-
     [Theory]
     [InlineData("number", "plain", true)]
     [InlineData("number", "separators", true)]
@@ -92,7 +91,6 @@ public sealed class DatabaseOptionsFromValuesTests
         Assert.Null(PropertySettings.StatusDefaultOptionId(bare with { Type = "select" }));
         Assert.Null(PropertySettings.StatusDefaultOptionId(new DatabaseProperty("p") { Type = "status" }));
     }
-
 
     [Fact]
     public void Each_distinct_trimmed_text_becomes_one_option_in_row_order()
@@ -284,8 +282,6 @@ public sealed class DatabaseOptionsFromValuesTests
         Assert.IsType<OptionCell>(rewritten["prop1111"]);
         Assert.IsType<TextCell>(values["prop1111"]);
     }
-
-    // ---- The store call ----------------------------------------------------------------------------
 
     [Fact]
     public async Task Updating_from_rows_hands_over_every_row_in_order_and_writes_record_and_cells_together()

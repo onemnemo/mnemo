@@ -1,4 +1,7 @@
 using Mnemo.Host.Sync;
+using Mnemo.Infrastructure.Services.Flashcards.Persistence;
+using Mnemo.Infrastructure.Services.Sync.Adapters.Flashcards;
+using Mnemo.Sync;
 using Mnemo.Sync.Engine;
 using Mnemo.Sync.Tests;
 
@@ -101,6 +104,103 @@ public sealed class SyncQuietRunTests
         Assert.Equal("""{"v":2}""", b.Rows.Items["r1"]);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Views_are_told_what_a_run_applied_before_it_failed_or_was_cancelled(bool fail)
+    {
+        var remote = new FakeSyncStore();
+        var transport = new FakeSyncTransport(remote);
+        await using var a = new SyncRig(remote);
+        await using var b = new SyncRig(remote, transport: transport);
+        await a.CreateAsync();
+        await b.JoinAsync();
+        a.Rows.Put("r1", """{"v":1}""");
+        a.Coordinator.SyncNow();
+        await a.SettleAsync();
+        b.Events.Events.Clear();
+
+        Task? command = null;
+        if (fail)
+        {
+            b.Rows.Put("r2", """{"v":2}""");
+            transport.FailPuts = SyncTransportFailure.Transient;
+        }
+        else
+        {
+            b.Rows.BeforeApply = () => command = b.Coordinator.SetPausedAsync(true);
+        }
+        b.Coordinator.SyncNow();
+        var status = await b.WaitForAsync(s => s.State == SyncWire.Retrying || s.UserPaused);
+        await b.SettleAsync();
+        if (command is not null)
+            await command;
+
+        Assert.Equal(fail, status.State == SyncWire.Retrying);
+        var applied = b.Events.Of<SyncAppliedDto>(SyncCoordinator.AppliedEvent);
+        Assert.Equal(["r1"], applied[0].Ids["row"]);
+        Assert.True(b.Rows.Items.ContainsKey("r1"));
+    }
+
+    [Fact]
+    public async Task A_record_that_cannot_be_applied_is_named_in_the_log()
+    {
+        var (_, a, b) = await PairAsync();
+        await using var _a = a;
+        await using var _b = b;
+        a.Rows.Put("r1", """{"v":1}""");
+        a.Coordinator.SyncNow();
+        await a.SettleAsync();
+        b.Rows.FailApplyFor = "r1";
+
+        b.Coordinator.SyncNow();
+        await b.SettleAsync();
+
+        Assert.Contains(b.Logger.Lines, l => l.Contains("failed 1, pending 1", StringComparison.Ordinal));
+        Assert.Contains(b.Logger.Lines, l => l.Contains("row r1 (InvalidOperationException)", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_card_that_waits_for_its_deck_does_not_start_another_run()
+    {
+        var remote = new FakeSyncStore();
+        var cards = new MemoryAdapter(FlashcardSyncKinds.Card, 35);
+        await using var a = new SyncRig(remote, extra: cards);
+        var hints = new SyncHints();
+        var folder = Directory.CreateTempSubdirectory("mnemo-sync-cards-");
+        try
+        {
+            var logger = new SilentLogger();
+            await using var store = new FlashcardStore(logger, Path.Combine(folder.FullName, "mnemo.db"), hints: hints);
+            var card = FlashcardSyncAdapters.Create(store, null!).Single(x => x.Kind == FlashcardSyncKinds.Card);
+            await using var b = new SyncRig(remote, extra: card, hints: hints);
+            await a.CreateAsync();
+            await b.JoinAsync();
+            cards.Put("card-1", """{"deckId":"deck-1","id":"card-1"}""");
+            a.Coordinator.SyncNow();
+            await a.SettleAsync();
+
+            b.Coordinator.SyncNow();
+            await b.SettleAsync();
+            Assert.Equal(1, b.Config.LastRun!.Pending);
+            var runs = WholeRuns(b);
+            for (var i = 0; i < 4; i++)
+            {
+                b.Time.Advance(SyncPlanner.ChangeDelay);
+                await b.SettleAsync();
+            }
+
+            Assert.Equal(runs, WholeRuns(b));
+        }
+        finally
+        {
+            var path = Path.Combine(folder.FullName, "mnemo.db");
+            using (var pooled = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={path}"))
+                Microsoft.Data.Sqlite.SqliteConnection.ClearPool(pooled);
+            folder.Delete(recursive: true);
+        }
+    }
+
     [Fact]
     public async Task A_real_edit_after_the_apply_still_starts_a_changed_run()
     {
@@ -122,7 +222,6 @@ public sealed class SyncQuietRunTests
     [InlineData(SyncTrigger.Manual, false)]
     [InlineData(SyncTrigger.Start, false)]
     [InlineData(SyncTrigger.SlowTimer, false)]
-    [InlineData(SyncTrigger.Reconcile, false)]
     [InlineData(SyncTrigger.Focus, false)]
     [InlineData(SyncTrigger.RemoteTimer, true)]
     public void Only_the_remote_timer_may_end_at_the_check(SyncTrigger trigger, bool checks) =>

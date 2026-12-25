@@ -1,6 +1,5 @@
 using Mnemo.Core.Models;
 using Mnemo.Core.Services;
-using Mnemo.Infrastructure.Services.Notes.Persistence;
 using static Mnemo.Infrastructure.Tests.Databases.NoteStoreKit;
 
 namespace Mnemo.Infrastructure.Tests.Databases;
@@ -11,17 +10,10 @@ namespace Mnemo.Infrastructure.Tests.Databases;
 /// </summary>
 public sealed class DatabaseRehostTests
 {
-    private static Block DatabaseBlock(string databaseId) => new()
-    {
-        Type = BlockType.Database,
-        Payload = new DatabasePayload(databaseId),
-        Spans = [InlineSpan.Plain(string.Empty)],
-    };
-
     private static Note NoteWith(string id, params string[] databaseIds)
     {
         var note = NewNote(id, id);
-        note.Blocks = [.. databaseIds.Select(DatabaseBlock)];
+        note.Blocks = [.. databaseIds.Select(id => DatabaseBlock(id))];
         return note;
     }
 
@@ -34,7 +26,7 @@ public sealed class DatabaseRehostTests
     private static async Task CommitBodyAsync(NoteStoreKit kit, string noteId, params string[] databaseIds)
     {
         var ver = (await kit.StoredNotesAsync())[noteId].Ver;
-        var result = await kit.Notes.CommitAsync(noteId, [.. databaseIds.Select(DatabaseBlock)], ver, Guid.NewGuid().ToString());
+        var result = await kit.Notes.CommitAsync(noteId, [.. databaseIds.Select(id => DatabaseBlock(id))], ver, Guid.NewGuid().ToString());
         Assert.Equal(NoteCommitOutcome.Applied, result.Outcome);
     }
 
@@ -63,7 +55,6 @@ public sealed class DatabaseRehostTests
             Assert.Contains(row.NoteId, index);
         }
     }
-
 
     [Fact]
     public async Task A_cut_and_paste_whose_old_host_was_trashed_before_its_save_keeps_the_database_when_the_old_host_is_purged()
@@ -377,8 +368,6 @@ public sealed class DatabaseRehostTests
         var stored = await kit.StoredNotesAsync();
         Assert.All(["row-0", "row-1", "row-2"], id => Assert.Equal("a", stored[id].ParentNoteId));
     }
-
-    // ---- Save time ---------------------------------------------------------------------------------
 
     [Fact]
     public async Task A_host_that_loses_its_block_hands_the_database_to_the_note_that_already_holds_it()

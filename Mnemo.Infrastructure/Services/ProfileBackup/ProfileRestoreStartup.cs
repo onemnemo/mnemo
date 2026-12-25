@@ -119,7 +119,7 @@ public static class ProfileRestoreStartup
 
             journal = journal with { Phase = RestorePhase.Committed };
             await WriteJournalAsync(journalPath, journal, cancellationToken).ConfigureAwait(false);
-            await ResetSyncAsync(root, logger, cancellationToken).ConfigureAwait(false);
+            var syncSettled = await ResetSyncAsync(root, logger, cancellationToken).ConfigureAwait(false);
             ProfileBackupService.TryDeleteFile(pendingPath, logger);
             ProfileBackupService.TryDeleteFile(archivePath, logger);
             ProfileBackupService.TryDeleteDirectory(extraction, logger);
@@ -131,7 +131,8 @@ public static class ProfileRestoreStartup
                 manifest.CreatedAtUtc,
                 manifest.CreatedByAppVersion);
             await WriteStatusAsync(staging, status, cancellationToken).ConfigureAwait(false);
-            ProfileBackupService.TryDeleteFile(journalPath, logger);
+            if (syncSettled)
+                ProfileBackupService.TryDeleteFile(journalPath, logger);
             PruneRecoveries(root, recoveryName, logger);
             logger.Info(LogCategory, $"Restored the profile and retained recovery copy {recoveryName}.");
             return status;
@@ -223,6 +224,7 @@ public static class ProfileRestoreStartup
         }
 
         RestoreStatus status;
+        var syncSettled = true;
         if (journal.Phase == RestorePhase.Committed)
         {
             status = new RestoreStatus(
@@ -232,7 +234,7 @@ public static class ProfileRestoreStartup
                 null,
                 journal.BackupCreatedAtUtc,
                 journal.BackupAppVersion);
-            await ResetSyncAsync(root, logger, cancellationToken).ConfigureAwait(false);
+            syncSettled = await ResetSyncAsync(root, logger, cancellationToken).ConfigureAwait(false);
             logger.Info(LogCategory, $"Completed cleanup for committed restore {journal.OperationId}.");
         }
         else
@@ -262,7 +264,8 @@ public static class ProfileRestoreStartup
         ProfileBackupService.TryDeleteFile(Path.Combine(staging, journal.ArchiveFileName), logger);
         ProfileBackupService.TryDeleteDirectory(Path.Combine(staging, "apply-" + journal.OperationId), logger);
         await WriteStatusAsync(staging, status, cancellationToken).ConfigureAwait(false);
-        ProfileBackupService.TryDeleteFile(journalPath, logger);
+        if (syncSettled)
+            ProfileBackupService.TryDeleteFile(journalPath, logger);
         if (status.Success)
             PruneRecoveries(root, journal.RecoveryDirectoryName, logger);
         return status;
@@ -311,21 +314,30 @@ public static class ProfileRestoreStartup
     }
 
     /// <summary>
+    /// True while a restore journal exists. The database may then be newer or older than what sync last recorded.
+    /// Sync must not run.
+    /// </summary>
+    public static bool IsUnfinished(string dataRoot) =>
+        File.Exists(Path.Combine(dataRoot, ProfileBackupService.RestoreStagingDirectoryName, ProfileBackupService.RestoreJournalFileName));
+
+    /// <summary>
     /// Runs while the journal still exists so a crash before the journal is deleted repeats it. A failure is logged
     /// and not thrown because the profile is already installed. Returns false when not even the reset marker could be
     /// written. The caller must then keep the journal. That keeps sync off.
     /// </summary>
-    private static async Task ResetSyncAsync(string root, ILoggerService logger, CancellationToken cancellationToken)
+    private static async Task<bool> ResetSyncAsync(string root, ILoggerService logger, CancellationToken cancellationToken)
     {
         var syncDirectory = Path.Combine(root, Mnemo.Infrastructure.Common.MnemoAppPaths.SyncDirectoryName);
         try
         {
             await SyncRestoreReset.ApplyAsync(syncDirectory, SyncFiles.CreateSecretStore(syncDirectory), cancellationToken)
                 .ConfigureAwait(false);
+            return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException)
         {
             logger.Error(LogCategory, $"Could not turn sync off after the restore. Sync folder: {syncDirectory}", ex);
+            return SyncRestoreReset.IsPending(syncDirectory);
         }
     }
 

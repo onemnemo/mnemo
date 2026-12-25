@@ -1,11 +1,9 @@
 using System.Net;
-using System.Net.Http;
 using System.Text;
 using System.Text.Json;
-using System.Threading.Tasks;
 using Mnemo.Core.Models;
 using Mnemo.Infrastructure.Services.Databases.Model;
-using Xunit;
+using static Mnemo.Host.Tests.Databases.DatabaseHttp;
 
 namespace Mnemo.Host.Tests.Databases;
 
@@ -40,25 +38,7 @@ public sealed class DatabasePropertyDuplicateTests
 
     private static async Task<DatabaseHttpHarness> SeedAsync()
     {
-        var h = new DatabaseHttpHarness();
-        await h.StartAsync();
-        var host = new Note
-        {
-            NoteId = "host",
-            Title = "Tasks page",
-            Blocks = [new Block { Type = BlockType.Database, Payload = new DatabasePayload("db-1"), Spans = [InlineSpan.Plain(string.Empty)] }],
-        };
-        var record = new DatabaseRecord(
-            "db-1",
-            "host",
-            DatabaseNames.PlacementPage,
-            string.Empty,
-            DatabaseSchemaCodec.DecodeProperties(Properties),
-            DatabaseSchemaCodec.DecodeViews(Views),
-            default,
-            default);
-        var created = await h.Databases.CreateAsync(record, host, [.. Enumerable.Range(0, 4).Select(i => new NewRow(new Note { NoteId = $"r{i}", Title = string.Empty }))]);
-        Assert.True(created.IsSuccess, created.ErrorMessage);
+        var h = await StartWithDatabaseAsync(Properties, Views, [.. Enumerable.Range(0, 4).Select(i => new NewRow(new Note { NoteId = $"r{i}", Title = string.Empty }))]);
         await SetAsync(h, "r0", new() { ["num11111"] = new NumberCell(12.5), ["sta11111"] = new OptionCell("status", "sta1aaaa"), ["mul11111"] = new MultiCell(["mul1bbbb", "mul1aaaa"]) });
         await SetAsync(h, "r1", new() { ["sta11111"] = new OptionCell("status", "raw1dddd"), ["mul11111"] = new MultiCell(["mul1aaaa", "unknown1"]) });
         // The store refuses to write a cell it cannot read. This one is written past the store.

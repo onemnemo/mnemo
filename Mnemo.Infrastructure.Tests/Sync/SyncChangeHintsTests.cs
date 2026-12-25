@@ -266,7 +266,7 @@ public sealed class SyncChangeHintsTests : IDisposable
     // ---- Flashcards --------------------------------------------------------------------------------
 
     [Fact]
-    public async Task A_flashcard_write_hints_the_row_kinds_whole_and_a_rolled_back_one_hints_nothing()
+    public async Task A_flashcard_write_hints_the_row_kinds_whole_and_one_that_changed_nothing_hints_nothing()
     {
         var hints = new RecordingHints();
         await using var store = new FlashcardStore(new RecordingLogger(), Db(), hints: hints);
@@ -281,6 +281,15 @@ public sealed class SyncChangeHintsTests : IDisposable
         Assert.Empty(hints.Seen);
 
         await store.WriteAsync((_, _, _) => Task.CompletedTask);
+        Assert.Empty(hints.Seen);
+
+        await store.WriteAsync(async (conn, tx, ct) =>
+        {
+            await using var cmd = conn.CreateCommand();
+            cmd.Transaction = tx;
+            cmd.CommandText = "INSERT INTO FlashcardReviewUndone (Uid, CardId, ReviewedAt, UndoneAt) VALUES ('u1', 'c1', '2026-10-24T12:00:00Z', '2026-10-24T12:00:00Z');";
+            await cmd.ExecuteNonQueryAsync(ct);
+        });
 
         Assert.Equal(FlashcardSyncKinds.Rows.Select(k => (k, (string?)null)), hints.Seen);
     }

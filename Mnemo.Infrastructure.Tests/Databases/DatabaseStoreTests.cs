@@ -1,10 +1,8 @@
 using System.Globalization;
 using System.Text.Json;
 using Mnemo.Core.Identity;
-using Mnemo.Core.Services;
 using Mnemo.Infrastructure.Services.Databases.Model;
 using Mnemo.Infrastructure.Services.Databases.Persistence;
-using Mnemo.Infrastructure.Services.Sync.Adapters;
 using static Mnemo.Infrastructure.Tests.Databases.NoteStoreKit;
 
 namespace Mnemo.Infrastructure.Tests.Databases;
@@ -12,7 +10,6 @@ namespace Mnemo.Infrastructure.Tests.Databases;
 public sealed class DatabaseStoreTests
 {
     private const string TimePattern = @"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{7}\+00:00$";
-
 
     [Fact]
     public async Task Creating_a_database_with_a_new_host_note_and_three_rows_stores_everything()
@@ -223,8 +220,6 @@ public sealed class DatabaseStoreTests
         Assert.Equal(["a-0", "a-1", "b-0", "b-1"], (await kit.Databases.ListRowsAsync("db-1")).Select(r => r.NoteId));
     }
 
-    // ---- Refusals ----------------------------------------------------------------------------------
-
     private static async Task<(int Notes, long Rows)> CountsAsync(NoteStoreKit kit) =>
         ((await kit.StoredNotesAsync()).Count, long.Parse(await kit.TextAsync("SELECT COUNT(*) FROM DatabaseRows") ?? "0"));
 
@@ -324,8 +319,6 @@ public sealed class DatabaseStoreTests
         Assert.Equal(3, (await kit.IndexAsync()).Count);
     }
 
-    // ---- Listing -----------------------------------------------------------------------------------
-
     [Fact]
     public async Task Listing_orders_by_key_then_note_id_and_leaves_out_a_trashed_note_and_an_absent_one()
     {
@@ -346,7 +339,6 @@ public sealed class DatabaseStoreTests
         Assert.NotNull(arrived);
         Assert.Null(arrived.CreatedAt);
     }
-
 
     [Fact]
     public async Task Updating_with_rows_rewrites_the_cells_of_every_row_in_one_write_and_keeps_their_times()
@@ -372,10 +364,9 @@ public sealed class DatabaseStoreTests
         kit.Databases.Committed += (_, _) => notices++;
         kit.Time.Advance(TimeSpan.FromHours(1));
 
-        var updated = await kit.Databases.UpdateWithRowsAsync(
-            "db-1",
-            d => d with { Title = "Renamed" },
-            row => row.Values.ContainsKey("drop") ? row.Values.Where(p => p.Key != "drop").ToDictionary(p => p.Key, p => p.Value) : null);
+        var updated = await kit.Databases.UpdateWithChangeAsync("db-1", d => new DatabaseRowsChange(
+            d with { Title = "Renamed" },
+            row => row.Values.ContainsKey("drop") ? row.Values.Where(p => p.Key != "drop").ToDictionary(p => p.Key, p => p.Value) : null));
 
         Assert.Equal("Renamed", updated!.Title);
         Assert.Equal(1, notices);
@@ -396,8 +387,8 @@ public sealed class DatabaseStoreTests
         Assert.True((await kit.Databases.CreateAsync(NewDatabase("host", "db-1"), null, rows)).IsSuccess);
         var calls = 0;
 
-        var declined = await kit.Databases.UpdateWithRowsAsync("db-1", _ => null, _ => { calls++; return new Dictionary<string, CellValue>(); });
-        var missing = await kit.Databases.UpdateWithRowsAsync("nope", d => d with { Title = "x" }, _ => { calls++; return null; });
+        var declined = await kit.Databases.UpdateWithChangeAsync("db-1", _ => new DatabaseRowsChange(null, _ => { calls++; return new Dictionary<string, CellValue>(); }));
+        var missing = await kit.Databases.UpdateWithChangeAsync("nope", d => new DatabaseRowsChange(d with { Title = "x" }, _ => { calls++; return null; }));
 
         Assert.NotNull(declined);
         Assert.Null(missing);
@@ -412,10 +403,9 @@ public sealed class DatabaseStoreTests
         await kit.Notes.PutAsync(NewNote("host"));
         Assert.True((await kit.Databases.CreateAsync(NewDatabase("host", "db-1"), null, NewRows(1))).IsSuccess);
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => kit.Databases.UpdateWithRowsAsync(
-            "db-1",
-            d => d with { Title = "Renamed" },
-            _ => throw new InvalidOperationException("boom")));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => kit.Databases.UpdateWithChangeAsync("db-1", d => new DatabaseRowsChange(
+            d with { Title = "Renamed" },
+            _ => throw new InvalidOperationException("boom"))));
 
         Assert.Equal("Tasks", (await kit.Databases.GetAsync("db-1"))!.Title);
     }
@@ -485,7 +475,6 @@ public sealed class DatabaseStoreTests
         Assert.Equal((renamed.Title, renamed.UpdatedAt, renamed.CreatedAt), (reread.Title, reread.UpdatedAt, reread.CreatedAt));
         Assert.Null(await kit.Databases.UpdateAsync("nope", d => d));
     }
-
 
     private const string StoredProperties = """[ {"id":"title","type":"title", "future":{"a":1}}, {"id":"bad","config":[]}, {"id":"p1111111","type":"relation","config":{"target":"x","options":[{"id":"o1111111","name":"A","later":1},{"name":"no id"}]}} ]""";
 
@@ -721,8 +710,55 @@ public sealed class DatabaseStoreTests
         }
     }
 
-    private sealed class SynchronousProgress(Action<int> report) : IProgress<int>
+    [Fact]
+    public async Task An_edit_is_stamped_later_than_the_one_before_it_when_the_clock_goes_back()
     {
-        public void Report(int value) => report(value);
+        await using var kit = new NoteStoreKit();
+        Assert.True((await kit.Databases.CreateAsync(NewDatabase("host", "db-1"), NewNote("host"), NewRows(1))).IsSuccess);
+        var created = kit.Time.GetUtcNow();
+        kit.Time.Advance(TimeSpan.FromHours(-1));
+
+        var renamed = await kit.Databases.UpdateAsync("db-1", d => d with { Title = "New" });
+        var edited = await kit.Databases.UpdateRowAsync("row-0", r => r with { Values = new Dictionary<string, CellValue> { ["t"] = new TextCell("text", "one") } });
+        var batch = await kit.Databases.ApplyBatchAsync("db-1", new DatabaseBatch(
+            [new BatchWrite("row-0", new Dictionary<string, BatchCell> { ["k3m9x2ab"] = new(new OptionCell("status", "opt11111")) })]));
+
+        Assert.Equal(created.AddTicks(1), renamed!.UpdatedAt);
+        Assert.Equal(created.AddTicks(1), edited!.UpdatedAt);
+        Assert.Equal(created.AddTicks(2), Assert.Single(batch.Value!.Rows).UpdatedAt);
+        Assert.Equal(created.AddTicks(2), (await kit.Databases.GetRowAsync("row-0"))!.UpdatedAt);
+    }
+
+    [Fact]
+    public async Task New_options_of_a_batch_are_stamped_later_than_the_last_schema_edit_when_the_clock_goes_back()
+    {
+        await using var kit = new NoteStoreKit();
+        var database = NewDatabase("host", "db-1") with { Properties = DatabaseSchemaCodec.DecodeProperties("""[{"id":"sel11111","type":"select","config":{}}]""") };
+        Assert.True((await kit.Databases.CreateAsync(database, NewNote("host"), [])).IsSuccess);
+        var created = kit.Time.GetUtcNow();
+        kit.Time.Advance(TimeSpan.FromHours(-1));
+
+        var batch = await kit.Databases.ApplyBatchAsync("db-1", new DatabaseBatch(
+            [],
+            NewOptions: new Dictionary<string, IReadOnlyList<BatchNewOption>> { ["sel11111"] = [new BatchNewOption("One", null)] }));
+
+        Assert.Equal(created.AddTicks(1), batch.Value!.Database!.UpdatedAt);
+        Assert.Equal(created.AddTicks(1), (await kit.Databases.GetAsync("db-1"))!.UpdatedAt);
+    }
+
+    [Fact]
+    public async Task A_change_that_could_not_be_read_back_is_not_stored()
+    {
+        await using var kit = new NoteStoreKit();
+        Assert.True((await kit.Databases.CreateAsync(NewDatabase("host", "db-1"), NewNote("host"), [])).IsSuccess);
+        using var nested = JsonDocument.Parse(new string('[', 62) + new string(']', 62));
+        var filter = new ViewFilter("flt11111") { Value = nested.RootElement.Clone() };
+
+        await Assert.ThrowsAnyAsync<JsonException>(() => kit.Databases.UpdateAsync("db-1", d => d with
+        {
+            Views = [Element<DatabaseView>.Of(new DatabaseView("vw111111") { Filters = [Element<ViewFilter>.Of(filter)] })],
+        }));
+
+        Assert.Equal("p8w2n5qr", (await kit.Databases.GetAsync("db-1"))!.Views[0].Item!.Id);
     }
 }

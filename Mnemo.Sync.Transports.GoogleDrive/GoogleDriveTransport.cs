@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Mnemo.Sync;
+using Mnemo.Sync.Crypto;
 using Mnemo.Sync.Engine;
 
 namespace Mnemo.Sync.Transports.GoogleDrive;
@@ -116,7 +117,7 @@ public sealed partial class GoogleDriveTransport : ISyncTransport, ISyncTranspor
             // Only a library header is looked up first when the index lacks it. This avoids creating one beside one
             // the feed has not shown yet. For any other name the lookup after the create finds an older file and the
             // oldest one wins.
-            var known = name.StartsWith("library/", StringComparison.Ordinal)
+            var known = name.StartsWith(LibrarySession.HeaderPrefix, StringComparison.Ordinal)
                 ? await FindAsync(name, cancellationToken).ConfigureAwait(false)
                 : _index.Named(name);
             if (known.Count > 0)

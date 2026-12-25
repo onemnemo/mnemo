@@ -33,24 +33,6 @@ public sealed class SyncTally
         }
     }
 
-    public void AddAll(SyncTally other)
-    {
-        foreach (var (name, count, time, bytes) in other.Snapshot())
-        {
-            lock (_lock)
-            {
-                if (!_entries.TryGetValue(name, out var entry))
-                {
-                    _entries[name] = entry = new Entry();
-                    _order.Add(name);
-                }
-                entry.Count += count;
-                entry.Time += time;
-                entry.Bytes += bytes;
-            }
-        }
-    }
-
     public async Task<T> TimeAsync<T>(string name, Func<Task<T>> body)
     {
         var watch = Stopwatch.StartNew();

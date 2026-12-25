@@ -31,10 +31,12 @@ public sealed partial class NoteCommitStore
             return await write(shared).ConfigureAwait(false);
         }, cancellationToken).ConfigureAwait(false);
 
-        if (shared is { CreatedCount: > 0 } or { PlacedCount: > 0 })
+        if (shared is { CreatedCount: > 0 } or { PlacedCount: > 0 } or { Destroyed.Count: > 0 })
             Raise(NoteChangeKind.Library, null, 0);
         if (shared is not null)
         {
+            foreach (var noteId in shared.Destroyed)
+                NotesChanged?.Invoke(noteId);
             foreach (var (noteId, ver) in shared.Renamed)
             {
                 NotesChanged?.Invoke(noteId);
@@ -89,6 +91,11 @@ public sealed partial class NoteCommitStore
         /// </summary>
         internal List<(string NoteId, long Ver)> Renamed { get; } = [];
 
+        /// <summary>
+        /// The notes <see cref="DestroyNotesAsync"/> destroyed. They are announced after the commit.
+        /// </summary>
+        internal List<string> Destroyed { get; } = [];
+
         /// <summary>The stored note with its blocks. Null when there is none. A held note is returned too.</summary>
         public Task<Note?> GetNoteAsync(string noteId) => ReadNoteAsync(Connection, Transaction, noteId, CancellationToken);
 
@@ -138,6 +145,7 @@ public sealed partial class NoteCommitStore
             var taken = await _store.ReadNoteSidsAsync(Connection, Transaction, string.Empty, ct).ConfigureAwait(false);
             var now = DateTime.UtcNow;
 
+            // Written as one value and not as block rows. The blocks move to rows the next time the body is saved.
             await using var insert = Connection.CreateCommand();
             insert.Transaction = Transaction;
             insert.CommandText = "INSERT INTO Storage (Key, Value) VALUES ($key, $value) ON CONFLICT(Key) DO UPDATE SET Value = excluded.Value";
@@ -222,6 +230,18 @@ public sealed partial class NoteCommitStore
             }
 
             return done;
+        }
+
+        /// <summary>
+        /// Destroys the notes with everything that belongs to them like a hard delete. It does not check whether the
+        /// trash holds them.
+        /// </summary>
+        public async Task DestroyNotesAsync(IReadOnlyCollection<string> noteIds)
+        {
+            var destruction = await DestroyNoteRowsAsync(Connection, Transaction, _store._participant, noteIds, null, CancellationToken).ConfigureAwait(false);
+            foreach (var noteId in destruction.Destroyed)
+                _store.HintNote(noteId);
+            Destroyed.AddRange(destruction.Destroyed);
         }
 
         /// <summary>The ids of every note the trash holds. Read once for a loop over many notes.</summary>

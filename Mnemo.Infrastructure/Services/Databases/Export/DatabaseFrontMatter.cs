@@ -51,7 +51,7 @@ public static class DatabaseFrontMatter
 
     private static List<string> NamesOf(DatabaseProperty property, MultiCell multi)
     {
-        var live = (property.Config?.Options ?? []).Select(element => element.Item).OfType<SelectOption>().Where(option => option.Deleted != true).ToList();
+        var live = (property.Config?.Options).Live();
         return multi.OptionIds
             .Select(id => live.FirstOrDefault(option => option.Id == id)?.Name)
             .Where(name => !string.IsNullOrEmpty(name))

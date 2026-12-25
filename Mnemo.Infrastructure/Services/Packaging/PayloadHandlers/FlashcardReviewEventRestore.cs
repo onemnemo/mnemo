@@ -41,7 +41,7 @@ internal static class FlashcardReviewEventRestore
 
         var kind = (FlashcardReviewEventKind)row.Kind;
         var cardId = cardMap.TryGetValue(row.CardId, out var mapped) ? mapped : row.CardId;
-        var uid = row.Uid is not null && IsUid(row.Uid) && string.Equals(cardId, row.CardId, StringComparison.Ordinal)
+        var uid = FlashcardPackageFields.IsUid(row.Uid) && string.Equals(cardId, row.CardId, StringComparison.Ordinal)
             ? row.Uid
             : ReviewEventUid.For(cardId, row.At, kind);
         var sessionId = row.SessionId is { Length: > 0 and <= MaxIdLength } session
@@ -59,8 +59,8 @@ internal static class FlashcardReviewEventRestore
             After: ToImage(after),
             Uid: uid,
             ParamsId: row.ParamsId is { } named && usableParams.Contains(named) ? named : null,
-            TzId: row.TzId is { Length: > 0 and <= FlashcardSchedulingParams.MaxZoneIdLength } zone ? zone : null,
-            TzOffsetMinutes: row.TzOffsetMinutes is { } offset && Math.Abs(offset) <= FlashcardSchedulingParams.MaxOffsetMinutes ? offset : null);
+            TzId: FlashcardPackageFields.ZoneId(row.TzId),
+            TzOffsetMinutes: FlashcardPackageFields.OffsetMinutes(row.TzOffsetMinutes));
     }
 
     /// <summary>The rows a restore will look at.</summary>
@@ -68,19 +68,6 @@ internal static class FlashcardReviewEventRestore
         rows.Count <= MaxEvents ? rows : rows.Take(MaxEvents);
 
     private static bool IdFits(string id) => id.Length is > 0 and <= MaxIdLength;
-
-    private static bool IsUid(string uid)
-    {
-        if (uid.Length != 32)
-            return false;
-        foreach (var c in uid)
-        {
-            if (c is not ((>= '0' and <= '9') or (>= 'a' and <= 'f')))
-                return false;
-        }
-
-        return true;
-    }
 
     private static bool ImageFits(ScheduleImageSnapshotDto image) =>
         Enum.IsDefined((FlashcardFsrsState)image.State)

@@ -33,7 +33,7 @@ internal sealed class SyncRunLog
 
     public string Finished(SyncRunResult result) => string.Create(
         CultureInfo.InvariantCulture,
-        $"Sync run {_trigger} scan={result.Scan.Describe()} took {_watch.ElapsedMilliseconds}ms: emitted {result.Emitted}, fetched {result.Fetched}, applied {result.Applied}, blobs up {result.BlobsUploaded} down {result.BlobsDownloaded}. "
+        $"Sync run {_trigger} scan={result.Scan.Describe()} took {_watch.ElapsedMilliseconds}ms: emitted {result.Emitted}, fetched {result.Fetched}, applied {result.Applied}, failed {result.Failed}, pending {result.Pending}, blobs up {result.BlobsUploaded} down {result.BlobsDownloaded} skipped {result.BlobsSkipped} rejected {result.BlobsRejected}. "
         + $"Steps: {Steps}, {result.Profile}. Drive: {Usage()}.");
 
     public string NothingNew() => string.Create(

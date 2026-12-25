@@ -3,7 +3,7 @@ import { useT } from "@/i18n/useT"
 
 export type SyncConflictChoice = "other" | "keep"
 
-export interface SyncConflictStripProps {
+interface SyncConflictStripProps {
   /** The text the other device wrote. The node shows the version that was kept. */
   other: string
   onChoose: (choice: SyncConflictChoice) => void

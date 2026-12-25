@@ -20,7 +20,7 @@ public sealed partial class SyncCoordinator
     private SqliteSyncStateStore StateStore => _stateStore ??= new SqliteSyncStateStore(Link.StatePath);
 
     /// <summary>A run the user started shows at once. A background run only shows once it finds work.</summary>
-    private static bool ShowsAtOnce(SyncTrigger trigger) => trigger is SyncTrigger.Start or SyncTrigger.Manual or SyncTrigger.Reconcile;
+    private static bool ShowsAtOnce(SyncTrigger trigger) => trigger is SyncTrigger.Start or SyncTrigger.Manual;
 
     /// <summary>Only the frequent remote timer may end at the cheap check. Every other trigger runs whole.</summary>
     internal static bool UsesRemoteCheck(SyncTrigger trigger) => trigger == SyncTrigger.RemoteTimer;
@@ -73,7 +73,7 @@ public sealed partial class SyncCoordinator
         return (SyncRunOutcome.Stopped, null);
     }
 
-    private SyncEngine BuildEngine(LibrarySession session, Action? working) => new(
+    private SyncEngine BuildEngine(LibrarySession session, Action? working = null, Action<IReadOnlyDictionary<string, IReadOnlyList<string>>>? applied = null) => new(
         Account.Transport,
         session,
         _options.Adapters(),
@@ -86,6 +86,7 @@ public sealed partial class SyncCoordinator
         _options.Hints)
     {
         Working = working,
+        Applied = applied,
     };
 
     /// <summary>
@@ -94,7 +95,7 @@ public sealed partial class SyncCoordinator
     /// </summary>
     /// <param name="confirmed">The confirmed deletes this run took. They are put back because the check does not use
     /// them.</param>
-    private async Task<bool> RemoteCheckSettledAsync(SyncTrigger trigger, SyncRunLog log, bool confirm, CancellationToken cancellationToken)
+    private async Task<bool> RemoteCheckSettledAsync(SyncTrigger trigger, SyncRunLog log, IReadOnlyDictionary<string, int> confirmed, CancellationToken cancellationToken)
     {
         if (!UsesRemoteCheck(trigger) || !File.Exists(Link.StatePath))
             return false;
@@ -113,7 +114,7 @@ public sealed partial class SyncCoordinator
             _config = _config with { LastSuccessAt = now };
             _running = false;
             _error = null;
-            _confirmBulkDelete |= confirm;
+            _confirmedDeletes = confirmed;
             _revision++;
         }
         return true;

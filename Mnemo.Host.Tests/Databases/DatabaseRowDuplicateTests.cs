@@ -1,10 +1,8 @@
 using System.Net;
-using System.Net.Http;
 using System.Text;
-using System.Text.Json;
 using Mnemo.Core.Models;
 using Mnemo.Infrastructure.Services.Databases.Model;
-using Xunit;
+using static Mnemo.Host.Tests.Databases.DatabaseHttp;
 
 namespace Mnemo.Host.Tests.Databases;
 
@@ -17,23 +15,6 @@ public sealed class DatabaseRowDuplicateTests
 
     private static async Task<DatabaseHttpHarness> SeedAsync()
     {
-        var h = new DatabaseHttpHarness(realTrash: true);
-        await h.StartAsync();
-        var host = new Note
-        {
-            NoteId = "host",
-            Title = "Page",
-            Blocks = [new Block { Type = BlockType.Database, Payload = new DatabasePayload("db-1"), Spans = [InlineSpan.Plain(string.Empty)] }],
-        };
-        var record = new DatabaseRecord(
-            "db-1",
-            "host",
-            DatabaseNames.PlacementPage,
-            string.Empty,
-            DatabaseSchemaCodec.DecodeProperties(Properties),
-            DatabaseSchemaCodec.DecodeViews(Views),
-            default,
-            default);
         var rows = new List<NewRow>
         {
             new(
@@ -49,24 +30,11 @@ public sealed class DatabaseRowDuplicateTests
                 new Dictionary<string, CellValue> { ["txt11111"] = new TextCell("text", "cell") }),
             new(new Note { NoteId = "r1", Title = "Second" }),
         };
-        var created = await h.Databases.CreateAsync(record, host, rows);
-        Assert.True(created.IsSuccess, created.ErrorMessage);
-        return h;
+        return await StartWithDatabaseAsync(Properties, Views, rows, hostTitle: "Page", realTrash: true);
     }
 
     private static Task<HttpResponseMessage> DuplicateAsync(DatabaseHttpHarness h, string noteId, string databaseId = "db-1") =>
         h.Client.PostAsync($"/api/databases/{databaseId}/rows/{noteId}/duplicate", new StringContent(string.Empty, Encoding.UTF8, "application/json"));
-
-    private static async Task<JsonElement> ReadAsync(HttpResponseMessage response, HttpStatusCode expected = HttpStatusCode.OK)
-    {
-        var text = await response.Content.ReadAsStringAsync();
-        Assert.True(response.StatusCode == expected, $"{(int)response.StatusCode}: {text}");
-        using var document = JsonDocument.Parse(text);
-        return document.RootElement.Clone();
-    }
-
-    private static async Task AssertErrorAsync(HttpResponseMessage response, HttpStatusCode status, string code) =>
-        Assert.Equal(code, (await ReadAsync(response, status)).GetProperty("error").GetString());
 
     [Fact]
     public async Task A_copy_has_the_title_emoji_body_and_cells_and_sits_right_after_the_source()

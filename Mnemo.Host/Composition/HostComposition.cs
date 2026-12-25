@@ -2,6 +2,7 @@ using Mnemo.Core.Models.Notes;
 using System.Reflection;
 using Microsoft.Extensions.DependencyInjection;
 using Mnemo.Core.History;
+using Mnemo.Core.Identity;
 using Mnemo.Core.Services;
 using Mnemo.Core.Services.Search;
 using Mnemo.Sync;
@@ -157,6 +158,7 @@ public static class HostComposition
         services.AddSingleton<INoteBlockHeightStore>(sp => sp.GetRequiredService<NoteCommitStore>());
         services.AddSingleton<INoteSummaryStore>(sp => sp.GetRequiredService<NoteCommitStore>());
         services.AddSingleton<INoteSearchSource>(sp => sp.GetRequiredService<NoteCommitStore>());
+        services.AddSingleton<SidGenerator>();
         services.AddSingleton<IDatabaseStore, DatabaseStore>();
         services.AddSingleton<INoteSidMigrator, NoteSidMigrator>();
         services.AddSingleton<INoteService, NoteService>();

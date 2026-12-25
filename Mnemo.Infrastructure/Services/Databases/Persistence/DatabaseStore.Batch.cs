@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Mnemo.Core.Identity;
 using Mnemo.Core.Models;
+using Mnemo.Infrastructure.Common;
 using Mnemo.Infrastructure.Services.Databases.Model;
 using Mnemo.Infrastructure.Services.Notes.Persistence;
 using static Mnemo.Infrastructure.Services.Databases.Model.DatabaseNames;
@@ -21,11 +22,11 @@ public sealed partial class DatabaseStore
 
     /// <summary>Thrown inside the write so the transaction rolls back and then turned into the result.</summary>
     /// <param name="code">The code to answer with. The kind has one of its own when this is null.</param>
-    private sealed class BatchRefused(DatabaseFailureKind kind, string message, string code) : Exception(message)
+    private sealed class BatchRefused(DatabaseFailureKind kind, string message, string? code = null) : Exception(message)
     {
         public DatabaseFailureKind Kind { get; } = kind;
 
-        public string Code { get; } = code;
+        public string? Code { get; } = code;
     }
 
     /// <inheritdoc />
@@ -35,40 +36,30 @@ public sealed partial class DatabaseStore
         ArgumentNullException.ThrowIfNull(batch);
         await InitializeAsync(cancellationToken).ConfigureAwait(false);
 
-        var wrote = false;
-        DatabaseResult<DatabaseBatchResult> result;
+        DatabaseBatchResult result;
         try
         {
-            result = await _notes.WriteSharedAsync(async write =>
-            {
-                var applied = await new BatchRun(write, databaseId, batch, _time.GetUtcNow()).RunAsync().ConfigureAwait(false);
-                wrote = applied.IsSuccess && applied.Value!.Changed;
-                return applied.IsSuccess ? DatabaseResult<DatabaseBatchResult>.Success(applied.Value!.Result) : DatabaseResult<DatabaseBatchResult>.Fail(applied.Failure!.Kind, applied.Failure.Message);
-            }, cancellationToken).ConfigureAwait(false);
+            result = await _notes.WriteSharedAsync(
+                write => new BatchRun(write, databaseId, batch, _sids, _time.GetUtcNow()).RunAsync(),
+                cancellationToken).ConfigureAwait(false);
         }
         catch (BatchRefused refused)
         {
-            return DatabaseResult<DatabaseBatchResult>.Fail(refused.Kind, refused.Message, refused.Code);
+            return DatabaseResult<DatabaseBatchResult>.Refuse(refused.Kind, refused.Message, refused.Code);
         }
 
-        if (wrote)
+        if (result.Rows.Count > 0 || result.Database is not null)
             RaiseCommitted(databaseId);
-        return result;
+        return DatabaseResult<DatabaseBatchResult>.Success(result);
     }
 
-    private sealed record Applied(DatabaseBatchResult Result, bool Changed);
-
     /// <summary>What the batch needs to know of one property.</summary>
-    private sealed class PropertyState(DatabaseProperty? item, string? tag, bool deleted, bool raw)
+    private sealed class PropertyState(string? tag, bool deleted)
     {
-        public DatabaseProperty? Item { get; } = item;
-
         /// <summary>The value tag cells of this property carry, or null when the property stores none.</summary>
         public string? Tag { get; } = tag;
 
         public bool Deleted { get; } = deleted;
-
-        public bool Raw { get; } = raw;
 
         /// <summary>Every option id in the list, deleted or not.</summary>
         public HashSet<string> OptionIds { get; } = new(StringComparer.Ordinal);
@@ -76,7 +67,7 @@ public sealed partial class DatabaseStore
         /// <summary>The live options by name, compared without case. The first of two with one name wins.</summary>
         public Dictionary<string, string> LiveByName { get; } = new(StringComparer.OrdinalIgnoreCase);
 
-        public List<SelectOption> Minted { get; } = [];
+        public List<SelectOption> Added { get; } = [];
     }
 
     /// <summary>One batch in flight inside the write gate.</summary>
@@ -85,50 +76,48 @@ public sealed partial class DatabaseStore
         private readonly NoteCommitStore.SharedWrite _write;
         private readonly string _databaseId;
         private readonly DatabaseBatch _batch;
-        private readonly bool _guarded;
         private readonly CancellationToken _ct;
         private readonly Dictionary<string, PropertyState> _props = new(StringComparer.Ordinal);
         private readonly List<BatchSkip> _skipped = [];
         private readonly List<BatchPrevious> _previous = [];
         private readonly DateTimeOffset _now;
+        private readonly SidGenerator _sids;
+        private ItemIds? _ids;
         private int _implicitOptions;
         private StoredDatabase _stored = null!;
 
-        public BatchRun(NoteCommitStore.SharedWrite write, string databaseId, DatabaseBatch batch, DateTimeOffset now)
+        public BatchRun(NoteCommitStore.SharedWrite write, string databaseId, DatabaseBatch batch, SidGenerator sids, DateTimeOffset now)
         {
+            _sids = sids;
             _now = now;
             _write = write;
             _databaseId = databaseId;
             _batch = batch;
-            _guarded = batch.Guarded;
             _ct = write.CancellationToken;
         }
 
-        public async Task<DatabaseResult<Applied>> RunAsync()
+        public async Task<DatabaseBatchResult> RunAsync()
         {
-            if (await ReadDatabaseAsync(_write.Connection, _write.Transaction, _databaseId, _ct).ConfigureAwait(false) is not { } stored)
-                return DatabaseResult<Applied>.Fail(DatabaseFailureKind.DatabaseMissing, $"Database {_databaseId} was not found.");
-            _stored = stored;
-            var record = stored.Record;
+            _stored = await ReadDatabaseAsync(_write.Connection, _write.Transaction, _databaseId, _ct).ConfigureAwait(false)
+                ?? throw new BatchRefused(DatabaseFailureKind.DatabaseMissing, $"Database {_databaseId} was not found.");
+            var record = _stored.Record;
 
             Note? host = null;
             if (_batch.NewRows is { Rows.Count: > 0 })
             {
                 host = await _write.GetHeadAsync(record.HostNoteId).ConfigureAwait(false);
                 if (host is null || await _write.IsNoteHeldAsync(host.NoteId).ConfigureAwait(false))
-                    return DatabaseResult<Applied>.Fail(DatabaseFailureKind.HostUnavailable, $"Host note {record.HostNoteId} is not available.");
+                    throw new BatchRefused(DatabaseFailureKind.HostUnavailable, $"Host note {record.HostNoteId} is not available.");
             }
 
             ReadProperties(record);
-            MintOptions();
+            AddOptions();
 
-            var now = _now;
             var held = await NoteCommitStore.ReadHeldNoteIdsAsync(_write.Connection, _write.Transaction, _ct).ConfigureAwait(false);
             var existing = await ReadRowsAsync([.. _batch.Writes.Select(w => w.NoteId)]).ConfigureAwait(false);
 
             var changedRows = new List<DatabaseRow>();
-            var renames = new List<(string NoteId, string Title)>();
-            var titleWrites = new List<(DatabaseRow Row, string Title)>();
+            var titles = new List<(DatabaseRow Row, string Title)>();
             await using var update = _write.Connection.CreateCommand();
             update.Transaction = _write.Transaction;
             update.CommandText = "UPDATE DatabaseRows SET ValuesJson = $values, UpdatedAt = $updated WHERE NoteId = $note";
@@ -136,7 +125,6 @@ public sealed partial class DatabaseStore
             update.Parameters.Add("$updated", Microsoft.Data.Sqlite.SqliteType.Text);
             update.Parameters.Add("$note", Microsoft.Data.Sqlite.SqliteType.Text);
 
-            var touchedRows = new List<DatabaseRow>();
             foreach (var item in _batch.Writes)
             {
                 _ct.ThrowIfCancellationRequested();
@@ -165,7 +153,7 @@ public sealed partial class DatabaseStore
                     if (!ExpectHolds(item, propertyId, before.Values))
                         continue;
                     before.Values.TryGetValue(propertyId, out var old);
-                    if (proposed.Remove(propertyId) && Normal(old) is not null)
+                    if (proposed.Remove(propertyId) && CellValueCodec.Normalize(old) is not null)
                         changes.Add((propertyId, old));
                 }
 
@@ -179,7 +167,7 @@ public sealed partial class DatabaseStore
                         continue;
 
                     before.Values.TryGetValue(propertyId, out var old);
-                    if (Normal(old) == Normal(cell))
+                    if (CellValueCodec.Normalize(old) == CellValueCodec.Normalize(cell))
                         continue;
                     proposed[propertyId] = cell!;
                     changes.Add((propertyId, old));
@@ -187,15 +175,16 @@ public sealed partial class DatabaseStore
 
                 if (changes.Count > 0)
                 {
-                    var settled = SettleValues(before.Values, proposed);
-                    var json = Keep(row.ValuesJson, CellValueCodec.EncodeValues(before.Values), CellValueCodec.EncodeValues(settled))!;
+                    var stamp = Later(_now, before.UpdatedAt);
+                    var next = CellsToStore(before.Values, proposed);
+                    var json = Keep(row.ValuesJson, CellValueCodec.EncodeValues(before.Values), CellValueCodec.EncodeValues(next))!;
                     update.Parameters["$values"].Value = json;
-                    update.Parameters["$updated"].Value = DatabaseSqlMap.Ts(now);
+                    update.Parameters["$updated"].Value = SqlTime.Write(stamp);
                     update.Parameters["$note"].Value = item.NoteId;
                     await update.ExecuteNonQueryAsync(_ct).ConfigureAwait(false);
                     foreach (var (propertyId, old) in changes)
                         _previous.Add(new BatchPrevious(item.NoteId, propertyId, old, null));
-                    changedRows.Add(before with { Values = settled, UpdatedAt = now });
+                    changedRows.Add(before with { Values = next, UpdatedAt = stamp });
                 }
 
                 if (item.Title is { } title)
@@ -203,61 +192,36 @@ public sealed partial class DatabaseStore
                     if (item.HasExpectTitle && !string.Equals((before.Title ?? string.Empty).Trim(), (item.ExpectTitle ?? string.Empty).Trim(), StringComparison.Ordinal))
                         _skipped.Add(new BatchSkip(item.NoteId, TitlePropertyId, SkipChanged));
                     else if (title != before.Title)
-                    {
-                        renames.Add((item.NoteId, title));
-                        titleWrites.Add((before, title));
-                    }
+                        titles.Add((before, title));
                 }
             }
 
-            var renamed = renames.Count == 0
-                ? (IReadOnlyList<string>)[]
-                : await _write.RenameNotesAsync(renames).ConfigureAwait(false);
-            var renamedSet = new HashSet<string>(renamed, StringComparer.Ordinal);
-            foreach (var (row, _) in titleWrites)
+            var renamed = titles.Count == 0
+                ? []
+                : (await _write.RenameNotesAsync([.. titles.Select(write => (write.Row.NoteId, write.Title))]).ConfigureAwait(false)).ToHashSet(StringComparer.Ordinal);
+            foreach (var (row, _) in titles)
             {
-                if (renamedSet.Contains(row.NoteId))
+                if (renamed.Contains(row.NoteId))
                     _previous.Add(new BatchPrevious(row.NoteId, TitlePropertyId, null, row.Title));
                 else
                     _skipped.Add(new BatchSkip(row.NoteId, TitlePropertyId, SkipMissing));
             }
 
-            var created = new List<DatabaseRow>();
-            if (_batch.NewRows is { Rows.Count: > 0 } newRows && host is not null)
-            {
-                created.AddRange(await CreateRowsAsync(record, host, newRows, now).ConfigureAwait(false));
-            }
+            var created = host is null ? [] : await CreateRowsAsync(record, host, _batch.NewRows!).ConfigureAwait(false);
 
             DatabaseRecord? updatedRecord = null;
-            if (_props.Values.Any(p => p.Minted.Count > 0))
-                updatedRecord = await WriteMintedOptionsAsync(record, now).ConfigureAwait(false);
+            if (_props.Values.Any(p => p.Added.Count > 0))
+                updatedRecord = await WriteAddedOptionsAsync(record, Later(_now, record.UpdatedAt)).ConfigureAwait(false);
 
-            var rows = new List<DatabaseRow>(changedRows.Count + created.Count);
-            var inRows = new HashSet<string>(StringComparer.Ordinal);
-            var stale = new List<string>();
-            foreach (var row in changedRows)
-            {
-                inRows.Add(row.NoteId);
-                if (renamedSet.Contains(row.NoteId))
-                    stale.Add(row.NoteId);
-                else
-                    rows.Add(row);
-            }
-
-            stale.AddRange(renamedSet.Where(noteId => !inRows.Contains(noteId)));
-            if (stale.Count > 0)
-            {
-                foreach (var fresh in (await ReadRowsAsync(stale).ConfigureAwait(false)).Values)
-                    rows.Add(fresh.Row);
-            }
-
-            rows.AddRange(created);
-            var changed = rows.Count > 0 || updatedRecord is not null;
-            return DatabaseResult<Applied>.Success(new Applied(
-                new DatabaseBatchResult(rows, [.. created.Select(r => r.NoteId)], _previous, _skipped, updatedRecord),
-                changed));
+            // A rename wrote the title and time of its row. Those are read again.
+            List<DatabaseRow> rows =
+            [
+                .. changedRows.Where(row => !renamed.Contains(row.NoteId)),
+                .. (await ReadRowsAsync([.. renamed]).ConfigureAwait(false)).Values.Select(row => row.Row),
+                .. created,
+            ];
+            return new DatabaseBatchResult(rows, [.. created.Select(row => row.NoteId)], _previous, _skipped, updatedRecord);
         }
-
 
         private void ReadProperties(DatabaseRecord record)
         {
@@ -267,7 +231,7 @@ public sealed partial class DatabaseStore
                     continue;
 
                 var tag = PropertyTypes.ValueTagOf(property.Type);
-                var state = new PropertyState(property, tag, property.Deleted == true, false);
+                var state = new PropertyState(tag, property.Deleted == true);
                 foreach (var option in (property.Config?.Options ?? []).Select(e => e.Item).OfType<SelectOption>())
                 {
                     state.OptionIds.Add(option.Id);
@@ -280,18 +244,15 @@ public sealed partial class DatabaseStore
         }
 
         /// <summary>Whether the id is a property this version cannot read.</summary>
-        private bool IsRawProperty(string propertyId) =>
-            _stored.Record.Properties.Any(e => e.Item is null && e.Raw is { ValueKind: JsonValueKind.Object } raw
-                && raw.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.String && id.GetString() == propertyId);
+        private bool IsUnreadable(string propertyId) =>
+            _stored.Record.Properties.Any(element => element.RawId == propertyId);
 
         /// <summary>Adds the options the batch asks for, in order.</summary>
-        private void MintOptions()
+        private void AddOptions()
         {
             if (_batch.NewOptions is null)
                 return;
 
-            var taken = DatabaseSchemaCodec.CollectIds(_stored.Record.Properties, _stored.Record.Views);
-            taken.Add(TitlePropertyId);
             foreach (var (propertyId, requested) in _batch.NewOptions)
             {
                 if (!_props.TryGetValue(propertyId, out var state) || state.Deleted || state.Tag is not (ValueTags.Select or ValueTags.Multi))
@@ -302,54 +263,31 @@ public sealed partial class DatabaseStore
 
                 foreach (var option in requested)
                 {
-                    if (state.LiveByName.TryGetValue(option.Name, out _))
-                        continue;
-                    Mint(state, option.Name, option.Color, taken);
+                    if (!state.LiveByName.ContainsKey(option.Name))
+                        AddOption(state, option.Name, option.Color);
                 }
             }
         }
 
-        private static string NewOptionId(HashSet<string> taken)
+        private string AddOption(PropertyState state, string name, string? color)
         {
-            var id = new SidGenerator().Next(taken, ItemIdLength);
-            taken.Add(id);
-            return id;
-        }
-
-        private HashSet<string>? _taken;
-
-        private string Mint(PropertyState state, string name, string? color, HashSet<string>? taken = null)
-        {
-            taken ??= _taken ??= TakenIds();
-            var id = NewOptionId(taken);
-            state.Minted.Add(new SelectOption(id) { Name = name, Color = color });
+            _ids ??= new ItemIds(_sids, _stored.Record);
+            var id = _ids.Next();
+            state.Added.Add(new SelectOption(id) { Name = name, Color = color });
             state.OptionIds.Add(id);
             state.LiveByName[name] = id;
             return id;
         }
 
-        private HashSet<string> TakenIds()
-        {
-            var taken = DatabaseSchemaCodec.CollectIds(_stored.Record.Properties, _stored.Record.Views);
-            taken.Add(TitlePropertyId);
-            foreach (var state in _props.Values)
-            {
-                foreach (var id in state.OptionIds)
-                    taken.Add(id);
-            }
-
-            return taken;
-        }
-
-        private async Task<DatabaseRecord> WriteMintedOptionsAsync(DatabaseRecord record, DateTimeOffset now)
+        private async Task<DatabaseRecord> WriteAddedOptionsAsync(DatabaseRecord record, DateTimeOffset now)
         {
             var properties = new List<Element<DatabaseProperty>>(record.Properties.Count);
             foreach (var element in record.Properties)
             {
-                if (element.Item is { } property && _props.TryGetValue(property.Id, out var state) && state.Minted.Count > 0)
+                if (element.Item is { } property && _props.TryGetValue(property.Id, out var state) && state.Added.Count > 0)
                 {
                     var options = new List<Element<SelectOption>>(property.Config?.Options ?? []);
-                    options.AddRange(state.Minted.Select(Element<SelectOption>.Of));
+                    options.AddRange(state.Added.Select(Element<SelectOption>.Of));
                     properties.Add(Element<DatabaseProperty>.Of(property with { Config = (property.Config ?? new PropertyConfig()) with { Options = options } }));
                 }
                 else
@@ -368,15 +306,13 @@ public sealed partial class DatabaseStore
             return updated;
         }
 
-        // ---- Items --------------------------------------------------------------------------------
-
         /// <summary>
         /// Refuses the whole batch (unguarded) or skips the item (guarded). Returns false so a caller can
         /// <c>continue</c>.
         /// </summary>
         private bool Refuse(string code, string message, string noteId, string propertyId, string reason)
         {
-            if (!_guarded)
+            if (!_batch.Guarded)
                 throw new BatchRefused(DatabaseFailureKind.BatchInvalid, message, code);
             _skipped.Add(new BatchSkip(noteId, propertyId, reason));
             return false;
@@ -390,7 +326,7 @@ public sealed partial class DatabaseStore
             state = null;
             if (!_props.TryGetValue(propertyId, out var found))
             {
-                return IsRawProperty(propertyId)
+                return IsUnreadable(propertyId)
                     ? Refuse("database_cell_readonly", $"The cell for property '{propertyId}' cannot be written.", item.NoteId, propertyId, SkipReadOnly)
                     : Refuse("unknown_property", $"No property '{propertyId}' in that database.", item.NoteId, propertyId, SkipDeleted);
             }
@@ -422,14 +358,12 @@ public sealed partial class DatabaseStore
                 return true;
 
             stored.TryGetValue(propertyId, out var current);
-            if (Normal(current) == Normal(expected))
+            if (CellValueCodec.Normalize(current) == CellValueCodec.Normalize(expected))
                 return true;
 
             _skipped.Add(new BatchSkip(item.NoteId, propertyId, SkipChanged));
             return false;
         }
-
-        private static string? Normal(CellValue? cell) => CellValueCodec.Normalize(cell);
 
         /// <summary>Checks the cell's kind and options against the property, resolving names. False after a refusal or skip.</summary>
         private bool ResolveCell(string noteId, string propertyId, PropertyState state, BatchCell input, out CellValue? cell)
@@ -507,16 +441,15 @@ public sealed partial class DatabaseStore
                 return Refuse("database_option_unknown", $"No status option named '{name}'.", noteId, propertyId, SkipOption);
             }
 
-            if (++_implicitOptions > DatabaseBatch.MaxMintedOptions)
+            if (++_implicitOptions > DatabaseBatch.MaxNewOptions)
             {
                 id = string.Empty;
-                return Refuse("database_option_limit", $"A batch adds at most {DatabaseBatch.MaxMintedOptions} options.", noteId, propertyId, SkipOption);
+                return Refuse("database_option_limit", $"A batch adds at most {DatabaseBatch.MaxNewOptions} options.", noteId, propertyId, SkipOption);
             }
 
-            id = Mint(state, name, null);
+            id = AddOption(state, name, null);
             return true;
         }
-
 
         private async Task<Dictionary<string, StoredRow>> ReadRowsAsync(List<string> noteIds)
         {
@@ -541,14 +474,14 @@ public sealed partial class DatabaseStore
             return rows;
         }
 
-        private async Task<IReadOnlyList<DatabaseRow>> CreateRowsAsync(DatabaseRecord record, Note host, BatchNewRows newRows, DateTimeOffset now)
+        private async Task<IReadOnlyList<DatabaseRow>> CreateRowsAsync(DatabaseRecord record, Note host, BatchNewRows newRows)
         {
             if (newRows.ViewId is { } viewId && !HasView(record, viewId))
-                throw new BatchRefused(DatabaseFailureKind.ViewMissing, $"View {viewId} is not in database {_databaseId}.", "unknown_view");
+                throw new BatchRefused(DatabaseFailureKind.ViewMissing, $"View {viewId} is not in database {_databaseId}.");
 
             var slot = await ResolveSlotAsync(_write, _databaseId, newRows.AfterRowId, null, null, newRows.ViewId).ConfigureAwait(false);
             if (slot.Failure is { } failure)
-                throw new BatchRefused(failure.Kind, failure.Message, "database_neighbour_missing");
+                throw new BatchRefused(failure.Kind, failure.Message);
 
             var rows = new List<NewRow>(newRows.Rows.Count);
             var notes = new List<Note>(newRows.Rows.Count);
@@ -576,13 +509,12 @@ public sealed partial class DatabaseStore
             var adopted = new List<Note>(notes.Count);
             Adopt(host, rows, adopted);
             if (await FirstRowOfAsync(_write, rows).ConfigureAwait(false) is { } taken)
-                throw new BatchRefused(DatabaseFailureKind.RowTaken, $"Note {taken} already has a row.", "database_batch_invalid");
+                throw new BatchRefused(DatabaseFailureKind.RowTaken, $"Note {taken} already has a row.");
             var created = await _write.CreateNotesAsync(adopted).ConfigureAwait(false);
             if (!created.IsSuccess)
-                throw new BatchRefused(DatabaseFailureKind.Other, created.ErrorMessage ?? "The notes could not be created.", "database_failed");
+                throw new BatchRefused(DatabaseFailureKind.Other, created.ErrorMessage ?? "The notes could not be created.");
 
-            var made = await InsertRowsAsync(_write, _databaseId, rows, slot, newRows.ViewId, now).ConfigureAwait(false);
-            return made;
+            return await InsertRowsAsync(_write, _databaseId, rows, slot, newRows.ViewId, _now).ConfigureAwait(false);
         }
     }
 }

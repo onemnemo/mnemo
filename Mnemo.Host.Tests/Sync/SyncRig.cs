@@ -24,10 +24,13 @@ public sealed class SyncRig : IAsyncDisposable
         bool withSecrets = true,
         bool configured = true,
         Func<bool>? anotherInstance = null,
+        Func<bool>? restoreUnfinished = null,
         SyncOptions? engine = null,
         ISyncEntityAdapter? extra = null,
-        Func<CancellationToken, Task<bool>>? databasesExist = null)
+        Func<CancellationToken, Task<bool>>? databasesExist = null,
+        SyncHints? hints = null)
     {
+        Hints = hints ?? new SyncHints();
         _ownsDirectory = directory is null;
         Directory = directory ?? Path.Combine(Path.GetTempPath(), "mnemo-sync-host-" + Guid.NewGuid().ToString("N"));
         Time = time ?? new FakeTimeProvider();
@@ -43,6 +46,7 @@ public sealed class SyncRig : IAsyncDisposable
                 DatabasesExist = databasesExist ?? (_ => Task.FromResult(false)),
                 Hints = Hints,
                 AnotherInstanceRunning = anotherInstance ?? (() => false),
+                RestoreUnfinished = restoreUnfinished ?? (() => false),
                 OpenBrowser = uri =>
                 {
                     Opened.Add(uri);
@@ -72,7 +76,7 @@ public sealed class SyncRig : IAsyncDisposable
 
     public MemoryAdapter Docs { get; } = new("doc", 1, isDoc: true);
 
-    public SyncHints Hints { get; } = new();
+    public SyncHints Hints { get; }
 
     public RecordingEvents Events { get; } = new();
 

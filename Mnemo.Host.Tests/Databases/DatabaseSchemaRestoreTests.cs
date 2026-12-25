@@ -1,10 +1,7 @@
 using System.Net;
-using System.Net.Http;
-using System.Text;
 using System.Text.Json;
-using Mnemo.Core.Models;
 using Mnemo.Infrastructure.Services.Databases.Model;
-using Xunit;
+using static Mnemo.Host.Tests.Databases.DatabaseHttp;
 
 namespace Mnemo.Host.Tests.Databases;
 
@@ -35,39 +32,8 @@ public sealed class DatabaseSchemaRestoreTests
         ]
         """;
 
-    private static async Task<DatabaseHttpHarness> SeedAsync(string placement = DatabaseNames.PlacementPage, string properties = Properties)
-    {
-        var h = new DatabaseHttpHarness();
-        await h.StartAsync();
-        var host = new Note
-        {
-            NoteId = "host",
-            Title = "Tasks page",
-            Blocks = [new Block { Type = BlockType.Database, Payload = new DatabasePayload("db-1"), Spans = [InlineSpan.Plain(string.Empty)] }],
-        };
-        var record = new DatabaseRecord(
-            "db-1",
-            "host",
-            placement,
-            placement == DatabaseNames.PlacementInline ? "Old title" : string.Empty,
-            DatabaseSchemaCodec.DecodeProperties(properties),
-            DatabaseSchemaCodec.DecodeViews(Views),
-            default,
-            default);
-        var created = await h.Databases.CreateAsync(record, host, [new NewRow(new Note { NoteId = "r0", Title = string.Empty })]);
-        Assert.True(created.IsSuccess, created.ErrorMessage);
-        return h;
-    }
-
-    private static StringContent Body(string json) => new(json, Encoding.UTF8, "application/json");
-
-    private static async Task<JsonElement> ReadAsync(HttpResponseMessage response, HttpStatusCode expected = HttpStatusCode.OK)
-    {
-        var text = await response.Content.ReadAsStringAsync();
-        Assert.True(response.StatusCode == expected, $"{(int)response.StatusCode}: {text}");
-        using var document = JsonDocument.Parse(text);
-        return document.RootElement.Clone();
-    }
+    private static Task<DatabaseHttpHarness> SeedAsync(string placement = DatabaseNames.PlacementPage, string properties = Properties, string views = Views, string title = "Old title") =>
+        StartWithDatabaseAsync(properties, views, placement: placement, title: placement == DatabaseNames.PlacementInline ? title : string.Empty);
 
     private static Task<HttpResponseMessage> PutAsync(DatabaseHttpHarness h, string path, string json) => h.Client.PutAsync("/api/databases/db-1" + path, Body(json));
 
@@ -75,12 +41,8 @@ public sealed class DatabaseSchemaRestoreTests
 
     private static Task<HttpResponseMessage> RestoreAsync(DatabaseHttpHarness h, string changes) => PostAsync(h, "/schema/restore", $$"""{"changes":{{changes}}}""");
 
-    private static JsonElement Prop(JsonElement database, string id) =>
-        database.GetProperty("properties").EnumerateArray().First(p => p.GetProperty("id").GetString() == id);
-
     private static string[] OptionIds(JsonElement database) =>
         [.. Prop(database, "sel11111").GetProperty("config").GetProperty("options").EnumerateArray().Select(o => o.GetProperty("id").GetString()!)];
-
 
     [Fact]
     public async Task A_property_edit_reports_the_stored_value_of_each_changed_field_only()
@@ -163,7 +125,6 @@ public sealed class DatabaseSchemaRestoreTests
         Assert.Equal("sel11111", added.GetProperty("propertyId").GetString());
         Assert.Equal(4, OptionIds(option).Length);
     }
-
 
     [Fact]
     public async Task Restoring_a_property_puts_the_named_fields_back_and_leaves_every_other_key()
@@ -419,7 +380,7 @@ public sealed class DatabaseSchemaRestoreTests
         var answer = await ReadAsync(await RestoreAsync(h, """
             [
               {"kind":"property","propertyId":"txt11111","expect":{"type":"text"},"set":{"type":"title"}},
-              {"kind":"property","propertyId":"title","expect":{"name":"Name"},"set":{"name":"X"}},
+              {"kind":"property","propertyId":"title","expect":{"name":"Name"},"set":{"name":"X","description":"Y"}},
               {"kind":"option","propertyId":"sel11111","optionId":"opt11111","expect":{"name":"One"},"set":{"group":"sideways"}}
             ]
             """));
@@ -469,5 +430,78 @@ public sealed class DatabaseSchemaRestoreTests
         var answer = await ReadAsync(await RestoreAsync(h, """[{"kind":"property","propertyId":"sel11111","expect":{"name":"Pick"},"set":{"name":"Choice"}}]"""));
 
         Assert.Equal([0], answer.GetProperty("applied").EnumerateArray().Select(i => i.GetInt32()));
+    }
+
+    [Fact]
+    public async Task The_first_name_of_an_unnamed_inline_database_is_undone()
+    {
+        await using var h = await SeedAsync(DatabaseNames.PlacementInline, title: string.Empty);
+        var renamed = await ReadAsync(await PutAsync(h, "/title", """{"title":"New title"}"""));
+        Assert.Equal(string.Empty, renamed.GetProperty("previous").GetProperty("title").GetString());
+
+        var answer = await ReadAsync(await RestoreAsync(h, """[{"kind":"title","expect":"New title","set":""}]"""));
+
+        Assert.Equal([0], answer.GetProperty("applied").EnumerateArray().Select(i => i.GetInt32()));
+        Assert.Equal(string.Empty, answer.GetProperty("database").GetProperty("title").GetString());
+    }
+
+    [Fact]
+    public async Task A_long_title_is_put_back()
+    {
+        var title = new string('a', 300);
+        await using var h = await SeedAsync(DatabaseNames.PlacementInline, title: title);
+        await ReadAsync(await PutAsync(h, "/title", """{"title":"New title"}"""));
+
+        var answer = await ReadAsync(await RestoreAsync(h, $$"""[{"kind":"title","expect":"New title","set":"{{title}}"}]"""));
+
+        Assert.Equal(title, answer.GetProperty("database").GetProperty("title").GetString());
+    }
+
+    [Fact]
+    public async Task Renaming_the_name_column_is_undone()
+    {
+        await using var h = await SeedAsync();
+        await ReadAsync(await PutAsync(h, "/properties/title", """{"set":{"name":"Book"}}"""));
+
+        var answer = await ReadAsync(await RestoreAsync(h, """[{"kind":"property","propertyId":"title","expect":{"name":"Book"},"set":{"name":"Name"}}]"""));
+
+        Assert.Equal([0], answer.GetProperty("applied").EnumerateArray().Select(i => i.GetInt32()));
+        Assert.Equal("Name", Prop(answer.GetProperty("database"), "title").GetProperty("name").GetString());
+    }
+
+    [Fact]
+    public async Task Renaming_a_property_of_a_newer_type_is_undone()
+    {
+        await using var h = await SeedAsync(properties: Properties.Replace("\"type\":\"number\"", "\"type\":\"hologram\"", StringComparison.Ordinal));
+        await ReadAsync(await PutAsync(h, "/properties/num11111", """{"set":{"name":"Total"}}"""));
+
+        var answer = await ReadAsync(await RestoreAsync(h, """[{"kind":"property","propertyId":"num11111","expect":{"name":"Total"},"set":{"name":"Count"}}]"""));
+
+        Assert.Equal("Count", Prop(answer.GetProperty("database"), "num11111").GetProperty("name").GetString());
+        var retyped = await ReadAsync(await RestoreAsync(h, """[{"kind":"property","propertyId":"num11111","expect":{"type":"hologram"},"set":{"format":"iso"}}]"""));
+        Assert.Empty(retyped.GetProperty("applied").EnumerateArray());
+    }
+
+    [Fact]
+    public async Task A_copied_property_is_reported_without_its_options()
+    {
+        await using var h = await SeedAsync();
+
+        var copied = await ReadAsync(await PostAsync(h, "/properties/sel11111/duplicate", """{"name":"Copy"}"""));
+
+        var previous = copied.GetProperty("previous");
+        Assert.Single(previous.GetProperty("addedProperties").EnumerateArray());
+        Assert.False(previous.TryGetProperty("addedOptions", out _));
+    }
+
+    [Fact]
+    public async Task The_last_view_this_version_can_show_is_not_removed()
+    {
+        await using var h = await SeedAsync(views: Views.Replace("\"name\":\"All\",\"layout\":\"table\"", "\"name\":\"All\",\"layout\":\"gallery\"", StringComparison.Ordinal));
+
+        var answer = await ReadAsync(await RestoreAsync(h, """[{"kind":"view-remove","viewId":"vw111111","expect":{"name":"Table"}}]"""));
+
+        Assert.Equal("invalid", Assert.Single(answer.GetProperty("skipped").EnumerateArray()).GetProperty("reason").GetString());
+        Assert.Equal(2, answer.GetProperty("database").GetProperty("views").GetArrayLength());
     }
 }

@@ -7,8 +7,8 @@ using Mnemo.Infrastructure.Services.Library;
 using Mnemo.Infrastructure.Services.Notes.Persistence;
 using Mnemo.Infrastructure.Services.Notes.Trash;
 using Mnemo.Infrastructure.Services.Trash;
-using Mnemo.Infrastructure.Tests.Flashcards;
 using Mnemo.Infrastructure.Tests.Library;
+using static Mnemo.Infrastructure.Tests.Databases.NoteStoreKit;
 
 namespace Mnemo.Infrastructure.Tests.Databases;
 
@@ -43,13 +43,6 @@ public sealed class DatabaseDeleteTests : IAsyncLifetime
     }
 
     private static Block Text(string text) => new() { Type = BlockType.Text, Spans = [InlineSpan.Plain(text)] };
-
-    private static Block DatabaseBlock(string id) => new()
-    {
-        Type = BlockType.Database,
-        Payload = new DatabasePayload(id),
-        Spans = [InlineSpan.Plain(string.Empty)],
-    };
 
     private async Task SeedAsync(string hostId, string databaseId, int rows = 3, string placement = DatabaseNames.PlacementInline, string title = "Tasks", string? folderId = null)
     {
@@ -100,7 +93,6 @@ public sealed class DatabaseDeleteTests : IAsyncLifetime
         Assert.DoesNotContain(noteId, (await _profile.Notes.HeldNoteIdsAsync()).Keys);
         Assert.Equal(0, await _profile.CountAsync("SELECT COUNT(*) FROM TrashEntries WHERE ItemId = $id;", ("$id", noteId)));
     }
-
 
     [Fact]
     public async Task A_deleted_database_is_one_trash_entry_with_its_name_and_restores_as_a_page()
@@ -195,7 +187,7 @@ public sealed class DatabaseDeleteTests : IAsyncLifetime
     [InlineData("tags", true)]
     public async Task A_database_nothing_was_put_in_is_not_kept(string inRow, bool kept)
     {
-        var record = NoteStoreKit.NewDatabase("ignored", "db-1") with
+        var record = NoteStoreKit.NewDatabase("ignored", "db-1", string.Empty) with
         {
             Properties = DatabaseSchemaCodec.DecodeProperties("""[{"id":"title","name":"Name","type":"title","config":{}}]"""),
         };
@@ -228,7 +220,6 @@ public sealed class DatabaseDeleteTests : IAsyncLifetime
         await DeleteNoteAsync((await _databases.MoveToHolderAsync("db-a"))!);
         Assert.Empty(await _databases.ListDroppedAsync(DateTimeOffset.UtcNow.AddMinutes(1)));
     }
-
 
     [Theory]
     [InlineData(DatabaseNames.PlacementInline, "Tasks")]
@@ -337,8 +328,6 @@ public sealed class DatabaseDeleteTests : IAsyncLifetime
         Assert.NotNull(await NoteAsync("host"));
     }
 
-    // ---- A page in the trash that another page shares a database with --------------------------------
-
     [Fact]
     public async Task Trashing_a_page_hands_its_database_to_a_live_page_that_shows_it_too()
     {
@@ -391,5 +380,115 @@ public sealed class DatabaseDeleteTests : IAsyncLifetime
         Assert.Equal("copy", await HostAsync("db-1"));
         Assert.True(await _databases.IsLiveAsync("db-1"));
         await AssertGoneAsync(entry.ItemId);
+    }
+
+    private async Task SeedBlankAsync(params Block[] body)
+    {
+        var record = NoteStoreKit.NewDatabase("ignored", "db-1", string.Empty) with
+        {
+            Placement = DatabaseNames.PlacementInline,
+            Properties = DatabaseSchemaCodec.DecodeProperties("""[{"id":"title","name":"Name","type":"title","config":{}}]"""),
+        };
+        var created = await _databases.CreateAsync(record, new Note { NoteId = "host", Title = "Page", Blocks = [.. body] }, [new NewRow(new Note { NoteId = "row", Title = string.Empty })]);
+        Assert.True(created.IsSuccess, created.ErrorMessage);
+    }
+
+    private static DateTimeOffset Later => DateTimeOffset.UtcNow.AddMinutes(1);
+
+    [Fact]
+    public async Task A_dropped_database_with_no_content_is_removed_with_its_row_notes()
+    {
+        await SeedBlankAsync(DatabaseBlock("db-1"));
+        await WriteBodyAsync("host", Text("Mine"));
+
+        Assert.True(await _databases.RemoveBlankAsync("db-1", Later));
+
+        Assert.Null(await _databases.GetAsync("db-1"));
+        Assert.Equal(0, await RowCountAsync("db-1"));
+        Assert.Null(await NoteAsync("row"));
+        Assert.NotNull(await NoteAsync("host"));
+        Assert.False(await _databases.AnyExistAsync());
+        Assert.False(await _databases.RemoveBlankAsync("db-1", Later));
+    }
+
+    [Fact]
+    public async Task A_database_with_no_content_stays_while_a_page_has_its_block()
+    {
+        await SeedBlankAsync(DatabaseBlock("db-1"));
+        Assert.False(await _databases.RemoveBlankAsync("db-1", Later));
+
+        await _profile.NoteAsync("copy", "Copy", null);
+        await WriteBodyAsync("copy", DatabaseBlock("db-1"));
+        await DeleteNoteAsync("copy");
+        await WriteBodyAsync("host");
+        Assert.False(await _databases.RemoveBlankAsync("db-1", Later));
+
+        await _profile.ExecAsync("UPDATE Storage SET Value = '{\"Blocks\":\"db-1' WHERE Key = 'note_copy';");
+        Assert.False(await _databases.RemoveBlankAsync("db-1", Later));
+        Assert.NotNull(await _databases.GetAsync("db-1"));
+    }
+
+    [Fact]
+    public async Task A_database_with_no_content_stays_when_its_page_was_changed_since()
+    {
+        await SeedBlankAsync(DatabaseBlock("db-1"));
+        var before = DateTimeOffset.UtcNow;
+        await Task.Delay(5);
+        await WriteBodyAsync("host");
+
+        Assert.False(await _databases.RemoveBlankAsync("db-1", before));
+
+        await WriteBodyAsync("host", DatabaseBlock("db-1"));
+        Assert.True(await _databases.IsLiveAsync("db-1"));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_dropped_database_with_only_a_title_or_a_second_view_goes_to_the_trash(bool title)
+    {
+        await SeedBlankAsync(DatabaseBlock("db-1"));
+        await _databases.UpdateAsync("db-1", record => title ? record with { Title = "Plans" } : record with { Views = [.. record.Views, .. record.Views] });
+        await WriteBodyAsync("host");
+
+        Assert.False(await _databases.RemoveBlankAsync("db-1", Later));
+        Assert.NotNull(await _databases.MoveToHolderAsync("db-1"));
+    }
+
+    [Fact]
+    public async Task A_dropped_database_with_content_is_not_removed()
+    {
+        await SeedAsync("host", "db-1");
+        await WriteBodyAsync("host");
+
+        Assert.False(await _databases.RemoveBlankAsync("db-1", Later));
+
+        Assert.Equal(3, await RowCountAsync("db-1"));
+    }
+
+    [Fact]
+    public async Task A_database_with_no_content_stays_when_a_row_page_has_a_page_or_a_database_of_its_own()
+    {
+        await SeedBlankAsync();
+        await _profile.Notes.PutAsync(new Note { NoteId = "under", Title = "Under", ParentNoteId = "row" });
+        Assert.False(await _databases.RemoveBlankAsync("db-1", Later));
+        await _profile.Notes.DeleteAsync("under");
+
+        var inside = NoteStoreKit.NewDatabase("row", "db-2") with { Placement = DatabaseNames.PlacementInline };
+        Assert.True((await _databases.CreateAsync(inside, null, [])).IsSuccess);
+        Assert.False(await _databases.RemoveBlankAsync("db-1", Later));
+        Assert.NotNull(await _databases.GetAsync("db-2"));
+    }
+
+    [Fact]
+    public async Task A_row_in_the_trash_stays_there_when_its_empty_database_is_removed()
+    {
+        await SeedBlankAsync();
+        var entry = await DeleteNoteAsync("row");
+
+        Assert.True(await _databases.RemoveBlankAsync("db-1", Later));
+
+        Assert.Equal(TrashRestoreOutcome.Restored, await RestoreAsync(entry.Id));
+        Assert.NotNull(await NoteAsync("row"));
     }
 }

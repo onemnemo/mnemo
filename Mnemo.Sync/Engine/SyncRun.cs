@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using Mnemo.Sync;
@@ -19,14 +18,14 @@ internal sealed partial class SyncRun
     private readonly TimeProvider _time;
     private readonly SyncState _state;
     private readonly HlcClock _clock;
-    private readonly bool _confirmBulkDelete;
+    private readonly IReadOnlyDictionary<string, int>? _confirmedDeletes;
     private readonly ISyncAssetStore? _assets;
     private readonly SyncPendingAssets? _pending;
     private int _emitted;
     private int _fetched;
     private int _applied;
     private int _merged;
-    private int _failed;
+    private readonly List<SyncApplyFailure> _failures = new();
     private long _hintMark;
     private readonly Dictionary<string, List<string>> _appliedIds = new(StringComparer.Ordinal);
 
@@ -43,7 +42,7 @@ internal sealed partial class SyncRun
         TimeProvider time,
         SyncOptions options,
         SyncState state,
-        bool confirmBulkDelete,
+        IReadOnlyDictionary<string, int>? confirmedDeletes,
         ISyncAssetStore? assets,
         SyncPendingAssets? pending)
     {
@@ -55,7 +54,7 @@ internal sealed partial class SyncRun
         _time = time;
         _state = state;
         _clock = new HlcClock(time, state.DeviceId, state.ClockWall, state.ClockCounter);
-        _confirmBulkDelete = confirmBulkDelete;
+        _confirmedDeletes = confirmedDeletes;
         _assets = assets;
         _pending = pending;
     }
@@ -102,15 +101,20 @@ internal sealed partial class SyncRun
         await Profile.TimeAsync("snapshot", () => WriteSnapshotAsync(ct)).ConfigureAwait(false);
         await Profile.TimeAsync("cleanup", () => CleanupAsync(ct)).ConfigureAwait(false);
         return new SyncRunResult(
-            _emitted, _fetched, _applied, _merged, _state.Pending.Count, _state.Quarantined.Count, _failed,
+            _emitted, _fetched, _applied, _merged, _state.Pending.Count, _state.Quarantined.Count,
             _blobsUploaded, _blobsDownloaded, _state.WantedBlobs.Count, _blobsRejected, _blobsSkipped)
         {
-            AppliedIds = _appliedIds.ToDictionary(k => k.Key, k => (IReadOnlyList<string>)k.Value, StringComparer.Ordinal),
+            AppliedIds = AppliedIds,
+            Failures = _failures,
             HintMark = _hintMark,
             Profile = Profile,
             Scan = joining ? SyncScan.Full : Scan,
         };
     }
+
+    /// <summary>The ids written so far for each kind.</summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<string>> AppliedIds =>
+        _appliedIds.ToDictionary(k => k.Key, k => (IReadOnlyList<string>)k.Value, StringComparer.Ordinal);
 
     private void NoteApplied(string kind, string id)
     {
@@ -123,20 +127,6 @@ internal sealed partial class SyncRun
         body is null ? "" : Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(body)));
 
     internal static string EntityKey(string kind, string id) => kind + "/" + id;
-
-    private static string ChangesetName(string deviceId, long seq) =>
-        string.Create(CultureInfo.InvariantCulture, $"devices/{deviceId}/c/{seq:D12}.chg");
-
-    private static string Aad(string libraryId, string deviceId, long seq) =>
-        string.Create(CultureInfo.InvariantCulture, $"{libraryId}|cs|{deviceId}|{seq}");
-
-    private static bool TryParseSeq(string name, out long seq)
-    {
-        seq = 0;
-        var file = name[(name.LastIndexOf('/') + 1)..];
-        return file.EndsWith(".chg", StringComparison.Ordinal)
-            && long.TryParse(file.AsSpan(0, file.Length - 4), NumberStyles.None, CultureInfo.InvariantCulture, out seq);
-    }
 
     private async Task SaveAsync(CancellationToken ct)
     {
@@ -153,17 +143,17 @@ internal sealed partial class SyncRun
     {
         // The newest changeset always stays and usually shows this. A listing can lag behind a write. Two other signs
         // count too. The oldest changeset left can be past the next number of this copy, or a snapshot can cover it.
-        var own = await _transport.ListAsync($"devices/{_state.DeviceId}/", null, ct).ConfigureAwait(false);
+        var own = await _transport.ListAsync(SyncNames.DeviceFolder(_state.DeviceId), null, ct).ConfigureAwait(false);
         var lowest = long.MaxValue;
         foreach (var info in own)
         {
             var ahead = false;
-            if (TryParseChangeset(info.Name, out _, out var seq))
+            if (SyncNames.TryParseChangeset(info.Name, out _, out var seq))
             {
                 ahead = seq >= _state.NextSeq;
                 lowest = Math.Min(lowest, seq);
             }
-            else if (TryParseSnapshot(info.Name, out _, out _, out var covered))
+            else if (SyncNames.TryParseSnapshot(info.Name, out _, out _, out var covered))
             {
                 ahead = covered >= _state.NextSeq;
             }

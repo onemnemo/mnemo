@@ -18,6 +18,7 @@ using Mnemo.Infrastructure.Services.Databases.Persistence;
 using Mnemo.Infrastructure.Services.Notes.Persistence;
 using Mnemo.Infrastructure.Services.Notes.Trash;
 using static Mnemo.Host.Contracts.Input;
+using static Mnemo.Host.Databases.DatabaseRefusals;
 using static Mnemo.Infrastructure.Services.Databases.Model.DatabaseNames;
 
 namespace Mnemo.Host.Databases;
@@ -32,260 +33,26 @@ public static class DatabaseEndpoints
     public static void MapDatabases(this IEndpointRouteBuilder app)
     {
         var endpoints = app.MapGroup(string.Empty).RequireNotesMigrated().RequireLibraryReady();
-
         endpoints.MapPost("/api/databases", CreateAsync).RequireDatabaseCreation();
-
         endpoints.MapGet("/api/databases", ListAsync);
-
-        endpoints.MapGet("/api/databases/{id}", async (
-            string id,
-            IDatabaseStore databases,
-            INoteService notes,
-            CancellationToken cancellationToken) =>
-        {
-            var record = await databases.GetAsync(id, cancellationToken).ConfigureAwait(false);
-            if (record is null)
-                return UnknownDatabase(id);
-
-            return Results.Ok(await ToDtoAsync(record, databases, notes, cancellationToken).ConfigureAwait(false));
-        });
-
-        endpoints.MapPut("/api/databases/{id}/title", async (
-            string id,
-            RenameDatabaseDto body,
-            IDatabaseStore databases,
-            INoteService notes,
-            CancellationToken cancellationToken) =>
-        {
-            var record = await databases.GetAsync(id, cancellationToken).ConfigureAwait(false);
-            if (record is null)
-                return UnknownDatabase(id);
-
-            if (record.Placement == PlacementPage)
-                return Results.BadRequest(new ErrorDto("database_title_page", "A page database is named by its note. Rename the note instead."));
-
-            var title = Blank(body.Title);
-            if (title is null)
-                return Results.BadRequest(new ErrorDto("invalid_name", "A database title is required."));
-
-            DatabaseRecord? before = null;
-            var updated = await databases.UpdateAsync(id, current =>
-            {
-                before = current;
-                return current with { Title = title };
-            }, cancellationToken).ConfigureAwait(false);
-            if (updated is null)
-                return UnknownDatabase(id);
-
-            var dto = await ToDtoAsync(updated, databases, notes, cancellationToken).ConfigureAwait(false);
-            return Results.Ok(before is not null && SchemaPrevious.Describe(before, updated) is { } previous
-                ? dto with { Previous = System.Text.Json.JsonSerializer.SerializeToElement(previous) }
-                : dto);
-        });
-
-        endpoints.MapGet("/api/databases/{id}/rows", async (
-            string id,
-            HttpContext http,
-            IDatabaseStore databases,
-            CancellationToken cancellationToken) =>
-        {
-            if (http.Request.Query.TryGetValue("limit", out var raw))
-            {
-                if (!int.TryParse(raw.ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out var limit) || limit is < 1 or > MaxRowLimit)
-                    return Results.BadRequest(new ErrorDto("invalid_limit", $"The limit must be a whole number from 1 to {MaxRowLimit}."));
-                if (await databases.ListFirstRowsAsync(id, limit, cancellationToken).ConfigureAwait(false) is not { } first)
-                    return UnknownDatabase(id);
-
-                http.Response.Headers[TotalCountHeader] = first.Total.ToString(CultureInfo.InvariantCulture);
-                return Results.Ok(first.Rows.Select(row => DatabaseRowDto.FromModel(row, held: false)).ToList());
-            }
-
-            if (await databases.GetAsync(id, cancellationToken).ConfigureAwait(false) is not { } record)
-                return UnknownDatabase(id);
-
-            var rows = DatabaseTables.InFirstViewOrder(record, await databases.ListRowsAsync(id, cancellationToken).ConfigureAwait(false));
-            http.Response.Headers[TotalCountHeader] = rows.Count.ToString(CultureInfo.InvariantCulture);
-            return Results.Ok(rows.Select(row => DatabaseRowDto.FromModel(row, held: false)).ToList());
-        });
-
-        endpoints.MapGet("/api/databases/{id}/rows/{noteId}", async (
-            string id,
-            string noteId,
-            IDatabaseStore databases,
-            INoteTrashStore trash,
-            CancellationToken cancellationToken) =>
-        {
-            if (await databases.GetAsync(id, cancellationToken).ConfigureAwait(false) is null)
-                return UnknownDatabase(id);
-
-            var row = await databases.GetRowAsync(noteId, cancellationToken).ConfigureAwait(false);
-            return row is null || row.DatabaseId != id
-                ? UnknownRow(noteId)
-                : Results.Ok(await ToDtoAsync(row, trash, cancellationToken).ConfigureAwait(false));
-        });
-
-        endpoints.MapPost("/api/databases/{id}/rows", async (
-            string id,
-            CreateDatabaseRowDto body,
-            IDatabaseStore databases,
-            CancellationToken cancellationToken) =>
-        {
-            var record = await databases.GetAsync(id, cancellationToken).ConfigureAwait(false);
-            if (record is null)
-                return UnknownDatabase(id);
-
-            var cells = ReadCells(record, body.Cells, out var refusal);
-            if (refusal is not null)
-                return refusal;
-
-            var clear = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var propertyId in body.Clear ?? [])
-            {
-                if (CheckProperty(record, propertyId, out _) is { } clearRefusal)
-                    return clearRefusal;
-                if (cells?.ContainsKey(propertyId) == true)
-                    return Results.BadRequest(new ErrorDto("invalid_request", $"'{propertyId}' is both given and cleared."));
-                clear.Add(propertyId);
-            }
-
-            cells = PropertySettings.WithStatusDefaults(record, cells, clear);
-
-            var note = new Note { Title = string.Empty };
-            var result = await databases
-                .CreateRowsAsync(id, [new NewRow(note, cells)], Blank(body.AfterRowId), Blank(body.BeforeRowId), Blank(body.ViewId), cancellationToken: cancellationToken)
-                .ConfigureAwait(false);
-            return result.IsSuccess
-                ? Results.Ok(DatabaseRowDto.FromModel(result.Value![0], held: false))
-                : Refuse(result.Failure!, id);
-        });
-
+        endpoints.MapGet("/api/databases/{id}", GetAsync);
+        endpoints.MapPut("/api/databases/{id}/title", RenameAsync);
+        endpoints.MapGet("/api/databases/{id}/rows", ListRowsAsync);
+        endpoints.MapGet("/api/databases/{id}/rows/{noteId}", GetRowAsync);
+        endpoints.MapPost("/api/databases/{id}/rows", AddRowAsync);
         endpoints.MapPost("/api/databases/{id}/rows/{noteId}/duplicate", DuplicateRowAsync);
-
-        endpoints.MapPut("/api/databases/{id}/rows/{noteId}/cells", async (
-            string id,
-            string noteId,
-            SetDatabaseCellsDto body,
-            IDatabaseStore databases,
-            INoteTrashStore trash,
-            CancellationToken cancellationToken) =>
-        {
-            var record = await databases.GetAsync(id, cancellationToken).ConfigureAwait(false);
-            if (record is null)
-                return UnknownDatabase(id);
-
-            var stored = await databases.GetRowAsync(noteId, cancellationToken).ConfigureAwait(false);
-            if (stored is null || stored.DatabaseId != id)
-                return UnknownRow(noteId);
-
-            var set = ReadCells(record, body.Set, out var refusal);
-            if (refusal is not null)
-                return refusal;
-            if (CheckOptions(record, set) is { } optionRefusal)
-                return optionRefusal;
-
-            var clear = new List<string>(body.Clear?.Count ?? 0);
-            foreach (var propertyId in body.Clear ?? [])
-            {
-                if (CheckProperty(record, propertyId, out _) is { } clearRefusal)
-                    return clearRefusal;
-                clear.Add(propertyId);
-            }
-
-        // The store throws for a cell this version cannot write.
-            foreach (var propertyId in set is null ? clear : clear.Concat(set.Keys))
-            {
-                if (stored.Values.TryGetValue(propertyId, out var current) && current is RefCell or RawCell)
-                    return ReadOnlyCell(propertyId);
-            }
-
-            DatabaseRow? updated;
-            var previous = new List<CellPreviousDto>();
-            try
-            {
-                updated = await databases.UpdateRowAsync(noteId, row =>
-                {
-                    var values = new Dictionary<string, CellValue>(row.Values, StringComparer.Ordinal);
-                    foreach (var propertyId in clear)
-                        values.Remove(propertyId);
-                    foreach (var (propertyId, cell) in set ?? new Dictionary<string, CellValue>())
-                        values[propertyId] = cell;
-                    foreach (var propertyId in clear.Concat(set is null ? [] : set.Keys).Distinct(StringComparer.Ordinal))
-                    {
-                        row.Values.TryGetValue(propertyId, out var old);
-                        values.TryGetValue(propertyId, out var next);
-                        if (CellValueCodec.Normalize(old) != CellValueCodec.Normalize(next))
-                            previous.Add(new CellPreviousDto(noteId, propertyId, old is null ? null : DatabaseDto.ParseJson(CellValueCodec.Encode(old))));
-                    }
-
-                    return row with { Values = values };
-                }, cancellationToken).ConfigureAwait(false);
-            }
-            catch (ArgumentException)
-            {
-                return Results.BadRequest(new ErrorDto("database_cell_readonly", "A cell of that kind cannot be written."));
-            }
-
-            return updated is null
-                ? UnknownRow(noteId)
-                : Results.Ok((await ToDtoAsync(updated, trash, cancellationToken).ConfigureAwait(false)) with { Previous = previous });
-        });
-
-        endpoints.MapPut("/api/databases/{id}/rows/{noteId}/position", async (
-            string id,
-            string noteId,
-            MoveDatabaseRowDto body,
-            IDatabaseStore databases,
-            INoteTrashStore trash,
-            CancellationToken cancellationToken) =>
-        {
-            if (Blank(body.ViewId) is not { } viewId)
-                return Results.BadRequest(new ErrorDto("invalid_request", "A view id is needed."));
-
-            if (await databases.GetAsync(id, cancellationToken).ConfigureAwait(false) is null)
-                return UnknownDatabase(id);
-
-            var stored = await databases.GetRowAsync(noteId, cancellationToken).ConfigureAwait(false);
-            if (stored is null || stored.DatabaseId != id)
-                return UnknownRow(noteId);
-
-            var placed = await databases
-                .PlaceRowAsync(noteId, viewId, Blank(body.AfterRowId), Blank(body.BeforeRowId), cancellationToken)
-                .ConfigureAwait(false);
-            return await AnswerPlacedAsync(placed, id, trash, cancellationToken).ConfigureAwait(false);
-        });
-
-        endpoints.MapPut("/api/databases/{id}/rows/{noteId}/position/restore", async (
-            string id,
-            string noteId,
-            RestoreRowPlaceDto body,
-            IDatabaseStore databases,
-            INoteTrashStore trash,
-            CancellationToken cancellationToken) =>
-        {
-            if (Blank(body.ViewId) is not { } viewId)
-                return Results.BadRequest(new ErrorDto("invalid_request", "A view id is needed."));
-            if (body.Set is not null && !SortKeys.IsValid(body.Set))
-                return Results.BadRequest(new ErrorDto("database_position_invalid", "The place to put back is not a valid key."));
-            if (await databases.GetAsync(id, cancellationToken).ConfigureAwait(false) is null)
-                return UnknownDatabase(id);
-            if (await databases.GetRowDatabaseIdAsync(noteId, cancellationToken).ConfigureAwait(false) != id)
-                return UnknownRow(noteId);
-
-            var placed = await databases.RestoreRowPlaceAsync(noteId, viewId, body.Expect, body.Set, cancellationToken).ConfigureAwait(false);
-            return await AnswerPlacedAsync(placed, id, trash, cancellationToken).ConfigureAwait(false);
-        });
-
+        endpoints.MapPut("/api/databases/{id}/rows/{noteId}/cells", SetCellsAsync);
+        endpoints.MapPut("/api/databases/{id}/rows/{noteId}/position", MoveRowAsync);
+        endpoints.MapPut("/api/databases/{id}/rows/{noteId}/position/restore", RestoreRowPlaceAsync);
         endpoints.MapPost("/api/databases/{id}/duplicate", DuplicateAsync).RequireDatabaseCreation();
-
         endpoints.MapPost("/api/databases/{id}/trash", TrashAsync).RequireTrash();
-
         endpoints.MapPost("/api/databases/{id}/rows/trash", TrashRowsAsync).RequireTrash();
 
         endpoints.MapDatabaseBatch();
         endpoints.MapDatabaseSchemaRestore();
         endpoints.MapDatabaseCsvImport();
         endpoints.MapDatabaseSchema();
-        // Not gated, so a cancel always gets through.
+        // Not gated so a cancel always gets through.
         app.MapDatabaseCsvCancel();
     }
 
@@ -297,6 +64,238 @@ public static class DatabaseEndpoints
 
     /// <summary>Carries the number of rows the database has, whatever <c>limit</c> cut the body to.</summary>
     internal const string TotalCountHeader = "X-Total-Count";
+
+    private static async Task<IResult> GetAsync(
+        string id,
+        IDatabaseStore databases,
+        INoteService notes,
+        CancellationToken cancellationToken)
+    {
+        var record = await databases.GetAsync(id, cancellationToken).ConfigureAwait(false);
+        if (record is null)
+            return UnknownDatabase(id);
+
+        return Results.Ok(await ToDtoAsync(record, databases, notes, cancellationToken).ConfigureAwait(false));
+    }
+
+    private static async Task<IResult> RenameAsync(
+        string id,
+        RenameDatabaseDto body,
+        IDatabaseStore databases,
+        INoteService notes,
+        CancellationToken cancellationToken)
+    {
+        var record = await databases.GetAsync(id, cancellationToken).ConfigureAwait(false);
+        if (record is null)
+            return UnknownDatabase(id);
+
+        if (record.Placement == PlacementPage)
+            return Invalid("A page database is named by its note. Rename the note instead.", "database_title_page");
+
+        var title = Blank(body.Title);
+        if (title is null)
+            return Invalid("A database title is required.", "invalid_name");
+
+        DatabaseRecord? before = null;
+        var updated = await databases.UpdateAsync(id, current =>
+        {
+            before = current;
+            return current with { Title = title };
+        }, cancellationToken).ConfigureAwait(false);
+        return await DatabaseSchemaEndpoints.AnswerAsync(id, null, before, updated, databases, notes, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static async Task<IResult> ListRowsAsync(
+        string id,
+        HttpContext http,
+        IDatabaseStore databases,
+        CancellationToken cancellationToken)
+    {
+        if (http.Request.Query.TryGetValue("limit", out var raw))
+        {
+            if (!int.TryParse(raw.ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out var limit) || limit is < 1 or > MaxRowLimit)
+                return Invalid($"The limit must be a whole number from 1 to {MaxRowLimit}.", "invalid_limit");
+            if (await databases.ListFirstRowsAsync(id, limit, cancellationToken).ConfigureAwait(false) is not { } first)
+                return UnknownDatabase(id);
+
+            http.Response.Headers[TotalCountHeader] = first.Total.ToString(CultureInfo.InvariantCulture);
+            return Results.Ok(first.Rows.Select(row => DatabaseRowDto.FromModel(row, held: false)).ToList());
+        }
+
+        if (await databases.GetAsync(id, cancellationToken).ConfigureAwait(false) is not { } record)
+            return UnknownDatabase(id);
+
+        var rows = DatabaseTables.InFirstViewOrder(record, await databases.ListRowsAsync(id, cancellationToken).ConfigureAwait(false));
+        http.Response.Headers[TotalCountHeader] = rows.Count.ToString(CultureInfo.InvariantCulture);
+        return Results.Ok(rows.Select(row => DatabaseRowDto.FromModel(row, held: false)).ToList());
+    }
+
+    private static async Task<IResult> GetRowAsync(
+        string id,
+        string noteId,
+        IDatabaseStore databases,
+        INoteTrashStore trash,
+        CancellationToken cancellationToken)
+    {
+        if (await databases.GetAsync(id, cancellationToken).ConfigureAwait(false) is null)
+            return UnknownDatabase(id);
+
+        var row = await databases.GetRowAsync(noteId, cancellationToken).ConfigureAwait(false);
+        return row is null || row.DatabaseId != id
+            ? UnknownRow(noteId)
+            : Results.Ok(await ToDtoAsync(row, trash, cancellationToken).ConfigureAwait(false));
+    }
+
+    private static async Task<IResult> AddRowAsync(
+        string id,
+        CreateDatabaseRowDto body,
+        IDatabaseStore databases,
+        CancellationToken cancellationToken)
+    {
+        var record = await databases.GetAsync(id, cancellationToken).ConfigureAwait(false);
+        if (record is null)
+            return UnknownDatabase(id);
+
+        var cells = ReadCells(record, body.Cells, out var refusal);
+        if (refusal is not null)
+            return refusal;
+        if (CheckOptions(record, cells) is { } optionRefusal)
+            return optionRefusal;
+
+        var clear = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var propertyId in body.Clear ?? [])
+        {
+            if (CheckProperty(record, propertyId, out _) is { } clearRefusal)
+                return clearRefusal;
+            if (cells?.ContainsKey(propertyId) == true)
+                return Invalid($"'{propertyId}' is both given and cleared.");
+            clear.Add(propertyId);
+        }
+
+        cells = PropertySettings.WithStatusDefaults(record, cells, clear);
+
+        var note = new Note { Title = string.Empty };
+        var result = await databases
+            .CreateRowsAsync(id, [new NewRow(note, cells)], Blank(body.AfterRowId), Blank(body.BeforeRowId), Blank(body.ViewId), cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+        return result.IsSuccess
+            ? Results.Ok(DatabaseRowDto.FromModel(result.Value![0], held: false))
+            : DatabaseRefusals.Of(result.Failure!, id);
+    }
+
+    private static async Task<IResult> SetCellsAsync(
+        string id,
+        string noteId,
+        SetDatabaseCellsDto body,
+        IDatabaseStore databases,
+        INoteTrashStore trash,
+        CancellationToken cancellationToken)
+    {
+        var record = await databases.GetAsync(id, cancellationToken).ConfigureAwait(false);
+        if (record is null)
+            return UnknownDatabase(id);
+
+        var stored = await databases.GetRowAsync(noteId, cancellationToken).ConfigureAwait(false);
+        if (stored is null || stored.DatabaseId != id)
+            return UnknownRow(noteId);
+
+        var set = ReadCells(record, body.Set, out var refusal);
+        if (refusal is not null)
+            return refusal;
+        if (CheckOptions(record, set) is { } optionRefusal)
+            return optionRefusal;
+
+        var clear = new List<string>(body.Clear?.Count ?? 0);
+        foreach (var propertyId in body.Clear ?? [])
+        {
+            if (CheckProperty(record, propertyId, out _) is { } clearRefusal)
+                return clearRefusal;
+            clear.Add(propertyId);
+        }
+
+        // The store throws for a cell this version cannot write.
+        foreach (var propertyId in set is null ? clear : clear.Concat(set.Keys))
+        {
+            if (stored.Values.TryGetValue(propertyId, out var current) && current is RefCell or RawCell)
+                return ReadOnlyCell(propertyId);
+        }
+
+        DatabaseRow? updated;
+        var previous = new List<CellPreviousDto>();
+        try
+        {
+            updated = await databases.UpdateRowAsync(noteId, row =>
+            {
+                var values = new Dictionary<string, CellValue>(row.Values, StringComparer.Ordinal);
+                foreach (var propertyId in clear)
+                    values.Remove(propertyId);
+                foreach (var (propertyId, cell) in set ?? new Dictionary<string, CellValue>())
+                    values[propertyId] = cell;
+                foreach (var propertyId in clear.Concat(set is null ? [] : set.Keys).Distinct(StringComparer.Ordinal))
+                {
+                    row.Values.TryGetValue(propertyId, out var old);
+                    values.TryGetValue(propertyId, out var next);
+                    if (CellValueCodec.Normalize(old) != CellValueCodec.Normalize(next))
+                        previous.Add(new CellPreviousDto(noteId, propertyId, old is null ? null : DatabaseDto.ParseJson(CellValueCodec.Encode(old))));
+                }
+
+                return row with { Values = values };
+            }, cancellationToken).ConfigureAwait(false);
+        }
+        catch (ArgumentException)
+        {
+            return Invalid("A cell of that kind cannot be written.", "database_cell_readonly");
+        }
+
+        return updated is null
+            ? UnknownRow(noteId)
+            : Results.Ok((await ToDtoAsync(updated, trash, cancellationToken).ConfigureAwait(false)) with { Previous = previous });
+    }
+
+    private static async Task<IResult> MoveRowAsync(
+        string id,
+        string noteId,
+        MoveDatabaseRowDto body,
+        IDatabaseStore databases,
+        INoteTrashStore trash,
+        CancellationToken cancellationToken)
+    {
+        if (Blank(body.ViewId) is not { } viewId)
+            return Invalid("A view id is needed.");
+
+        if (await databases.GetAsync(id, cancellationToken).ConfigureAwait(false) is null)
+            return UnknownDatabase(id);
+
+        var stored = await databases.GetRowAsync(noteId, cancellationToken).ConfigureAwait(false);
+        if (stored is null || stored.DatabaseId != id)
+            return UnknownRow(noteId);
+
+        var placed = await databases
+            .PlaceRowAsync(noteId, viewId, Blank(body.AfterRowId), Blank(body.BeforeRowId), cancellationToken)
+            .ConfigureAwait(false);
+        return await AnswerPlacedAsync(placed, id, trash, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static async Task<IResult> RestoreRowPlaceAsync(
+        string id,
+        string noteId,
+        RestoreRowPlaceDto body,
+        IDatabaseStore databases,
+        INoteTrashStore trash,
+        CancellationToken cancellationToken)
+    {
+        if (Blank(body.ViewId) is not { } viewId)
+            return Invalid("A view id is needed.");
+        if (body.Set is not null && !SortKeys.IsValid(body.Set))
+            return Invalid("The place to put back is not a valid key.", "database_position_invalid");
+        if (await databases.GetAsync(id, cancellationToken).ConfigureAwait(false) is null)
+            return UnknownDatabase(id);
+        if (await databases.GetRowDatabaseIdAsync(noteId, cancellationToken).ConfigureAwait(false) != id)
+            return UnknownRow(noteId);
+
+        var placed = await databases.RestoreRowPlaceAsync(noteId, viewId, body.Expect, body.Set, cancellationToken).ConfigureAwait(false);
+        return await AnswerPlacedAsync(placed, id, trash, cancellationToken).ConfigureAwait(false);
+    }
 
     /// <summary>
     /// Copies a row with its note and the databases in it and places it right after the original. A row in the trash
@@ -324,7 +323,7 @@ public static class DatabaseEndpoints
             return UnknownRow(noteId);
         return result.IsSuccess
             ? Results.Ok(DatabaseRowDto.FromModel(result.Value!, held: false))
-            : Refuse(result.Failure!, id);
+            : DatabaseRefusals.Of(result.Failure!, id);
     }
 
     private static async Task<IResult> DuplicateAsync(
@@ -334,22 +333,22 @@ public static class DatabaseEndpoints
         CancellationToken cancellationToken)
     {
         if (Blank(body.HostNoteId) is not { } hostNoteId)
-            return Results.BadRequest(new ErrorDto("database_host_required", "The copy needs the note that will hold it."));
+            return Invalid("The copy needs the note that will hold it.", "database_host_required");
 
         var result = await databases.CopyAsync(id, hostNoteId, cancellationToken).ConfigureAwait(false);
-        return result.IsSuccess ? Results.Ok(new DatabaseCopyDto(result.Value!)) : Refuse(result.Failure!, id);
+        return result.IsSuccess ? Results.Ok(new DatabaseCopyDto(result.Value!)) : DatabaseRefusals.Of(result.Failure!, id);
     }
 
     /// <summary>
     /// Moves a database to the trash once its block is out of its note. The answer has no entries when the note still
     /// has the block or when nothing was ever put in the database.
     /// </summary>
-    private static async Task<IResult> TrashAsync(string id, IDatabaseStore databases, ITrashService trash, CancellationToken cancellationToken)
+    private static async Task<IResult> TrashAsync(string id, IDatabaseStore databases, ITrashService trash, ILoggerService logger, CancellationToken cancellationToken)
     {
         if (await databases.GetAsync(id, cancellationToken).ConfigureAwait(false) is null)
             return UnknownDatabase(id);
 
-        var action = await DatabaseTrash.TakeAsync(databases, trash, id).ConfigureAwait(false);
+        var action = await DatabaseTrash.TakeAsync(databases, trash, logger, id).ConfigureAwait(false);
         return Results.Ok(action is null ? new TrashActionDto(string.Empty, [], 0) : TrashActionDto.FromModel(action));
     }
 
@@ -391,13 +390,13 @@ public static class DatabaseEndpoints
     {
         var requested = body.NoteIds;
         if (requested is null || requested.Any(string.IsNullOrWhiteSpace))
-            return Results.BadRequest(new ErrorDto("invalid_request", "Every row id must be named."));
+            return Invalid("Every row id must be named.");
 
         var noteIds = requested.Distinct(StringComparer.Ordinal).ToList();
         if (noteIds.Count is 0 or > MaxTrashRows)
-            return Results.BadRequest(new ErrorDto("invalid_request", $"Name between 1 and {MaxTrashRows} rows."));
+            return Invalid($"Name between 1 and {MaxTrashRows} rows.");
         if (body.Expect?.Values.Any(wanted => wanted is not { Values: not null, Title: not null }) == true)
-            return Results.BadRequest(new ErrorDto("invalid_request", "An expected row needs its values and its title."));
+            return Invalid("An expected row needs its values and its title.");
 
         if (await databases.GetAsync(id, cancellationToken).ConfigureAwait(false) is null)
             return UnknownDatabase(id);
@@ -466,19 +465,20 @@ public static class DatabaseEndpoints
         IDatabaseStore databases,
         INoteService notes,
         INoteFolderService folderService,
+        SidGenerator sids,
         CancellationToken cancellationToken)
     {
         var placement = Blank(body.Placement);
         if (placement is not (PlacementPage or PlacementInline))
-            return Results.BadRequest(new ErrorDto("database_placement_invalid", "The placement must be 'page' or 'inline'."));
+            return Invalid("The placement must be 'page' or 'inline'.", "database_placement_invalid");
 
         var parentNoteId = Blank(body.ParentNoteId);
         if (parentNoteId is not null)
         {
             if (placement != PlacementPage)
-                return Results.BadRequest(new ErrorDto("database_parent_page_only", "Only a page database can go under a parent note."));
+                return Invalid("Only a page database can go under a parent note.", "database_parent_page_only");
             if (Blank(body.FolderId) is not null)
-                return Results.BadRequest(new ErrorDto("database_parent_and_folder", "Name a parent note or a folder, not both."));
+                return Invalid("Name a parent note or a folder, not both.", "database_parent_and_folder");
         }
 
         var databaseId = Guid.NewGuid().ToString();
@@ -491,14 +491,14 @@ public static class DatabaseEndpoints
             {
                 // Read for its folder. The write checks the parent again.
                 if (await notes.GetNoteAsync(parentNoteId).ConfigureAwait(false) is not { } parent)
-                    return Results.BadRequest(new ErrorDto("unknown_note", $"No note '{parentNoteId}'."));
+                    return Invalid($"No note '{parentNoteId}'.", "unknown_note");
                 folderId = parent.FolderId;
             }
             else if (folderId is not null)
             {
                 var folders = await folderService.GetAllFoldersAsync().ConfigureAwait(false);
                 if (!folders.Any(f => f.FolderId == folderId))
-                    return Results.BadRequest(new ErrorDto("unknown_folder", $"No note folder '{folderId}'."));
+                    return Invalid($"No note folder '{folderId}'.", "unknown_folder");
             }
 
             newHost = new Note
@@ -514,16 +514,17 @@ public static class DatabaseEndpoints
         else
         {
             if (Blank(body.HostNoteId) is not { } requestedHost)
-                return Results.BadRequest(new ErrorDto("database_host_required", "An inline database needs the note that holds it."));
+                return Invalid("An inline database needs the note that holds it.", "database_host_required");
             hostNoteId = requestedHost;
         }
 
-        var record = NewDatabase(databaseId, hostNoteId, placement, placement == PlacementPage ? string.Empty : Blank(body.Title) ?? string.Empty);
+        var title = placement == PlacementPage ? string.Empty : Blank(body.Title) ?? string.Empty;
+        var record = NewDatabase.Make(databaseId, hostNoteId, placement, title, new ItemIds(sids));
         var result = await databases
             .CreateAsync(record, newHost, [], cancellationToken: cancellationToken)
             .ConfigureAwait(false);
         if (!result.IsSuccess)
-            return Refuse(result.Failure!, databaseId);
+            return DatabaseRefusals.Of(result.Failure!, databaseId);
 
         var created = result.Value!;
         return Results.Ok(new DatabaseCreatedDto(
@@ -531,58 +532,6 @@ public static class DatabaseEndpoints
             created.Database.HostNoteId,
             created.Rows.Select(row => DatabaseRowDto.FromModel(row, held: false)).ToList()));
     }
-
-    /// <summary>
-    /// The record for a new database: the Name property under its reserved id and one Table view showing
-    /// it. Names are left empty for the web to fill with its own words.
-    /// </summary>
-    private static DatabaseRecord NewDatabase(string id, string hostNoteId, string placement, string title)
-    {
-        var viewId = new SidGenerator().Next(new HashSet<string>(StringComparer.Ordinal) { TitlePropertyId }, ItemIdLength);
-        var view = new DatabaseView(viewId)
-        {
-            Name = string.Empty,
-            Layout = Layouts.Table,
-            Order = SortKeys.Between(null, null),
-            Filters = [],
-            Sorts = [],
-            Visible = [TitlePropertyId],
-            Widths = new Dictionary<string, double>(),
-            OpenIn = OpenModes.Peek,
-        };
-        var name = new DatabaseProperty(TitlePropertyId)
-        {
-            Name = string.Empty,
-            Type = PropertyTypes.Title,
-            Config = new PropertyConfig(),
-        };
-        return new DatabaseRecord(id, hostNoteId, placement, title, [Element<DatabaseProperty>.Of(name)], [Element<DatabaseView>.Of(view)], default, default);
-    }
-
-    internal static IResult UnknownDatabase(string id) =>
-        Results.NotFound(new ErrorDto("unknown_database", $"No database '{id}'."));
-
-    private static IResult UnknownRow(string noteId) =>
-        Results.NotFound(new ErrorDto("unknown_row", $"No row '{noteId}' in that database."));
-
-    private static IResult ReadOnlyCell(string propertyId) =>
-        Results.BadRequest(new ErrorDto("database_cell_readonly", $"The cell for property '{propertyId}' cannot be written."));
-
-    /// <summary>Maps a store refusal to the response a client reads by its code.</summary>
-    internal static IResult Refuse(DatabaseFailure failure, string databaseId) => failure.Kind switch
-    {
-        DatabaseFailureKind.BatchInvalid => Results.BadRequest(new ErrorDto(failure.Code ?? "invalid_request", failure.Message)),
-        DatabaseFailureKind.DatabaseMissing => UnknownDatabase(databaseId),
-        DatabaseFailureKind.RowMissing => Results.NotFound(new ErrorDto("unknown_row", failure.Message)),
-        DatabaseFailureKind.ViewMissing => Results.NotFound(new ErrorDto("unknown_view", failure.Message)),
-        DatabaseFailureKind.RowMoved => Results.Conflict(new ErrorDto("database_row_moved", failure.Message)),
-        DatabaseFailureKind.IdTaken => Results.Conflict(new ErrorDto("database_exists", failure.Message)),
-        DatabaseFailureKind.ParentUnavailable => Results.BadRequest(new ErrorDto("unknown_note", failure.Message)),
-        DatabaseFailureKind.HostUnavailable => Results.Conflict(new ErrorDto("database_host_unavailable", "The page that holds this database is missing or in the trash.")),
-        DatabaseFailureKind.NeighbourNotInDatabase => Results.BadRequest(new ErrorDto("database_neighbour_missing", failure.Message)),
-        DatabaseFailureKind.NeighboursOutOfOrder => Results.BadRequest(new ErrorDto("database_position_invalid", failure.Message)),
-        _ => Results.Json(new ErrorDto("database_failed", "The database could not be changed."), statusCode: StatusCodes.Status500InternalServerError),
-    };
 
     internal static async Task<DatabaseDto> ToDtoAsync(
         DatabaseRecord record,
@@ -607,7 +556,7 @@ public static class DatabaseEndpoints
     private static async Task<IResult> AnswerPlacedAsync(DatabaseResult<RowPlaced> placed, string id, INoteTrashStore trash, CancellationToken cancellationToken) =>
         placed.IsSuccess
             ? Results.Ok(new DatabaseRowPlacedDto(await ToDtoAsync(placed.Value!.Row, trash, cancellationToken).ConfigureAwait(false), placed.Value.PreviousKey))
-            : Refuse(placed.Failure!, id);
+            : DatabaseRefusals.Of(placed.Failure!, id);
 
     /// <summary>
     /// The cells a request names, checked against their properties. Null when one is refused or when there are none.
@@ -639,13 +588,13 @@ public static class DatabaseEndpoints
 
             if (CellValueCodec.TagOf(cell) != tag)
             {
-                refusal = Results.BadRequest(new ErrorDto("database_cell_type", $"The cell for property '{propertyId}' must be a '{tag}' cell."));
+                refusal = Invalid($"The cell for property '{propertyId}' must be a '{tag}' cell.", "database_cell_type");
                 return null;
             }
 
-            if (cell is TextCell { Value.Length: > DatabaseBatchEndpoints.MaxTextCell })
+            if (cell is TextCell { Value.Length: > DatabaseLimits.TextCell })
             {
-                refusal = Results.BadRequest(new ErrorDto("database_cell_too_long", $"A text cell holds at most {DatabaseBatchEndpoints.MaxTextCell} characters."));
+                refusal = Invalid($"A text cell holds at most {DatabaseLimits.TextCell} characters.", "database_cell_too_long");
                 return null;
             }
 
@@ -673,7 +622,7 @@ public static class DatabaseEndpoints
             return tag is null ? ReadOnlyCell(propertyId) : null;
         }
 
-        return Results.BadRequest(new ErrorDto("unknown_property", $"No property '{propertyId}' in that database."));
+        return Invalid($"No property '{propertyId}' in that database.", "unknown_property");
     }
 
     /// <summary>
@@ -700,7 +649,7 @@ public static class DatabaseEndpoints
                 ? (record.Properties[found.Index].Item?.Config?.Options ?? []).Select(e => e.Item?.Id).ToHashSet(StringComparer.Ordinal)
                 : [];
             if (ids.FirstOrDefault(id => !listed.Contains(id)) is { } unknown)
-                return Results.BadRequest(new ErrorDto("database_option_unknown", $"'{unknown}' is not an option of property '{propertyId}'."));
+                return Invalid($"'{unknown}' is not an option of property '{propertyId}'.", "database_option_unknown");
         }
 
         return null;

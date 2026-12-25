@@ -66,6 +66,9 @@ public sealed class FakeSyncTransport : ISyncTransport
     /// <summary>Reads of the names this matches fail as transient.</summary>
     public Func<string, bool>? FailGetFor { get; set; }
 
+    /// <summary>Deletes of the names this matches fail as transient.</summary>
+    public Func<string, bool>? FailDeleteFor { get; set; }
+
     public List<string> Gets { get; } = new();
 
     public int Puts { get; private set; }
@@ -131,6 +134,8 @@ public sealed class FakeSyncTransport : ISyncTransport
     public Task DeleteAsync(string name, CancellationToken cancellationToken)
     {
         Fail();
+        if (FailDeleteFor?.Invoke(name) == true)
+            throw new SyncTransportException(SyncTransportFailure.Transient, "The delete timed out.");
         if (_store.Objects.Remove(name))
             _store.Deletes++;
         return Task.CompletedTask;

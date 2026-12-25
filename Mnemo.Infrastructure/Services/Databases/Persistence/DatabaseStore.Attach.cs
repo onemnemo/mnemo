@@ -39,19 +39,18 @@ public sealed partial class DatabaseStore
             var ct = write.CancellationToken;
             var existing = await ReadDatabaseAsync(write.Connection, write.Transaction, database.Id, ct).ConfigureAwait(false);
             if (existing is not null && existing.Record.HostNoteId != database.HostNoteId)
-                return DatabaseResult<DatabaseAttached>.Fail(DatabaseFailureKind.IdTaken, $"Database {database.Id} belongs to another note.");
+                return DatabaseResult<DatabaseAttached>.Refuse(DatabaseFailureKind.IdTaken, $"Database {database.Id} belongs to another note.");
 
             var host = await write.GetNoteAsync(database.HostNoteId).ConfigureAwait(false);
             if (host is null || await write.IsNoteHeldAsync(host.NoteId).ConfigureAwait(false))
-                return DatabaseResult<DatabaseAttached>.Fail(DatabaseFailureKind.HostUnavailable, $"Host note {database.HostNoteId} is not available.");
+                return DatabaseResult<DatabaseAttached>.Refuse(DatabaseFailureKind.HostUnavailable, $"Host note {database.HostNoteId} is not available.");
             var above = await HostChainAsync(write, host).ConfigureAwait(false);
             if (await ChainInsideAsync(write, above, database.Id).ConfigureAwait(false))
-                return DatabaseResult<DatabaseAttached>.Fail(DatabaseFailureKind.Other, $"Host note {host.NoteId} is inside database {database.Id}.");
+                return DatabaseResult<DatabaseAttached>.Refuse(DatabaseFailureKind.Other, $"Host note {host.NoteId} is inside database {database.Id}.");
 
-            var now = _time.GetUtcNow();
             var record = existing is null
                 ? database
-                : database with { CreatedAt = existing.Record.CreatedAt, UpdatedAt = now };
+                : database with { CreatedAt = existing.Record.CreatedAt, UpdatedAt = LaterThan(existing.Record.UpdatedAt) };
             await UpsertDatabaseAsync(write, record).ConfigureAwait(false);
 
             var held = await write.ReadHeldNoteIdsAsync().ConfigureAwait(false);

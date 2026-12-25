@@ -4,12 +4,10 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.Http;
 using Mnemo.Core.Services;
-using Mnemo.Host.Contracts;
 using Mnemo.Host.Contracts.Databases;
-using Mnemo.Host.Library;
-using Mnemo.Host.Notes;
 using Mnemo.Infrastructure.Services.Databases.Model;
 using Mnemo.Infrastructure.Services.Databases.Persistence;
+using static Mnemo.Host.Databases.DatabaseRefusals;
 using static Mnemo.Infrastructure.Services.Databases.Model.DatabaseNames;
 
 namespace Mnemo.Host.Databases;
@@ -23,8 +21,6 @@ namespace Mnemo.Host.Databases;
 public static class DatabaseSchemaRestoreEndpoints
 {
     private const int MaxChanges = 1000;
-    private const int MaxName = 200;
-    private const int MaxColor = 32;
 
     private static readonly string[] ConfigFields = ["format", "decimals", "currency", "unit", "hour12", "default"];
     private static readonly string[] PropertyFields = ["name", "description", "type", "deleted", .. ConfigFields];
@@ -43,19 +39,18 @@ public static class DatabaseSchemaRestoreEndpoints
         CancellationToken cancellationToken)
     {
         if (body.Changes is not { } changes || changes.Count > MaxChanges || changes.Any(change => change.ValueKind != JsonValueKind.Object))
-            return Results.BadRequest(new ErrorDto("invalid_request", $"Send at most {MaxChanges} changes, each an object."));
+            return Invalid($"Send at most {MaxChanges} changes, each an object.");
 
         var applied = new List<int>();
         var skipped = new List<SchemaRestoreSkipDto>();
         var cells = new List<CellsChange>();
-        var updated = await databases.UpdateWithRowsAsync(
+        var updated = await databases.UpdateWithChangeAsync(
             id,
-            record => Apply(record, changes, applied, skipped, cells),
-            changes.Any(IsCells) ? row => PutCells(row, cells) : null,
+            record => new DatabaseRowsChange(Apply(record, changes, applied, skipped, cells), changes.Any(IsCells) ? row => PutCells(row, cells) : null),
             cancellationToken).ConfigureAwait(false);
 
         if (updated is null)
-            return DatabaseEndpoints.UnknownDatabase(id);
+            return UnknownDatabase(id);
 
         var dto = await DatabaseEndpoints.ToDtoAsync(updated, databases, notes, cancellationToken).ConfigureAwait(false);
         return Results.Ok(new SchemaRestoreResultDto(dto, applied, skipped));
@@ -98,7 +93,6 @@ public static class DatabaseSchemaRestoreEndpoints
             Views = DatabaseSchemaCodec.DecodeViews(views.ToJsonString()),
         };
     }
-
 
     /// <summary>What the cells of one property should hold and what they must hold now, by note id.</summary>
     private sealed record CellsChange(string PropertyId, IReadOnlyDictionary<string, (string Expect, CellValue Set)> Cells);
@@ -148,7 +142,6 @@ public static class DatabaseSchemaRestoreEndpoints
 
         return next;
     }
-
 
     private static string? Text(JsonObject change, string key) =>
         change[key] is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
@@ -220,8 +213,6 @@ public static class DatabaseSchemaRestoreEndpoints
 
     private static bool Differs(JsonNode? current, JsonNode? expected) => SchemaPrevious.Canonical(current) != SchemaPrevious.Canonical(expected);
 
-    // ---- Properties --------------------------------------------------------------------------------
-
     private static JsonNode? PropertyField(JsonObject property, string field) =>
         ConfigFields.Contains(field) ? (property["config"] as JsonObject)?[field] : property[field];
 
@@ -234,10 +225,7 @@ public static class DatabaseSchemaRestoreEndpoints
             property["config"] = target;
         }
 
-        if (value is null)
-            target.Remove(field);
-        else
-            target[field] = value;
+        SetOrRemove(target, field, value);
     }
 
     private static string? RestoreProperty(JsonArray properties, JsonObject change)
@@ -246,35 +234,38 @@ public static class DatabaseSchemaRestoreEndpoints
             return "invalid";
         if (Find(properties, Text(change, "propertyId")) is not { } property)
             return "deleted";
-        if (SchemaPrevious.IdOf(property) == TitlePropertyId)
-            return "invalid";
         if (expect.Any(pair => Differs(PropertyField(property, pair.Key), pair.Value)))
             return "changed";
 
         var copy = (JsonObject)property.DeepClone();
         foreach (var (field, value) in set)
-            SetPropertyField(copy, field, value?.DeepClone());
+            SetPropertyField(copy, field, value);
         foreach (var field in clear)
             SetPropertyField(copy, field, null);
 
-        if (!ValidProperty(copy, set.ContainsKey("default") || clear.Contains("default"), set.ContainsKey("description")))
+        if (!ValidProperty(copy, [.. set.Select(pair => pair.Key), .. clear]))
             return "invalid";
 
         Replace(properties, property, copy);
         return null;
     }
 
-    private static bool ValidProperty(JsonObject property, bool checkDefault, bool checkDescription)
+    private static bool ValidProperty(JsonObject property, IReadOnlyCollection<string> changed)
     {
-        if (property["name"] is { } name && !IsText(name, MaxName))
+        // The edit route only lets the name of the Name property change. It also keeps the settings of a type this
+        // version does not know. The same applies here.
+        if (SchemaPrevious.IdOf(property) == TitlePropertyId && changed.Any(field => field != "name"))
             return false;
-        if (checkDescription && property["description"] is { } description && !IsText(description, PropertySettings.MaxDescription))
+        if (changed.Any(field => field == "type" || ConfigFields.Contains(field))
+            && (Text(property, "type") is not { } type || type == PropertyTypes.Title || !PropertyTypes.IsKnown(type)))
             return false;
-        if (property["type"] is not JsonValue type || !type.TryGetValue<string>(out var typeName) || typeName == PropertyTypes.Title || !PropertyTypes.IsKnown(typeName))
+        if (property["name"] is { } name && !IsText(name, DatabaseLimits.Name))
+            return false;
+        if (changed.Contains("description") && property["description"] is { } description && !IsText(description, PropertySettings.MaxDescription))
             return false;
         if (property["deleted"] is { } deleted && !IsFlag(deleted))
             return false;
-        if (checkDefault && PropertyField(property, "default") is { } given)
+        if (changed.Contains("default") && PropertyField(property, "default") is { } given)
         {
             var live = given is JsonValue value && value.TryGetValue<string>(out var optionId)
                 && SchemaPrevious.OptionList(property).OfType<JsonObject>().Any(option => SchemaPrevious.IdOf(option) == optionId && !IsDeleted(option));
@@ -284,7 +275,6 @@ public static class DatabaseSchemaRestoreEndpoints
 
         return DatabaseSchemaCodec.DecodeProperties(new JsonArray(property.DeepClone()).ToJsonString()) is [{ Item: not null }];
     }
-
 
     private static string? RestoreOption(JsonArray properties, JsonObject change)
     {
@@ -308,9 +298,9 @@ public static class DatabaseSchemaRestoreEndpoints
         foreach (var field in clear.Where(field => field != SchemaPrevious.AfterOptionId))
             copy.Remove(field);
 
-        if ((copy["name"] is { } name && !IsText(name, MaxName))
-            || (copy["color"] is { } color && !IsText(color, MaxColor))
-            || (copy["group"] is { } group && !(IsText(group, MaxName) && StatusGroups.IsKnown(group.GetValue<string>())))
+        if ((copy["name"] is { } name && !IsText(name, DatabaseLimits.Name))
+            || (copy["color"] is { } color && !IsText(color, DatabaseLimits.Color))
+            || (copy["group"] is { } group && !(IsText(group, DatabaseLimits.Name) && StatusGroups.IsKnown(group.GetValue<string>())))
             || (copy["deleted"] is { } deleted && !IsFlag(deleted))
             || DatabaseSchemaCodec.DecodeProperties(new JsonArray(OptionHolder(property, copy)).ToJsonString()) is not [{ Item: not null }])
             return "invalid";
@@ -336,7 +326,6 @@ public static class DatabaseSchemaRestoreEndpoints
         var at = options.IndexOf(option);
         return at <= 0 ? null : SchemaPrevious.IdOf(options[at - 1]);
     }
-
 
     private static string? RestoreView(JsonArray views, JsonObject change)
     {
@@ -382,7 +371,7 @@ public static class DatabaseSchemaRestoreEndpoints
             return "deleted";
         if (expect.Any(pair => Differs(view[pair.Key], pair.Value)))
             return "changed";
-        if (views.Count <= 1)
+        if (!DatabaseSchemaEndpoints.HasViewToShow(DatabaseSchemaCodec.DecodeViews(new JsonArray([.. views.Where(other => other != view).Select(other => other?.DeepClone())]).ToJsonString())))
             return "invalid";
 
         views.Remove(view);
@@ -391,7 +380,7 @@ public static class DatabaseSchemaRestoreEndpoints
 
     private static string? RestoreTitle(DatabaseRecord record, ref string title, JsonObject change)
     {
-        if (record.Placement == PlacementPage || Text(change, "expect") is not { } expected || Text(change, "set") is not { Length: > 0 } next || next.Length > MaxName)
+        if (record.Placement == PlacementPage || Text(change, "expect") is not { } expected || Text(change, "set") is not { } next)
             return "invalid";
         if (title != expected)
             return "changed";

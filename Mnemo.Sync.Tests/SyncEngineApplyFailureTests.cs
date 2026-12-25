@@ -1,3 +1,4 @@
+using Mnemo.Sync.Engine;
 using Xunit;
 
 namespace Mnemo.Sync.Tests;
@@ -20,6 +21,7 @@ public sealed class SyncEngineApplyFailureTests
         var failing = await b.RunAsync();
 
         Assert.Equal(1, failing.Failed);
+        Assert.Equal(new SyncApplyFailure("row", "r2", nameof(InvalidOperationException)), Assert.Single(failing.Failures));
         Assert.Equal(1, failing.Pending);
         Assert.Equal(new[] { "r1", "r3" }, b.Rows.Items.Keys.Order(StringComparer.Ordinal));
 

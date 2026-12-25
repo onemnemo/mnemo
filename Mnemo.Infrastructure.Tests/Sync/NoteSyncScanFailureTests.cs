@@ -1,4 +1,5 @@
 using Microsoft.Data.Sqlite;
+using System.Text.Json;
 using Mnemo.Core.Models;
 using Mnemo.Core.Models.Trash;
 using Mnemo.Core.Services;
@@ -30,6 +31,8 @@ public sealed class NoteSyncScanFailureTests
                 : _inner.LoadAsync<T>(key);
 
         public Task<Result> DeleteAsync(string key) => _inner.DeleteAsync(key);
+
+        public Task<Result<bool>> ReplaceAsync(string key, JsonElement? value, Func<JsonElement?, bool> unchanged) => _inner.ReplaceAsync(key, value, unchanged);
     }
 
     private sealed class NoTrash : ITrashService

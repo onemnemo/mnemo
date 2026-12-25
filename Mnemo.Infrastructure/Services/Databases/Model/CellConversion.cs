@@ -28,7 +28,7 @@ public static partial class CellConversion
         if (from == target)
             return cell;
 
-        var live = LiveOptions(options);
+        var live = options.Live();
         return target switch
         {
             ValueTags.Text or ValueTags.Url or ValueTags.Email or ValueTags.Phone => ToText(cell, target, live),
@@ -39,9 +39,6 @@ public static partial class CellConversion
             _ => null,
         };
     }
-
-    private static List<SelectOption> LiveOptions(IReadOnlyList<Element<SelectOption>>? options) =>
-        (options ?? []).Select(e => e.Item).OfType<SelectOption>().Where(o => o.Deleted != true).ToList();
 
     private static string? IdNamed(List<SelectOption> live, string text)
     {

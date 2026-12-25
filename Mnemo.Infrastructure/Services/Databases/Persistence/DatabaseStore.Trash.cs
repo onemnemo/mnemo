@@ -1,6 +1,8 @@
 using Mnemo.Core.Models;
+using Mnemo.Infrastructure.Common;
 using Mnemo.Infrastructure.Services.Databases.Model;
 using Mnemo.Infrastructure.Services.Notes.Persistence;
+using Mnemo.Infrastructure.Storage;
 
 namespace Mnemo.Infrastructure.Services.Databases.Persistence;
 
@@ -44,35 +46,84 @@ public sealed partial class DatabaseStore
     }
 
     /// <inheritdoc />
+    public async Task<bool> RemoveBlankAsync(string id, DateTimeOffset unchangedSince, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(id);
+        await InitializeAsync(cancellationToken).ConfigureAwait(false);
+
+        var removed = await _notes.WriteSharedAsync(async write =>
+        {
+            var ct = write.CancellationToken;
+            if (await ReadDatabaseAsync(write.Connection, write.Transaction, id, ct).ConfigureAwait(false) is not { } stored
+                || !await WasDroppedAsync(write, id).ConfigureAwait(false)
+                || await write.GetHeadAsync(stored.Record.HostNoteId).ConfigureAwait(false) is not { } host
+                || DatabaseSqlMap.NoteTime(host.ModifiedAt) >= unchangedSince
+                || !await IsBlankAsync(write, stored.Record).ConfigureAwait(false)
+                || await HasPagesInRowsAsync(write, id).ConfigureAwait(false))
+            {
+                return false;
+            }
+
+            var indexed = await DatabaseHostSearch.ReadIndexAsync(write.Connection, write.Transaction, ct).ConfigureAwait(false);
+            if ((await DatabaseHostSearch.FindCandidatesAsync(write.Connection, write.Transaction, indexed, id, ct).ConfigureAwait(false)).Count > 0)
+                return false;
+
+            // A row the trash holds stays there as an ordinary note like on a database purge.
+            var held = await write.ReadHeldNoteIdsAsync().ConfigureAwait(false);
+            var rows = await ReadRowValuesAsync(write, id).ConfigureAwait(false);
+            await write.DestroyNotesAsync([.. rows.Select(row => row.Row.NoteId).Where(noteId => !held.Contains(noteId))]).ConfigureAwait(false);
+            await new DatabaseNoteParticipant().OnNotesDestroyedAsync(write.Connection, write.Transaction, [], [], [id], ct).ConfigureAwait(false);
+            return true;
+        }, cancellationToken).ConfigureAwait(false);
+        if (removed)
+            RaiseCommitted(id);
+        return removed;
+    }
+
+    /// <summary>
+    /// Whether a row note hosts a database or has a page under it. Neither shows in the row. Both would be lost or
+    /// left without a parent.
+    /// </summary>
+    private static async Task<bool> HasPagesInRowsAsync(NoteCommitStore.SharedWrite write, string databaseId)
+    {
+        return Convert.ToInt64(await SqliteCommands.ScalarAsync(
+            write.Connection,
+            write.Transaction,
+            """
+            WITH row_notes(Id) AS (SELECT NoteId FROM DatabaseRows WHERE DatabaseId = $id)
+            SELECT EXISTS (SELECT 1 FROM Databases WHERE HostNoteId IN row_notes)
+                OR EXISTS (SELECT 1 FROM Storage WHERE Key LIKE 'note\_%' ESCAPE '\'
+                           AND CASE WHEN json_valid(Value) THEN json_extract(Value, '$.ParentNoteId') END IN row_notes)
+            """,
+            write.CancellationToken,
+            ("$id", databaseId)).ConfigureAwait(false)) != 0;
+    }
+
+    /// <inheritdoc />
     public async Task<IReadOnlyList<string>> ListDroppedAsync(DateTimeOffset createdBefore, CancellationToken cancellationToken = default)
     {
         await InitializeAsync(cancellationToken).ConfigureAwait(false);
         return await _notes.ReadSharedAsync(async (conn, ct) =>
         {
-            await using var cmd = conn.CreateCommand();
-            cmd.CommandText =
+            const string sql =
                 """
                 SELECT d.Id FROM Databases d
                 WHERE d.InHostBody = 0 AND d.CreatedAt < $before
                   AND EXISTS (SELECT 1 FROM Storage s WHERE s.Key = 'note_' || d.HostNoteId)
                 ORDER BY d.Id
                 """;
-            cmd.Parameters.AddWithValue("$before", DatabaseSqlMap.Ts(createdBefore));
-            var ids = new List<string>();
-            await using var reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
-            while (await reader.ReadAsync(ct).ConfigureAwait(false))
-                ids.Add(reader.GetString(0));
-            return (IReadOnlyList<string>)ids;
+            return (IReadOnlyList<string>)await SqliteCommands.ListAsync(conn, null, sql, reader => reader.GetString(0), ct, ("$before", SqlTime.Write(createdBefore))).ConfigureAwait(false);
         }, cancellationToken).ConfigureAwait(false);
     }
 
     private static async Task<bool> WasDroppedAsync(NoteCommitStore.SharedWrite write, string databaseId)
     {
-        await using var cmd = write.Connection.CreateCommand();
-        cmd.Transaction = write.Transaction;
-        cmd.CommandText = "SELECT InHostBody = 0 FROM Databases WHERE Id = $id";
-        cmd.Parameters.AddWithValue("$id", databaseId);
-        return Convert.ToInt64(await cmd.ExecuteScalarAsync(write.CancellationToken).ConfigureAwait(false)) != 0;
+        return Convert.ToInt64(await SqliteCommands.ScalarAsync(
+            write.Connection,
+            write.Transaction,
+            "SELECT InHostBody = 0 FROM Databases WHERE Id = $id",
+            write.CancellationToken,
+            ("$id", databaseId)).ConfigureAwait(false)) != 0;
     }
 
     /// <summary>
@@ -82,6 +133,8 @@ public sealed partial class DatabaseStore
     /// </summary>
     private static async Task<bool> IsBlankAsync(NoteCommitStore.SharedWrite write, DatabaseRecord record)
     {
+        if (record.Title.Trim().Length > 0 || record.Views.Count > 1 || record.Extra is { Count: > 0 })
+            return false;
         if (record.Properties.Any(property => property.Item is not { } known || (known.Deleted != true && known.Type != DatabaseNames.PropertyTypes.Title)))
             return false;
 

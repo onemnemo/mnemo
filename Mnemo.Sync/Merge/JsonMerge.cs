@@ -17,7 +17,7 @@ public static class JsonMerge
     /// </summary>
     public static string MergeObject(string? baseJson, string localJson, string localHlc, string remoteJson, string remoteHlc)
     {
-        var merged = MergeFields(AsObject(baseJson), AsObject(localJson), localHlc, AsObject(remoteJson), remoteHlc, skip: null);
+        var merged = MergeFields(AsObject(baseJson), AsObject(localJson), localHlc, AsObject(remoteJson), remoteHlc);
         return Canonical(merged);
     }
 
@@ -34,12 +34,10 @@ public static class JsonMerge
         string localHlc,
         string remoteJson,
         string remoteHlc,
-        string blocksProperty = "blocks",
-        string idProperty = "id",
         IReadOnlyList<string>? olderBases = null) =>
         Canonical(MergeKeyedDocument(
             AsObject(baseJson), AsObject(localJson), localHlc, AsObject(remoteJson), remoteHlc,
-            new[] { new KeyedArray(blocksProperty, idProperty) }, keepBothOnClash: true, olderBases));
+            new[] { new KeyedArray("blocks", "id") }, keepBothOnClash: true, olderBases));
 
     /// <summary>An array of objects that are told apart by one id property.</summary>
     public readonly record struct KeyedArray(string Property, string IdProperty);
@@ -53,83 +51,83 @@ public static class JsonMerge
     /// <param name="olderBases">Older common ancestors, newest first. An item one side still holds as it was in one
     /// of them is unchanged on that side and the version of the other side wins.</param>
     public static JsonObject MergeKeyedDocument(
-        JsonObject b,
-        JsonObject l,
+        JsonObject baseObject,
+        JsonObject local,
         string localHlc,
-        JsonObject r,
+        JsonObject remote,
         string remoteHlc,
         IReadOnlyList<KeyedArray> arrays,
         bool keepBothOnClash,
         IReadOnlyList<string>? olderBases = null)
     {
         var older = (olderBases ?? Array.Empty<string>()).Select(AsObject).ToList();
-        var result = MergeFields(b, l, localHlc, r, remoteHlc, skip: null, skipMany: arrays.Select(a => a.Property).ToHashSet(StringComparer.Ordinal));
+        var result = MergeFields(baseObject, local, localHlc, remote, remoteHlc, arrays.Select(a => a.Property).ToHashSet(StringComparer.Ordinal));
         var stamps = Hlc.Compare(localHlc, remoteHlc);
 
         foreach (var (blocksProperty, idProperty) in arrays)
         {
-            if (l[blocksProperty] is null && r[blocksProperty] is null
-                && Index(b[blocksProperty] as JsonArray, idProperty).Count == 0)
+            if (local[blocksProperty] is null && remote[blocksProperty] is null
+                && Index(baseObject[blocksProperty] as JsonArray, idProperty).Count == 0)
                 continue;
-            var history = new List<Dictionary<string, JsonNode>> { Index(b[blocksProperty] as JsonArray, idProperty) };
+            var history = new List<Dictionary<string, JsonNode>> { Index(baseObject[blocksProperty] as JsonArray, idProperty) };
             history.AddRange(older.Select(o => Index(o[blocksProperty] as JsonArray, idProperty)));
             result[blocksProperty] = MergeArray(
-                b[blocksProperty] as JsonArray, l[blocksProperty] as JsonArray, r[blocksProperty] as JsonArray,
+                baseObject[blocksProperty] as JsonArray, local[blocksProperty] as JsonArray, remote[blocksProperty] as JsonArray,
                 idProperty, stamps, keepBothOnClash, history);
         }
         return result;
     }
 
     private static JsonArray MergeArray(
-        JsonArray? b, JsonArray? l, JsonArray? r, string idProperty, int stamps, bool keepBothOnClash,
+        JsonArray? baseArray, JsonArray? localArray, JsonArray? remoteArray, string idProperty, int stamps, bool keepBothOnClash,
         List<Dictionary<string, JsonNode>>? history = null)
     {
         var localWins = stamps > 0;
-        var baseBlocks = Index(b, idProperty);
-        var localBlocks = Index(l, idProperty);
-        var remoteBlocks = Index(r, idProperty);
+        var baseBlocks = Index(baseArray, idProperty);
+        var localBlocks = Index(localArray, idProperty);
+        var remoteBlocks = Index(remoteArray, idProperty);
 
         var chosen = new Dictionary<string, JsonNode>(StringComparer.Ordinal);
         var copyOf = new Dictionary<string, string>(StringComparer.Ordinal);
         var ids = new SortedSet<string>(localBlocks.Keys.Concat(remoteBlocks.Keys), StringComparer.Ordinal);
         foreach (var id in ids)
         {
-            localBlocks.TryGetValue(id, out var lb);
-            remoteBlocks.TryGetValue(id, out var rb);
-            baseBlocks.TryGetValue(id, out var bb);
+            localBlocks.TryGetValue(id, out var localItem);
+            remoteBlocks.TryGetValue(id, out var remoteItem);
+            baseBlocks.TryGetValue(id, out var baseItem);
 
-            if (JsonNode.DeepEquals(lb, rb))
+            if (JsonNode.DeepEquals(localItem, remoteItem))
             {
-                Add(chosen, id, lb);
+                Add(chosen, id, localItem);
             }
-            else if (JsonNode.DeepEquals(lb, bb))
+            else if (JsonNode.DeepEquals(localItem, baseItem))
             {
-                Add(chosen, id, rb);
+                Add(chosen, id, remoteItem);
             }
-            else if (JsonNode.DeepEquals(rb, bb))
+            else if (JsonNode.DeepEquals(remoteItem, baseItem))
             {
-                Add(chosen, id, lb);
+                Add(chosen, id, localItem);
             }
-            else if (lb is null || rb is null)
+            else if (localItem is null || remoteItem is null)
             {
-                Add(chosen, id, lb ?? rb);
+                Add(chosen, id, localItem ?? remoteItem);
             }
-            else if (Stale(history, id, lb, rb) is { } stale)
+            else if (Stale(history, id, localItem, remoteItem) is { } stale)
             {
-                Add(chosen, id, stale == 0 ? rb : lb);
+                Add(chosen, id, stale == 0 ? remoteItem : localItem);
             }
             else if (!keepBothOnClash)
             {
-                Add(chosen, id, localWins ? lb : rb);
+                Add(chosen, id, localWins ? localItem : remoteItem);
             }
-            else if (TryMergeBlock(bb as JsonObject, (JsonObject)lb, (JsonObject)rb, idProperty, stamps) is { } joined)
+            else if (TryMergeBlock(baseItem as JsonObject, (JsonObject)localItem, (JsonObject)remoteItem, idProperty, stamps) is { } joined)
             {
                 Add(chosen, id, joined);
             }
             else
             {
-                var winner = localWins ? lb : rb;
-                var loser = localWins ? rb : lb;
+                var winner = localWins ? localItem : remoteItem;
+                var loser = localWins ? remoteItem : localItem;
                 var copyId = ConflictId(id, loser, idProperty);
                 var copy = loser.DeepClone().AsObject();
                 copy[idProperty] = copyId;
@@ -140,7 +138,7 @@ public static class JsonMerge
             }
         }
 
-        var order = Order(chosen.Keys, IdsInOrder(l, idProperty), IdsInOrder(r, idProperty), copyOf);
+        var order = Order(chosen.Keys, IdsInOrder(localArray, idProperty), IdsInOrder(remoteArray, idProperty), copyOf);
         var array = new JsonArray();
         foreach (var id in order)
             array.Add(chosen[id].DeepClone());
@@ -152,7 +150,7 @@ public static class JsonMerge
     /// When both do the side that matches the older ancestor is the stale one. That gives the same answer with the
     /// sides swapped.
     /// </summary>
-    private static int? Stale(List<Dictionary<string, JsonNode>>? history, string id, JsonNode lb, JsonNode rb)
+    private static int? Stale(List<Dictionary<string, JsonNode>>? history, string id, JsonNode localItem, JsonNode remoteItem)
     {
         if (history is null)
             return null;
@@ -165,8 +163,8 @@ public static class JsonMerge
             }
             return -1;
         }
-        var local = Age(lb);
-        var remote = Age(rb);
+        var local = Age(localItem);
+        var remote = Age(remoteItem);
         if (local < 0 && remote < 0)
             return null;
         if (remote < 0 || (local >= 0 && local > remote))
@@ -179,33 +177,33 @@ public static class JsonMerge
     /// cref="SpansProperty"/> merges word by word and the blocks in <see cref="ChildrenProperty"/> merge by id. Any
     /// other field merges as a whole. Null when the edits clash.
     /// </summary>
-    private static JsonObject? TryMergeBlock(JsonObject? b, JsonObject l, JsonObject r, string idProperty, int stamps)
+    private static JsonObject? TryMergeBlock(JsonObject? baseObject, JsonObject local, JsonObject remote, string idProperty, int stamps)
     {
-        if (b is null)
+        if (baseObject is null)
             return null;
-        var keys = new SortedSet<string>(l.Select(p => p.Key).Concat(r.Select(p => p.Key)), StringComparer.Ordinal);
+        var keys = new SortedSet<string>(local.Select(p => p.Key).Concat(remote.Select(p => p.Key)), StringComparer.Ordinal);
         var merged = new JsonObject();
         foreach (var key in keys)
         {
-            l.TryGetPropertyValue(key, out var lv);
-            r.TryGetPropertyValue(key, out var rv);
-            b.TryGetPropertyValue(key, out var bv);
+            local.TryGetPropertyValue(key, out var localValue);
+            remote.TryGetPropertyValue(key, out var remoteValue);
+            baseObject.TryGetPropertyValue(key, out var baseValue);
             JsonNode? pick;
-            if (JsonNode.DeepEquals(lv, rv))
-                pick = lv;
-            else if (JsonNode.DeepEquals(lv, bv))
-                pick = rv;
-            else if (JsonNode.DeepEquals(rv, bv))
-                pick = lv;
-            else if (key == SpansProperty && bv is JsonArray bs && lv is JsonArray ls && rv is JsonArray rs)
-                pick = SpanMerge.TryMerge(bs, ls, rs, stamps);
-            else if (key == ChildrenProperty && lv is JsonArray lc && rv is JsonArray rc)
-                pick = MergeArray(bv as JsonArray, lc, rc, idProperty, stamps, keepBothOnClash: true);
+            if (JsonNode.DeepEquals(localValue, remoteValue))
+                pick = localValue;
+            else if (JsonNode.DeepEquals(localValue, baseValue))
+                pick = remoteValue;
+            else if (JsonNode.DeepEquals(remoteValue, baseValue))
+                pick = localValue;
+            else if (key == SpansProperty && baseValue is JsonArray baseSpans && localValue is JsonArray localSpans && remoteValue is JsonArray remoteSpans)
+                pick = SpanMerge.TryMerge(baseSpans, localSpans, remoteSpans, stamps);
+            else if (key == ChildrenProperty && localValue is JsonArray localChildren && remoteValue is JsonArray remoteChildren)
+                pick = MergeArray(baseValue as JsonArray, localChildren, remoteChildren, idProperty, stamps, keepBothOnClash: true);
             else
                 return null;
             if (pick is null)
             {
-                if (lv is not null || rv is not null)
+                if (localValue is not null || remoteValue is not null)
                     return null;
                 continue;
             }
@@ -224,33 +222,32 @@ public static class JsonMerge
     public static string Canonicalize(string json) => Canonical(JsonNode.Parse(json));
 
     private static JsonObject MergeFields(
-        JsonObject b,
-        JsonObject l,
+        JsonObject baseObject,
+        JsonObject local,
         string localHlc,
-        JsonObject r,
+        JsonObject remote,
         string remoteHlc,
-        string? skip,
-        HashSet<string>? skipMany = null)
+        HashSet<string>? skip = null)
     {
-        var keys = new SortedSet<string>(l.Select(p => p.Key).Concat(r.Select(p => p.Key)), StringComparer.Ordinal);
+        var keys = new SortedSet<string>(local.Select(p => p.Key).Concat(remote.Select(p => p.Key)), StringComparer.Ordinal);
         var localWins = Hlc.Compare(localHlc, remoteHlc) > 0;
         var merged = new JsonObject();
         foreach (var key in keys)
         {
-            if (key == skip || (skipMany?.Contains(key) ?? false))
+            if (skip?.Contains(key) ?? false)
                 continue;
-            l.TryGetPropertyValue(key, out var lv);
-            r.TryGetPropertyValue(key, out var rv);
-            b.TryGetPropertyValue(key, out var bv);
+            local.TryGetPropertyValue(key, out var localValue);
+            remote.TryGetPropertyValue(key, out var remoteValue);
+            baseObject.TryGetPropertyValue(key, out var baseValue);
             JsonNode? pick;
-            if (JsonNode.DeepEquals(lv, rv))
-                pick = lv;
-            else if (JsonNode.DeepEquals(lv, bv))
-                pick = rv;
-            else if (JsonNode.DeepEquals(rv, bv))
-                pick = lv;
+            if (JsonNode.DeepEquals(localValue, remoteValue))
+                pick = localValue;
+            else if (JsonNode.DeepEquals(localValue, baseValue))
+                pick = remoteValue;
+            else if (JsonNode.DeepEquals(remoteValue, baseValue))
+                pick = localValue;
             else
-                pick = localWins ? lv : rv;
+                pick = localWins ? localValue : remoteValue;
             if (pick is not null)
                 merged[key] = pick.DeepClone();
         }

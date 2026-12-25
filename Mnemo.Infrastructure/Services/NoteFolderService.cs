@@ -33,20 +33,39 @@ public class NoteFolderService : INoteFolderService
 
     public async Task<Result> SaveFolderAsync(NoteFolder folder)
     {
-        var now = _time.GetUtcNow();
-        var written = await _store.WriteAsync((conn, tx, ct) => LibraryFolderSql.UpsertAsync(
-            conn,
-            tx,
-            new LibraryFolder(folder.FolderId, folder.ParentId, folder.Name, folder.Order, now, now),
-            ct)).ConfigureAwait(false);
+        var row = ToRow(folder);
+        return Answer(folder, await _store.WriteAsync((conn, tx, ct) => LibraryFolderSql.UpsertAsync(conn, tx, row, ct)).ConfigureAwait(false));
+    }
 
-        return written switch
+    public async Task<Result> SaveFolderIfUnchangedAsync(NoteFolder folder, NoteFolder? expected)
+    {
+        var row = ToRow(folder);
+        var written = await _store.WriteAsync<LibraryFolderWrite?>(async (conn, tx, ct) =>
+        {
+            var stored = await LibraryFolderSql.GetLiveAsync(conn, tx, folder.FolderId, ct).ConfigureAwait(false);
+            var unchanged = stored is null
+                ? expected is null
+                : expected is not null && stored.Name == expected.Name && stored.ParentId == expected.ParentId && stored.SortOrder == expected.Order;
+            return unchanged ? await LibraryFolderSql.UpsertAsync(conn, tx, row, ct).ConfigureAwait(false) : null;
+        }).ConfigureAwait(false);
+        return written is { } answer
+            ? Answer(folder, answer)
+            : Result.Failure($"Folder {folder.FolderId} was changed in the meantime.");
+    }
+
+    private LibraryFolder ToRow(NoteFolder folder)
+    {
+        var now = _time.GetUtcNow();
+        return new LibraryFolder(folder.FolderId, folder.ParentId, folder.Name, folder.Order, now, now);
+    }
+
+    private static Result Answer(NoteFolder folder, LibraryFolderWrite written) =>
+        written switch
         {
             LibraryFolderWrite.Written => Result.Success(),
             LibraryFolderWrite.WouldLoop => Result.Failure($"Folder {folder.FolderId} cannot be moved inside itself."),
             _ => Result.Failure($"Folder {folder.FolderId} could not be saved."),
         };
-    }
 
     public async Task<Result> DeleteFolderAsync(string folderId)
     {

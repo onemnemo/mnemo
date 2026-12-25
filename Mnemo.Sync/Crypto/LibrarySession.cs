@@ -41,8 +41,6 @@ public sealed class LibrarySession
     /// <summary>The KDF cost floor. A store cannot make a device unlock with a weaker one.</summary>
     public const int MinimumIterations = 200_000;
 
-    public const int DefaultIterations = 600_000;
-
     /// <summary>The strongest stretch a device will run. A changed header cannot make it hang.</summary>
     public const int MaximumIterations = 10_000_000;
 
@@ -70,7 +68,14 @@ public sealed class LibrarySession
     /// </summary>
     public SyncObjectInfo? Header { get; private init; }
 
-    public static string HeaderName(int version) => $"library/{version:D8}.json";
+    /// <summary>What every header name starts with.</summary>
+    public const string HeaderPrefix = "library/";
+
+    public static string HeaderName(int version) => $"{HeaderPrefix}{version:D8}.json";
+
+    /// <summary>The newest header in a listing. Null when there is none.</summary>
+    internal static async Task<SyncObjectInfo?> ListNewestHeaderAsync(ISyncTransport transport, CancellationToken cancellationToken) =>
+        (await transport.ListAsync(HeaderPrefix, null, cancellationToken).ConfigureAwait(false)).MaxBy(h => h.Name, StringComparer.Ordinal);
 
     /// <summary>
     /// Opens the library in the store and never creates one. It reads the newest listed header. When the listing is
@@ -164,12 +169,8 @@ public sealed class LibrarySession
     /// </summary>
     private static async Task<(string Name, byte[]? Bytes, SyncObjectInfo? Listed)> FindHeaderAsync(ISyncTransport transport, int pinnedVersion, CancellationToken cancellationToken)
     {
-        var headers = await transport.ListAsync("library/", null, cancellationToken).ConfigureAwait(false);
-        if (headers.Count > 0)
-        {
-            var newest = headers.OrderBy(h => h.Name, StringComparer.Ordinal).Last();
+        if (await ListNewestHeaderAsync(transport, cancellationToken).ConfigureAwait(false) is { } newest)
             return (newest.Name, await transport.GetAsync(newest.Name, cancellationToken).ConfigureAwait(false), newest);
-        }
         var expected = HeaderName(Math.Max(1, pinnedVersion));
         return (expected, await TryGetAsync(transport, expected, cancellationToken).ConfigureAwait(false), null);
     }

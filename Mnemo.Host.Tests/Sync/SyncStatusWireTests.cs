@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Mnemo.Host.Sync;
 using Mnemo.Sync.Engine;
+using Mnemo.Sync.Setup;
 
 namespace Mnemo.Host.Tests.Sync;
 
@@ -24,7 +25,7 @@ public sealed class SyncStatusWireTests
             UserPaused: false,
             TurnedOffReason: null,
             new SyncPauseDto("bulkDelete", "note", 60, 100, new Dictionary<string, int> { ["flashcard-card"] = 3 }),
-            new SyncRunCountsDto(1, 2, 3, 4, 5, 6, 7, 8, 9, 10),
+            new SyncRunCounts(1, 2, 3, 4, 5, 6, 7, 8, 9, 10),
             new SyncErrorDto("offline"),
             2);
 
@@ -66,14 +67,11 @@ public sealed class SyncStatusWireTests
     public void An_applied_run_names_its_kinds_and_drops_the_ids_of_a_kind_past_the_cap()
     {
         var many = Enumerable.Range(0, SyncHints.MaxIdsPerKind + 1).Select(i => "c" + i).ToList();
-        var result = new SyncRunResult(0, 0, 0, 0, 0)
-        {
-            AppliedIds = new Dictionary<string, IReadOnlyList<string>> { ["note"] = new[] { "n1", "n1" }, ["flashcard-card"] = many },
-        };
+        var applied = new Dictionary<string, IReadOnlyList<string>> { ["note"] = new[] { "n1", "n1" }, ["flashcard-card"] = many };
 
-        var wire = JsonSerializer.Serialize(SyncAppliedDto.From(result), WireJson);
+        var wire = JsonSerializer.Serialize(SyncAppliedDto.From(applied), WireJson);
 
         Assert.Equal("{\"kinds\":[\"flashcard-card\",\"note\"],\"ids\":{\"note\":[\"n1\"]}}", wire);
-        Assert.Null(SyncAppliedDto.From(new SyncRunResult(0, 0, 0, 0, 0)));
+        Assert.Null(SyncAppliedDto.From(new Dictionary<string, IReadOnlyList<string>>()));
     }
 }

@@ -46,9 +46,7 @@ public static class CellText
     }
 
     private static string OptionName(DatabaseProperty property, string id) =>
-        (property.Config?.Options ?? [])
-            .Select(element => element.Item)
-            .FirstOrDefault(option => option is not null && option.Id == id && option.Deleted != true)?.Name ?? string.Empty;
+        (property.Config?.Options).Live().FirstOrDefault(option => option.Id == id)?.Name ?? string.Empty;
 
     private static string Instant(DateTimeOffset at) =>
         at.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);

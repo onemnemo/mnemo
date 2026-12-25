@@ -64,6 +64,30 @@ public sealed class NoteSyncAdapterTests
         public Task ReconcileAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
     }
 
+    /// <summary>Runs an edit once when the adapter looks up a folder between its check and its write.</summary>
+    private sealed class EditOnLookup(INoteFolderService inner, string folderId, Func<Task> edit) : INoteFolderService
+    {
+        private bool _done;
+
+        public Task<IEnumerable<NoteFolder>> GetAllFoldersAsync() => inner.GetAllFoldersAsync();
+
+        public async Task<NoteFolder?> GetFolderAsync(string id)
+        {
+            if (id == folderId && !_done)
+            {
+                _done = true;
+                await edit();
+            }
+            return await inner.GetFolderAsync(id);
+        }
+
+        public Task<Result> SaveFolderAsync(NoteFolder folder) => inner.SaveFolderAsync(folder);
+
+        public Task<Result> SaveFolderIfUnchangedAsync(NoteFolder folder, NoteFolder? expected) => inner.SaveFolderIfUnchangedAsync(folder, expected);
+
+        public Task<Result> DeleteFolderAsync(string id) => inner.DeleteFolderAsync(id);
+    }
+
     private static Block Para(string id, string text) => new() { Id = id, Type = BlockType.Text, Spans = { Mnemo.Core.Models.InlineSpan.Plain(text) } };
 
     private static Note NoteOf(string title, params Block[] blocks) => new()
@@ -129,6 +153,61 @@ public sealed class NoteSyncAdapterTests
         Assert.Equal(before.Sid, after.Sid);
         Assert.Equal(before.Ver + 1, after.Ver);
         Assert.Equal("Cells II", after.Title);
+    }
+
+    [Theory]
+    [InlineData("rename", false)]
+    [InlineData("rename", true)]
+    [InlineData("tag everywhere", false)]
+    [InlineData("body", true)]
+    public async Task An_edit_between_the_check_and_the_write_of_a_note_is_kept(string kind, bool blockRows)
+    {
+        await using var h = await NoteSidMigrationHarness.CreateAsync(blockRows);
+        await h.Folders.SaveFolderAsync(new NoteFolder { FolderId = "f1", Name = "Biology" });
+        var note = NoteOf("Cells", Para("b1", "mitosis"));
+        note.Tags = ["cell"];
+        await h.Notes.SaveNoteAsync(note);
+        var current = Body((await h.Notes.GetNoteAsync("n1"))!);
+        var folders = new EditOnLookup(h.Folders, "f1", async () =>
+        {
+            if (kind == "rename")
+                await h.Store.RenameAsync("n1", "Renamed here");
+            else if (kind == "body")
+                await h.Store.CommitAsync("n1", [Para("b1", "typed here")], (await h.Notes.GetNoteAsync("n1"))!.Ver, "req-1");
+            else
+                await h.Store.RenameTagEverywhereAsync("cell", "biology");
+        });
+        var adapter = new NoteSyncAdapter(h.Notes, folders, new DeletingTrash(h.Notes, h.Folders), h.Storage, h.Store, h.Store);
+        var remote = NoteOf("Theirs", Para("b1", "meiosis"));
+        remote.FolderId = "f1";
+
+        var result = await adapter.ApplyAsync("n1", Body(remote), current, default);
+
+        Assert.Equal(SyncApplyStatus.Stale, result.Status);
+        var after = Body((await h.Notes.GetNoteAsync("n1"))!);
+        Assert.NotEqual(current, after);
+        Assert.Equal(SyncApplyStatus.Applied, (await adapter.ApplyAsync("n1", Body(remote), after, default)).Status);
+        Assert.Equal("Theirs", (await h.Notes.GetNoteAsync("n1"))!.Title);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task An_edit_between_the_check_and_the_write_of_a_folder_is_kept(bool exists)
+    {
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
+        await h.Folders.SaveFolderAsync(new NoteFolder { FolderId = "parent", Name = "Science" });
+        if (exists)
+            await h.Folders.SaveFolderAsync(new NoteFolder { FolderId = "f1", Name = "Biology" });
+        var trash = new DeletingTrash(h.Notes, h.Folders);
+        var current = (await new NoteFolderSyncAdapter(h.Folders, trash).ScanAsync(default)).SingleOrDefault(e => e.Id == "f1")?.Body;
+        var folders = new EditOnLookup(h.Folders, "parent", () => h.Folders.SaveFolderAsync(new NoteFolder { FolderId = "f1", Name = "Named here" }));
+
+        var result = await new NoteFolderSyncAdapter(folders, trash)
+            .ApplyAsync("f1", """{"folderId":"f1","name":"Theirs","order":0,"parentId":"parent"}""", current, default);
+
+        Assert.Equal(SyncApplyStatus.Stale, result.Status);
+        Assert.Equal("Named here", (await h.Folders.GetFolderAsync("f1"))!.Name);
     }
 
     [Fact]

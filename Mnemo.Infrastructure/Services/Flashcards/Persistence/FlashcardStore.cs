@@ -130,8 +130,13 @@ public sealed class FlashcardStore : IFlashcardStore, IAsyncDisposable
                 result = await write(writer, tx, cancellationToken).ConfigureAwait(false);
                 changed = await SqliteCommands.TotalChangesAsync(writer, tx, cancellationToken).ConfigureAwait(false) != before;
                 await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
-                foreach (var kind in FlashcardSyncKinds.Rows)
-                    _hints.TryChanged(kind);
+                // A refused sync apply commits without writing. A hint for it would start a sync run that is refused
+                // again every few seconds.
+                if (changed)
+                {
+                    foreach (var kind in FlashcardSyncKinds.Rows)
+                        _hints.TryChanged(kind);
+                }
                 foreach (var (kind, id) in _pendingHints)
                     _hints.TryChanged(kind, id);
             }

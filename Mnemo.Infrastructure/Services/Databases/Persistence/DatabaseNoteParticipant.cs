@@ -1,7 +1,9 @@
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
 using Mnemo.Core.Models;
+using Mnemo.Infrastructure.Common;
 using Mnemo.Infrastructure.Services.Notes.Persistence;
+using Mnemo.Infrastructure.Storage;
 
 namespace Mnemo.Infrastructure.Services.Databases.Persistence;
 
@@ -31,17 +33,13 @@ internal sealed class DatabaseNoteParticipant : INoteWriteParticipant
     /// </remarks>
     public async Task OnNotesHeldAsync(SqliteConnection connection, SqliteTransaction transaction, IReadOnlyCollection<string> noteIds, CancellationToken cancellationToken)
     {
-        var hosted = new List<string>();
-        await using (var read = connection.CreateCommand())
-        {
-            read.Transaction = transaction;
-            read.CommandText = "SELECT Id FROM Databases WHERE InHostBody = 1 AND HostNoteId IN (SELECT value FROM json_each($ids));";
-            read.Parameters.AddWithValue("$ids", JsonSerializer.Serialize(noteIds));
-            await using var reader = await read.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
-            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
-                hosted.Add(reader.GetString(0));
-        }
-
+        var hosted = await SqliteCommands.ListAsync(
+            connection,
+            transaction,
+            "SELECT Id FROM Databases WHERE InHostBody = 1 AND HostNoteId IN (SELECT value FROM json_each($ids));",
+            reader => reader.GetString(0),
+            cancellationToken,
+            ("$ids", JsonSerializer.Serialize(noteIds))).ConfigureAwait(false);
         if (hosted.Count > 0)
             await HandOverAsync(connection, transaction, noteIds, hosted, cancellationToken).ConfigureAwait(false);
     }
@@ -49,13 +47,8 @@ internal sealed class DatabaseNoteParticipant : INoteWriteParticipant
     /// <inheritdoc />
     public async Task OnNotesReleasedAsync(SqliteConnection connection, SqliteTransaction transaction, IReadOnlyCollection<string> noteIds, CancellationToken cancellationToken)
     {
-        await using (var any = connection.CreateCommand())
-        {
-            any.Transaction = transaction;
-            any.CommandText = "SELECT EXISTS (SELECT 1 FROM Databases);";
-            if (Convert.ToInt64(await any.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false)) == 0)
-                return;
-        }
+        if (Convert.ToInt64(await SqliteCommands.ScalarAsync(connection, transaction, "SELECT EXISTS (SELECT 1 FROM Databases);", cancellationToken).ConfigureAwait(false)) == 0)
+            return;
 
         foreach (var noteId in noteIds)
         {
@@ -87,23 +80,19 @@ internal sealed class DatabaseNoteParticipant : INoteWriteParticipant
     /// </remarks>
     public async Task<bool> NeedsBodyAsync(SqliteConnection connection, SqliteTransaction transaction, string noteId, CancellationToken cancellationToken)
     {
-        await using var cmd = connection.CreateCommand();
-        cmd.Transaction = transaction;
-        cmd.CommandText =
+        return Convert.ToInt64(await SqliteCommands.ScalarAsync(
+            connection,
+            transaction,
             @"SELECT EXISTS (SELECT 1 FROM Databases WHERE HostNoteId = $host
-                AND (InHostBody = 0 OR EXISTS (SELECT 1 FROM Storage WHERE Key = $repair)));";
-        cmd.Parameters.AddWithValue("$host", noteId);
-        cmd.Parameters.AddWithValue("$repair", NoteCommitStore.DatabasesRepairNeededKey);
-        return Convert.ToInt64(await cmd.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false)) != 0;
+                AND (InHostBody = 0 OR EXISTS (SELECT 1 FROM Storage WHERE Key = $repair)));",
+            cancellationToken,
+            ("$host", noteId),
+            ("$repair", NoteCommitStore.DatabasesRepairNeededKey)).ConfigureAwait(false)) != 0;
     }
 
     internal static async Task<bool> HostsAnyAsync(SqliteConnection conn, SqliteTransaction tx, string noteId, CancellationToken ct)
     {
-        await using var cmd = conn.CreateCommand();
-        cmd.Transaction = tx;
-        cmd.CommandText = "SELECT EXISTS (SELECT 1 FROM Databases WHERE HostNoteId = $host);";
-        cmd.Parameters.AddWithValue("$host", noteId);
-        return Convert.ToInt64(await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false)) != 0;
+        return Convert.ToInt64(await SqliteCommands.ScalarAsync(conn, tx, "SELECT EXISTS (SELECT 1 FROM Databases WHERE HostNoteId = $host);", ct, ("$host", noteId)).ConfigureAwait(false)) != 0;
     }
 
     /// <summary>The ids of the <see cref="BlockType.Database"/> blocks in a body, at any depth.</summary>
@@ -129,6 +118,22 @@ internal sealed class DatabaseNoteParticipant : INoteWriteParticipant
         return ids;
     }
 
+    /// <summary>Points each <see cref="BlockType.Database"/> block in a body, at any depth, at the id <paramref name="next"/> gives for its own.</summary>
+    internal static void RewriteDatabaseIds(IReadOnlyList<Block>? blocks, Func<string, string> next)
+    {
+        foreach (var block in blocks ?? [])
+        {
+            if (block.Payload is DatabasePayload { DatabaseId.Length: > 0 } payload)
+            {
+                var id = next(payload.DatabaseId);
+                if (id != payload.DatabaseId)
+                    block.Payload = payload with { DatabaseId = id };
+            }
+
+            RewriteDatabaseIds(block.Children, next);
+        }
+    }
+
     /// <summary>
     /// Updates <c>InHostBody</c> for the databases this note hosts. Returns the ones whose block it no longer holds.
     /// </summary>
@@ -136,16 +141,13 @@ internal sealed class DatabaseNoteParticipant : INoteWriteParticipant
         SqliteConnection conn, SqliteTransaction tx, Note note, HashSet<string> present, CancellationToken ct)
     {
         var lostBlock = new List<string>();
-        var hosted = new List<(string Id, bool InBody)>();
-        await using (var read = conn.CreateCommand())
-        {
-            read.Transaction = tx;
-            read.CommandText = "SELECT Id, InHostBody FROM Databases WHERE HostNoteId = $host";
-            read.Parameters.AddWithValue("$host", note.NoteId);
-            await using var reader = await read.ExecuteReaderAsync(ct).ConfigureAwait(false);
-            while (await reader.ReadAsync(ct).ConfigureAwait(false))
-                hosted.Add((reader.GetString(0), reader.GetInt32(1) != 0));
-        }
+        var hosted = await SqliteCommands.ListAsync(
+            conn,
+            tx,
+            "SELECT Id, InHostBody FROM Databases WHERE HostNoteId = $host",
+            reader => (Id: reader.GetString(0), InBody: reader.GetInt32(1) != 0),
+            ct,
+            ("$host", note.NoteId)).ConfigureAwait(false);
 
         foreach (var (id, inBody) in hosted)
         {
@@ -169,20 +171,18 @@ internal sealed class DatabaseNoteParticipant : INoteWriteParticipant
     private async Task AdoptBlocksAsync(
         SqliteConnection conn, SqliteTransaction tx, Note note, HashSet<string> present, CancellationToken ct)
     {
-        var elsewhere = new List<(string Id, string Host, bool Dropped)>();
-        await using (var read = conn.CreateCommand())
-        {
-            read.Transaction = tx;
-            read.CommandText =
-                @"SELECT d.Id, d.HostNoteId, d.InHostBody = 0 OR NOT EXISTS (SELECT 1 FROM Storage s WHERE s.Key = 'note_' || d.HostNoteId)
-                  FROM Databases d
-                  WHERE d.Id IN (SELECT value FROM json_each($ids)) AND d.HostNoteId <> $note";
-            read.Parameters.AddWithValue("$ids", JsonSerializer.Serialize(present));
-            read.Parameters.AddWithValue("$note", note.NoteId);
-            await using var reader = await read.ExecuteReaderAsync(ct).ConfigureAwait(false);
-            while (await reader.ReadAsync(ct).ConfigureAwait(false))
-                elsewhere.Add((reader.GetString(0), reader.GetString(1), reader.GetInt64(2) != 0));
-        }
+        var elsewhere = await SqliteCommands.ListAsync(
+            conn,
+            tx,
+            """
+            SELECT d.Id, d.HostNoteId, d.InHostBody = 0 OR NOT EXISTS (SELECT 1 FROM Storage s WHERE s.Key = 'note_' || d.HostNoteId)
+            FROM Databases d
+            WHERE d.Id IN (SELECT value FROM json_each($ids)) AND d.HostNoteId <> $note
+            """,
+            reader => (Id: reader.GetString(0), Host: reader.GetString(1), Dropped: reader.GetInt64(2) != 0),
+            ct,
+            ("$ids", JsonSerializer.Serialize(present)),
+            ("$note", note.NoteId)).ConfigureAwait(false);
 
         if (elsewhere.Count == 0)
             return;
@@ -228,12 +228,7 @@ internal sealed class DatabaseNoteParticipant : INoteWriteParticipant
 
     internal static async Task SetInHostBodyAsync(SqliteConnection conn, SqliteTransaction tx, string databaseId, bool inBody, CancellationToken ct)
     {
-        await using var cmd = conn.CreateCommand();
-        cmd.Transaction = tx;
-        cmd.CommandText = "UPDATE Databases SET InHostBody = $in WHERE Id = $id";
-        cmd.Parameters.AddWithValue("$in", inBody ? 1 : 0);
-        cmd.Parameters.AddWithValue("$id", databaseId);
-        await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+        await SqliteCommands.ExecuteAsync(conn, tx, "UPDATE Databases SET InHostBody = $in WHERE Id = $id", ct, ("$in", inBody ? 1 : 0), ("$id", databaseId)).ConfigureAwait(false);
     }
 
     private static async Task SyncProjectionAsync(SqliteConnection conn, SqliteTransaction tx, Note note, CancellationToken ct)
@@ -258,21 +253,27 @@ internal sealed class DatabaseNoteParticipant : INoteWriteParticipant
         }
 
         var newTitle = note.Title ?? string.Empty;
-        var newCreated = DatabaseSqlMap.Ts(DatabaseSqlMap.NoteTime(note.CreatedAt));
-        var newModified = DatabaseSqlMap.Ts(DatabaseSqlMap.NoteTime(note.ModifiedAt));
+        var newCreated = SqlTime.Write(DatabaseSqlMap.NoteTime(note.CreatedAt));
+        var newModified = SqlTime.Write(DatabaseSqlMap.NoteTime(note.ModifiedAt));
         if (title == newTitle && emoji == note.Emoji && created == newCreated && modified == newModified)
             return;
 
-        await using var write = conn.CreateCommand();
-        write.Transaction = tx;
-        write.CommandText = "UPDATE DatabaseRows SET Title = $title, Emoji = $emoji, CreatedAt = $created, ModifiedAt = $modified WHERE NoteId = $note";
-        write.Parameters.AddWithValue("$title", newTitle);
-        write.Parameters.AddWithValue("$emoji", (object?)note.Emoji ?? DBNull.Value);
-        write.Parameters.AddWithValue("$created", newCreated);
-        write.Parameters.AddWithValue("$modified", newModified);
-        write.Parameters.AddWithValue("$note", note.NoteId);
-        await write.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+        await WriteProjectionAsync(conn, tx, note.NoteId, newTitle, note.Emoji, newCreated, newModified, ct).ConfigureAwait(false);
     }
+
+    /// <summary>Copies the title, emoji and times of a note to its row.</summary>
+    internal static Task WriteProjectionAsync(
+        SqliteConnection conn, SqliteTransaction tx, string noteId, string title, string? emoji, string created, string modified, CancellationToken ct) =>
+        SqliteCommands.ExecuteAsync(
+            conn,
+            tx,
+            "UPDATE DatabaseRows SET Title = $title, Emoji = $emoji, CreatedAt = $created, ModifiedAt = $modified WHERE NoteId = $note",
+            ct,
+            ("$title", title),
+            ("$emoji", emoji),
+            ("$created", created),
+            ("$modified", modified),
+            ("$note", noteId));
 
     /// <inheritdoc />
     public async Task<DestroyExpansion> ExpandDestroySetAsync(
@@ -414,33 +415,34 @@ internal sealed class DatabaseNoteParticipant : INoteWriteParticipant
         var databasesJson = JsonSerializer.Serialize(databases);
 
         // The row orders are keyed by database first. They are found through the rows while those still exist.
-        await ExecuteAsync(
+        await SqliteCommands.ExecuteAsync(
             connection,
             transaction,
             "DELETE FROM DatabaseRowOrders WHERE (DatabaseId, NoteId) IN (SELECT DatabaseId, NoteId FROM DatabaseRows WHERE NoteId IN (SELECT value FROM json_each($ids)));",
-            [("$ids", rowOwners)],
-            cancellationToken).ConfigureAwait(false);
-        await ExecuteAsync(
+            cancellationToken,
+            ("$ids", rowOwners)).ConfigureAwait(false);
+        await SqliteCommands.ExecuteAsync(
             connection,
             transaction,
             "DELETE FROM DatabaseRowOrders WHERE DatabaseId IN (SELECT value FROM json_each($databases));",
-            [("$databases", databasesJson)],
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken,
+            ("$databases", databasesJson)).ConfigureAwait(false);
 
         // The projection of a row whose database goes with its host is dropped too. A row whose note was already gone
         // then leaves nothing behind.
-        await ExecuteAsync(
+        await SqliteCommands.ExecuteAsync(
             connection,
             transaction,
             "DELETE FROM DatabaseRows WHERE NoteId IN (SELECT value FROM json_each($ids)) OR DatabaseId IN (SELECT value FROM json_each($databases));",
-            [("$ids", rowOwners), ("$databases", databasesJson)],
-            cancellationToken).ConfigureAwait(false);
-        await ExecuteAsync(
+            cancellationToken,
+            ("$ids", rowOwners),
+            ("$databases", databasesJson)).ConfigureAwait(false);
+        await SqliteCommands.ExecuteAsync(
             connection,
             transaction,
             "DELETE FROM Databases WHERE Id IN (SELECT value FROM json_each($databases));",
-            [("$databases", databasesJson)],
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken,
+            ("$databases", databasesJson)).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -450,61 +452,29 @@ internal sealed class DatabaseNoteParticipant : INoteWriteParticipant
         IReadOnlyCollection<string> noteIds,
         CancellationToken cancellationToken)
     {
-        var owned = new HashSet<string>(StringComparer.Ordinal);
         if (noteIds.Count == 0)
-            return owned;
+            return new HashSet<string>();
 
-        await using var cmd = connection.CreateCommand();
-        cmd.Transaction = transaction;
-        cmd.CommandText = "SELECT NoteId FROM DatabaseRows WHERE NoteId IN (SELECT value FROM json_each($ids));";
-        cmd.Parameters.AddWithValue("$ids", JsonSerializer.Serialize(noteIds));
-        await using var reader = await cmd.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
-        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
-            owned.Add(reader.GetString(0));
-        return owned;
+        var owned = await SqliteCommands.ListAsync(
+            connection,
+            transaction,
+            "SELECT NoteId FROM DatabaseRows WHERE NoteId IN (SELECT value FROM json_each($ids));",
+            reader => reader.GetString(0),
+            cancellationToken,
+            ("$ids", JsonSerializer.Serialize(noteIds))).ConfigureAwait(false);
+        return owned.ToHashSet(StringComparer.Ordinal);
     }
 
     private static async Task<Dictionary<string, List<string>>> ReadDatabasesByHostAsync(
         SqliteConnection conn, SqliteTransaction tx, CancellationToken ct)
     {
-        var byHost = new Dictionary<string, List<string>>(StringComparer.Ordinal);
-        await using var cmd = conn.CreateCommand();
-        cmd.Transaction = tx;
-        cmd.CommandText = "SELECT HostNoteId, Id FROM Databases;";
-        await using var reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
-        while (await reader.ReadAsync(ct).ConfigureAwait(false))
-        {
-            var host = reader.GetString(0);
-            if (!byHost.TryGetValue(host, out var list))
-                byHost[host] = list = [];
-            list.Add(reader.GetString(1));
-        }
-
-        return byHost;
+        var databases = await SqliteCommands.ListAsync(conn, tx, "SELECT HostNoteId, Id FROM Databases;", reader => (Host: reader.GetString(0), Id: reader.GetString(1)), ct).ConfigureAwait(false);
+        return databases
+            .GroupBy(database => database.Host, database => database.Id, StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => group.ToList(), StringComparer.Ordinal);
     }
 
-    private static async Task<List<string>> ReadRowNoteIdsAsync(
-        SqliteConnection conn, SqliteTransaction tx, string databaseId, CancellationToken ct)
-    {
-        var rows = new List<string>();
-        await using var cmd = conn.CreateCommand();
-        cmd.Transaction = tx;
-        cmd.CommandText = "SELECT NoteId FROM DatabaseRows WHERE DatabaseId = $db;";
-        cmd.Parameters.AddWithValue("$db", databaseId);
-        await using var reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
-        while (await reader.ReadAsync(ct).ConfigureAwait(false))
-            rows.Add(reader.GetString(0));
-        return rows;
-    }
-
-    private static async Task ExecuteAsync(
-        SqliteConnection conn, SqliteTransaction tx, string sql, (string Name, object Value)[] parameters, CancellationToken ct)
-    {
-        await using var cmd = conn.CreateCommand();
-        cmd.Transaction = tx;
-        cmd.CommandText = sql;
-        foreach (var (name, value) in parameters)
-            cmd.Parameters.AddWithValue(name, value);
-        await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
-    }
+    private static Task<List<string>> ReadRowNoteIdsAsync(
+        SqliteConnection conn, SqliteTransaction tx, string databaseId, CancellationToken ct) =>
+        SqliteCommands.ListAsync(conn, tx, "SELECT NoteId FROM DatabaseRows WHERE DatabaseId = $db;", reader => reader.GetString(0), ct, ("$db", databaseId));
 }

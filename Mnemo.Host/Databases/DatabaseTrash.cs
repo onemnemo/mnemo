@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Mnemo.Core.Enums;
 using Mnemo.Core.Models.Trash;
 using Mnemo.Core.Services;
 using Mnemo.Host.Trash;
@@ -15,11 +16,22 @@ public static class DatabaseTrash
     /// leave the new page in the library. The page stays there when the trash fails twice or the app stops first.
     /// Nothing is lost because the page holds the database.
     /// </summary>
-    public static async Task<TrashAction?> TakeAsync(IDatabaseStore databases, ITrashService trash, string databaseId)
+    public static async Task<TrashAction?> TakeAsync(IDatabaseStore databases, ITrashService trash, ILoggerService logger, string databaseId)
     {
         if (await databases.MoveToHolderAsync(databaseId, CancellationToken.None).ConfigureAwait(false) is not { } holderId)
             return null;
-        var action = await trash.DeleteAsync([new TrashDeleteRequest(NoteTrashSource.TrashKind, holderId)], CancellationToken.None).ConfigureAwait(false);
+        TrashDeleteRequest[] page = [new(NoteTrashSource.TrashKind, holderId)];
+        TrashAction action;
+        try
+        {
+            action = await trash.DeleteAsync(page, CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            logger.Log(LogLevel.Warning, "Databases", $"Moving the page of deleted database {databaseId} to the trash failed and is tried once more.", ex);
+            action = await trash.DeleteAsync(page, CancellationToken.None).ConfigureAwait(false);
+        }
+
         if (!await databases.IsLiveAsync(databaseId, CancellationToken.None).ConfigureAwait(false))
             return action;
 
@@ -45,13 +57,16 @@ public static class DatabaseTrash
             var databases = services.GetRequiredService<IDatabaseStore>();
             var trash = services.GetRequiredService<ITrashService>();
             var taken = 0;
+            var removed = 0;
             foreach (var id in await databases.ListDroppedAsync(startedAt, cancellationToken).ConfigureAwait(false))
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 try
                 {
-                    if (await TakeAsync(databases, trash, id).ConfigureAwait(false) is not null)
+                    if (await TakeAsync(databases, trash, logger, id).ConfigureAwait(false) is not null)
                         taken++;
+                    else if (await databases.RemoveBlankAsync(id, startedAt, cancellationToken).ConfigureAwait(false))
+                        removed++;
                 }
                 catch (Exception ex)
                 {
@@ -61,6 +76,8 @@ public static class DatabaseTrash
 
             if (taken > 0)
                 logger.Info("Databases", $"Databases with no page moved to the trash: {taken}.");
+            if (removed > 0)
+                logger.Info("Databases", $"Databases with no page and no content removed: {removed}.");
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

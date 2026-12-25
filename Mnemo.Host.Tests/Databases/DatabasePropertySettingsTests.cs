@@ -1,20 +1,17 @@
 using System.Net;
-using System.Net.Http;
-using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Mnemo.Core.Models;
 using Mnemo.Infrastructure.Services.Databases.Model;
-using Xunit;
+using static Mnemo.Host.Tests.Databases.DatabaseHttp;
 
 namespace Mnemo.Host.Tests.Databases;
 
 /// <summary>
-/// The property settings (<c>format</c>, <c>decimals</c>, <c>hour12</c>, <c>default</c>) on the edit route,
-/// the status starting option on row create, and the text values a change to select, multi or status keeps
-/// as options.
+/// The property settings (<c>format</c>, <c>decimals</c>, <c>hour12</c>, <c>default</c>) on the edit route, the
+/// status starting option on row create and the text values that a change to select, multi or status keeps as
+/// options.
 /// </summary>
-[Collection("Database id candidate source")]
 public sealed class DatabasePropertySettingsTests
 {
     private const string Properties =
@@ -40,49 +37,16 @@ public sealed class DatabasePropertySettingsTests
     private const string Views =
         """[{"id":"vw111111","name":"Table","layout":"table","order":"i","filters":[],"sorts":[],"group":null,"widths":{},"openIn":"peek","ownerBlockId":null}]""";
 
-    private static async Task<DatabaseHttpHarness> SeedAsync(string properties = Properties, params (string Id, Dictionary<string, CellValue>? Cells)[] rows)
-    {
-        var h = new DatabaseHttpHarness();
-        await h.StartAsync();
-        var host = new Note
-        {
-            NoteId = "host",
-            Title = "Tasks page",
-            Blocks = [new Block { Type = BlockType.Database, Payload = new DatabasePayload("db-1"), Spans = [InlineSpan.Plain(string.Empty)] }],
-        };
-        var record = new DatabaseRecord(
-            "db-1",
-            "host",
-            DatabaseNames.PlacementPage,
-            string.Empty,
-            DatabaseSchemaCodec.DecodeProperties(properties),
-            DatabaseSchemaCodec.DecodeViews(Views),
-            default,
-            default);
-        var made = rows.Length == 0 ? new[] { ("r0", (Dictionary<string, CellValue>?)null) } : rows;
-        var created = await h.Databases.CreateAsync(record, host, [.. made.Select(r => new NewRow(new Note { NoteId = r.Item1, Title = string.Empty }, r.Item2))]);
-        Assert.True(created.IsSuccess, created.ErrorMessage);
-        return h;
-    }
+    private static Task<DatabaseHttpHarness> SeedAsync(string properties = Properties, params (string Id, Dictionary<string, CellValue>? Cells)[] rows) =>
+        StartWithDatabaseAsync(properties, Views, rows.Length == 0 ? null : [.. rows.Select(row => new NewRow(new Note { NoteId = row.Id, Title = string.Empty }, row.Cells))]);
 
     private static Dictionary<string, CellValue> Cells(string propertyId, CellValue cell) => new() { [propertyId] = cell };
-
-    private static StringContent Body(string json) => new(json, Encoding.UTF8, "application/json");
-
-    private static async Task<JsonElement> ReadAsync(HttpResponseMessage response)
-    {
-        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        return document.RootElement.Clone();
-    }
 
     private static Task<HttpResponseMessage> EditAsync(DatabaseHttpHarness h, string propertyId, string json) =>
         h.Client.PutAsync($"/api/databases/db-1/properties/{propertyId}", Body(json));
 
     private static async Task<JsonElement> GetAsync(DatabaseHttpHarness h) =>
         await ReadAsync(await h.Client.GetAsync("/api/databases/db-1"));
-
-    private static JsonElement Prop(JsonElement database, string id) =>
-        database.GetProperty("properties").EnumerateArray().First(p => p.GetProperty("id").GetString() == id);
 
     private static bool SameJson(JsonElement a, JsonElement b) =>
         JsonNode.DeepEquals(JsonNode.Parse(a.GetRawText()), JsonNode.Parse(b.GetRawText()));
@@ -91,13 +55,11 @@ public sealed class DatabasePropertySettingsTests
     {
         var before = await GetAsync(h);
         var response = await EditAsync(h, propertyId, json);
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Equal(code, (await ReadAsync(response)).GetProperty("error").GetString());
+        await AssertErrorAsync(response, HttpStatusCode.BadRequest, code);
         Assert.True(SameJson(before, await GetAsync(h)), json);
     }
 
     private static JsonElement Config(JsonElement database, string id) => Prop(database, id).GetProperty("config");
-
 
     [Fact]
     public async Task Number_settings_are_set_then_cleared()
@@ -300,8 +262,6 @@ public sealed class DatabasePropertySettingsTests
         await AssertRefusedAsync(h, "sta11111", """{"set":{"type":"select","default":"opt3todo"}}""", "database_property_type");
     }
 
-    // ---- The starting option of a new row ----------------------------------------------------------
-
     private static async Task<JsonElement> NewRowAsync(DatabaseHttpHarness h, string json = "{}") =>
         (await ReadAsync(await h.Client.PostAsync("/api/databases/db-1/rows", Body(json)))).GetProperty("values");
 
@@ -357,8 +317,7 @@ public sealed class DatabasePropertySettingsTests
 
         var response = await h.Client.PostAsync("/api/databases/db-1/rows", Body(json));
 
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Equal(code, (await ReadAsync(response)).GetProperty("error").GetString());
+        await AssertErrorAsync(response, HttpStatusCode.BadRequest, code);
     }
 
     [Fact]
@@ -404,7 +363,6 @@ public sealed class DatabasePropertySettingsTests
         var after = await NewRowAsync(h);
         Assert.False(after.TryGetProperty("sta11111", out _));
     }
-
 
     private static Dictionary<string, CellValue> Text(string value) => Cells("txt11111", new TextCell("text", value));
 

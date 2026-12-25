@@ -143,14 +143,13 @@ public sealed partial class NoteCommitStore : INoteTrashStore
     public async Task<string?> FindNoteEntryAsync(string noteId, CancellationToken cancellationToken = default)
     {
         var held = await ReadMapAsync(NoteTrashKey, cancellationToken).ConfigureAwait(false);
-        if (!held.TryGetValue(noteId, out var entryId))
-            return null;
-        return (await ReadFolderEntryIdsAsync(cancellationToken).ConfigureAwait(false)).Contains(entryId) ? null : entryId;
+        return held.GetValueOrDefault(noteId);
     }
 
     public async Task<bool> ReleaseNoteAsync(string noteId, CancellationToken cancellationToken = default)
     {
-        if (await FindNoteEntryAsync(noteId, cancellationToken).ConfigureAwait(false) is not { } entryId)
+        if (await FindNoteEntryAsync(noteId, cancellationToken).ConfigureAwait(false) is not { } entryId
+            || (await ReadFolderEntryIdsAsync(cancellationToken).ConfigureAwait(false)).Contains(entryId))
             return false;
 
         var released = await WriteAsync(async (conn, tx, ct) =>

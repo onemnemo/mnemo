@@ -25,10 +25,10 @@ public static class SyncRestoreReset
         if (!Directory.Exists(syncDirectory))
             return;
 
-        var store = new SyncConfigStore(syncDirectory);
-        if (store.Exists && store.Load() is { Enabled: true } config)
-            store.Save(config with { Enabled = false, UserPaused = false, TurnedOffReason = SyncConfig.TurnedOffRestored });
         await File.WriteAllTextAsync(MarkerPath(syncDirectory), "", cancellationToken).ConfigureAwait(false);
+        var store = new SyncConfigStore(syncDirectory);
+        if (store.Read() is { Enabled: true } config)
+            store.Save(config with { Enabled = false, UserPaused = false, TurnedOffReason = SyncConfig.TurnedOffRestored });
 
         if (secrets is not null)
             await secrets.DeleteAsync(SyncFiles.RingSecretKey, cancellationToken).ConfigureAwait(false);

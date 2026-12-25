@@ -19,11 +19,11 @@ public sealed partial class DatabaseStore
         {
             var ct = write.CancellationToken;
             if (await ReadDatabaseAsync(write.Connection, write.Transaction, id, ct).ConfigureAwait(false) is not { } source)
-                return DatabaseResult<string>.Fail(DatabaseFailureKind.DatabaseMissing, $"Database {id} was not found.");
+                return DatabaseResult<string>.Refuse(DatabaseFailureKind.DatabaseMissing, $"Database {id} was not found.");
 
             var host = await write.GetNoteAsync(hostNoteId).ConfigureAwait(false);
             if (host is null || await write.IsNoteHeldAsync(hostNoteId).ConfigureAwait(false))
-                return DatabaseResult<string>.Fail(DatabaseFailureKind.HostUnavailable, $"Host note {hostNoteId} is not available.");
+                return DatabaseResult<string>.Refuse(DatabaseFailureKind.HostUnavailable, $"Host note {hostNoteId} is not available.");
 
             var title = source.Record.Title;
             if (source.Record.Placement == DatabaseNames.PlacementPage)
@@ -49,15 +49,15 @@ public sealed partial class DatabaseStore
         {
             var ct = write.CancellationToken;
             if (await ReadDatabaseAsync(write.Connection, write.Transaction, databaseId, ct).ConfigureAwait(false) is not { } database)
-                return DatabaseResult<DatabaseRow>.Fail(DatabaseFailureKind.DatabaseMissing, $"Database {databaseId} was not found.");
+                return DatabaseResult<DatabaseRow>.Refuse(DatabaseFailureKind.DatabaseMissing, $"Database {databaseId} was not found.");
             var host = await write.GetNoteAsync(database.Record.HostNoteId).ConfigureAwait(false);
             if (host is null || await write.IsNoteHeldAsync(host.NoteId).ConfigureAwait(false))
-                return DatabaseResult<DatabaseRow>.Fail(DatabaseFailureKind.HostUnavailable, $"Host note {database.Record.HostNoteId} is not available.");
+                return DatabaseResult<DatabaseRow>.Refuse(DatabaseFailureKind.HostUnavailable, $"Host note {database.Record.HostNoteId} is not available.");
             if (await ReadRowAsync(write.Connection, write.Transaction, noteId, ct).ConfigureAwait(false) is not { } source
                 || source.Row.DatabaseId != databaseId
                 || await write.GetNoteAsync(noteId).ConfigureAwait(false) is not { } note)
             {
-                return DatabaseResult<DatabaseRow>.Fail(DatabaseFailureKind.RowMissing, $"Row {noteId} was not found.");
+                return DatabaseResult<DatabaseRow>.Refuse(DatabaseFailureKind.RowMissing, $"Row {noteId} was not found.");
             }
 
             var row = await PlanRowAsync(write, copies, source.Row, note, host).ConfigureAwait(false);
@@ -178,7 +178,7 @@ public sealed partial class DatabaseStore
     private async Task WriteCopiesAsync(NoteCommitStore.SharedWrite write, Copies copies)
     {
         foreach (var note in copies.Notes)
-            PointAt(note.Blocks, copies.NewIds);
+            DatabaseNoteParticipant.RewriteDatabaseIds(note.Blocks, id => copies.NewIds.GetValueOrDefault(id, id));
 
         var created = await write.CreateNotesAsync(copies.Notes).ConfigureAwait(false);
         if (!created.IsSuccess)
@@ -189,16 +189,6 @@ public sealed partial class DatabaseStore
         {
             await UpsertDatabaseAsync(write, record with { CreatedAt = now, UpdatedAt = now }).ConfigureAwait(false);
             await InsertKeyedRowsAsync(write, record.Id, rows, now).ConfigureAwait(false);
-        }
-    }
-
-    private static void PointAt(IReadOnlyList<Block>? blocks, Dictionary<string, string> newIds)
-    {
-        foreach (var block in blocks ?? [])
-        {
-            if (block.Payload is DatabasePayload payload && newIds.TryGetValue(payload.DatabaseId, out var id))
-                block.Payload = payload with { DatabaseId = id };
-            PointAt(block.Children, newIds);
         }
     }
 

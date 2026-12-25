@@ -43,7 +43,7 @@ internal sealed partial class SyncRun
         var seq = _state.NextSeq++;
         _state.Snapshots.Since++;
         var packed = SyncCodec.Pack(new SyncChangeset(_state.DeviceId, seq, batch));
-        var sealedBytes = _library.Sealer.Seal(packed, Aad(_library.LibraryId, _state.DeviceId, seq));
+        var sealedBytes = _library.Sealer.Seal(packed, SyncNames.ChangesetData(_library.LibraryId, _state.DeviceId, seq));
         _state.Outbox.Add(new OutboxItem
         {
             Seq = seq,
@@ -66,7 +66,7 @@ internal sealed partial class SyncRun
         {
             var item = _state.Outbox[0];
             await UploadBlobsAsync(item.Blobs, ct).ConfigureAwait(false);
-            var name = ChangesetName(_state.DeviceId, item.Seq);
+            var name = SyncNames.Changeset(_state.DeviceId, item.Seq);
             if (!await _transport.PutNewAsync(name, item.Bytes, ct).ConfigureAwait(false))
             {
                 // A lost reply to an earlier attempt leaves the very same bytes behind. Anything
@@ -86,12 +86,12 @@ internal sealed partial class SyncRun
 
     private async Task PullAsync(CancellationToken ct)
     {
-        var all = await _transport.ListAsync("devices/", null, ct).ConfigureAwait(false);
+        var all = await _transport.ListAsync(SyncNames.Devices, null, ct).ConfigureAwait(false);
         _listing = all;
         var devices = all
-            .Select(i => i.Name.Split('/'))
-            .Where(p => p.Length > 1 && p[1] != _state.DeviceId)
-            .Select(p => p[1])
+            .Select(i => SyncNames.DeviceOf(i.Name))
+            .OfType<string>()
+            .Where(d => d != _state.DeviceId)
             .Distinct(StringComparer.Ordinal)
             .Order(StringComparer.Ordinal)
             .ToList();
@@ -108,7 +108,7 @@ internal sealed partial class SyncRun
             var cursorBefore = _state.Cursors.GetValueOrDefault(device);
             try
             {
-                var prefix = $"devices/{device}/c/";
+                var prefix = SyncNames.Changesets(device);
                 await PullDeviceAsync(device, all.Select(i => i.Name).Where(n => n.StartsWith(prefix, StringComparison.Ordinal)).ToList(), ct).ConfigureAwait(false);
             }
             catch (SyncIntegrityException ex)
@@ -144,14 +144,14 @@ internal sealed partial class SyncRun
     private async Task<long?> PullChangesetsAsync(string device, IReadOnlyList<string> seen, CancellationToken ct)
     {
         var cursor = _state.Cursors.GetValueOrDefault(device);
-        var after = cursor > 0 ? ChangesetName(device, cursor) : null;
-        var listed = await _transport.ListAsync($"devices/{device}/c/", after, ct).ConfigureAwait(false);
+        var after = cursor > 0 ? SyncNames.Changeset(device, cursor) : null;
+        var listed = await _transport.ListAsync(SyncNames.Changesets(device), after, ct).ConfigureAwait(false);
 
         // Either listing can miss a new object. Names from both count.
         long last = 0;
         foreach (var name in listed.Select(i => i.Name).Concat(seen))
         {
-            if (TryParseSeq(name, out var seq) && seq > cursor)
+            if (SyncNames.TryParseChangeset(name, out _, out var seq) && seq > cursor)
                 last = Math.Max(last, seq);
         }
         if (last == 0)
@@ -170,7 +170,7 @@ internal sealed partial class SyncRun
             {
                 while (inFlight.Count < window && next <= last)
                 {
-                    inFlight.Enqueue((next, TryGetAsync(ChangesetName(device, next), stop.Token)));
+                    inFlight.Enqueue((next, TryGetAsync(SyncNames.Changeset(device, next), stop.Token)));
                     next++;
                 }
                 if (inFlight.Count == 0)
@@ -182,7 +182,7 @@ internal sealed partial class SyncRun
                     gap = seq;
                     break;
                 }
-                var changeset = SyncCodec.Unpack(_library.Sealer.Open(bytes, Aad(_library.LibraryId, device, seq)));
+                var changeset = SyncCodec.Unpack(_library.Sealer.Open(bytes, SyncNames.ChangesetData(_library.LibraryId, device, seq)));
                 if (changeset.DeviceId != device || changeset.Seq != seq)
                     throw new SyncIntegrityException("A changeset does not belong to the slot it was found in.");
                 fetched.AddRange(changeset.Records);

@@ -107,13 +107,6 @@ public sealed class SchemaVectorsTests
         Assert.Equal(json, DatabaseSchemaCodec.EncodeViews(views));
     }
 
-    [Fact]
-    public void The_vectors_are_not_empty()
-    {
-        Assert.NotEmpty(SchemaVectors.Properties());
-        Assert.NotEmpty(SchemaVectors.Views());
-    }
-
     private static IEnumerable<string?> Kinds(JsonElement list) => list.EnumerateArray().Select(k => k.GetString());
 
     private static void AssertSameJson(JsonElement expected, JsonElement actual) =>

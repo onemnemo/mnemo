@@ -1,22 +1,16 @@
 using System.Net;
-using System.Net.Http;
-using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using System.Threading.Tasks;
-using Mnemo.Core.Models;
-using Mnemo.Host.Databases;
 using Mnemo.Infrastructure.Services.Databases.Model;
-using Xunit;
+using static Mnemo.Host.Tests.Databases.DatabaseHttp;
 
 namespace Mnemo.Host.Tests.Databases;
 
 /// <summary>
-/// The view, filter and sort routes over a real store: each route's success, 404s and refusal codes, raw
-/// targets refused with their raw siblings unchanged in storage, unknown keys surviving, widths and group
-/// edits, the last view rule, duplicates under new ids, and the order of new views and of sorts.
+/// The view, filter and sort routes over a real store. Covers each route's success, 404s and refusal codes, refused
+/// raw targets with their raw siblings unchanged in storage, surviving unknown keys, width and group edits, the last
+/// view rule, duplicates under new ids and the order of new views and sorts.
 /// </summary>
-[Collection("Database id candidate source")]
 public sealed class DatabaseViewEndpointTests
 {
     private const string Properties =
@@ -53,56 +47,7 @@ public sealed class DatabaseViewEndpointTests
         ]
         """;
 
-    private static async Task<DatabaseHttpHarness> SeedAsync(string views = Views)
-    {
-        var h = new DatabaseHttpHarness();
-        await h.StartAsync();
-        var host = new Note
-        {
-            NoteId = "host",
-            Title = "Tasks page",
-            Blocks = [new Block { Type = BlockType.Database, Payload = new DatabasePayload("db-1"), Spans = [InlineSpan.Plain(string.Empty)] }],
-        };
-        var record = new DatabaseRecord(
-            "db-1",
-            "host",
-            DatabaseNames.PlacementPage,
-            string.Empty,
-            DatabaseSchemaCodec.DecodeProperties(Properties),
-            DatabaseSchemaCodec.DecodeViews(views),
-            default,
-            default);
-        var created = await h.Databases.CreateAsync(record, host, [new NewRow(new Note { NoteId = "r0", Title = string.Empty })]);
-        Assert.True(created.IsSuccess, created.ErrorMessage);
-        return h;
-    }
-
-    /// <summary>Forces the ids the routes mint to come from this list, in order, until disposed.</summary>
-    private static IDisposable Candidates(params string[] values)
-    {
-        var queue = new Queue<string>(values);
-        DatabaseSchemaEndpoints.CandidateSource = _ => queue.Count > 0 ? queue.Dequeue() : throw new InvalidOperationException("Out of candidates.");
-        return new Reset();
-    }
-
-    private sealed class Reset : IDisposable
-    {
-        public void Dispose() => DatabaseSchemaEndpoints.CandidateSource = null;
-    }
-
-    private static StringContent Body(string json) => new(json, Encoding.UTF8, "application/json");
-
-    private static async Task<JsonElement> ReadAsync(HttpResponseMessage response)
-    {
-        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        return document.RootElement.Clone();
-    }
-
-    private static async Task AssertErrorAsync(HttpResponseMessage response, HttpStatusCode status, string code)
-    {
-        Assert.Equal(status, response.StatusCode);
-        Assert.Equal(code, (await ReadAsync(response)).GetProperty("error").GetString());
-    }
+    private static Task<DatabaseHttpHarness> SeedAsync(string views = Views) => StartWithDatabaseAsync(Properties, views);
 
     private static Task<HttpResponseMessage> PostAsync(DatabaseHttpHarness h, string path, string json = "{}") =>
         h.Client.PostAsync("/api/databases/db-1" + path, Body(json));
@@ -115,9 +60,6 @@ public sealed class DatabaseViewEndpointTests
 
     private static async Task<JsonElement> GetAsync(DatabaseHttpHarness h) =>
         await ReadAsync(await h.Client.GetAsync("/api/databases/db-1"));
-
-    private static JsonElement View(JsonElement database, string id) =>
-        database.GetProperty("views").EnumerateArray().First(v => v.GetProperty("id").GetString() == id);
 
     private static string[] ViewIds(JsonElement database) =>
         [.. database.GetProperty("views").EnumerateArray().Select(v => v.GetProperty("id").GetString()!)];
@@ -136,7 +78,7 @@ public sealed class DatabaseViewEndpointTests
 
     private static DateTimeOffset UpdatedAt(JsonElement database) => database.GetProperty("updatedAt").GetDateTimeOffset();
 
-    /// <summary>A refused edit leaves the stored views, as a fresh read returns them, exactly as they were.</summary>
+    /// <summary>A refused edit leaves the stored views exactly as they were on a fresh read.</summary>
     private static async Task AssertViewsUnchangedAsync(DatabaseHttpHarness h, JsonElement before)
     {
         var after = await GetAsync(h);
@@ -147,8 +89,6 @@ public sealed class DatabaseViewEndpointTests
     /// <summary>What a write answered is what a fresh read returns.</summary>
     private static async Task AssertStoredAsync(DatabaseHttpHarness h, JsonElement answered) =>
         Assert.True(SameJson(answered.GetProperty("views"), (await GetAsync(h)).GetProperty("views")));
-
-    // ---- Adding a view ---------------------------------------------------------------------------
 
     [Fact]
     public async Task Adding_a_view_puts_it_last_after_every_valid_order_and_stamps_the_edit()
@@ -207,8 +147,6 @@ public sealed class DatabaseViewEndpointTests
             HttpStatusCode.NotFound,
             "unknown_database");
     }
-
-    // ---- Editing a view --------------------------------------------------------------------------
 
     [Fact]
     public async Task Editing_a_view_changes_the_named_keys_keeps_the_rest_and_stamps_the_edit()
@@ -463,8 +401,6 @@ public sealed class DatabaseViewEndpointTests
             "unknown_database");
     }
 
-    // ---- Deleting a view -------------------------------------------------------------------------
-
     [Fact]
     public async Task Deleting_a_view_removes_it_and_stamps_the_edit()
     {
@@ -531,9 +467,7 @@ public sealed class DatabaseViewEndpointTests
         await AssertErrorAsync(await DeleteAsync(h, "/views/vw222222"), HttpStatusCode.Conflict, "database_last_view");
     }
 
-    // ---- Duplicating a view ----------------------------------------------------------------------
-
-    /// <summary>The readable views as the tabs order them: by key, a missing one first.</summary>
+    /// <summary>The readable views in tab order. Sorted by key with a missing key first.</summary>
     private static string[] TabOrder(JsonElement database) =>
         [.. database.GetProperty("views").EnumerateArray()
             .Where(v => v.GetProperty("name").ValueKind == JsonValueKind.String)
@@ -635,8 +569,8 @@ public sealed class DatabaseViewEndpointTests
         var before = await GetAsync(h);
         await Task.Delay(50);
 
-        // Each list starts with ids that are taken, so the generator has to skip them.
-        using var _ = Candidates(
+        // Each list starts with taken ids that the generator has to skip.
+        using var _ = h.UseIds(
             "vw111111", "cpyview1", "cpyview1",
             "flt11111", "rawf1111", "newflt01", "newflt01", "newflt02", "newflt03", "newflt01",
             "srt11111", "raws1111", "newsrt01", "newsrt02", "newsrt03");
@@ -685,7 +619,7 @@ public sealed class DatabaseViewEndpointTests
         AssertCopied(source.GetProperty("sorts"), stored.GetProperty("sorts"));
     }
 
-    /// <summary>The copy holds every key of the source's list, in order, except that the ids differ.</summary>
+    /// <summary>The copy holds every key of the source's list in order. Only the ids differ.</summary>
     private static void AssertCopied(JsonElement source, JsonElement copy)
     {
         Assert.Equal(source.GetArrayLength(), copy.GetArrayLength());
@@ -710,8 +644,6 @@ public sealed class DatabaseViewEndpointTests
         await AssertErrorAsync(await PostAsync(h, "/views/vw333333/duplicate"), HttpStatusCode.BadRequest, "database_element_readonly");
         await AssertViewsUnchangedAsync(h, before);
     }
-
-    // ---- Filters ---------------------------------------------------------------------------------
 
     [Fact]
     public async Task Adding_a_filter_appends_it_with_a_minted_id_and_keeps_the_value_as_sent()
@@ -746,7 +678,7 @@ public sealed class DatabaseViewEndpointTests
     {
         await using var h = await SeedAsync();
 
-        using var _ = Candidates("flt11111", "rawf1111", "vw111111", "title", "newflt01");
+        using var _ = h.UseIds("flt11111", "rawf1111", "vw111111", "title", "newflt01");
         var after = await ReadAsync(await PostAsync(h, "/views/vw222222/filters", """{"propertyId":"title","condition":"is_empty"}"""));
 
         Assert.Equal(["newflt01"], ChildIds(View(after, "vw222222"), "filters"));
@@ -912,8 +844,6 @@ public sealed class DatabaseViewEndpointTests
         await AssertErrorAsync(await DeleteAsync(h, "/views/vw111111/filters/flt11111"), HttpStatusCode.NotFound, "unknown_filter");
         await AssertErrorAsync(await DeleteAsync(h, "/views/nope1234/filters/flt33333"), HttpStatusCode.NotFound, "unknown_view");
     }
-
-    // ---- Sorts -----------------------------------------------------------------------------------
 
     [Fact]
     public async Task Adding_a_sort_appends_it_with_a_minted_id_and_stamps_the_edit()
@@ -1085,5 +1015,24 @@ public sealed class DatabaseViewEndpointTests
         await AssertErrorAsync(await h.Client.PutAsync(root + "/vw111111/sorts/srt11111", Body("""{"set":{"direction":"asc"}}""")), HttpStatusCode.NotFound, "unknown_database");
         await AssertErrorAsync(await h.Client.PutAsync(root + "/vw111111/sorts/srt11111/position", Body("{}")), HttpStatusCode.NotFound, "unknown_database");
         await AssertErrorAsync(await h.Client.DeleteAsync(root + "/vw111111/sorts/srt11111"), HttpStatusCode.NotFound, "unknown_database");
+    }
+
+    [Fact]
+    public async Task A_deeply_nested_filter_value_is_refused_and_the_database_still_reads()
+    {
+        await using var h = await SeedAsync();
+        var before = await GetAsync(h);
+        var nested = new string('[', 61) + new string(']', 61);
+
+        await AssertErrorAsync(
+            await PostAsync(h, "/views/vw111111/filters", $$"""{"propertyId":"txt11111","condition":"contains","value":{{nested}}}"""),
+            HttpStatusCode.BadRequest,
+            "invalid_request");
+        await AssertErrorAsync(
+            await PutAsync(h, "/views/vw111111/filters/flt11111", $$$"""{"set":{"value":{{{nested}}}}}"""),
+            HttpStatusCode.BadRequest,
+            "invalid_request");
+
+        await AssertViewsUnchangedAsync(h, before);
     }
 }

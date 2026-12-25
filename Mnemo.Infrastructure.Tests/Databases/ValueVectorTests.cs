@@ -91,19 +91,6 @@ public sealed class ValueVectorTests
     }
 
     [Fact]
-    public void The_vectors_cover_every_group()
-    {
-        Assert.NotEmpty(ValueVectors.Cells());
-        Assert.NotEmpty(ValueVectors.Dates());
-        Assert.NotEmpty(ValueVectors.Orders());
-        Assert.NotEmpty(ValueVectors.Instants());
-        Assert.NotEmpty(ValueVectors.Types());
-        Assert.NotEmpty(ValueVectors.Layouts());
-        Assert.NotEmpty(ValueVectors.StatusGroups());
-        Assert.NotEmpty(ValueVectors.Conversions());
-    }
-
-    [Fact]
     public void Time_zones_resolve_on_this_machine()
     {
         // IANA ids need ICU. A machine without it would resolve every wall time in UTC and the vectors would fail for

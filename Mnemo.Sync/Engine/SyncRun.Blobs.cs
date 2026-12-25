@@ -17,10 +17,6 @@ internal sealed partial class SyncRun
     private int _blobsRejected;
     private int _blobsSkipped;
 
-    private static string BlobName(string blobId) => "blobs/" + blobId;
-
-    private static string BlobAad(string libraryId, string blobId) => $"{libraryId}|blob|{blobId}";
-
     /// <summary>The assets the live records in a batch name that this device holds and has not uploaded yet.</summary>
     private List<string> LocalReferences(List<SyncRecord> batch)
     {
@@ -43,8 +39,8 @@ internal sealed partial class SyncRun
 
     private async Task<Dictionary<string, long>> ListRemoteBlobsAsync(CancellationToken ct)
     {
-        var listed = await _transport.ListAsync("blobs/", null, ct).ConfigureAwait(false);
-        _remoteBlobs = listed.ToDictionary(i => i.Name["blobs/".Length..], i => i.Size, StringComparer.Ordinal);
+        var listed = await _transport.ListAsync(SyncNames.Blobs, null, ct).ConfigureAwait(false);
+        _remoteBlobs = listed.ToDictionary(i => i.Name[SyncNames.Blobs.Length..], i => i.Size, StringComparer.Ordinal);
         return _remoteBlobs;
     }
 
@@ -82,7 +78,7 @@ internal sealed partial class SyncRun
                 _blobsNotSent.Add(name);
                 continue;
             }
-            var sealedBytes = _library.Sealer.Seal(SyncCodec.PackBlob(plain), BlobAad(_library.LibraryId, blobId));
+            var sealedBytes = _library.Sealer.Seal(SyncCodec.PackBlob(plain), SyncNames.BlobData(_library.LibraryId, blobId));
             if (sealedBytes.Length > _transport.Capabilities.MaxObjectBytes)
             {
                 _state.DropUnsent(name);
@@ -94,7 +90,7 @@ internal sealed partial class SyncRun
             // False means the blob is already there, from another device or an attempt whose reply was lost.
             try
             {
-                await _transport.PutNewAsync(BlobName(blobId), sealedBytes, ct).ConfigureAwait(false);
+                await _transport.PutNewAsync(SyncNames.Blob(blobId), sealedBytes, ct).ConfigureAwait(false);
             }
             catch (SyncTransportException ex) when (ex.Failure == SyncTransportFailure.TooLarge)
             {
@@ -196,7 +192,7 @@ internal sealed partial class SyncRun
         byte[] sealedBytes;
         try
         {
-            sealedBytes = await _transport.GetAsync(BlobName(blobId), ct).ConfigureAwait(false);
+            sealedBytes = await _transport.GetAsync(SyncNames.Blob(blobId), ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is IOException
             || ex is SyncTransportException { Failure: SyncTransportFailure.NotFound or SyncTransportFailure.Transient or SyncTransportFailure.RateLimited })
@@ -207,7 +203,7 @@ internal sealed partial class SyncRun
 
         try
         {
-            var plain = SyncCodec.UnpackBlob(_library.Sealer.Open(sealedBytes, BlobAad(_library.LibraryId, blobId)));
+            var plain = SyncCodec.UnpackBlob(_library.Sealer.Open(sealedBytes, SyncNames.BlobData(_library.LibraryId, blobId)));
             if (await _assets!.WriteVerifiedAsync(name, plain, ct).ConfigureAwait(false))
             {
                 _state.Unwant(name);

@@ -72,9 +72,5 @@ public sealed class DatabaseResult<T>
 
     public static DatabaseResult<T> Success(T value) => new(value, null);
 
-    /// <summary>A write that was refused.</summary>
-    public static DatabaseResult<T> Fail(DatabaseFailureKind kind, string message) => new(default, new DatabaseFailure(kind, message));
-
-    /// <summary>A write that was refused with a stable code.</summary>
-    public static DatabaseResult<T> Fail(DatabaseFailureKind kind, string message, string code) => new(default, new DatabaseFailure(kind, message) { Code = code });
+    public static DatabaseResult<T> Refuse(DatabaseFailureKind kind, string message, string? code = null) => new(default, new DatabaseFailure(kind, message) { Code = code });
 }

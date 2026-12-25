@@ -84,22 +84,12 @@ public sealed class SettingsSyncAdapter : ISyncPartialScanAdapter
         if (!IsSynced(entityId))
             return new SyncApplyResult(SyncApplyStatus.Applied, body);
 
-        if (await ReadAsync(entityId).ConfigureAwait(false) != expectedLocalBody)
+        JsonElement? value = body is null ? null : JsonDocument.Parse(body).RootElement.Clone();
+        var saved = await _storage.ReplaceAsync(entityId, value, stored => BodyOf(stored) == expectedLocalBody).ConfigureAwait(false);
+        if (!saved.IsSuccess)
+            throw new InvalidOperationException(saved.ErrorMessage ?? $"Could not save the setting '{entityId}'.", saved.Exception);
+        if (!saved.Value)
             return new SyncApplyResult(SyncApplyStatus.Stale);
-
-        if (body is null)
-        {
-            var deleted = await _storage.DeleteAsync(entityId).ConfigureAwait(false);
-            if (!deleted.IsSuccess)
-                throw new InvalidOperationException(deleted.ErrorMessage ?? $"Could not remove the setting '{entityId}'.", deleted.Exception);
-        }
-        else
-        {
-            var value = JsonDocument.Parse(body).RootElement.Clone();
-            var saved = await _storage.SaveAsync(entityId, value).ConfigureAwait(false);
-            if (!saved.IsSuccess)
-                throw new InvalidOperationException(saved.ErrorMessage ?? $"Could not save the setting '{entityId}'.", saved.Exception);
-        }
         _cache.Invalidate(entityId);
         return new SyncApplyResult(SyncApplyStatus.Applied, await ReadAsync(entityId).ConfigureAwait(false));
     }
@@ -151,9 +141,12 @@ public sealed class SettingsSyncAdapter : ISyncPartialScanAdapter
     {
         var loaded = await _storage.LoadAsync<JsonElement?>(key).ConfigureAwait(false);
         if (loaded.IsSuccess)
-            return loaded.Value is { ValueKind: not JsonValueKind.Null } element ? JsonMerge.Canonicalize(element.GetRawText()) : null;
+            return BodyOf(loaded.Value);
         if (loaded.Exception is not null)
             throw new InvalidOperationException($"Could not read the setting '{key}'.", loaded.Exception);
         return null;
     }
+
+    private static string? BodyOf(JsonElement? stored) =>
+        stored is { ValueKind: not JsonValueKind.Null } element ? JsonMerge.Canonicalize(element.GetRawText()) : null;
 }

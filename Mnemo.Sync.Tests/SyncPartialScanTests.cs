@@ -46,7 +46,7 @@ public sealed class SyncPartialScanTests
         var transport = new FakeSyncTransport(new FakeSyncStore());
         var library = await LibraryTestKit.OpenOrCreateAsync(transport, SyncDevice.Passphrase, 0, SyncDevice.FastKdf, default, minimumIterations: 1000);
         var engine = new SyncEngine(transport, library, new[] { adapter }, new InMemorySyncStateStore(), new ManualTimeProvider(), "a");
-        return scan => engine.SyncOnceAsync(default, false, scan);
+        return scan => engine.SyncOnceAsync(default, scan: scan);
     }
 
     private static SyncScan Ids(string kind, params string[] ids) =>

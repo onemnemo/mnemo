@@ -79,6 +79,14 @@ internal sealed class NoteStoreKit : IAsyncDisposable
     public static Note NewNote(string? id = null, string title = "Note", string? folderId = null) =>
         new() { NoteId = id ?? Guid.NewGuid().ToString(), Title = title, FolderId = folderId };
 
+    public static Block DatabaseBlock(string id, List<Block>? children = null) => new()
+    {
+        Type = BlockType.Database,
+        Payload = new DatabasePayload(id),
+        Spans = [InlineSpan.Plain(string.Empty)],
+        Children = children,
+    };
+
     /// <summary>Every stored note row by id, read straight from the key and value table.</summary>
     public async Task<Dictionary<string, Note>> StoredNotesAsync()
     {
@@ -177,4 +185,10 @@ internal sealed class NoteStoreKit : IAsyncDisposable
             // A scratch folder that outlives the run does not fail the test.
         }
     }
+}
+
+/// <summary>Reports on the caller's thread. <see cref="Progress{T}"/> posts to another one.</summary>
+internal sealed class SynchronousProgress(Action<int> report) : IProgress<int>
+{
+    public void Report(int value) => report(value);
 }

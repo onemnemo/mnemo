@@ -21,7 +21,7 @@ public sealed class SyncScanTests
         a.Rows.Put("r1", "{\"n\":1}");
         a.Docs.Put("d1", "{\"blocks\":[]}");
 
-        a.Scan = SyncScan.Hinted(new[] { "row" });
+        a.Scan = SyncScan.Hinted(new Dictionary<string, IReadOnlySet<string>?> { ["row"] = null });
         var hinted = await a.RunAsync();
 
         Assert.Equal(1, hinted.Emitted);
@@ -60,7 +60,7 @@ public sealed class SyncScanTests
         await a.RunAsync();
         a.Rows.Remove("r1");
 
-        a.Scan = SyncScan.Hinted(new[] { "doc" });
+        a.Scan = SyncScan.Hinted(new Dictionary<string, IReadOnlySet<string>?> { ["doc"] = null });
         Assert.Equal(0, (await a.RunAsync()).Emitted);
 
         a.Scan = SyncScan.Full;
@@ -81,11 +81,11 @@ public sealed class SyncScanTests
     }
 
     [Fact]
-    public void The_start_a_manual_sync_a_reconcile_and_the_slow_timer_scan_everything_and_clear_the_hints()
+    public void The_start_a_manual_sync_and_the_slow_timer_scan_everything_and_clear_the_hints()
     {
         var hints = new SyncHints();
         var planner = new SyncPlanner(hints);
-        foreach (var trigger in new[] { SyncTrigger.Start, SyncTrigger.Manual, SyncTrigger.Reconcile, SyncTrigger.SlowTimer })
+        foreach (var trigger in new[] { SyncTrigger.Start, SyncTrigger.Manual, SyncTrigger.SlowTimer })
         {
             hints.Changed("row");
             Assert.Equal(SyncScanMode.Full, planner.Plan(trigger).Mode);

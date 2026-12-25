@@ -33,7 +33,7 @@ public static class OptionsFromValues
         string toType,
         IReadOnlyList<DatabaseRow> rows,
         int maxName,
-        Func<string> mint)
+        Func<string> newId)
     {
         var options = new List<Element<SelectOption>>(property.Config?.Options ?? []);
         if (toType == PropertyTypes.Status)
@@ -53,7 +53,7 @@ public static class OptionsFromValues
         }
 
         var isMulti = toType == PropertyTypes.Multi;
-        var minted = new Dictionary<string, string>(StringComparer.Ordinal);
+        var added = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var row in rows)
         {
             if (!row.Values.TryGetValue(property.Id, out var cell) || NamesOf(cell, isMulti, maxName) is not { } names)
@@ -61,11 +61,11 @@ public static class OptionsFromValues
 
             foreach (var name in names)
             {
-                if (idByName.ContainsKey(name) || minted.ContainsKey(name))
+                if (idByName.ContainsKey(name) || added.ContainsKey(name))
                     continue;
 
-                var id = mint();
-                minted[name] = id;
+                var id = newId();
+                added[name] = id;
                 options.Add(Element<SelectOption>.Of(new SelectOption(id)
                 {
                     Name = name,
@@ -74,7 +74,7 @@ public static class OptionsFromValues
             }
         }
 
-        string IdFor(string name) => idByName.TryGetValue(name, out var existing) ? existing : minted[name];
+        string IdFor(string name) => idByName.TryGetValue(name, out var existing) ? existing : added[name];
 
         return new Plan(options, values =>
         {

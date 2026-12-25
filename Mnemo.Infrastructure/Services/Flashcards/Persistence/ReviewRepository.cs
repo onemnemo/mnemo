@@ -39,9 +39,6 @@ public interface IReviewRepository
     /// <summary>Writes an event from a backup. Skipped when its Uid is already stored.</summary>
     Task<long> RestoreEventAsync(SqliteConnection conn, SqliteTransaction tx, FlashcardReviewEvent reviewEvent, CancellationToken cancellationToken);
 
-    /// <summary>The event's own Uid or its derived one, stepped a tick at a time until none stores it.</summary>
-    Task<string> FreeEventUidAsync(SqliteConnection conn, SqliteTransaction tx, FlashcardReviewEvent reviewEvent, CancellationToken cancellationToken);
-
     /// <summary>Every event of a deck, oldest first. Includes the events of cards in the trash.</summary>
     Task<IReadOnlyList<FlashcardReviewEvent>> ListEventsForDeckAsync(SqliteConnection conn, string deckId, CancellationToken cancellationToken);
 
@@ -83,33 +80,38 @@ public interface IReviewRepository
 /// <inheritdoc />
 public sealed partial class ReviewRepository : IReviewRepository
 {
+    private const string ReviewColumns =
+        "CardId, DeckId, SessionId, Grade, ReviewedAt, ElapsedDays, ScheduledDays, StabilityAfter, DifficultyAfter, StateBefore, StateAfter, Origin, Uid, ParamsId, TzId, TzOffsetMinutes, StepIndexAfter, DueAfter";
+
+    private const string ReviewValues =
+        "$card, $deck, $session, $grade, $at, $elapsed, $scheduled, $stab, $diff, $before, $state, $origin, $uid, $params, $tz, $tzoff, $step, $dueafter";
+
     public async Task<long> AppendAsync(SqliteConnection conn, SqliteTransaction tx, FlashcardReviewLog log, CancellationToken cancellationToken)
     {
         var uid = log.Uid ?? await FreeUidAsync(conn, tx, log, cancellationToken).ConfigureAwait(false);
         await using var cmd = conn.CreateCommand();
         cmd.Transaction = tx;
-        cmd.CommandText = """
-            INSERT INTO FlashcardReviews
-                (CardId, DeckId, SessionId, Grade, ReviewedAt, ElapsedDays, ScheduledDays, StabilityAfter, DifficultyAfter, StateBefore, StateAfter, Origin, Uid, ParamsId, TzId, TzOffsetMinutes, StepIndexAfter, DueAfter)
-            VALUES ($card, $deck, $session, $grade, $at, $elapsed, $scheduled, $stab, $diff, $before, $state, $origin, $uid, $params, $tz, $tzoff, $step, $dueafter);
-            SELECT last_insert_rowid();
-            """;
+        cmd.CommandText = $"INSERT INTO FlashcardReviews ({ReviewColumns}) VALUES ({ReviewValues}); SELECT last_insert_rowid();";
         BindReview(cmd, log, uid);
         var id = await cmd.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
         return Convert.ToInt64(id);
     }
 
-    public async Task<string> FreeUidAsync(SqliteConnection conn, SqliteTransaction tx, FlashcardReviewLog log, CancellationToken cancellationToken)
+    public Task<string> FreeUidAsync(SqliteConnection conn, SqliteTransaction tx, FlashcardReviewLog log, CancellationToken cancellationToken) =>
+        FreeUidAsync(conn, tx, "FlashcardReviews", log.Uid, step => ReviewUid.For(log.CardId, log.ReviewedAt.AddTicks(step), log.Grade, log.Origin), cancellationToken);
+
+    /// <param name="table">A table name from this class. It becomes part of the statement.</param>
+    /// <param name="derive">The derived id a number of ticks later.</param>
+    private static async Task<string> FreeUidAsync(
+        SqliteConnection conn, SqliteTransaction tx, string table, string? own, Func<int, string> derive, CancellationToken cancellationToken)
     {
         await using var cmd = conn.CreateCommand();
         cmd.Transaction = tx;
-        cmd.CommandText = "SELECT 1 FROM FlashcardReviews WHERE Uid = $uid LIMIT 1;";
+        cmd.CommandText = $"SELECT 1 FROM {table} WHERE Uid = $uid LIMIT 1;";
         var uidParam = cmd.Parameters.Add("$uid", SqliteType.Text);
         for (var step = 0; ; step++)
         {
-            var uid = step == 0 && log.Uid is not null
-                ? log.Uid
-                : ReviewUid.For(log.CardId, log.ReviewedAt.AddTicks(step), log.Grade, log.Origin);
+            var uid = step == 0 && own is not null ? own : derive(step);
             uidParam.Value = uid;
             if (await cmd.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is null)
                 return uid;
@@ -168,12 +170,7 @@ public sealed partial class ReviewRepository : IReviewRepository
         {
             await using var cmd = conn.CreateCommand();
             cmd.Transaction = tx;
-            cmd.CommandText = """
-                INSERT INTO FlashcardReviews
-                    (Id, CardId, DeckId, SessionId, Grade, ReviewedAt, ElapsedDays, ScheduledDays, StabilityAfter, DifficultyAfter, StateBefore, StateAfter, Origin, Uid, ParamsId, TzId, TzOffsetMinutes, StepIndexAfter, DueAfter)
-                VALUES ($id, $card, $deck, $session, $grade, $at, $elapsed, $scheduled, $stab, $diff, $before, $state, $origin, $uid, $params, $tz, $tzoff, $step, $dueafter)
-                ON CONFLICT(Id) DO NOTHING;
-                """;
+            cmd.CommandText = $"INSERT INTO FlashcardReviews (Id, {ReviewColumns}) VALUES ($id, {ReviewValues}) ON CONFLICT(Id) DO NOTHING;";
             cmd.Parameters.AddWithValue("$id", log.Id);
             BindReview(cmd, log, uid);
             var rows = await cmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
@@ -187,13 +184,7 @@ public sealed partial class ReviewRepository : IReviewRepository
     public async Task<IReadOnlyList<FlashcardReviewLog>> ListAllForDeckAsync(SqliteConnection conn, string deckId, CancellationToken cancellationToken)
     {
         await using var cmd = conn.CreateCommand();
-        cmd.CommandText = """
-            SELECT Id, CardId, DeckId, SessionId, Grade, ReviewedAt, ElapsedDays, ScheduledDays,
-                   StabilityAfter, DifficultyAfter, StateBefore, StateAfter, Origin, Uid, ParamsId, TzId, TzOffsetMinutes, StepIndexAfter, DueAfter
-            FROM FlashcardReviews
-            WHERE DeckId = $deck
-            ORDER BY Id;
-            """;
+        cmd.CommandText = $"SELECT Id, {ReviewColumns} FROM FlashcardReviews WHERE DeckId = $deck ORDER BY Id;";
         cmd.Parameters.AddWithValue("$deck", deckId);
         var logs = new List<FlashcardReviewLog>();
         await using var reader = await cmd.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);

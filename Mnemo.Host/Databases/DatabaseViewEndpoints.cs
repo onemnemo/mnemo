@@ -3,14 +3,13 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Mnemo.Core.Identity;
 using Mnemo.Core.Services;
-using Mnemo.Host.Contracts;
 using Mnemo.Host.Contracts.Databases;
-using Mnemo.Host.Library;
-using Mnemo.Host.Notes;
 using Mnemo.Infrastructure.Services.Databases.Model;
 using Mnemo.Infrastructure.Services.Databases.Persistence;
 using static Mnemo.Host.Contracts.Input;
+using static Mnemo.Host.Databases.DatabaseRefusals;
 using static Mnemo.Infrastructure.Services.Databases.Model.DatabaseNames;
 
 namespace Mnemo.Host.Databases;
@@ -23,6 +22,7 @@ public static partial class DatabaseSchemaEndpoints
     private const int MaxCondition = 32;
     private const int MaxEntries = 1000;
     private const int MaxFilterValueBytes = 4096;
+    private const int MaxFilterValueDepth = 8;
     private const double MinWidth = 40;
     private const double MaxWidth = 2000;
 
@@ -42,59 +42,67 @@ public static partial class DatabaseSchemaEndpoints
         endpoints.MapDelete("/api/databases/{id}/views/{viewId}/sorts/{sortId}", DeleteSortAsync);
     }
 
-    // ---- Refusals ----------------------------------------------------------------------------------
-
-    private static IResult UnknownFilter(string id) =>
-        Results.NotFound(new ErrorDto("unknown_filter", $"No filter '{id}' on that view."));
-
-    private static IResult UnknownSort(string id) =>
-        Results.NotFound(new ErrorDto("unknown_sort", $"No sort '{id}' on that view."));
-
-    private static IResult ViewLayout(string message) =>
-        Results.BadRequest(new ErrorDto("database_view_layout", message));
-
-    private static IResult LastView() =>
-        Results.Conflict(new ErrorDto("database_last_view", "A database keeps at least one view this version can show."));
-
-    // ---- Finding and replacing ---------------------------------------------------------------------
-
     /// <summary>The view a route names. Returns the refusal when it is missing or cannot be read.</summary>
     private static (int Index, DatabaseView? View, IResult? Refusal) ViewTarget(DatabaseRecord record, string viewId)
     {
-        var found = Find(record.Views, viewId, v => v.Id);
-        if (found.Kind == FoundKind.Missing)
-            return (-1, null, UnknownView(viewId));
-        if (found.Kind == FoundKind.Raw)
-            return (-1, null, ReadOnlyElement(viewId));
-
-        return (found.Index, record.Views[found.Index].Item!, null);
+        var (views, index, refusal) = Child(record.Views, viewId, v => v.Id, UnknownView);
+        return refusal is null ? (index, views[index].Item, null) : (-1, null, refusal);
     }
 
-    private static Outcome WithView(DatabaseRecord record, int index, DatabaseView view)
-    {
-        var views = new List<Element<DatabaseView>>(record.Views)
-        {
-            [index] = Element<DatabaseView>.Of(view),
-        };
-        return Outcome.Changed(record with { Views = views });
-    }
-
-    /// <summary>A copy of a view's filters or sorts and the place of one decoded element in it, or the refusal.</summary>
-    private static (List<Element<T>> List, int Index, IResult? Refusal) Child<T>(
-        IReadOnlyList<Element<T>>? source,
+    /// <summary>Like <see cref="EditAsync"/>, for a change to one view. The callback returns the changed view or a refusal.</summary>
+    private static Task<IResult> EditOneViewAsync(
         string id,
-        Func<T, string> idOf,
-        Func<string, IResult> unknown) where T : class
-    {
-        var list = new List<Element<T>>(source ?? []);
-        var found = Find(list, id, idOf);
-        if (found.Kind == FoundKind.Missing)
-            return (list, -1, unknown(id));
-        if (found.Kind == FoundKind.Raw)
-            return (list, -1, ReadOnlyElement(id));
+        string viewId,
+        Func<DatabaseRecord, DatabaseView, (DatabaseView? View, IResult? Refusal)> change,
+        IDatabaseStore databases,
+        INoteService notes,
+        CancellationToken cancellationToken) =>
+        EditAsync(id, record =>
+        {
+            var (index, view, refusal) = ViewTarget(record, viewId);
+            if (view is null)
+                return Outcome.Refuse(refusal!);
 
-        return (list, found.Index, null);
-    }
+            var (changed, changeRefusal) = change(record, view);
+            if (changed is null)
+                return Outcome.Refuse(changeRefusal!);
+
+            var views = new List<Element<DatabaseView>>(record.Views) { [index] = Element<DatabaseView>.Of(changed) };
+            return Outcome.Changed(record with { Views = views });
+        }, databases, notes, cancellationToken);
+
+    /// <summary>The filters or the sorts of a view with what the routes need to edit one of them.</summary>
+    private sealed record ViewList<T>(
+        Func<DatabaseView, IReadOnlyList<Element<T>>?> Of,
+        Func<DatabaseView, IReadOnlyList<Element<T>>, DatabaseView> Put,
+        Func<T, string> IdOf,
+        Func<string, IResult> Unknown) where T : class;
+
+    private static readonly ViewList<ViewFilter> Filters =
+        new(view => view.Filters, (view, filters) => view with { Filters = filters }, filter => filter.Id, UnknownFilter);
+
+    private static readonly ViewList<ViewSort> Sorts =
+        new(view => view.Sorts, (view, sorts) => view with { Sorts = sorts }, sort => sort.Id, UnknownSort);
+
+    /// <summary>
+    /// Like <see cref="EditOneViewAsync"/> for one filter or sort. The callback edits the copied list in place or
+    /// returns a refusal.
+    /// </summary>
+    private static Task<IResult> EditListAsync<T>(
+        string id,
+        string viewId,
+        string itemId,
+        ViewList<T> list,
+        Func<DatabaseRecord, List<Element<T>>, int, IResult?> change,
+        IDatabaseStore databases,
+        INoteService notes,
+        CancellationToken cancellationToken) where T : class =>
+        EditOneViewAsync(id, viewId, (record, view) =>
+        {
+            var (items, index, refusal) = Child(list.Of(view), itemId, list.IdOf, list.Unknown);
+            refusal ??= change(record, items, index);
+            return refusal is null ? (list.Put(view, items), null) : (null, refusal);
+        }, databases, notes, cancellationToken);
 
     /// <summary>
     /// A filter, sort or group may use a property that this version can read and that is not deleted. The Name
@@ -113,14 +121,12 @@ public static partial class DatabaseSchemaEndpoints
             : null;
     }
 
-    // ---- Reading a body ----------------------------------------------------------------------------
-
     private static IResult? ReadPropertyId(string? value, out string? propertyId)
     {
         propertyId = Blank(value);
         if (propertyId is null)
             return Invalid("A property id is needed.");
-        return propertyId.Length > MaxName ? Invalid($"A property id is longer than {MaxName} characters.") : null;
+        return propertyId.Length > DatabaseLimits.Name ? Invalid($"A property id is longer than {DatabaseLimits.Name} characters.") : null;
     }
 
     private static IResult? CheckCondition(string? condition) =>
@@ -132,10 +138,19 @@ public static partial class DatabaseSchemaEndpoints
     {
         if (value.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined)
             return Invalid($"'{key}' is null. Use clear to remove a value.");
+        if (IsDeeperThan(value, MaxFilterValueDepth))
+            return Invalid($"'{key}' is nested more than {MaxFilterValueDepth} levels deep.");
         return Encoding.UTF8.GetByteCount(value.GetRawText()) > MaxFilterValueBytes
             ? Invalid($"'{key}' is larger than {MaxFilterValueBytes} bytes.")
             : null;
     }
+
+    private static bool IsDeeperThan(JsonElement value, int levels) => value.ValueKind switch
+    {
+        JsonValueKind.Array => levels == 0 || value.EnumerateArray().Any(item => IsDeeperThan(item, levels - 1)),
+        JsonValueKind.Object => levels == 0 || value.EnumerateObject().Any(field => IsDeeperThan(field.Value, levels - 1)),
+        _ => false,
+    };
 
     private static IResult? CheckDirection(string? direction) =>
         direction is "asc" or "desc" ? null : Invalid("A direction is asc or desc.");
@@ -143,29 +158,35 @@ public static partial class DatabaseSchemaEndpoints
     private static IResult? ReadVisible(Dictionary<string, JsonElement>? set, out List<string>? visible)
     {
         visible = null;
-        if (set is null || !set.TryGetValue("visible", out var element))
-            return null;
-        if (element.ValueKind != JsonValueKind.Array)
-            return Invalid("'visible' must be a list.");
+        return set is not null && set.TryGetValue("visible", out var element)
+            ? ReadKeys(element, "'visible'", "property id", out visible)
+            : null;
+    }
 
+    /// <summary>Reads a list of distinct, non-empty texts.</summary>
+    private static IResult? ReadKeys(JsonElement element, string label, string what, out List<string>? keys)
+    {
+        keys = null;
+        if (element.ValueKind != JsonValueKind.Array)
+            return Invalid($"{label} must be a list.");
         if (element.GetArrayLength() > MaxEntries)
-            return Invalid($"'visible' holds more than {MaxEntries} entries.");
+            return Invalid($"{label} holds more than {MaxEntries} entries.");
 
         var read = new List<string>();
         var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach (var entry in element.EnumerateArray())
         {
             if (entry.ValueKind != JsonValueKind.String)
-                return Invalid("'visible' holds property ids as text.");
-            var propertyId = entry.GetString()!;
-            if (propertyId.Length == 0 || propertyId.Length > MaxName)
-                return Invalid($"A property id in 'visible' is empty or longer than {MaxName} characters.");
-            if (!seen.Add(propertyId))
-                return Invalid($"'visible' lists '{propertyId}' twice.");
-            read.Add(propertyId);
+                return Invalid($"{label} holds each {what} as text.");
+            var key = entry.GetString()!;
+            if (key.Length is 0 or > DatabaseLimits.Name)
+                return Invalid($"{label} has a {what} that is empty or longer than {DatabaseLimits.Name} characters.");
+            if (!seen.Add(key))
+                return Invalid($"{label} names a {what} twice.");
+            read.Add(key);
         }
 
-        visible = read;
+        keys = read;
         return null;
     }
 
@@ -182,8 +203,8 @@ public static partial class DatabaseSchemaEndpoints
         {
             if (read.Count >= MaxEntries)
                 return Invalid($"'widths' holds more than {MaxEntries} entries.");
-            if (entry.Name.Length == 0 || entry.Name.Length > MaxName)
-                return Invalid($"A property id in 'widths' is empty or longer than {MaxName} characters.");
+            if (entry.Name.Length == 0 || entry.Name.Length > DatabaseLimits.Name)
+                return Invalid($"A property id in 'widths' is empty or longer than {DatabaseLimits.Name} characters.");
             if (entry.Value.ValueKind != JsonValueKind.Number
                 || !entry.Value.TryGetDouble(out var width)
                 || !double.IsFinite(width)
@@ -213,13 +234,13 @@ public static partial class DatabaseSchemaEndpoints
         {
             if (read.Count >= MaxEntries)
                 return Invalid($"'calcs' holds more than {MaxEntries} entries.");
-            if (entry.Name.Length == 0 || entry.Name.Length > MaxName)
-                return Invalid($"A property id in 'calcs' is empty or longer than {MaxName} characters.");
+            if (entry.Name.Length == 0 || entry.Name.Length > DatabaseLimits.Name)
+                return Invalid($"A property id in 'calcs' is empty or longer than {DatabaseLimits.Name} characters.");
             if (entry.Value.ValueKind != JsonValueKind.String
                 || entry.Value.GetString() is not { Length: > 0 } calc
-                || calc.Length > MaxName)
+                || calc.Length > DatabaseLimits.Name)
             {
-                return Invalid($"The calculation of '{entry.Name}' must be text of 1 to {MaxName} characters.");
+                return Invalid($"The calculation of '{entry.Name}' must be text of 1 to {DatabaseLimits.Name} characters.");
             }
 
             read[entry.Name] = calc;
@@ -255,7 +276,7 @@ public static partial class DatabaseSchemaEndpoints
                     hideEmpty = field.Value.GetBoolean();
                     break;
                 case "hidden":
-                    if (ReadGroupKeys(field.Value, out hidden) is { } hiddenRefusal)
+                    if (ReadKeys(field.Value, "A group's 'hidden'", "group key", out hidden) is { } hiddenRefusal)
                         return hiddenRefusal;
                     break;
                 default:
@@ -269,34 +290,6 @@ public static partial class DatabaseSchemaEndpoints
         group = new ViewGroup(propertyId) { HideEmpty = hideEmpty, Hidden = hidden };
         return null;
     }
-
-    /// <summary>The group keys of hidden board columns: distinct, non-empty text.</summary>
-    private static IResult? ReadGroupKeys(JsonElement element, out List<string>? keys)
-    {
-        keys = null;
-        if (element.ValueKind != JsonValueKind.Array)
-            return Invalid("A group's 'hidden' must be a list.");
-        if (element.GetArrayLength() > MaxEntries)
-            return Invalid($"A group's 'hidden' holds more than {MaxEntries} entries.");
-
-        var read = new List<string>();
-        var seen = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var entry in element.EnumerateArray())
-        {
-            if (entry.ValueKind != JsonValueKind.String)
-                return Invalid("A group's 'hidden' holds group keys as text.");
-            var key = entry.GetString()!;
-            if (key.Length == 0 || key.Length > MaxName)
-                return Invalid($"A group key in 'hidden' is empty or longer than {MaxName} characters.");
-            if (!seen.Add(key))
-                return Invalid("A group's 'hidden' names a group twice.");
-            read.Add(key);
-        }
-
-        keys = read;
-        return null;
-    }
-
 
     /// <summary>The highest order among decoded views whose order is a valid sort key, or null when none has one.</summary>
     private static string? HighestOrder(IReadOnlyList<Element<DatabaseView>> views)
@@ -370,9 +363,9 @@ public static partial class DatabaseSchemaEndpoints
         return await EditAsync(id, record =>
         {
             if (ViewTarget(record, viewId).Refusal is { } refusal)
-                return Outcome.Refused(refusal);
+                return Outcome.Refuse(refusal);
             if (afterId is not null && ViewTarget(record, afterId).Refusal is { } afterRefusal)
-                return Outcome.Refused(afterRefusal);
+                return Outcome.Refuse(afterRefusal);
 
             return Outcome.Changed(record with { Views = Placed(record.Views, viewId, afterId) });
         }, databases, notes, cancellationToken).ConfigureAwait(false);
@@ -383,22 +376,23 @@ public static partial class DatabaseSchemaEndpoints
         AddDatabaseViewDto body,
         IDatabaseStore databases,
         INoteService notes,
+        SidGenerator sids,
         CancellationToken cancellationToken)
     {
         if (CheckName(body.Name, "A view") is { } nameRefusal)
             return nameRefusal;
         var layout = body.Layout;
         if (!Layouts.IsKnown(layout))
-            return ViewLayout("A layout is table, board or list.");
+            return ViewLayout();
         var name = body.Name!;
         var orderFrom = Blank(body.OrderFromViewId);
 
         return await EditAsync(id, record =>
         {
             if (orderFrom is not null && ViewTarget(record, orderFrom).Refusal is { } orderRefusal)
-                return Outcome.Refused(orderRefusal);
+                return Outcome.Refuse(orderRefusal);
 
-            var view = new DatabaseView(Mint(TakenIds(record)))
+            var view = new DatabaseView(new ItemIds(sids, record).Next())
             {
                 Name = name,
                 Layout = layout,
@@ -425,13 +419,13 @@ public static partial class DatabaseSchemaEndpoints
     {
         if (CheckKeys(body.Set, body.Clear, ["name", "layout", "openIn", "visible", "widths", "calcs", "showIcon", "group"], ["visible", "widths", "calcs", "showIcon", "group", "sorts", "filters"]) is { } keys)
             return keys;
-        if (ReadText(body.Set, "name", MaxName, out var name) is { } nameRefusal)
+        if (ReadText(body.Set, "name", DatabaseLimits.Name, out var name) is { } nameRefusal)
             return nameRefusal;
-        if (ReadText(body.Set, "layout", MaxName, out var layout) is { } layoutRefusal)
+        if (ReadText(body.Set, "layout", DatabaseLimits.Name, out var layout) is { } layoutRefusal)
             return layoutRefusal;
         if (layout is not null && !Layouts.IsKnown(layout))
-            return ViewLayout("A layout is table, board or list.");
-        if (ReadText(body.Set, "openIn", MaxName, out var openIn) is { } openInRefusal)
+            return ViewLayout();
+        if (ReadText(body.Set, "openIn", DatabaseLimits.Name, out var openIn) is { } openInRefusal)
             return openInRefusal;
         if (openIn is not (null or OpenModes.Peek or OpenModes.Page))
             return Invalid("A row opens in peek or page.");
@@ -455,68 +449,36 @@ public static partial class DatabaseSchemaEndpoints
         var clearSorts = clear.Contains("sorts");
         var clearFilters = clear.Contains("filters");
 
-        return await EditAsync(id, record =>
+        return await EditOneViewAsync(id, viewId, (record, view) =>
         {
-            var (index, view, refusal) = ViewTarget(record, viewId);
-            if (view is null)
-                return Outcome.Refused(refusal!);
             if (layout is not null && !Layouts.IsKnown(view.Layout))
-                return Outcome.Refused(ReadOnlyElement(viewId));
+                return (null, ReadOnlyElement(viewId));
             if (group is not null && CheckPropertyRef(record, group.PropertyId) is { } groupProperty)
-                return Outcome.Refused(groupProperty);
+                return (null, groupProperty);
 
-            var merged = view.Widths;
-            if (clearWidths || widths is not null)
-            {
-                var map = new Dictionary<string, double>(StringComparer.Ordinal);
-                if (!clearWidths)
-                {
-                    foreach (var (key, width) in view.Widths ?? new Dictionary<string, double>())
-                        map[key] = width;
-                }
-
-                if (widths is not null)
-                {
-                    foreach (var (key, width) in widths)
-                        map[key] = width;
-                }
-
-                merged = map;
-            }
-
-            var mergedCalcs = view.Calcs;
-            if (calcs is not null || (clearCalcs && view.Calcs is not null))
-            {
-                var map = new Dictionary<string, string>(StringComparer.Ordinal);
-                if (!clearCalcs)
-                {
-                    foreach (var (key, calc) in view.Calcs ?? new Dictionary<string, string>())
-                        map[key] = calc;
-                }
-
-                if (calcs is not null)
-                {
-                    foreach (var (key, calc) in calcs)
-                        map[key] = calc;
-                }
-
-                mergedCalcs = map;
-            }
-
-            return WithView(record, index, view with
+            return (view with
             {
                 Name = name ?? view.Name,
                 Layout = layout ?? view.Layout,
                 OpenIn = openIn ?? view.OpenIn,
                 Visible = clearVisible ? null : visible ?? view.Visible,
-                Widths = merged,
-                Calcs = mergedCalcs,
+                // Clearing widths that were never stored writes an empty object. Clearing calculations writes nothing.
+                Widths = widths is null && !clearWidths ? view.Widths : Merged(clearWidths ? null : view.Widths, widths),
+                Calcs = calcs is null && (!clearCalcs || view.Calcs is null) ? view.Calcs : Merged(clearCalcs ? null : view.Calcs, calcs),
                 ShowIcon = clearShowIcon ? null : showIcon ?? view.ShowIcon,
                 Filters = clearFilters && view.Filters is not null ? [] : view.Filters,
                 Sorts = clearSorts && view.Sorts is not null ? [] : view.Sorts,
                 Group = clearGroup ? null : group ?? view.Group,
-            });
+            }, null);
         }, databases, notes, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static Dictionary<string, TValue> Merged<TValue>(IReadOnlyDictionary<string, TValue>? stored, Dictionary<string, TValue>? given)
+    {
+        var merged = new Dictionary<string, TValue>(StringComparer.Ordinal);
+        foreach (var (key, value) in (stored ?? new Dictionary<string, TValue>()).Concat(given ?? []))
+            merged[key] = value;
+        return merged;
     }
 
     private static async Task<IResult> DeleteViewAsync(
@@ -529,31 +491,36 @@ public static partial class DatabaseSchemaEndpoints
         {
             var (index, _, refusal) = ViewTarget(record, viewId);
             if (refusal is not null)
-                return Outcome.Refused(refusal);
+                return Outcome.Refuse(refusal);
 
             var remaining = record.Views.Where((_, i) => i != index).ToList();
-            if (!remaining.Any(v => v.Item is { } item && Layouts.IsKnown(item.Layout)))
-                return Outcome.Refused(LastView());
+            if (!HasViewToShow(remaining))
+                return Outcome.Refuse(LastView());
 
             return Outcome.Changed(record with { Views = remaining });
         }, databases, notes, cancellationToken).ConfigureAwait(false);
+
+    /// <summary>Whether this version can show one of the views. A database keeps at least one.</summary>
+    internal static bool HasViewToShow(IEnumerable<Element<DatabaseView>> views) =>
+        views.Any(view => view.Item is { } item && Layouts.IsKnown(item.Layout));
 
     private static async Task<IResult> DuplicateViewAsync(
         string id,
         string viewId,
         IDatabaseStore databases,
         INoteService notes,
+        SidGenerator sids,
         CancellationToken cancellationToken) =>
         await EditAsync(id, record =>
         {
             var (_, source, refusal) = ViewTarget(record, viewId);
             if (source is null)
-                return Outcome.Refused(refusal!);
+                return Outcome.Refuse(refusal!);
 
-            var taken = TakenIds(record);
-            var copyId = Mint(taken);
-            var filters = (source.Filters ?? []).Select(e => Reissue(e, f => f with { Id = Mint(taken) }, taken)).ToList();
-            var sorts = (source.Sorts ?? []).Select(e => Reissue(e, s => s with { Id = Mint(taken) }, taken)).ToList();
+            var ids = new ItemIds(sids, record);
+            var copyId = ids.Next();
+            var filters = (source.Filters ?? []).Select(e => Reissue(e, (f, id) => f with { Id = id }, ids)).ToList();
+            var sorts = (source.Sorts ?? []).Select(e => Reissue(e, (s, id) => s with { Id = id }, ids)).ToList();
 
             var copy = source with
             {
@@ -570,25 +537,20 @@ public static partial class DatabaseSchemaEndpoints
     /// A copy of a filter or sort under a new id. One that cannot be read is copied key for key. Only its <c>id</c>
     /// is replaced when it has one.
     /// </summary>
-    private static Element<T> Reissue<T>(Element<T> element, Func<T, T> withNewId, HashSet<string> taken) where T : class
+    private static Element<T> Reissue<T>(Element<T> element, Func<T, string, T> withId, ItemIds ids) where T : class
     {
         if (element.Item is { } item)
-            return Element<T>.Of(withNewId(item));
+            return Element<T>.Of(withId(item, ids.Next()));
 
-        var raw = element.Raw!.Value;
-        if (raw.ValueKind != JsonValueKind.Object
-            || !raw.TryGetProperty("id", out var oldId)
-            || oldId.ValueKind != JsonValueKind.String)
-        {
+        if (element.RawId is null)
             return element;
-        }
 
-        var newId = Mint(taken);
+        var newId = ids.Next();
         using var stream = new MemoryStream();
         using (var writer = new Utf8JsonWriter(stream))
         {
             writer.WriteStartObject();
-            foreach (var field in raw.EnumerateObject())
+            foreach (var field in element.Raw!.Value.EnumerateObject())
             {
                 if (field.NameEquals("id"))
                 {
@@ -607,14 +569,13 @@ public static partial class DatabaseSchemaEndpoints
         return Element<T>.Unreadable(document.RootElement);
     }
 
-    // ---- Filters -----------------------------------------------------------------------------------
-
     private static async Task<IResult> AddFilterAsync(
         string id,
         string viewId,
         AddViewFilterDto body,
         IDatabaseStore databases,
         INoteService notes,
+        SidGenerator sids,
         CancellationToken cancellationToken)
     {
         if (ReadPropertyId(body.PropertyId, out var propertyId) is { } propertyRefusal)
@@ -629,21 +590,18 @@ public static partial class DatabaseSchemaEndpoints
             value = body.Value;
         }
 
-        return await EditAsync(id, record =>
+        return await EditOneViewAsync(id, viewId, (record, view) =>
         {
-            var (index, view, refusal) = ViewTarget(record, viewId);
-            if (view is null)
-                return Outcome.Refused(refusal!);
             if (CheckPropertyRef(record, propertyId!) is { } property)
-                return Outcome.Refused(property);
+                return (null, property);
 
-            var filter = new ViewFilter(Mint(TakenIds(record)))
+            var filter = new ViewFilter(new ItemIds(sids, record).Next())
             {
                 PropertyId = propertyId,
                 Condition = body.Condition,
                 Value = value,
             };
-            return WithView(record, index, view with { Filters = [.. view.Filters ?? [], Element<ViewFilter>.Of(filter)] });
+            return (view with { Filters = [.. view.Filters ?? [], Element<ViewFilter>.Of(filter)] }, null);
         }, databases, notes, cancellationToken).ConfigureAwait(false);
     }
 
@@ -658,12 +616,12 @@ public static partial class DatabaseSchemaEndpoints
     {
         if (CheckKeys(body.Set, body.Clear, ["propertyId", "condition", "value"], ["value"]) is { } keys)
             return keys;
-        if (ReadText(body.Set, "propertyId", MaxName, out var propertyText) is { } propertyTextRefusal)
+        if (ReadText(body.Set, "propertyId", DatabaseLimits.Name, out var propertyText) is { } propertyTextRefusal)
             return propertyTextRefusal;
         string? propertyId = null;
         if (propertyText is not null && ReadPropertyId(propertyText, out propertyId) is { } propertyRefusal)
             return propertyRefusal;
-        if (ReadText(body.Set, "condition", MaxName, out var condition) is { } conditionTextRefusal)
+        if (ReadText(body.Set, "condition", DatabaseLimits.Name, out var condition) is { } conditionTextRefusal)
             return conditionTextRefusal;
         if (condition is not null && CheckCondition(condition) is { } conditionRefusal)
             return conditionRefusal;
@@ -677,16 +635,10 @@ public static partial class DatabaseSchemaEndpoints
 
         var clearValue = value is null && body.Clear?.Contains("value") == true;
 
-        return await EditAsync(id, record =>
+        return await EditListAsync(id, viewId, filterId, Filters, (record, filters, at) =>
         {
-            var (index, view, refusal) = ViewTarget(record, viewId);
-            if (view is null)
-                return Outcome.Refused(refusal!);
-            var (filters, at, childRefusal) = Child(view.Filters, filterId, f => f.Id, UnknownFilter);
-            if (childRefusal is not null)
-                return Outcome.Refused(childRefusal);
             if (propertyId is not null && CheckPropertyRef(record, propertyId) is { } property)
-                return Outcome.Refused(property);
+                return property;
 
             var filter = filters[at].Item!;
             filters[at] = Element<ViewFilter>.Of(filter with
@@ -695,7 +647,7 @@ public static partial class DatabaseSchemaEndpoints
                 Condition = condition ?? filter.Condition,
                 Value = clearValue ? null : value ?? filter.Value,
             });
-            return WithView(record, index, view with { Filters = filters });
+            return null;
         }, databases, notes, cancellationToken).ConfigureAwait(false);
     }
 
@@ -706,19 +658,11 @@ public static partial class DatabaseSchemaEndpoints
         IDatabaseStore databases,
         INoteService notes,
         CancellationToken cancellationToken) =>
-        await EditAsync(id, record =>
+        await EditListAsync(id, viewId, filterId, Filters, (_, filters, at) =>
         {
-            var (index, view, refusal) = ViewTarget(record, viewId);
-            if (view is null)
-                return Outcome.Refused(refusal!);
-            var (filters, at, childRefusal) = Child(view.Filters, filterId, f => f.Id, UnknownFilter);
-            if (childRefusal is not null)
-                return Outcome.Refused(childRefusal);
-
             filters.RemoveAt(at);
-            return WithView(record, index, view with { Filters = filters });
+            return null;
         }, databases, notes, cancellationToken).ConfigureAwait(false);
-
 
     private static async Task<IResult> AddSortAsync(
         string id,
@@ -726,6 +670,7 @@ public static partial class DatabaseSchemaEndpoints
         AddViewSortDto body,
         IDatabaseStore databases,
         INoteService notes,
+        SidGenerator sids,
         CancellationToken cancellationToken)
     {
         if (ReadPropertyId(body.PropertyId, out var propertyId) is { } propertyRefusal)
@@ -733,20 +678,17 @@ public static partial class DatabaseSchemaEndpoints
         if (CheckDirection(body.Direction) is { } directionRefusal)
             return directionRefusal;
 
-        return await EditAsync(id, record =>
+        return await EditOneViewAsync(id, viewId, (record, view) =>
         {
-            var (index, view, refusal) = ViewTarget(record, viewId);
-            if (view is null)
-                return Outcome.Refused(refusal!);
             if (CheckPropertyRef(record, propertyId!) is { } property)
-                return Outcome.Refused(property);
+                return (null, property);
 
-            var sort = new ViewSort(Mint(TakenIds(record)))
+            var sort = new ViewSort(new ItemIds(sids, record).Next())
             {
                 PropertyId = propertyId,
                 Direction = body.Direction,
             };
-            return WithView(record, index, view with { Sorts = [.. view.Sorts ?? [], Element<ViewSort>.Of(sort)] });
+            return (view with { Sorts = [.. view.Sorts ?? [], Element<ViewSort>.Of(sort)] }, null);
         }, databases, notes, cancellationToken).ConfigureAwait(false);
     }
 
@@ -761,26 +703,20 @@ public static partial class DatabaseSchemaEndpoints
     {
         if (CheckKeys(body.Set, body.Clear, ["propertyId", "direction"], []) is { } keys)
             return keys;
-        if (ReadText(body.Set, "propertyId", MaxName, out var propertyText) is { } propertyTextRefusal)
+        if (ReadText(body.Set, "propertyId", DatabaseLimits.Name, out var propertyText) is { } propertyTextRefusal)
             return propertyTextRefusal;
         string? propertyId = null;
         if (propertyText is not null && ReadPropertyId(propertyText, out propertyId) is { } propertyRefusal)
             return propertyRefusal;
-        if (ReadText(body.Set, "direction", MaxName, out var direction) is { } directionTextRefusal)
+        if (ReadText(body.Set, "direction", DatabaseLimits.Name, out var direction) is { } directionTextRefusal)
             return directionTextRefusal;
         if (direction is not null && CheckDirection(direction) is { } directionRefusal)
             return directionRefusal;
 
-        return await EditAsync(id, record =>
+        return await EditListAsync(id, viewId, sortId, Sorts, (record, sorts, at) =>
         {
-            var (index, view, refusal) = ViewTarget(record, viewId);
-            if (view is null)
-                return Outcome.Refused(refusal!);
-            var (sorts, at, childRefusal) = Child(view.Sorts, sortId, s => s.Id, UnknownSort);
-            if (childRefusal is not null)
-                return Outcome.Refused(childRefusal);
             if (propertyId is not null && CheckPropertyRef(record, propertyId) is { } property)
-                return Outcome.Refused(property);
+                return property;
 
             var sort = sorts[at].Item!;
             sorts[at] = Element<ViewSort>.Of(sort with
@@ -788,7 +724,7 @@ public static partial class DatabaseSchemaEndpoints
                 PropertyId = propertyId ?? sort.PropertyId,
                 Direction = direction ?? sort.Direction,
             });
-            return WithView(record, index, view with { Sorts = sorts });
+            return null;
         }, databases, notes, cancellationToken).ConfigureAwait(false);
     }
 
@@ -805,29 +741,8 @@ public static partial class DatabaseSchemaEndpoints
         if (afterId == sortId)
             return Invalid("A sort cannot be placed after itself.");
 
-        return await EditAsync(id, record =>
-        {
-            var (index, view, refusal) = ViewTarget(record, viewId);
-            if (view is null)
-                return Outcome.Refused(refusal!);
-            var (sorts, at, childRefusal) = Child(view.Sorts, sortId, s => s.Id, UnknownSort);
-            if (childRefusal is not null)
-                return Outcome.Refused(childRefusal);
-
-            var moving = sorts[at];
-            sorts.RemoveAt(at);
-            var insertAt = 0;
-            if (afterId is not null)
-            {
-                var after = Find(sorts, afterId, s => s.Id);
-                if (after.Kind == FoundKind.Missing)
-                    return Outcome.Refused(UnknownSort(afterId));
-                insertAt = after.Index + 1;
-            }
-
-            sorts.Insert(insertAt, moving);
-            return WithView(record, index, view with { Sorts = sorts });
-        }, databases, notes, cancellationToken).ConfigureAwait(false);
+        return await EditListAsync(id, viewId, sortId, Sorts, (_, sorts, at) => MoveAfter(sorts, at, afterId, s => s.Id, UnknownSort), databases, notes, cancellationToken)
+            .ConfigureAwait(false);
     }
 
     private static async Task<IResult> DeleteSortAsync(
@@ -837,16 +752,9 @@ public static partial class DatabaseSchemaEndpoints
         IDatabaseStore databases,
         INoteService notes,
         CancellationToken cancellationToken) =>
-        await EditAsync(id, record =>
+        await EditListAsync(id, viewId, sortId, Sorts, (_, sorts, at) =>
         {
-            var (index, view, refusal) = ViewTarget(record, viewId);
-            if (view is null)
-                return Outcome.Refused(refusal!);
-            var (sorts, at, childRefusal) = Child(view.Sorts, sortId, s => s.Id, UnknownSort);
-            if (childRefusal is not null)
-                return Outcome.Refused(childRefusal);
-
             sorts.RemoveAt(at);
-            return WithView(record, index, view with { Sorts = sorts });
+            return null;
         }, databases, notes, cancellationToken).ConfigureAwait(false);
 }

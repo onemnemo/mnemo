@@ -36,7 +36,7 @@ internal sealed partial class SyncRun
                 // pending and is tried again on the next run.
                 _state.Applying = null;
                 _state.ApplyingHash = null;
-                _failed++;
+                _failures.Add(new SyncApplyFailure(record.Kind, record.EntityId, ex.GetType().Name));
                 markerLeft = true;
                 continue;
             }

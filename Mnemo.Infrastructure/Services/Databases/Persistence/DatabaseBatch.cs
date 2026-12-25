@@ -46,7 +46,7 @@ public sealed record DatabaseBatch(
     bool Guarded = false)
 {
     /// <summary>The most options one batch adds, named in <c>NewOptions</c> or made from names in cells.</summary>
-    public const int MaxMintedOptions = 1_000;
+    public const int MaxNewOptions = 1_000;
 }
 
 /// <summary>The value a cell or title held before a batch replaced it. <see cref="PropertyId"/> is <c>title</c> for a title.</summary>

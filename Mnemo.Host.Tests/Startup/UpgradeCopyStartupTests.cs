@@ -112,4 +112,31 @@ public sealed class UpgradeCopyStartupTests
         cmd.CommandText = $"SELECT MAX(Version) FROM {table};";
         return (long)(await cmd.ExecuteScalarAsync())!;
     }
+
+    [Fact]
+    public async Task Every_store_with_a_schema_version_is_copied_before_an_upgrade()
+    {
+        using var root = new TemporaryDataRoot();
+        var database = Path.Combine(root.Path, "mnemo.db");
+        try
+        {
+            await StartAsync();
+
+            await using var conn = new SqliteConnection($"Data Source={database}");
+            await conn.OpenAsync();
+            await using var cmd = conn.CreateCommand();
+            cmd.CommandText = "SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE '%SchemaVersion' ORDER BY name";
+            var tables = new List<string>();
+            await using var reader = await cmd.ExecuteReaderAsync();
+            while (await reader.ReadAsync())
+                tables.Add(reader.GetString(0));
+
+            Assert.Equal(UpgradeCopy.Stores.Select(store => store.VersionTable).Order(StringComparer.Ordinal), tables);
+        }
+        finally
+        {
+            using var pooled = new SqliteConnection($"Data Source={database}");
+            SqliteConnection.ClearPool(pooled);
+        }
+    }
 }

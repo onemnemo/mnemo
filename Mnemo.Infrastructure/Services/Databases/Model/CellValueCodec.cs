@@ -78,7 +78,7 @@ public static class CellValueCodec
                 cell = new OptionCell(tag, option);
                 return true;
             case ValueTags.Multi:
-                if (!TryStrings(v, distinct: true, out var options))
+                if (!DatabaseJson.TryStrings(v, distinct: true, out var options))
                     return false;
                 cell = new MultiCell(options);
                 return true;
@@ -93,32 +93,13 @@ public static class CellValueCodec
                 cell = new CheckCell(check);
                 return true;
             case ValueTags.Ref:
-                if (!TryStrings(v, distinct: false, out var notes))
+                if (!DatabaseJson.TryStrings(v, distinct: false, out var notes))
                     return false;
                 cell = new RefCell(notes);
                 return true;
             default:
                 return false;
         }
-    }
-
-    private static bool TryStrings(JsonElement v, bool distinct, out IReadOnlyList<string> values)
-    {
-        values = [];
-        if (v.ValueKind != JsonValueKind.Array)
-            return false;
-
-        var list = new List<string>(v.GetArrayLength());
-        var seen = distinct ? new HashSet<string>(StringComparer.Ordinal) : null;
-        foreach (var item in v.EnumerateArray())
-        {
-            if (!DatabaseJson.TryString(item, out var s) || (seen is not null && !seen.Add(s)))
-                return false;
-            list.Add(s);
-        }
-
-        values = list;
-        return true;
     }
 
     /// <summary>Writes one cell. A <see cref="RawCell"/> is written exactly as it was read.</summary>
@@ -132,29 +113,30 @@ public static class CellValueCodec
 
         writer.WriteStartObject();
         writer.WriteString("t", TagOf(cell) ?? throw new ArgumentException($"Unknown cell type {cell.GetType().Name}.", nameof(cell)));
-        writer.WritePropertyName("v");
         switch (cell)
         {
             case TextCell text:
-                writer.WriteStringValue(text.Value);
+                writer.WriteString("v", text.Value);
                 break;
             case NumberCell number:
+                writer.WritePropertyName("v");
                 writer.WriteRawValue(DatabaseJson.FormatNumber(number.Value));
                 break;
             case OptionCell option:
-                writer.WriteStringValue(option.OptionId);
+                writer.WriteString("v", option.OptionId);
                 break;
             case MultiCell multi:
-                WriteStrings(writer, multi.OptionIds);
+                DatabaseJson.WriteStrings(writer, "v", multi.OptionIds);
                 break;
             case DateCell date:
+                writer.WritePropertyName("v");
                 DateValueCodec.Write(writer, date.Value);
                 break;
             case CheckCell check:
-                writer.WriteBooleanValue(check.Value);
+                writer.WriteBoolean("v", check.Value);
                 break;
             case RefCell refs:
-                WriteStrings(writer, refs.NoteIds);
+                DatabaseJson.WriteStrings(writer, "v", refs.NoteIds);
                 break;
             default:
                 throw new ArgumentException($"Unknown cell type {cell.GetType().Name}.", nameof(cell));
@@ -162,14 +144,6 @@ public static class CellValueCodec
 
         DatabaseJson.WriteExtra(writer, cell.Extra);
         writer.WriteEndObject();
-    }
-
-    private static void WriteStrings(Utf8JsonWriter writer, IReadOnlyList<string> values)
-    {
-        writer.WriteStartArray();
-        foreach (var value in values)
-            writer.WriteStringValue(value);
-        writer.WriteEndArray();
     }
 
     /// <summary>The value tag a cell is stored under. Null for a <see cref="RawCell"/>.</summary>

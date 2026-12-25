@@ -66,6 +66,8 @@ public sealed class SpellcheckServicesTests
             return Task.FromResult(Result<T?>.Success(JsonSerializer.Deserialize<T>(value)));
         }
 
+        public Task<Result<bool>> ReplaceAsync(string key, JsonElement? value, Func<JsonElement?, bool> unchanged) => throw new NotSupportedException();
+
         public Task<Result> DeleteAsync(string key)
         {
             _storage.Remove(key);

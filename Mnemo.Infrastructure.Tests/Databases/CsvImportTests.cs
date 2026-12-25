@@ -1,4 +1,5 @@
 using System.Text;
+using Mnemo.Core.Identity;
 using Mnemo.Infrastructure.Services.Databases.Import;
 using Mnemo.Infrastructure.Services.Databases.Model;
 
@@ -77,7 +78,7 @@ public sealed class CsvImportTests
     {
         var table = await CsvTables.ReadAsync(Encoding.UTF8.GetBytes("Name,Tag,Tag,,Amount\n  Padded  , a , b ,c,1.50\n"));
 
-        var built = CsvDatabaseBuilder.Build(table, "db", "host");
+        var built = CsvDatabaseBuilder.Build(table, "db", "host", new SidGenerator());
 
         var names = built.Record.Properties.Select(p => p.Item!.Name).ToList();
         Assert.Equal(["Name", "Tag", "Tag 2", "", "Amount"], names);
@@ -93,11 +94,11 @@ public sealed class CsvImportTests
     public async Task Long_titles_and_text_are_cut_with_a_warning()
     {
         var csv = $"Name,Body\n{new string('t', 1_200)},{new string('b', 10_500)}\n";
-        var built = CsvDatabaseBuilder.Build(await CsvTables.ReadAsync(Encoding.UTF8.GetBytes(csv)), "db", "host");
+        var built = CsvDatabaseBuilder.Build(await CsvTables.ReadAsync(Encoding.UTF8.GetBytes(csv)), "db", "host", new SidGenerator());
 
         var row = Assert.Single(built.Rows);
         Assert.Equal(CsvDatabaseBuilder.MaxTitleLength, row.Note.Title.Length);
-        Assert.Equal(CsvDatabaseBuilder.MaxTextLength, Assert.IsType<TextCell>(Assert.Single(row.Values!).Value).Value.Length);
+        Assert.Equal(DatabaseLimits.TextCell, Assert.IsType<TextCell>(Assert.Single(row.Values!).Value).Value.Length);
         Assert.Contains(CsvDatabaseBuilder.TitlesCut, built.Warnings);
         Assert.Contains(CsvDatabaseBuilder.TextCut, built.Warnings);
     }
@@ -131,7 +132,7 @@ public sealed class CsvImportTests
     {
         var longName = new string('n', 199) + "😀";
         var csv = $"\"Head\r\nline\",{longName},{longName}\n\"Line one\r\n\r\nLine two\",{new string('x', 9_999)}😀,\n";
-        var built = CsvDatabaseBuilder.Build(await CsvTables.ReadAsync(Encoding.UTF8.GetBytes(csv)), "db", "host");
+        var built = CsvDatabaseBuilder.Build(await CsvTables.ReadAsync(Encoding.UTF8.GetBytes(csv)), "db", "host", new SidGenerator());
 
         var names = built.Record.Properties.Select(p => p.Item!.Name!).ToList();
         Assert.Equal("Head line", names[0]);

@@ -3,6 +3,7 @@ using Microsoft.Data.Sqlite;
 using Mnemo.Core.Models;
 using Mnemo.Infrastructure.Services.Databases.Model;
 using Mnemo.Infrastructure.Services.Notes.Persistence;
+using Mnemo.Infrastructure.Storage;
 
 namespace Mnemo.Infrastructure.Services.Databases.Persistence;
 
@@ -18,11 +19,7 @@ internal static class DatabaseHostSearch
     /// <summary>The ids in the note index. They separate a note from a stray storage row.</summary>
     internal static async Task<HashSet<string>> ReadIndexAsync(SqliteConnection conn, SqliteTransaction tx, CancellationToken ct)
     {
-        await using var cmd = conn.CreateCommand();
-        cmd.Transaction = tx;
-        cmd.CommandText = "SELECT Value FROM Storage WHERE Key = $key";
-        cmd.Parameters.AddWithValue("$key", NoteCommitStore.IndexKey);
-        var json = await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false) as string;
+        var json = await SqliteCommands.ScalarAsync(conn, tx, "SELECT Value FROM Storage WHERE Key = $key", ct, ("$key", NoteCommitStore.IndexKey)).ConfigureAwait(false) as string;
         var ids = json is null ? null : JsonSerializer.Deserialize<List<string>>(json);
         return new HashSet<string>(ids ?? [], StringComparer.Ordinal);
     }
@@ -177,31 +174,23 @@ internal static class DatabaseHostSearch
             var oldHost = await NoteCommitStore.ReadNoteAsync(conn, tx, oldHostId!, ct).ConfigureAwait(false);
             if (!DatabaseHolder.IsHolder(oldHostId!) || oldHost?.Title != host.Title)
             {
-                await using var rename = conn.CreateCommand();
-                rename.Transaction = tx;
-                rename.CommandText = "UPDATE Databases SET Placement = $inline, Title = $title WHERE Id = $id";
-                rename.Parameters.AddWithValue("$inline", DatabaseNames.PlacementInline);
-                rename.Parameters.AddWithValue("$title", oldHost?.Title ?? string.Empty);
-                rename.Parameters.AddWithValue("$id", databaseId);
-                await rename.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+                await SqliteCommands.ExecuteAsync(
+                    conn,
+                    tx,
+                    "UPDATE Databases SET Placement = $inline, Title = $title WHERE Id = $id",
+                    ct,
+                    ("$inline", DatabaseNames.PlacementInline),
+                    ("$title", oldHost?.Title ?? string.Empty),
+                    ("$id", databaseId)).ConfigureAwait(false);
             }
         }
 
-        await using var cmd = conn.CreateCommand();
-        cmd.Transaction = tx;
-        cmd.CommandText = "UPDATE Databases SET HostNoteId = $host, InHostBody = 1 WHERE Id = $id";
-        cmd.Parameters.AddWithValue("$host", hostNoteId);
-        cmd.Parameters.AddWithValue("$id", databaseId);
-        await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+        await SqliteCommands.ExecuteAsync(conn, tx, "UPDATE Databases SET HostNoteId = $host, InHostBody = 1 WHERE Id = $id", ct, ("$host", hostNoteId), ("$id", databaseId)).ConfigureAwait(false);
     }
 
     private static async Task<string?> ReadTextAsync(SqliteConnection conn, SqliteTransaction tx, string sql, string id, CancellationToken ct)
     {
-        await using var cmd = conn.CreateCommand();
-        cmd.Transaction = tx;
-        cmd.CommandText = sql;
-        cmd.Parameters.AddWithValue("$id", id);
-        return await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false) as string;
+        return await SqliteCommands.ScalarAsync(conn, tx, sql, ct, ("$id", id)).ConfigureAwait(false) as string;
     }
 
     /// <summary>The note chosen to host a database, or null when none qualifies.</summary>

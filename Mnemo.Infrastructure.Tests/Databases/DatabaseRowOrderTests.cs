@@ -46,7 +46,6 @@ public sealed class DatabaseRowOrderTests(ITestOutputHelper output)
         return result.Value!;
     }
 
-
     [Fact]
     public async Task A_move_changes_one_view_and_neither_the_row_nor_its_edit_stamp()
     {
@@ -139,7 +138,6 @@ public sealed class DatabaseRowOrderTests(ITestOutputHelper output)
         Assert.Equal(["row-1", "row-2", "row-0"], await OrderAsync(kit, "viewaaaa"));
         await Assert.ThrowsAsync<ArgumentException>(() => kit.Databases.RestoreRowPlaceAsync("row-0", "viewaaaa", two, "BAD"));
     }
-
 
     [Fact]
     public async Task A_new_row_goes_where_it_was_made_and_to_the_end_of_the_other_views()
@@ -278,8 +276,6 @@ public sealed class DatabaseRowOrderTests(ITestOutputHelper output)
         Assert.Equal(["row-2", "row-0", "row-1"], await OrderAsync(kit, "viewaaaa"));
     }
 
-    // ---- Every operation against a plain list ---------------------------------------------------
-
     [Theory]
     [InlineData(1)]
     [InlineData(2)]
@@ -356,7 +352,6 @@ public sealed class DatabaseRowOrderTests(ITestOutputHelper output)
 
         Assert.Equal(0, await EntriesAsync(kit, "NoteId NOT IN (SELECT NoteId FROM DatabaseRows)"));
     }
-
 
     [Fact]
     public async Task A_version_one_file_opens_with_the_same_order_in_every_view_and_its_rows_unchanged()
@@ -447,8 +442,6 @@ public sealed class DatabaseRowOrderTests(ITestOutputHelper output)
 
         Assert.Equal(["Row 2", "Row 0"], tables["db-1"].Rows.Select(row => row[0]));
     }
-
-    // ---- Deletion and clean-up ------------------------------------------------------------------
 
     [Fact]
     public async Task Purging_removes_the_places_of_the_row_and_of_the_database()

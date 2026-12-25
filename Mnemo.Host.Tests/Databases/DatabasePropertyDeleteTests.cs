@@ -1,20 +1,16 @@
 using System.Net;
-using System.Net.Http;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Mnemo.Core.Models;
 using Mnemo.Infrastructure.Services.Databases.Model;
-using Xunit;
+using static Mnemo.Host.Tests.Databases.DatabaseHttp;
 
 namespace Mnemo.Host.Tests.Databases;
 
-/// <summary>
-/// <c>DELETE /api/databases/{id}/properties/{propertyId}</c> over a real store and trash: only a property
-/// already marked deleted goes, and it leaves the schema, every view and every row, the held ones included,
-/// without moving any row's edit time.
-/// </summary>
-[Collection("Database id candidate source")]
+/// <c>DELETE /api/databases/{id}/properties/{propertyId}</c> over a real store and trash. Only a property already
+/// marked deleted is removed. It leaves the schema, every view and every row including held ones. No row's edit time
+/// changes.
 public sealed class DatabasePropertyDeleteTests
 {
     private const string Properties =
@@ -50,23 +46,6 @@ public sealed class DatabasePropertyDeleteTests
 
     private static async Task<DatabaseHttpHarness> SeedAsync()
     {
-        var h = new DatabaseHttpHarness(realTrash: true);
-        await h.StartAsync();
-        var host = new Note
-        {
-            NoteId = "host",
-            Title = "Tasks page",
-            Blocks = [new Block { Type = BlockType.Database, Payload = new DatabasePayload("db-1"), Spans = [InlineSpan.Plain(string.Empty)] }],
-        };
-        var record = new DatabaseRecord(
-            "db-1",
-            "host",
-            DatabaseNames.PlacementPage,
-            string.Empty,
-            DatabaseSchemaCodec.DecodeProperties(Properties),
-            DatabaseSchemaCodec.DecodeViews(Views),
-            default,
-            default);
         var rows = Enumerable.Range(0, 3).Select(i => new NewRow(
             new Note { NoteId = $"r{i}", Title = string.Empty },
             new Dictionary<string, CellValue>
@@ -74,27 +53,14 @@ public sealed class DatabasePropertyDeleteTests
                 ["gone1111"] = new TextCell("text", $"gone {i}"),
                 ["live1111"] = new TextCell("text", $"live {i}"),
             })).ToList();
-        var created = await h.Databases.CreateAsync(record, host, rows);
-        Assert.True(created.IsSuccess, created.ErrorMessage);
-        return h;
+        return await StartWithDatabaseAsync(Properties, Views, rows, realTrash: true);
     }
 
     private static Task<HttpResponseMessage> DeleteAsync(DatabaseHttpHarness h, string propertyId, string databaseId = "db-1") =>
         h.Client.DeleteAsync($"/api/databases/{databaseId}/properties/{propertyId}");
 
-    private static async Task<JsonElement> ReadAsync(HttpResponseMessage response, HttpStatusCode expected = HttpStatusCode.OK)
-    {
-        var text = await response.Content.ReadAsStringAsync();
-        Assert.True(response.StatusCode == expected, $"{(int)response.StatusCode}: {text}");
-        using var document = JsonDocument.Parse(text);
-        return document.RootElement.Clone();
-    }
-
     private static async Task<JsonElement> GetAsync(DatabaseHttpHarness h) =>
         await ReadAsync(await h.Client.GetAsync("/api/databases/db-1"));
-
-    private static JsonElement View(JsonElement database, string id) =>
-        database.GetProperty("views").EnumerateArray().First(v => v.GetProperty("id").GetString() == id);
 
     private static bool SameJson(JsonElement a, string json)
     {
@@ -102,12 +68,6 @@ public sealed class DatabasePropertyDeleteTests
         if (node is JsonObject obj)
             obj.Remove("previous");
         return JsonNode.DeepEquals(node, JsonNode.Parse(json));
-    }
-
-    private static async Task AssertErrorAsync(HttpResponseMessage response, HttpStatusCode status, string code)
-    {
-        var body = await ReadAsync(response, status);
-        Assert.Equal(code, body.GetProperty("error").GetString());
     }
 
     [Fact]

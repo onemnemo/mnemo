@@ -136,7 +136,7 @@ public sealed class SyncPauseTests
             rig.Rows.Put("r" + i, """{"v":1}""");
         await rig.CreateAsync();
 
-        Clear(rig);
+        Clear(rig.Rows);
         rig.Coordinator.SyncNow();
         var paused = await rig.SettleAsync();
         var nothing = await Assert.ThrowsAsync<SyncRefusedException>(() => rig.Coordinator.ResolveAsync("becomeNewDevice", null, false));
@@ -146,7 +146,7 @@ public sealed class SyncPauseTests
             rig.Rows.Put("s" + i, """{"v":1}""");
         rig.Coordinator.SyncNow();
         await rig.SettleAsync();
-        Clear(rig);
+        Clear(rig.Rows);
         rig.Coordinator.SyncNow();
         var again = await rig.SettleAsync();
 
@@ -157,6 +157,87 @@ public sealed class SyncPauseTests
         Assert.Equal("nothing_to_resolve", nothing.Code);
         Assert.Equal(SyncWire.Idle, confirmed.State);
         Assert.Equal("bulkDelete", again.Pause?.Reason);
+    }
+
+    [Fact]
+    public async Task A_confirmed_mass_delete_does_not_cover_another_kind()
+    {
+        var remote = new FakeSyncStore();
+        await using var rig = new SyncRig(remote, engine: new SyncOptions(BulkDeleteMinimum: 2, BulkDeleteFraction: 0.2));
+        for (var i = 0; i < 5; i++)
+        {
+            rig.Rows.Put("r" + i, """{"v":1}""");
+            rig.Docs.Put("d" + i, """{"blocks":[]}""");
+        }
+        await rig.CreateAsync();
+        Clear(rig.Rows);
+        Clear(rig.Docs);
+
+        rig.Coordinator.SyncNow();
+        var rows = await rig.SettleAsync();
+        await rig.Coordinator.ResolveAsync("confirmDeletes", null, false);
+        var docs = await rig.SettleAsync();
+        var sent = remote.Objects.Keys.Count(n => n.EndsWith(".chg", StringComparison.Ordinal));
+        await rig.Coordinator.ResolveAsync("confirmDeletes", null, false);
+        var done = await rig.SettleAsync();
+
+        Assert.Equal("row", rows.Pause?.Kind);
+        Assert.Equal("doc", docs.Pause?.Kind);
+        Assert.Equal(5, docs.Pause?.Count);
+        Assert.Equal(1, sent);
+        Assert.Equal(SyncWire.Idle, done.State);
+        Assert.Equal(10, rig.Config.LastRun!.Emitted);
+    }
+
+    [Fact]
+    public async Task A_confirmed_mass_delete_does_not_cover_more_items_than_were_shown()
+    {
+        var remote = new FakeSyncStore();
+        await using var rig = new SyncRig(remote, engine: new SyncOptions(BulkDeleteMinimum: 2, BulkDeleteFraction: 0.2));
+        for (var i = 0; i < 10; i++)
+            rig.Rows.Put("r" + i, """{"v":1}""");
+        await rig.CreateAsync();
+        for (var i = 0; i < 5; i++)
+            rig.Rows.Remove("r" + i);
+        rig.Coordinator.SyncNow();
+        await rig.SettleAsync();
+
+        Clear(rig.Rows);
+        await rig.Coordinator.ResolveAsync("confirmDeletes", null, false);
+        var more = await rig.SettleAsync();
+        await rig.Coordinator.ResolveAsync("confirmDeletes", null, false);
+        var done = await rig.SettleAsync();
+
+        Assert.Equal("bulkDelete", more.Pause?.Reason);
+        Assert.Equal(10, more.Pause?.Count);
+        Assert.Equal(SyncWire.Idle, done.State);
+    }
+
+    [Fact]
+    public async Task A_restart_asks_again_before_a_mass_delete_is_confirmed()
+    {
+        var remote = new FakeSyncStore();
+        var options = new SyncOptions(BulkDeleteMinimum: 2, BulkDeleteFraction: 0.2);
+        await using var first = new SyncRig(remote, engine: options);
+        for (var i = 0; i < 5; i++)
+            first.Rows.Put("r" + i, """{"v":1}""");
+        await first.CreateAsync();
+        Clear(first.Rows);
+        first.Coordinator.SyncNow();
+        await first.SettleAsync();
+        await first.Coordinator.StopAsync(default);
+        await first.Coordinator.DisposeAsync();
+
+        await using var second = new SyncRig(remote, directory: first.Directory, engine: options);
+        second.Secrets.Values[SyncFiles.RingSecretKey] = first.Secrets.Values[SyncFiles.RingSecretKey];
+        await second.StartAsync();
+        var asked = await second.SettleAsync();
+        await second.Coordinator.ResolveAsync("confirmDeletes", null, false);
+        var done = await second.SettleAsync();
+
+        Assert.Equal("bulkDelete", asked.Pause?.Reason);
+        Assert.Equal(5, asked.Pause?.Count);
+        Assert.Equal(SyncWire.Idle, done.State);
     }
 
     [Fact]
@@ -230,10 +311,10 @@ public sealed class SyncPauseTests
         public string Merge(SyncMergeInput input) => input.RemoteBody;
     }
 
-    private static void Clear(SyncRig rig)
+    private static void Clear(MemoryAdapter items)
     {
-        foreach (var id in rig.Rows.Items.Keys.ToList())
-            rig.Rows.Remove(id);
+        foreach (var id in items.Items.Keys.ToList())
+            items.Remove(id);
     }
 
     private static long Runs(FakeSyncStore remote) => remote.ListCalls;

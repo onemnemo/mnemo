@@ -5,12 +5,11 @@ using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Routing;
 using Mnemo.Host.Contracts;
 using Mnemo.Host.Contracts.Databases;
-using Mnemo.Host.Library;
-using Mnemo.Host.Notes;
 using Mnemo.Infrastructure.Services.Databases.Model;
 using Mnemo.Infrastructure.Services.Databases.Persistence;
 using Mnemo.Core.Services;
 using static Mnemo.Host.Contracts.Input;
+using static Mnemo.Host.Databases.DatabaseRefusals;
 using static Mnemo.Infrastructure.Services.Databases.Model.DatabaseNames;
 
 namespace Mnemo.Host.Databases;
@@ -37,13 +36,7 @@ public static class DatabaseBatchEndpoints
     internal const int MaxCells = 100_000;
 
     /// <summary>The most options one call adds.</summary>
-    internal const int MaxNewOptions = DatabaseBatch.MaxMintedOptions;
-
-    /// <summary>The longest option name, as on the schema routes.</summary>
-    internal const int MaxOptionName = 200;
-
-    /// <summary>The longest text, url, email or phone cell a forward write may store.</summary>
-    internal const int MaxTextCell = 10_000;
+    internal const int MaxNewOptions = DatabaseBatch.MaxNewOptions;
 
     /// <summary>The most changed rows an answer carries. Above it the client reads the rows list once.</summary>
     internal const int MaxAnswerRows = 1_000;
@@ -69,7 +62,7 @@ public static class DatabaseBatchEndpoints
         if (request.ContentLength > MaxBodyBytes)
             return TooLarge();
         if (!request.HasJsonContentType())
-            return Results.BadRequest(new ErrorDto("invalid_request", "Expected a JSON body."));
+            return Invalid("Expected a JSON body.");
 
         DatabaseBatchDto? body;
         try
@@ -82,22 +75,22 @@ public static class DatabaseBatchEndpoints
         }
         catch (JsonException)
         {
-            return Results.BadRequest(new ErrorDto("invalid_request", "The body is not a batch of cell changes."));
+            return Invalid("The body is not a batch of cell changes.");
         }
 
         if (body is null)
-            return Results.BadRequest(new ErrorDto("invalid_request", "The body is not a batch of cell changes."));
+            return Invalid("The body is not a batch of cell changes.");
 
         var guarded = body.Guarded == true;
         if (ReadBatch(body, guarded, out var batch) is { } refusal)
             return refusal;
 
         if (await databases.GetAsync(id, cancellationToken).ConfigureAwait(false) is null)
-            return DatabaseEndpoints.UnknownDatabase(id);
+            return UnknownDatabase(id);
 
         var result = await databases.ApplyBatchAsync(id, batch!, cancellationToken).ConfigureAwait(false);
         if (!result.IsSuccess)
-            return DatabaseEndpoints.Refuse(result.Failure!, id);
+            return DatabaseRefusals.Of(result.Failure!, id);
 
         var done = result.Value!;
         var tooMany = done.Rows.Count > MaxAnswerRows;
@@ -199,8 +192,8 @@ public static class DatabaseBatchEndpoints
                 foreach (var option in options)
                 {
                     var name = Blank(option?.Name);
-                    if (name is null || name.Length > MaxOptionName)
-                        return Invalid($"An option name is required and at most {MaxOptionName} characters.");
+                    if (name is null || name.Length > DatabaseLimits.Name)
+                        return Invalid($"An option name is required and at most {DatabaseLimits.Name} characters.");
                     list.Add(new BatchNewOption(name, Blank(option!.Color)));
                 }
 
@@ -214,7 +207,7 @@ public static class DatabaseBatchEndpoints
         if (cells > MaxCells)
             return Invalid($"A batch writes at most {MaxCells} cells.");
         if (optionCount > MaxNewOptions)
-            return Invalid($"A batch mints at most {MaxNewOptions} options.");
+            return Invalid($"A batch adds at most {MaxNewOptions} options.");
 
         batch = new DatabaseBatch(writes, newRows, newOptions, guarded);
         return null;
@@ -230,8 +223,8 @@ public static class DatabaseBatchEndpoints
         foreach (var (propertyId, element) in requested)
         {
             var cell = CellValueCodec.Decode(element);
-            if (!guarded && cell is TextCell { Value.Length: > MaxTextCell })
-                return Invalid($"A text cell holds at most {MaxTextCell} characters.", "database_cell_too_long");
+            if (!guarded && cell is TextCell { Value.Length: > DatabaseLimits.TextCell })
+                return Invalid($"A text cell holds at most {DatabaseLimits.TextCell} characters.", "database_cell_too_long");
 
             List<string>? names = null;
             if (element.ValueKind == JsonValueKind.Object)
@@ -250,14 +243,11 @@ public static class DatabaseBatchEndpoints
                 }
             }
 
-            if (names?.Any(name => name.Length > MaxOptionName) == true)
-                return Invalid($"An option name is at most {MaxOptionName} characters.");
+            if (names?.Any(name => name.Length > DatabaseLimits.Name) == true)
+                return Invalid($"An option name is at most {DatabaseLimits.Name} characters.");
             cells[propertyId] = new BatchCell(cell with { Extra = null }, names);
         }
 
         return null;
     }
-
-    private static IResult Invalid(string message, string code = "invalid_request") =>
-        Results.BadRequest(new ErrorDto(code, message));
 }

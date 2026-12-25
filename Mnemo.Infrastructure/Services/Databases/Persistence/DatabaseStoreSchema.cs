@@ -9,13 +9,6 @@ internal static class DatabaseStoreSchema
     /// </summary>
     public const int TargetVersion = 2;
 
-    /// <summary>
-    /// Columns added after version 1, for files that already have the tables. Every column added
-    /// later is null or has a default, so rows already in the file stay valid. Version 2 added a table,
-    /// which <see cref="CreateSql"/> makes in any file.
-    /// </summary>
-    public static readonly (string Table, string Column, string Definition)[] AddedColumns = [];
-
     public const string CreateSql = """
         CREATE TABLE IF NOT EXISTS DatabaseSchemaVersion (
             Version   INTEGER PRIMARY KEY,

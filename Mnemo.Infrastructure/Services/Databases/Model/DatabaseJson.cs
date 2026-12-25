@@ -60,6 +60,37 @@ internal static class DatabaseJson
         return false;
     }
 
+    /// <summary>
+    /// Reads a list of text. False when an entry is not text or when <paramref name="distinct"/> is set and an entry
+    /// repeats.
+    /// </summary>
+    public static bool TryStrings(JsonElement element, bool distinct, out IReadOnlyList<string> values)
+    {
+        values = [];
+        if (element.ValueKind != JsonValueKind.Array)
+            return false;
+
+        var list = new List<string>(element.GetArrayLength());
+        var seen = distinct ? new HashSet<string>(StringComparer.Ordinal) : null;
+        foreach (var item in element.EnumerateArray())
+        {
+            if (!TryString(item, out var text) || (seen is not null && !seen.Add(text)))
+                return false;
+            list.Add(text);
+        }
+
+        values = list.AsReadOnly();
+        return true;
+    }
+
+    public static void WriteStrings(Utf8JsonWriter writer, string name, IReadOnlyList<string> values)
+    {
+        writer.WriteStartArray(name);
+        foreach (var value in values)
+            writer.WriteStringValue(value);
+        writer.WriteEndArray();
+    }
+
     public static bool TryBool(JsonElement element, out bool value)
     {
         value = element.ValueKind == JsonValueKind.True;

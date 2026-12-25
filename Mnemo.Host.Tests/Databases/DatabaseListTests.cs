@@ -1,11 +1,10 @@
 using System.Net;
 using System.Reflection;
-using System.Text.Json;
 using Microsoft.Data.Sqlite;
 using Mnemo.Core.Models;
 using Mnemo.Infrastructure.Services.Databases.Model;
 using Mnemo.Infrastructure.Services.Databases.Persistence;
-using Xunit;
+using static Mnemo.Host.Tests.Databases.DatabaseHttp;
 
 namespace Mnemo.Host.Tests.Databases;
 
@@ -16,13 +15,6 @@ public sealed class DatabaseListTests
     private const string Properties = """[{"id":"title","name":"Name","type":"title","config":{}}]""";
     private const string Views = """[{"id":"p8w2n5qr","name":"Table","layout":"table","order":"i","filters":[],"sorts":[],"group":null,"visible":["title"],"widths":{},"openIn":"peek","ownerBlockId":null}]""";
 
-    private static Block DatabaseBlock(string id) => new()
-    {
-        Type = BlockType.Database,
-        Payload = new DatabasePayload(id),
-        Spans = [InlineSpan.Plain(string.Empty)],
-    };
-
     private static DatabaseRecord Record(string id, string host, string placement, string title) => new(
         id,
         host,
@@ -32,13 +24,6 @@ public sealed class DatabaseListTests
         DatabaseSchemaCodec.DecodeViews(Views),
         default,
         default);
-
-    private static async Task<JsonElement> ReadAsync(HttpResponseMessage response)
-    {
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        return document.RootElement.Clone();
-    }
 
     private static async Task SeedAsync(DatabaseHttpHarness h)
     {

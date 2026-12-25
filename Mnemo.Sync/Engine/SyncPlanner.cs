@@ -8,9 +8,6 @@ public enum SyncTrigger
     /// <summary>The user asked for a sync.</summary>
     Manual,
 
-    /// <summary>A library was joined or the cloud copy was reconciled.</summary>
-    Reconcile,
-
     /// <summary>The slow timer that re-reads everything in case an event was missed.</summary>
     SlowTimer,
 
@@ -59,12 +56,12 @@ public sealed class SyncPlanner
     /// <summary>
     /// Plans and runs one sync. If the run fails the hints it took are put back so the edits are still found.
     /// </summary>
-    public async Task<SyncRunResult> RunAsync(SyncEngine engine, SyncTrigger trigger, CancellationToken cancellationToken, bool confirmBulkDelete = false)
+    public async Task<SyncRunResult> RunAsync(SyncEngine engine, SyncTrigger trigger, CancellationToken cancellationToken, IReadOnlyDictionary<string, int>? confirmedDeletes = null)
     {
         var (scan, taken) = PlanCore(trigger);
         try
         {
-            return await engine.SyncOnceAsync(cancellationToken, confirmBulkDelete, scan).ConfigureAwait(false);
+            return await engine.SyncOnceAsync(cancellationToken, confirmedDeletes, scan).ConfigureAwait(false);
         }
         catch
         {
@@ -78,7 +75,7 @@ public sealed class SyncPlanner
         if (trigger == SyncTrigger.RemoteTimer)
             return (SyncScan.None, new Dictionary<string, IReadOnlySet<string>?>());
         var taken = _hints.Take();
-        if (trigger is SyncTrigger.Start or SyncTrigger.Manual or SyncTrigger.Reconcile or SyncTrigger.SlowTimer)
+        if (trigger is SyncTrigger.Start or SyncTrigger.Manual or SyncTrigger.SlowTimer)
             return (SyncScan.Full, taken);
         return (taken.Count > 0 ? SyncScan.Hinted(taken) : SyncScan.None, taken);
     }

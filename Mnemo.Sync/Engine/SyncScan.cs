@@ -23,10 +23,6 @@ public sealed record SyncScan(
 
     public static SyncScan None { get; } = new(SyncScanMode.None);
 
-    /// <summary>Whole kinds.</summary>
-    public static SyncScan Hinted(IEnumerable<string> kinds) =>
-        new(SyncScanMode.Hinted, kinds.ToHashSet(StringComparer.Ordinal));
-
     /// <summary>The kinds and entity ids to read. A null set means the whole kind.</summary>
     public static SyncScan Hinted(IReadOnlyDictionary<string, IReadOnlySet<string>?> hints) =>
         new(

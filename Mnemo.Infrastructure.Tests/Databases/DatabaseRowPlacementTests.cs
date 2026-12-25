@@ -22,7 +22,6 @@ public sealed class DatabaseRowPlacementTests
 
     private static NewRow One(string id) => new(NewNote(id));
 
-
     [Fact]
     public async Task Creating_rows_reports_each_refusal_with_its_kind_and_writes_nothing()
     {
@@ -80,7 +79,6 @@ public sealed class DatabaseRowPlacementTests
 
         Assert.Equal(["row-0", "a", "b", "c", "row-1", "row-2"], await OrderAsync(kit));
     }
-
 
     [Fact]
     public async Task Moving_a_row_mints_a_key_between_the_neighbours_and_leaves_the_edit_stamp()

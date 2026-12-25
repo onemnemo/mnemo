@@ -1,7 +1,6 @@
 using Mnemo.Core.Identity;
 using Mnemo.Core.Models;
 using Mnemo.Core.Services;
-using Mnemo.Infrastructure.Services.Notes.Persistence;
 using Mnemo.Infrastructure.Services.Sync.Adapters;
 using static Mnemo.Infrastructure.Tests.Databases.NoteStoreKit;
 
@@ -209,10 +208,5 @@ public sealed class NoteSharedWriteTests
         });
 
         Assert.Equal(1, count);
-    }
-
-    private sealed class SynchronousProgress(Action<int> report) : IProgress<int>
-    {
-        public void Report(int value) => report(value);
     }
 }

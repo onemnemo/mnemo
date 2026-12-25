@@ -12,9 +12,8 @@ internal sealed partial class SyncRunLoop
 
     private static int Rank(SyncTrigger trigger) => trigger switch
     {
-        SyncTrigger.Manual => 7,
-        SyncTrigger.Start => 6,
-        SyncTrigger.Reconcile => 5,
+        SyncTrigger.Manual => 6,
+        SyncTrigger.Start => 5,
         SyncTrigger.SlowTimer => 4,
         SyncTrigger.Network => 3,
         SyncTrigger.Changed => 2,

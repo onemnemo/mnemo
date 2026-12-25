@@ -1,15 +1,10 @@
 using System.Globalization;
 using System.Net;
-using System.Net.Http;
-using System.Text;
-using System.Text.Json;
-using System.Threading.Tasks;
 using Microsoft.Data.Sqlite;
 using Mnemo.Core.Models;
-using Mnemo.Host.Databases;
 using Mnemo.Host.Tests.Proofing;
 using Mnemo.Sync.Setup;
-using Xunit;
+using static Mnemo.Host.Tests.Databases.DatabaseHttp;
 
 namespace Mnemo.Host.Tests.Databases;
 
@@ -20,20 +15,6 @@ namespace Mnemo.Host.Tests.Databases;
 public sealed class DatabaseCreateTests
 {
     private const string PageBody = """{"placement":"page"}""";
-
-    private static StringContent Body(string json) => new(json, Encoding.UTF8, "application/json");
-
-    private static async Task<JsonElement> ReadAsync(HttpResponseMessage response)
-    {
-        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        return document.RootElement.Clone();
-    }
-
-    private static async Task AssertErrorAsync(HttpResponseMessage response, HttpStatusCode status, string code)
-    {
-        Assert.Equal(status, response.StatusCode);
-        Assert.Equal(code, (await ReadAsync(response)).GetProperty("error").GetString());
-    }
 
     private static async Task<DatabaseHttpHarness> StartAsync()
     {

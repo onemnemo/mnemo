@@ -12,7 +12,6 @@ public static class DatabaseSchemaCodec
 {
     private delegate bool TryDecode<T>(JsonElement element, out T value) where T : class;
 
-
     /// <summary>
     /// Reads a properties array. Null or empty text is no properties. Throws <see cref="JsonException"/>
     /// when the text is not a JSON array.
@@ -85,61 +84,25 @@ public static class DatabaseSchemaCodec
         IReadOnlyList<Element<DatabaseView>> views)
     {
         var ids = new HashSet<string>(StringComparer.Ordinal);
-
+        Add(properties, property => property.Id);
         foreach (var property in properties)
-        {
-            if (property.Item is not { } p)
-            {
-                AddRawId(ids, property.Raw);
-                continue;
-            }
-
-            ids.Add(p.Id);
-            foreach (var option in p.Config?.Options ?? [])
-            {
-                if (option.Item is { } o)
-                    ids.Add(o.Id);
-                else
-                    AddRawId(ids, option.Raw);
-            }
-        }
-
+            Add(property.Item?.Config?.Options, option => option.Id);
+        Add(views, view => view.Id);
         foreach (var view in views)
         {
-            if (view.Item is not { } v)
-            {
-                AddRawId(ids, view.Raw);
-                continue;
-            }
-
-            ids.Add(v.Id);
-            foreach (var filter in v.Filters ?? [])
-            {
-                if (filter.Item is { } f)
-                    ids.Add(f.Id);
-                else
-                    AddRawId(ids, filter.Raw);
-            }
-
-            foreach (var sort in v.Sorts ?? [])
-            {
-                if (sort.Item is { } s)
-                    ids.Add(s.Id);
-                else
-                    AddRawId(ids, sort.Raw);
-            }
+            Add(view.Item?.Filters, filter => filter.Id);
+            Add(view.Item?.Sorts, sort => sort.Id);
         }
 
         return ids;
-    }
 
-    private static void AddRawId(HashSet<string> ids, JsonElement? raw)
-    {
-        if (raw is { ValueKind: JsonValueKind.Object } element
-            && element.TryGetProperty("id", out var id)
-            && id.ValueKind == JsonValueKind.String)
+        void Add<T>(IReadOnlyList<Element<T>>? elements, Func<T, string> idOf) where T : class
         {
-            ids.Add(id.GetString()!);
+            foreach (var element in elements ?? [])
+            {
+                if ((element.Item is { } item ? idOf(item) : element.RawId) is { } id)
+                    ids.Add(id);
+            }
         }
     }
 
@@ -182,37 +145,8 @@ public static class DatabaseSchemaCodec
         }
     }
 
-    // ---- Shared readers --------------------------------------------------------------------------
-
     private static bool TryId(JsonElement value, out string id) =>
         DatabaseJson.TryString(value, out id) && id.Length > 0;
-
-    private static bool TryStringList(JsonElement value, out IReadOnlyList<string> list)
-    {
-        list = [];
-        if (value.ValueKind != JsonValueKind.Array)
-            return false;
-
-        var items = new List<string>(value.GetArrayLength());
-        foreach (var item in value.EnumerateArray())
-        {
-            if (!DatabaseJson.TryString(item, out var s))
-                return false;
-            items.Add(s);
-        }
-
-        list = items.AsReadOnly();
-        return true;
-    }
-
-    private static void WriteStringList(Utf8JsonWriter writer, string name, IReadOnlyList<string> list)
-    {
-        writer.WriteStartArray(name);
-        foreach (var item in list)
-            writer.WriteStringValue(item);
-        writer.WriteEndArray();
-    }
-
 
     private static bool TryDecodeOption(JsonElement element, out SelectOption option)
     {
@@ -290,7 +224,6 @@ public static class DatabaseSchemaCodec
         DatabaseJson.WriteExtra(writer, option.Extra);
         writer.WriteEndObject();
     }
-
 
     private static bool TryDecodeConfig(JsonElement element, out PropertyConfig config)
     {
@@ -481,8 +414,6 @@ public static class DatabaseSchemaCodec
         writer.WriteEndObject();
     }
 
-    // ---- Filters and sorts -----------------------------------------------------------------------
-
     private static bool TryDecodeFilter(JsonElement element, out ViewFilter filter)
     {
         filter = null!;
@@ -612,8 +543,6 @@ public static class DatabaseSchemaCodec
         writer.WriteEndObject();
     }
 
-    // ---- Views -----------------------------------------------------------------------------------
-
     private static bool TryDecodeGroup(JsonElement element, out ViewGroup? group)
     {
         group = null;
@@ -641,7 +570,7 @@ public static class DatabaseSchemaCodec
                     hideEmpty = h;
                     break;
                 case "hidden":
-                    if (!TryStringList(entry.Value, out var keys))
+                    if (!DatabaseJson.TryStrings(entry.Value, distinct: false, out var keys))
                         return false;
                     hidden = keys;
                     break;
@@ -767,7 +696,7 @@ public static class DatabaseSchemaCodec
                         return false;
                     break;
                 case "visible":
-                    if (!TryStringList(entry.Value, out var shown))
+                    if (!DatabaseJson.TryStrings(entry.Value, distinct: false, out var shown))
                         return false;
                     visible = shown;
                     break;
@@ -850,7 +779,7 @@ public static class DatabaseSchemaCodec
             if (group.HideEmpty is { } hideEmpty)
                 writer.WriteBoolean("hideEmpty", hideEmpty);
             if (group.Hidden is { } hidden)
-                WriteStringList(writer, "hidden", hidden);
+                DatabaseJson.WriteStrings(writer, "hidden", hidden);
             DatabaseJson.WriteExtra(writer, group.Extra);
             writer.WriteEndObject();
         }
@@ -860,7 +789,7 @@ public static class DatabaseSchemaCodec
         }
 
         if (view.Visible is { } visible)
-            WriteStringList(writer, "visible", visible);
+            DatabaseJson.WriteStrings(writer, "visible", visible);
         if (view.Widths is { } widths)
         {
             writer.WriteStartObject("widths");

@@ -50,11 +50,11 @@ public sealed class SyncDevice
     /// <summary>Used by runs that pass no options of their own.</summary>
     public SyncOptions? Options { get; set; }
 
-    public async Task<SyncRunResult> RunAsync(SyncOptions? options = null, bool confirmBulkDelete = false)
+    public async Task<SyncRunResult> RunAsync(SyncOptions? options = null, IReadOnlyDictionary<string, int>? confirmedDeletes = null)
     {
         _library ??= await LibraryTestKit.OpenOrCreateAsync(Transport, Passphrase, 0, SyncDevice.FastKdf, default, minimumIterations: 1000);
         var engine = new SyncEngine(Transport, _library, new[] { Rows, Docs }, State, _time, Id, options ?? Options, Assets, PendingAssets);
-        return await engine.SyncOnceAsync(default, confirmBulkDelete, Scan);
+        return await engine.SyncOnceAsync(default, confirmedDeletes, Scan);
     }
 
     /// <summary>

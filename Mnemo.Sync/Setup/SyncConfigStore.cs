@@ -17,10 +17,26 @@ public sealed class SyncConfigStore
         _path = Path.Combine(syncDirectory, SyncFiles.ConfigFileName);
     }
 
-    public bool Exists => File.Exists(_path);
-
-    /// <summary>The saved config, or the default (sync off) when there is none or it cannot be read.</summary>
+    /// <summary>
+    /// The saved config. Sync is off in the default. It is used when there is no file or it cannot be read.
+    /// </summary>
     public SyncConfig Load()
+    {
+        try
+        {
+            return Read();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return new SyncConfig();
+        }
+    }
+
+    /// <summary>
+    /// Like <see cref="Load"/> but throws when the file exists and cannot be opened because it may still say that
+    /// sync is on.
+    /// </summary>
+    internal SyncConfig Read()
     {
         if (!File.Exists(_path))
             return new SyncConfig();
@@ -28,7 +44,7 @@ public sealed class SyncConfigStore
         {
             return JsonSerializer.Deserialize<SyncConfig>(File.ReadAllText(_path), Json) ?? new SyncConfig();
         }
-        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
+        catch (JsonException)
         {
             return new SyncConfig();
         }

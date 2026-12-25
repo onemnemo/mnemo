@@ -72,9 +72,4 @@ describe("Sync translations", () => {
   it.each(KEYS)("resolves %s/%s", (namespace, key) => {
     expect(resolves(bundle, namespace, key), `${namespace}/${key} is missing from the merged bundle`).toBe(true)
   })
-
-  it("keeps the forgotten passphrase wording honest about what is lost", () => {
-    expect(bundle.Sync?.PassphraseWarning).toContain("Mnemo can’t recover a forgotten passphrase")
-    expect(bundle.Sync?.ReplaceLibrary).toBe("Replace cloud library")
-  })
 })

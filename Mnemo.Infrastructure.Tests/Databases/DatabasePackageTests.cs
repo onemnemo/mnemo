@@ -1,3 +1,4 @@
+using Microsoft.Data.Sqlite;
 using Mnemo.Core.Enums;
 using Mnemo.Core.Models;
 using Mnemo.Core.Services;
@@ -365,6 +366,43 @@ public sealed class DatabasePackageTests
         Assert.NotNull(await target.Notes.GetNoteAsync(host.NoteId));
     }
 
+    [Fact]
+    public async Task A_database_that_cannot_be_read_does_not_stop_the_export_of_another_one()
+    {
+        await using var profile = await Profile.CreateAsync();
+        var (host, _) = await profile.SeedAsync();
+        var broken = await profile.SaveHostAsync("broken", "db-2");
+        Assert.True((await profile.Databases.CreateAsync(NewDatabase("broken", "db-2"), null, [])).IsSuccess);
+        await profile.BreakViewsAsync("db-2");
+
+        Assert.Equal(["db-1"], (await profile.Databases.ListAsync()).Select(database => database.Id));
+
+        await using var package = new PackageFile();
+        await profile.ExportAsync(package, host.NoteId);
+        await using var target = await Profile.CreateAsync();
+        Assert.True((await target.ImportAsync(package, ImportConflictPolicy.KeepBoth)).Success);
+        Assert.Single(await target.Databases.ListAsync());
+
+        await using var incomplete = new PackageFile();
+        Assert.False(await profile.TryExportAsync(incomplete, broken.NoteId));
+    }
+
+    [Fact]
+    public async Task A_replace_leaves_a_database_that_cannot_be_read_as_it_is()
+    {
+        await using var profile = await Profile.CreateAsync();
+        var (host, _) = await profile.SeedAsync();
+        await using var package = new PackageFile();
+        await profile.ExportAsync(package, host.NoteId);
+        await profile.BreakViewsAsync("db-1");
+
+        var result = await profile.ImportAsync(package, ImportConflictPolicy.Replace);
+
+        Assert.Contains(result.Warnings, warning => warning.Key == "DatabaseImportFailed");
+        Assert.Equal(["db-1"], (await profile.Databases.ListHostNoteIdsAsync()).Keys);
+        await Assert.ThrowsAsync<InvalidDataException>(() => profile.Databases.GetAsync("db-1"));
+    }
+
     private sealed class Policy(Func<bool> open) : IDatabaseImportPolicy
     {
         public Task<bool> IsOpenAsync(CancellationToken cancellationToken = default) => Task.FromResult(open());
@@ -442,6 +480,30 @@ public sealed class DatabasePackageTests
             var ids = summaries.Where(n => n.NoteId == hostNoteId || n.ParentNoteId == hostNoteId).Select(n => n.NoteId).ToList();
             var result = await _adapter.ExportAsync(new ImportExportRequest { FilePath = package.Path, Payload = new PackageSelection(ids, []) });
             Assert.True(result.Success, result.ErrorMessage);
+        }
+
+        /// <summary>Whether the export finished. It throws or answers a failure when it did not.</summary>
+        public async Task<bool> TryExportAsync(PackageFile package, string noteId)
+        {
+            try
+            {
+                return (await _adapter.ExportAsync(new ImportExportRequest { FilePath = package.Path, Payload = new PackageSelection([noteId], []) })).Success;
+            }
+            catch (InvalidDataException)
+            {
+                return false;
+            }
+        }
+
+        /// <summary>Stores views that are not JSON in a database.</summary>
+        public async Task BreakViewsAsync(string databaseId)
+        {
+            await using var connection = new SqliteConnection($"Data Source={DatabasePath}");
+            await connection.OpenAsync();
+            await using var cmd = connection.CreateCommand();
+            cmd.CommandText = "UPDATE Databases SET ViewsJson = '[{' WHERE Id = $id";
+            cmd.Parameters.AddWithValue("$id", databaseId);
+            Assert.Equal(1, await cmd.ExecuteNonQueryAsync());
         }
 
         public async Task ExportIdsAsync(PackageFile package, IReadOnlyList<string> ids)

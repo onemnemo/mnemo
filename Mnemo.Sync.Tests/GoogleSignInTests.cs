@@ -12,25 +12,6 @@ namespace Mnemo.Sync.Tests;
 
 public sealed class GoogleSignInTests
 {
-    private sealed class MemorySecretStore : ISecretStore
-    {
-        public Dictionary<string, string> Values { get; } = new();
-
-        public Task<string?> GetAsync(string key, CancellationToken cancellationToken) =>
-            Task.FromResult(Values.TryGetValue(key, out var value) ? value : null);
-
-        public Task SetAsync(string key, string value, CancellationToken cancellationToken)
-        {
-            Values[key] = value;
-            return Task.CompletedTask;
-        }
-
-        public Task DeleteAsync(string key, CancellationToken cancellationToken)
-        {
-            Values.Remove(key);
-            return Task.CompletedTask;
-        }
-    }
 
     private sealed class BrokenSecretStore : ISecretStore
     {

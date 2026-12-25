@@ -15,14 +15,6 @@ public sealed class DatabaseLifecycleTests
     private const string TimePattern = @"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{7}\+00:00$";
     private const string RepairKeySql = "SELECT Value FROM Storage WHERE Key = 'databases_repair_needed'";
 
-    private static Block DatabaseBlock(string databaseId, List<Block>? children = null) => new()
-    {
-        Type = BlockType.Database,
-        Payload = new DatabasePayload(databaseId),
-        Spans = [InlineSpan.Plain(string.Empty)],
-        Children = children,
-    };
-
     private static Block TextBlock(string text = "text", List<Block>? children = null) => new()
     {
         Type = BlockType.Text,
@@ -58,7 +50,6 @@ public sealed class DatabaseLifecycleTests
         var created = await kit.Databases.CreateAsync(NewDatabase("ignored", "db-1"), HostWith("host", DatabaseBlock("db-1")), NewRows(1));
         Assert.True(created.IsSuccess, created.ErrorMessage);
     }
-
 
     [Fact]
     public async Task A_new_full_page_database_is_live_once_its_host_body_holds_the_block()
@@ -427,8 +418,6 @@ public sealed class DatabaseLifecycleTests
         Assert.Equal(0, await InHostBodyAsync(kit, "db-1"));
     }
 
-    // ---- Liveness ----------------------------------------------------------------------------------
-
     [Fact]
     public async Task A_database_whose_host_is_trashed_is_not_live_and_comes_back_when_the_host_is_restored()
     {
@@ -509,7 +498,6 @@ public sealed class DatabaseLifecycleTests
         Assert.Null(await kit.Databases.GetRowDatabaseIdAsync("host"));
         Assert.Null(await kit.Databases.GetRowDatabaseIdAsync("nobody"));
     }
-
 
     private static async Task<(string Title, string? Emoji, string? Created, string? Modified)> ProjectionAsync(NoteStoreKit kit, string noteId)
     {
@@ -636,8 +624,6 @@ public sealed class DatabaseLifecycleTests
         Assert.Equal("Row 0", (await ProjectionAsync(kit, "row-0")).Title);
     }
 
-    // ---- Which writes tell the participant --------------------------------------------------------
-
     private sealed class RecordingParticipant : INoteWriteParticipant
     {
         public List<string> Told { get; } = [];
@@ -704,7 +690,6 @@ public sealed class DatabaseLifecycleTests
         await kit.Notes.RestoreNoteAsync("entry-2");
         Assert.Empty(recorder.Told);
     }
-
 
     private sealed class ThrowingParticipant(Func<Exception> make, string? writeFirst = null) : INoteWriteParticipant
     {

@@ -11,7 +11,7 @@ import { createTranslate } from '@/i18n/translate';
 /** The block meta key the sync engine sets on a kept copy. Matches `NoteSyncAdapter.ConflictMetaKey`. */
 export const SYNC_CONFLICT_META_KEY = 'syncConflict';
 
-export function isSyncConflict(node: PMNode): boolean {
+function isSyncConflict(node: PMNode): boolean {
   const meta = node.attrs.meta as Record<string, unknown> | null | undefined;
   return meta?.[SYNC_CONFLICT_META_KEY] === true;
 }

@@ -6,11 +6,10 @@ using Mnemo.Core.Identity;
 using Mnemo.Core.Services;
 using Mnemo.Host.Contracts;
 using Mnemo.Host.Contracts.Databases;
-using Mnemo.Host.Library;
-using Mnemo.Host.Notes;
 using Mnemo.Infrastructure.Services.Databases.Model;
 using Mnemo.Infrastructure.Services.Databases.Persistence;
 using static Mnemo.Host.Contracts.Input;
+using static Mnemo.Host.Databases.DatabaseRefusals;
 using static Mnemo.Infrastructure.Services.Databases.Model.DatabaseNames;
 
 namespace Mnemo.Host.Databases;
@@ -22,14 +21,6 @@ namespace Mnemo.Host.Databases;
 /// </summary>
 public static partial class DatabaseSchemaEndpoints
 {
-    private const int MaxName = 200;
-    private const int MaxColor = 32;
-
-    /// <summary>
-    /// Where new ids come from. Null draws at random. A test sets it to force collisions, and the
-    /// generator still skips every id already taken.
-    /// </summary>
-    internal static Func<int, string>? CandidateSource { get; set; }
 
     public static void MapDatabaseSchema(this IEndpointRouteBuilder endpoints)
     {
@@ -42,7 +33,6 @@ public static partial class DatabaseSchemaEndpoints
         endpoints.MapPut("/api/databases/{id}/properties/{propertyId}/options/{optionId}/position", MoveOptionAsync);
         endpoints.MapDatabaseViews();
     }
-
 
     internal enum FoundKind
     {
@@ -68,18 +58,45 @@ public static partial class DatabaseSchemaEndpoints
                 continue;
             }
 
-            if (element.Raw is { ValueKind: JsonValueKind.Object } raw
-                && raw.TryGetProperty("id", out var rawId)
-                && rawId.ValueKind == JsonValueKind.String
-                && rawId.GetString() == id)
-            {
+            if (element.RawId == id)
                 return new Found(i, FoundKind.Raw);
-            }
         }
 
         return new Found(-1, FoundKind.Missing);
     }
 
+    /// <summary>
+    /// A copy of a list and the index of one element in it. Returns the refusal when the element is missing or cannot
+    /// be read.
+    /// </summary>
+    private static (List<Element<T>> List, int Index, IResult? Refusal) Child<T>(
+        IReadOnlyList<Element<T>>? source,
+        string id,
+        Func<T, string> idOf,
+        Func<string, IResult> unknown) where T : class
+    {
+        var list = new List<Element<T>>(source ?? []);
+        var found = Find(list, id, idOf);
+        return found.Kind switch
+        {
+            FoundKind.Missing => (list, -1, unknown(id)),
+            FoundKind.Raw => (list, -1, ReadOnlyElement(id)),
+            _ => (list, found.Index, null),
+        };
+    }
+
+    /// <summary>Moves one element right after another or first when <paramref name="afterId"/> is null.</summary>
+    private static IResult? MoveAfter<T>(List<Element<T>> list, int index, string? afterId, Func<T, string> idOf, Func<string, IResult> unknown) where T : class
+    {
+        var moving = list[index];
+        list.RemoveAt(index);
+        var after = afterId is null ? -1 : Find(list, afterId, idOf).Index;
+        if (afterId is not null && after < 0)
+            return unknown(afterId);
+
+        list.Insert(after + 1, moving);
+        return null;
+    }
 
     /// <summary>The result of an edit inside the store's callback. Either the changed record or a refusal.</summary>
     private readonly record struct Outcome(DatabaseRecord? Record, IResult? Refusal)
@@ -89,29 +106,8 @@ public static partial class DatabaseSchemaEndpoints
 
         public static Outcome Changed(DatabaseRecord record) => new(record, null);
 
-        public static Outcome Refused(IResult refusal) => new(null, refusal);
+        public static Outcome Refuse(IResult refusal) => new(null, refusal);
     }
-
-    private static IResult Invalid(string message) =>
-        Results.BadRequest(new ErrorDto("invalid_request", message));
-
-    private static IResult UnknownProperty(string id) =>
-        Results.NotFound(new ErrorDto("unknown_property", $"No property '{id}' in that database."));
-
-    private static IResult UnknownOption(string id) =>
-        Results.NotFound(new ErrorDto("unknown_option", $"No option '{id}' on that property."));
-
-    private static IResult UnknownView(string id) =>
-        Results.NotFound(new ErrorDto("unknown_view", $"No view '{id}' in that database."));
-
-    private static IResult ReadOnlyElement(string id) =>
-        Results.BadRequest(new ErrorDto("database_element_readonly", $"'{id}' was written by a newer version and cannot be changed here."));
-
-    private static IResult PropertyType(string message) =>
-        Results.BadRequest(new ErrorDto("database_property_type", message));
-
-    private static IResult Reserved() =>
-        Results.BadRequest(new ErrorDto("database_property_reserved", "The Name property cannot be retyped or deleted."));
 
     private static bool IsOptionType(string? type) =>
         type is PropertyTypes.Select or PropertyTypes.Multi or PropertyTypes.Status;
@@ -167,7 +163,7 @@ public static partial class DatabaseSchemaEndpoints
     }
 
     /// <summary>Answers with the database. <c>previous</c> holds the stored values the edit replaced.</summary>
-    private static async Task<IResult> AnswerAsync(
+    internal static async Task<IResult> AnswerAsync(
         string id,
         IResult? refusal,
         DatabaseRecord? before,
@@ -180,14 +176,13 @@ public static partial class DatabaseSchemaEndpoints
         if (refusal is not null)
             return refusal;
         if (updated is null)
-            return DatabaseEndpoints.UnknownDatabase(id);
+            return UnknownDatabase(id);
 
         var dto = await DatabaseEndpoints.ToDtoAsync(updated, databases, notes, cancellationToken).ConfigureAwait(false);
         return Results.Ok(before is not null && SchemaPrevious.Describe(before, updated, cells) is { } previous
             ? dto with { Previous = JsonSerializer.SerializeToElement(previous) }
             : dto);
     }
-
 
     private static IResult? CheckKeys(
         Dictionary<string, JsonElement>? set,
@@ -245,11 +240,11 @@ public static partial class DatabaseSchemaEndpoints
     {
         if (name is null)
             return Invalid($"{what} needs a name, which may be empty.");
-        return name.Length > MaxName ? Invalid($"A name is longer than {MaxName} characters.") : null;
+        return name.Length > DatabaseLimits.Name ? Invalid($"A name is longer than {DatabaseLimits.Name} characters.") : null;
     }
 
     private static IResult? CheckColor(string? color) =>
-        color is { Length: > MaxColor } ? Invalid($"A color is longer than {MaxColor} characters.") : null;
+        color is { Length: > DatabaseLimits.Color } ? Invalid($"A color is longer than {DatabaseLimits.Color} characters.") : null;
 
     private static IResult? CheckGroupValue(string? group) =>
         group is not null && !StatusGroups.IsKnown(group) ? Invalid("A group is todo, doing or done.") : null;
@@ -320,30 +315,13 @@ public static partial class DatabaseSchemaEndpoints
         return null;
     }
 
-    // ---- Minting -----------------------------------------------------------------------------------
-
-    /// <summary>Every id the database uses, raw elements included, and the reserved Name id.</summary>
-    private static HashSet<string> TakenIds(DatabaseRecord record)
-    {
-        var taken = DatabaseSchemaCodec.CollectIds(record.Properties, record.Views);
-        taken.Add(TitlePropertyId);
-        return taken;
-    }
-
-    private static string Mint(HashSet<string> taken)
-    {
-        var id = new SidGenerator(CandidateSource).Next(taken, ItemIdLength);
-        taken.Add(id);
-        return id;
-    }
-
     /// <summary>
     /// Adds the new options to <paramref name="into"/>. Returns a refusal when a group does not fit the type.
     /// </summary>
-    private static IResult? MintOptions(
+    private static IResult? AddOptions(
         IReadOnlyList<NewDatabaseOptionDto> requested,
         string? type,
-        HashSet<string> taken,
+        ItemIds ids,
         List<Element<SelectOption>> into)
     {
         foreach (var option in requested)
@@ -354,7 +332,7 @@ public static partial class DatabaseSchemaEndpoints
 
         foreach (var option in requested)
         {
-            into.Add(Element<SelectOption>.Of(new SelectOption(Mint(taken))
+            into.Add(Element<SelectOption>.Of(new SelectOption(ids.Next())
             {
                 Name = option.Name,
                 Color = option.Color,
@@ -364,7 +342,6 @@ public static partial class DatabaseSchemaEndpoints
 
         return null;
     }
-
 
     /// <summary>
     /// What a view with no visible list shows. These are the live properties in order with the Name property first.
@@ -411,6 +388,7 @@ public static partial class DatabaseSchemaEndpoints
         AddDatabasePropertyDto body,
         IDatabaseStore databases,
         INoteService notes,
+        SidGenerator sids,
         CancellationToken cancellationToken)
     {
         if (CheckName(body.Name, "A property") is { } nameRefusal)
@@ -445,17 +423,17 @@ public static partial class DatabaseSchemaEndpoints
         return await EditAsync(id, record =>
         {
             if (viewId is not null && ViewTarget(record, viewId).Refusal is { } viewRefusal)
-                return Outcome.Refused(viewRefusal);
+                return Outcome.Refuse(viewRefusal);
 
-            var taken = TakenIds(record);
-            var propertyId = Mint(taken);
+            var ids = new ItemIds(sids, record);
+            var propertyId = ids.Next();
             var config = new PropertyConfig();
             if (IsOptionType(type))
             {
-                var minted = new List<Element<SelectOption>>();
-                if (MintOptions(options, type, taken, minted) is { } refusal)
-                    return Outcome.Refused(refusal);
-                config = config with { Options = minted };
+                var added = new List<Element<SelectOption>>();
+                if (AddOptions(options, type, ids, added) is { } refusal)
+                    return Outcome.Refuse(refusal);
+                config = config with { Options = added };
             }
 
             var properties = new List<Element<DatabaseProperty>>(record.Properties);
@@ -482,6 +460,7 @@ public static partial class DatabaseSchemaEndpoints
         DuplicateDatabasePropertyDto body,
         IDatabaseStore databases,
         INoteService notes,
+        SidGenerator sids,
         CancellationToken cancellationToken)
     {
         if (CheckName(body.Name, "A property") is { } nameRefusal)
@@ -490,30 +469,27 @@ public static partial class DatabaseSchemaEndpoints
 
         return await EditFromRowsAsync(id, (record, _) =>
         {
-            var found = Find(record.Properties, propertyId, p => p.Id);
-            if (found.Kind == FoundKind.Missing)
-                return (Outcome.Refused(UnknownProperty(propertyId)), null);
-            if (found.Kind == FoundKind.Raw)
-                return (Outcome.Refused(ReadOnlyElement(propertyId)), null);
-            var source = record.Properties[found.Index].Item!;
+            var (properties, index, refusal) = Child(record.Properties, propertyId, p => p.Id, UnknownProperty);
+            if (refusal is not null)
+                return (Outcome.Refuse(refusal), null);
+            var source = properties[index].Item!;
             if (source.Id == TitlePropertyId)
-                return (Outcome.Refused(Invalid("The Name property cannot be copied.")), null);
+                return (Outcome.Refuse(Invalid("The Name property cannot be copied.")), null);
             if (!PropertyTypes.IsKnown(source.Type))
-                return (Outcome.Refused(ReadOnlyElement(propertyId)), null);
+                return (Outcome.Refuse(ReadOnlyElement(propertyId)), null);
             if (source.Deleted == true)
-                return (Outcome.Refused(UnknownProperty(propertyId)), null);
+                return (Outcome.Refuse(UnknownProperty(propertyId)), null);
             if (viewId is not null && ViewTarget(record, viewId).Refusal is { } viewRefusal)
-                return (Outcome.Refused(viewRefusal), null);
+                return (Outcome.Refuse(viewRefusal), null);
 
-            var taken = TakenIds(record);
-            var copyId = Mint(taken);
+            var ids = new ItemIds(sids, record);
+            var copyId = ids.Next();
             var optionIds = new Dictionary<string, string>(StringComparer.Ordinal);
             var options = new List<Element<SelectOption>>();
-            foreach (var option in (source.Config?.Options ?? []).Select(element => element.Item).OfType<SelectOption>())
+            foreach (var option in (source.Config?.Options).Live())
             {
-                if (option.Deleted == true || !optionIds.TryAdd(option.Id, Mint(taken)))
-                    continue;
-                options.Add(Element<SelectOption>.Of(option with { Id = optionIds[option.Id] }));
+                if (optionIds.TryAdd(option.Id, ids.Next()))
+                    options.Add(Element<SelectOption>.Of(option with { Id = optionIds[option.Id] }));
             }
 
             var config = source.Config;
@@ -526,8 +502,7 @@ public static partial class DatabaseSchemaEndpoints
                 };
             }
 
-            var properties = new List<Element<DatabaseProperty>>(record.Properties);
-            properties.Insert(found.Index + 1, Element<DatabaseProperty>.Of(source with { Id = copyId, Name = body.Name, Config = config }));
+            properties.Insert(index + 1, Element<DatabaseProperty>.Of(source with { Id = copyId, Name = body.Name, Config = config }));
             var views = viewId is null ? record.Views : ShownOnlyIn(record, viewId, copyId, propertyId, atStart: false);
 
             CellValue? Copy(CellValue value) => value switch
@@ -572,14 +547,15 @@ public static partial class DatabaseSchemaEndpoints
         EditDatabasePropertyDto body,
         IDatabaseStore databases,
         INoteService notes,
+        SidGenerator sids,
         CancellationToken cancellationToken)
     {
         string[] settingKeys = ["format", "decimals", "currency", "unit", "hour12", "default"];
         if (CheckKeys(body.Set, body.Clear, ["name", "type", "deleted", "options", "description", .. settingKeys], ["description", .. settingKeys]) is { } keys)
             return keys;
-        if (ReadText(body.Set, "name", MaxName, out var name) is { } nameRefusal)
+        if (ReadText(body.Set, "name", DatabaseLimits.Name, out var name) is { } nameRefusal)
             return nameRefusal;
-        if (ReadText(body.Set, "type", MaxName, out var type) is { } typeRefusal)
+        if (ReadText(body.Set, "type", DatabaseLimits.Name, out var type) is { } typeRefusal)
             return typeRefusal;
         var trimmed = Blank(type);
         if (type is not null && trimmed is null)
@@ -595,21 +571,21 @@ public static partial class DatabaseSchemaEndpoints
             return descriptionRefusal;
         if (description?.Any(char.IsControl) == true)
             return Invalid("A description is one line.");
-        if (ReadText(body.Set, "format", MaxName, out var format) is { } formatRefusal)
+        if (ReadText(body.Set, "format", DatabaseLimits.Name, out var format) is { } formatRefusal)
             return formatRefusal;
         if (ReadDecimals(body.Set, out var decimals) is { } decimalsRefusal)
             return decimalsRefusal;
-        if (ReadText(body.Set, "currency", MaxName, out var currency) is { } currencyRefusal)
+        if (ReadText(body.Set, "currency", DatabaseLimits.Name, out var currency) is { } currencyRefusal)
             return currencyRefusal;
         if (currency is not null && !PropertySettings.IsCurrencyCode(currency))
             return Invalid("'currency' must be a code of three capital letters, such as USD.");
-        if (ReadText(body.Set, "unit", MaxName, out var unit) is { } unitRefusal)
+        if (ReadText(body.Set, "unit", DatabaseLimits.Name, out var unit) is { } unitRefusal)
             return unitRefusal;
         if (unit is not null && !PropertySettings.IsUnit(unit))
             return Invalid($"'unit' must be 1 to {PropertySettings.MaxUnit} characters and cannot start with a digit, a sign or a decimal mark.");
         if (ReadFlag(body.Set, "hour12", out var hour12) is { } hour12Refusal)
             return hour12Refusal;
-        if (ReadText(body.Set, "default", MaxName, out var defaultOption) is { } defaultRefusal)
+        if (ReadText(body.Set, "default", DatabaseLimits.Name, out var defaultOption) is { } defaultRefusal)
             return defaultRefusal;
         var clear = body.Clear ?? [];
         var touchesSettings = settingKeys.Any(key => body.Set?.ContainsKey(key) == true || clear.Contains(key));
@@ -617,20 +593,18 @@ public static partial class DatabaseSchemaEndpoints
         Outcome Apply(DatabaseRecord record, IReadOnlyList<DatabaseRow>? rows, out Func<DatabaseRow, IReadOnlyDictionary<string, CellValue>?>? changeValues)
         {
             changeValues = null;
-            var found = Find(record.Properties, propertyId, p => p.Id);
-            if (found.Kind == FoundKind.Missing)
-                return Outcome.Refused(UnknownProperty(propertyId));
-            if (found.Kind == FoundKind.Raw)
-                return Outcome.Refused(ReadOnlyElement(propertyId));
+            var (properties, index, refusal) = Child(record.Properties, propertyId, p => p.Id, UnknownProperty);
+            if (refusal is not null)
+                return Outcome.Refuse(refusal);
 
-            var property = record.Properties[found.Index].Item!;
+            var property = properties[index].Item!;
             if (property.Id == TitlePropertyId && (type is not null || deleted == true))
-                return Outcome.Refused(Reserved());
+                return Outcome.Refuse(ReservedProperty());
             if (property.Id == TitlePropertyId && description is not null)
-                return Outcome.Refused(Invalid("The title has no description."));
+                return Outcome.Refuse(Invalid("The title has no description."));
             var knownType = PropertyTypes.IsKnown(property.Type);
             if (!knownType && (type is not null || newOptions is not null || touchesSettings))
-                return Outcome.Refused(ReadOnlyElement(propertyId));
+                return Outcome.Refuse(ReadOnlyElement(propertyId));
 
             var resultType = type ?? property.Type;
             var updated = property with
@@ -640,22 +614,22 @@ public static partial class DatabaseSchemaEndpoints
                 Type = resultType,
                 Deleted = deleted ?? property.Deleted,
             };
-            var taken = TakenIds(record);
+            var ids = new ItemIds(sids, record);
 
             if (newOptions is not null)
             {
                 if (!IsOptionType(resultType))
-                    return Outcome.Refused(PropertyType("Only a select, multi or status property has options."));
+                    return Outcome.Refuse(PropertyType("Only a select, multi or status property has options."));
 
                 var options = new List<Element<SelectOption>>(property.Config?.Options ?? []);
-                if (MintOptions(newOptions, resultType, taken, options) is { } refusal)
-                    return Outcome.Refused(refusal);
+                if (AddOptions(newOptions, resultType, ids, options) is { } groupRefusal)
+                    return Outcome.Refuse(groupRefusal);
                 updated = updated with { Config = (property.Config ?? new PropertyConfig()) with { Options = options } };
             }
 
             if (rows is not null && property.Type != resultType && IsOptionType(resultType))
             {
-                var plan = OptionsFromValues.Make(updated, resultType, rows, MaxName, () => Mint(taken));
+                var plan = OptionsFromValues.Make(updated, resultType, rows, DatabaseLimits.Name, ids.Next);
                 updated = updated with { Config = (updated.Config ?? new PropertyConfig()) with { Options = plan.Options.ToList() } };
                 changeValues = row => plan.Rewrite(row.Values);
             }
@@ -666,7 +640,7 @@ public static partial class DatabaseSchemaEndpoints
                 if (format is not null)
                 {
                     if (!PropertySettings.IsKnownFormat(resultType, format))
-                        return Outcome.Refused(Invalid($"'{format}' is not a format a {resultType} property has."));
+                        return Outcome.Refuse(Invalid($"'{format}' is not a format a {resultType} property has."));
                     config = config with { Format = format };
                 }
                 else if (clear.Contains("format"))
@@ -676,23 +650,22 @@ public static partial class DatabaseSchemaEndpoints
 
                 if (((decimals is not null || currency is not null || unit is not null) && resultType != PropertyTypes.Number)
                     || (hour12 is not null && resultType != PropertyTypes.Date))
-                    return Outcome.Refused(PropertyType("Decimals, currency and unit belong to a number property and hour12 to a date property."));
+                    return Outcome.Refuse(PropertyType("Decimals, currency and unit belong to a number property and hour12 to a date property."));
 
                 config = decimals is { } places ? config with { Decimals = places } : clear.Contains("decimals") ? config with { Decimals = null } : config;
                 config = currency is not null ? config with { Currency = currency } : clear.Contains("currency") ? config with { Currency = null } : config;
                 config = unit is not null ? config with { Unit = unit } : clear.Contains("unit") ? config with { Unit = null } : config;
                 if ((format == PropertySettings.NumberCurrency && config.Currency is null) || (format == PropertySettings.NumberUnit && config.Unit is null))
-                    return Outcome.Refused(Invalid($"The format '{format}' needs '{format}' set too."));
+                    return Outcome.Refuse(Invalid($"The format '{format}' needs '{format}' set too."));
                 config = hour12 is { } twelve ? config with { Hour12 = twelve } : clear.Contains("hour12") ? config with { Hour12 = null } : config;
 
                 if (defaultOption is not null)
                 {
                     if (resultType != PropertyTypes.Status)
-                        return Outcome.Refused(PropertyType("Only a status property has a default."));
+                        return Outcome.Refuse(PropertyType("Only a status property has a default."));
 
-                    var isLive = (config.Options ?? []).Select(e => e.Item).OfType<SelectOption>().Any(o => o.Id == defaultOption && o.Deleted != true);
-                    if (!isLive)
-                        return Outcome.Refused(Invalid($"'{defaultOption}' is not a live option of that property."));
+                    if (!config.Options.Live().Any(option => option.Id == defaultOption))
+                        return Outcome.Refuse(Invalid($"'{defaultOption}' is not a live option of that property."));
                     config = config with { Default = defaultOption };
                 }
                 else if (clear.Contains("default"))
@@ -703,10 +676,7 @@ public static partial class DatabaseSchemaEndpoints
                 updated = updated with { Config = config };
             }
 
-            var properties = new List<Element<DatabaseProperty>>(record.Properties)
-            {
-                [found.Index] = Element<DatabaseProperty>.Of(updated),
-            };
+            properties[index] = Element<DatabaseProperty>.Of(updated);
             return Outcome.Changed(record with { Properties = properties });
         }
 
@@ -723,27 +693,23 @@ public static partial class DatabaseSchemaEndpoints
         return await EditAsync(id, record => Apply(record, null, out _), databases, notes, cancellationToken).ConfigureAwait(false);
     }
 
-    // ---- Options -----------------------------------------------------------------------------------
-
     /// <summary>
     /// The property whose options a route names. Returns the refusal when it is missing, cannot be read or has no
     /// options.
     /// </summary>
     private static (int Index, DatabaseProperty? Property, IResult? Refusal) OptionOwner(DatabaseRecord record, string propertyId)
     {
-        var found = Find(record.Properties, propertyId, p => p.Id);
-        if (found.Kind == FoundKind.Missing)
-            return (-1, null, UnknownProperty(propertyId));
-        if (found.Kind == FoundKind.Raw)
-            return (-1, null, ReadOnlyElement(propertyId));
+        var (properties, index, refusal) = Child(record.Properties, propertyId, p => p.Id, UnknownProperty);
+        if (refusal is not null)
+            return (-1, null, refusal);
 
-        var property = record.Properties[found.Index].Item!;
+        var property = properties[index].Item!;
         if (!PropertyTypes.IsKnown(property.Type))
             return (-1, null, ReadOnlyElement(propertyId));
         if (!IsOptionType(property.Type))
             return (-1, null, PropertyType("Only a select, multi or status property has options."));
 
-        return (found.Index, property, null);
+        return (index, property, null);
     }
 
     private static Outcome WithOptions(DatabaseRecord record, int index, DatabaseProperty property, List<Element<SelectOption>> options)
@@ -761,6 +727,7 @@ public static partial class DatabaseSchemaEndpoints
         AddDatabaseOptionDto body,
         IDatabaseStore databases,
         INoteService notes,
+        SidGenerator sids,
         CancellationToken cancellationToken)
     {
         var requested = new NewDatabaseOptionDto(body.Name, body.Color, body.Group);
@@ -772,7 +739,7 @@ public static partial class DatabaseSchemaEndpoints
         {
             var (index, property, ownerRefusal) = OptionOwner(record, propertyId);
             if (property is null)
-                return Outcome.Refused(ownerRefusal!);
+                return Outcome.Refuse(ownerRefusal!);
 
             var options = new List<Element<SelectOption>>(property.Config?.Options ?? []);
             var insertAt = options.Count;
@@ -780,14 +747,14 @@ public static partial class DatabaseSchemaEndpoints
             {
                 var after = Find(options, afterId, o => o.Id);
                 if (after.Kind == FoundKind.Missing)
-                    return Outcome.Refused(UnknownOption(afterId));
+                    return Outcome.Refuse(UnknownOption(afterId));
                 insertAt = after.Index + 1;
             }
 
-            var minted = new List<Element<SelectOption>>();
-            if (MintOptions([requested], property.Type, TakenIds(record), minted) is { } fit)
-                return Outcome.Refused(fit);
-            options.Insert(insertAt, minted[0]);
+            var added = new List<Element<SelectOption>>();
+            if (AddOptions([requested], property.Type, new ItemIds(sids, record), added) is { } fit)
+                return Outcome.Refuse(fit);
+            options.Insert(insertAt, added[0]);
             return WithOptions(record, index, property, options);
         }, databases, notes, cancellationToken).ConfigureAwait(false);
     }
@@ -805,16 +772,14 @@ public static partial class DatabaseSchemaEndpoints
         await EditAsync(id, record =>
         {
             if (propertyId == TitlePropertyId)
-                return Outcome.Refused(Reserved());
-            var found = Find(record.Properties, propertyId, p => p.Id);
-            if (found.Kind == FoundKind.Missing)
-                return Outcome.Refused(UnknownProperty(propertyId));
-            if (found.Kind == FoundKind.Raw)
-                return Outcome.Refused(ReadOnlyElement(propertyId));
-            if (record.Properties[found.Index].Item!.Deleted != true)
-                return Outcome.Refused(Results.Conflict(new ErrorDto("database_property_live", $"The property '{propertyId}' is not deleted. Delete it first.")));
+                return Outcome.Refuse(ReservedProperty());
+            var (properties, index, refusal) = Child(record.Properties, propertyId, p => p.Id, UnknownProperty);
+            if (refusal is not null)
+                return Outcome.Refuse(refusal);
+            if (properties[index].Item!.Deleted != true)
+                return Outcome.Refuse(Results.Conflict(new ErrorDto("database_property_live", $"The property '{propertyId}' is not deleted. Delete it first.")));
 
-            var properties = record.Properties.Where((_, i) => i != found.Index).ToList();
+            properties.RemoveAt(index);
             var views = record.Views.Select(e => e.Item is { } view ? Element<DatabaseView>.Of(WithoutProperty(view, propertyId)) : e).ToList();
             return Outcome.Changed(record with { Properties = properties, Views = views });
         }, databases, notes, cancellationToken, row =>
@@ -853,11 +818,11 @@ public static partial class DatabaseSchemaEndpoints
     {
         if (CheckKeys(body.Set, body.Clear, ["name", "color", "group", "deleted"], ["color"]) is { } keys)
             return keys;
-        if (ReadText(body.Set, "name", MaxName, out var name) is { } nameRefusal)
+        if (ReadText(body.Set, "name", DatabaseLimits.Name, out var name) is { } nameRefusal)
             return nameRefusal;
-        if (ReadText(body.Set, "color", MaxColor, out var color) is { } colorRefusal)
+        if (ReadText(body.Set, "color", DatabaseLimits.Color, out var color) is { } colorRefusal)
             return colorRefusal;
-        if (ReadText(body.Set, "group", MaxName, out var group) is { } groupRefusal)
+        if (ReadText(body.Set, "group", DatabaseLimits.Name, out var group) is { } groupRefusal)
             return groupRefusal;
         if (CheckGroupValue(group) is { } groupValue)
             return groupValue;
@@ -869,19 +834,16 @@ public static partial class DatabaseSchemaEndpoints
         {
             var (index, property, ownerRefusal) = OptionOwner(record, propertyId);
             if (property is null)
-                return Outcome.Refused(ownerRefusal!);
+                return Outcome.Refuse(ownerRefusal!);
 
-            var options = new List<Element<SelectOption>>(property.Config?.Options ?? []);
-            var found = Find(options, optionId, o => o.Id);
-            if (found.Kind == FoundKind.Missing)
-                return Outcome.Refused(UnknownOption(optionId));
-            if (found.Kind == FoundKind.Raw)
-                return Outcome.Refused(ReadOnlyElement(optionId));
+            var (options, at, refusal) = Child(property.Config?.Options, optionId, o => o.Id, UnknownOption);
+            if (refusal is not null)
+                return Outcome.Refuse(refusal);
             if (group is not null && property.Type != PropertyTypes.Status)
-                return Outcome.Refused(Invalid("Only a status option has a group."));
+                return Outcome.Refuse(Invalid("Only a status option has a group."));
 
-            var option = options[found.Index].Item!;
-            options[found.Index] = Element<SelectOption>.Of(option with
+            var option = options[at].Item!;
+            options[at] = Element<SelectOption>.Of(option with
             {
                 Name = name ?? option.Name,
                 Color = clearColor ? null : color ?? option.Color,
@@ -909,27 +871,14 @@ public static partial class DatabaseSchemaEndpoints
         {
             var (index, property, ownerRefusal) = OptionOwner(record, propertyId);
             if (property is null)
-                return Outcome.Refused(ownerRefusal!);
+                return Outcome.Refuse(ownerRefusal!);
 
-            var options = new List<Element<SelectOption>>(property.Config?.Options ?? []);
-            var found = Find(options, optionId, o => o.Id);
-            if (found.Kind == FoundKind.Missing)
-                return Outcome.Refused(UnknownOption(optionId));
-            if (found.Kind == FoundKind.Raw)
-                return Outcome.Refused(ReadOnlyElement(optionId));
+            var (options, at, refusal) = Child(property.Config?.Options, optionId, o => o.Id, UnknownOption);
+            if (refusal is not null)
+                return Outcome.Refuse(refusal);
+            if (MoveAfter(options, at, afterId, o => o.Id, UnknownOption) is { } afterRefusal)
+                return Outcome.Refuse(afterRefusal);
 
-            var moving = options[found.Index];
-            options.RemoveAt(found.Index);
-            var insertAt = 0;
-            if (afterId is not null)
-            {
-                var after = Find(options, afterId, o => o.Id);
-                if (after.Kind == FoundKind.Missing)
-                    return Outcome.Refused(UnknownOption(afterId));
-                insertAt = after.Index + 1;
-            }
-
-            options.Insert(insertAt, moving);
             return WithOptions(record, index, property, options);
         }, databases, notes, cancellationToken).ConfigureAwait(false);
     }

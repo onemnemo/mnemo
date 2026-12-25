@@ -1,23 +1,19 @@
 using System.Diagnostics;
 using System.Net;
-using System.Net.Http;
 using System.Text;
 using System.Text.Json;
-using System.Threading.Tasks;
 using Mnemo.Core.Models;
 using Mnemo.Core.Models.Trash;
 using Mnemo.Infrastructure.Services.Notes.Trash;
 using Mnemo.Core.Services;
 using Mnemo.Infrastructure.Services.Databases.Model;
-using Xunit;
 using Xunit.Abstractions;
+using static Mnemo.Host.Tests.Databases.DatabaseHttp;
 
 namespace Mnemo.Host.Tests.Databases;
 
 /// <summary>
-/// <c>POST /api/databases/{id}/cells/batch</c> and the single row cell route over a real store: the
-/// unguarded and guarded rules, the answer's previous values and skips, new rows and options, titles, the
-/// notices, the limits and a timed run at the row cap.
+/// <c>POST /api/databases/{id}/cells/batch</c> and the single row cell route over a real store.
 /// </summary>
 public sealed class DatabaseBatchTests(ITestOutputHelper output)
 {
@@ -45,52 +41,18 @@ public sealed class DatabaseBatchTests(ITestOutputHelper output)
 
     private const string Views = """[{"id":"p8w2n5qr","name":"Table","layout":"table","order":"i","filters":[],"sorts":[],"group":null,"visible":["title"],"widths":{},"openIn":"peek","ownerBlockId":null}]""";
 
-    private static Block DatabaseBlock(string id) => new()
-    {
-        Type = BlockType.Database,
-        Payload = new DatabasePayload(id),
-        Spans = [InlineSpan.Plain(string.Empty)],
-    };
-
-    private static async Task<DatabaseHttpHarness> SeedAsync(int rows = 3, bool realTrash = false)
-    {
-        var h = new DatabaseHttpHarness(realTrash: realTrash);
-        await h.StartAsync();
-        var record = new DatabaseRecord(
-            "db-1",
-            "host",
-            DatabaseNames.PlacementPage,
-            string.Empty,
-            DatabaseSchemaCodec.DecodeProperties(Properties),
-            DatabaseSchemaCodec.DecodeViews(Views),
-            default,
-            default);
-        var created = await h.Databases.CreateAsync(
-            record,
-            new Note { NoteId = "host", Title = "Page", Blocks = [DatabaseBlock("db-1")] },
-            [.. Enumerable.Range(0, rows).Select(i => new NewRow(new Note { NoteId = $"r{i}", Title = $"Row {i}" }))]);
-        Assert.True(created.IsSuccess, created.ErrorMessage);
-        return h;
-    }
+    private static Task<DatabaseHttpHarness> SeedAsync(int rows = 3, bool realTrash = false) =>
+        StartWithDatabaseAsync(
+            Properties,
+            Views,
+            [.. Enumerable.Range(0, rows).Select(i => new NewRow(new Note { NoteId = $"r{i}", Title = $"Row {i}" }))],
+            hostTitle: "Page",
+            realTrash: realTrash);
 
     private static Task<HttpResponseMessage> PostAsync(DatabaseHttpHarness h, string json) =>
         h.Client.PostAsync("/api/databases/db-1/cells/batch", new StringContent(json, Encoding.UTF8, "application/json"));
 
-    private static async Task<JsonElement> ReadAsync(HttpResponseMessage response, HttpStatusCode expected = HttpStatusCode.OK)
-    {
-        var text = await response.Content.ReadAsStringAsync();
-        Assert.True(response.StatusCode == expected, $"{(int)response.StatusCode}: {text}");
-        using var document = JsonDocument.Parse(text);
-        return document.RootElement.Clone();
-    }
-
     private static async Task<JsonElement> OkAsync(DatabaseHttpHarness h, string json) => await ReadAsync(await PostAsync(h, json));
-
-    private static async Task AssertErrorAsync(HttpResponseMessage response, string code, HttpStatusCode status = HttpStatusCode.BadRequest)
-    {
-        var body = await ReadAsync(response, status);
-        Assert.Equal(code, body.GetProperty("error").GetString());
-    }
 
     private static string Text(string value) => $$$$"""{"t":"text","v":{{{{JsonSerializer.Serialize(value)}}}}}""";
 
@@ -100,10 +62,8 @@ public sealed class DatabaseBatchTests(ITestOutputHelper output)
     private static string Encoded(DatabaseRow row, string propertyId) =>
         row.Values.TryGetValue(propertyId, out var cell) ? CellValueCodec.Encode(cell) : "none";
 
-    // ---- Unguarded ---------------------------------------------------------------------------------
-
     [Fact]
-    public async Task AnUnguardedBatchWritesCellsAndAnswersWithTheRowsAndWhatTheyHeld()
+    public async Task Writes_cells_and_answers_with_the_rows_and_previous_values()
     {
         await using var h = await SeedAsync();
         await h.Databases.UpdateRowAsync("r0", row => row with { Values = new Dictionary<string, CellValue> { ["txt11111"] = new TextCell("text", "old") } });
@@ -131,7 +91,7 @@ public sealed class DatabaseBatchTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public async Task AnUnguardedBatchIsRefusedWholeAndWritesNothingForEachInvalidItem()
+    public async Task An_invalid_item_refuses_the_whole_batch()
     {
         await using var h = await SeedAsync();
         var good = $$$$"""{"noteId":"r0","set":{"txt11111":{{{{Text("kept out")}}}}}}""";
@@ -149,18 +109,19 @@ public sealed class DatabaseBatchTests(ITestOutputHelper output)
 
         foreach (var (item, code) in cases)
         {
-            await AssertErrorAsync(await PostAsync(h, $$$$"""{"writes":[{{{{good}}}},{{{{item}}}}]}"""), code);
+            await AssertErrorAsync(await PostAsync(h, $$$$"""{"writes":[{{{{good}}}},{{{{item}}}}]}"""), HttpStatusCode.BadRequest, code);
             Assert.Equal("none", Encoded(await RowAsync(h, "r0"), "txt11111"));
         }
     }
 
     [Fact]
-    public async Task AnOptionIdOfAnotherPropertyIsRefusedAndADeletedOptionIsAccepted()
+    public async Task An_option_of_another_property_is_refused_and_a_deleted_one_is_accepted()
     {
         await using var h = await SeedAsync();
 
         await AssertErrorAsync(
             await PostAsync(h, """{"writes":[{"noteId":"r0","set":{"oth11111":{"t":"select","v":"optA1111"}}}]}"""),
+            HttpStatusCode.BadRequest,
             "database_option_unknown");
         await OkAsync(h, """{"writes":[{"noteId":"r0","set":{"sel11111":{"t":"select","v":"optB1111"},"mul11111":{"t":"multi","v":["tagB1111","tagA1111"]}}}]}""");
 
@@ -170,7 +131,7 @@ public sealed class DatabaseBatchTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public async Task ARowOutsideTheDatabaseOrInTheTrashIsSkippedInBothModes()
+    public async Task A_row_outside_the_database_or_in_the_trash_is_skipped()
     {
         await using var h = await SeedAsync(realTrash: true);
         await h.Trash.DeleteAsync([new TrashDeleteRequest(NoteTrashSource.TrashKind, "r1")]);
@@ -190,7 +151,7 @@ public sealed class DatabaseBatchTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public async Task ARefOrRawCellThatIsStoredIsSkippedAndTheRestApplies()
+    public async Task A_stored_ref_or_unreadable_cell_is_skipped_and_the_rest_applies()
     {
         await using var h = await SeedAsync();
         await using (var connection = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={h.DatabasePath}"))
@@ -209,10 +170,8 @@ public sealed class DatabaseBatchTests(ITestOutputHelper output)
         Assert.Equal("""{"t":"number","v":1}""", Encoded(row, "num11111"));
     }
 
-    // ---- Guarded -----------------------------------------------------------------------------------
-
     [Fact]
-    public async Task AGuardedBatchSkipsEachStaleCaseWithItsReasonAndAppliesTheRest()
+    public async Task A_guarded_batch_skips_each_stale_item_with_its_reason()
     {
         await using var h = await SeedAsync();
         await h.Databases.UpdateRowAsync("r0", row => row with { Values = new Dictionary<string, CellValue> { ["txt11111"] = new TextCell("text", "now") } });
@@ -231,7 +190,7 @@ public sealed class DatabaseBatchTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public async Task ExpectTreatsAnEmptyCellAsAbsentAndIgnoresKeyOrderAndExtra()
+    public async Task Expect_treats_an_empty_cell_as_absent_and_ignores_key_order_and_extra_keys()
     {
         await using var h = await SeedAsync();
         await h.Databases.UpdateRowAsync("r0", row => row with
@@ -243,14 +202,14 @@ public sealed class DatabaseBatchTests(ITestOutputHelper output)
             },
         });
 
-        // Unticking and undoing it: the undo expects "no cell" for the box and writes true back.
+        // Unticking and undoing it. The undo expects "no cell" for the box and writes true back.
         await OkAsync(h, """{"writes":[{"noteId":"r0","set":{"chk11111":{"t":"check","v":false}}}]}""");
         Assert.Equal("none", Encoded(await RowAsync(h, "r0"), "chk11111"));
         var undo = await OkAsync(h, """{"guarded":true,"writes":[{"noteId":"r0","set":{"chk11111":{"t":"check","v":true}},"expect":{"chk11111":{"t":"check","v":false}}}]}""");
         Assert.Equal(0, undo.GetProperty("skipped").GetArrayLength());
         Assert.Equal("""{"t":"check","v":true}""", Encoded(await RowAsync(h, "r0"), "chk11111"));
 
-        // null holds for an empty text cell, and an expected cell with other key order and an extra key holds.
+        // null holds for an empty text cell. An expected cell with another key order and an extra key holds too.
         await OkAsync(h, """{"writes":[{"noteId":"r0","clear":["txt11111"]}]}""");
         var redo = await OkAsync(h, """
             {"guarded":true,"writes":[{"noteId":"r0","set":{"txt11111":{"t":"text","v":"kept"}},"expect":{"txt11111":null}},
@@ -263,7 +222,7 @@ public sealed class DatabaseBatchTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public async Task ExpectCheckedAgainstTheTitleSkipsAChangedTitle()
+    public async Task Expect_on_the_title_skips_a_changed_title()
     {
         await using var h = await SeedAsync();
 
@@ -276,10 +235,8 @@ public sealed class DatabaseBatchTests(ITestOutputHelper output)
         Assert.Equal("Row 1", previous.GetProperty("value").GetString());
     }
 
-    // ---- Options -----------------------------------------------------------------------------------
-
     [Fact]
-    public async Task OptionNamesResolveByNameOrMintAndStatusNeverMints()
+    public async Task Option_names_find_or_add_an_option_but_never_add_a_status()
     {
         await using var h = await SeedAsync();
 
@@ -309,12 +266,13 @@ public sealed class DatabaseBatchTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public async Task OptionsAreNotMintedWhenTheBatchIsRefused()
+    public async Task No_option_is_added_when_the_batch_is_refused()
     {
         await using var h = await SeedAsync();
 
         await AssertErrorAsync(
             await PostAsync(h, """{"newOptions":{"sel11111":[{"name":"Gamma"}]},"writes":[{"noteId":"r0","set":{"num11111":{"t":"text","v":"x"}}}]}"""),
+            HttpStatusCode.BadRequest,
             "database_cell_type");
 
         var record = await h.Databases.GetAsync("db-1");
@@ -322,10 +280,8 @@ public sealed class DatabaseBatchTests(ITestOutputHelper output)
         Assert.Equal(2, options.Count);
     }
 
-    // ---- New rows, titles, notices -----------------------------------------------------------------
-
     [Fact]
-    public async Task NewRowsGoAfterTheNamedRowWithTheirTitlesCellsAndTheStatusDefault()
+    public async Task New_rows_go_after_the_named_row_with_their_titles_cells_and_the_status_default()
     {
         await using var h = await SeedAsync();
 
@@ -349,7 +305,7 @@ public sealed class DatabaseBatchTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public async Task ANewRowThatClearsTheStatusGetsNoDefault()
+    public async Task A_new_row_that_clears_the_status_gets_no_default()
     {
         await using var h = await SeedAsync();
 
@@ -360,7 +316,7 @@ public sealed class DatabaseBatchTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public async Task ABatchThatFailsAfterItsCellWritesWritesNothing()
+    public async Task A_batch_that_fails_after_its_cell_writes_writes_nothing()
     {
         await using var h = await SeedAsync();
 
@@ -370,6 +326,7 @@ public sealed class DatabaseBatchTests(ITestOutputHelper output)
                  "writes":[{"noteId":"r0","title":"Renamed","set":{"txt11111":{{{{Text("x")}}}}}}],
                  "newRows":{"afterRowId":"missing","rows":[{"title":"n"}]}}
                 """),
+            HttpStatusCode.BadRequest,
             "database_neighbour_missing");
 
         var r0 = await RowAsync(h, "r0");
@@ -381,7 +338,7 @@ public sealed class DatabaseBatchTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public async Task ATitleAndACellOfOneRowBothLandAndNoticesGoOutOncePerNote()
+    public async Task A_title_and_a_cell_of_one_row_are_both_saved_with_one_notice_per_note()
     {
         await using var h = await SeedAsync();
         var committed = 0;
@@ -404,7 +361,7 @@ public sealed class DatabaseBatchTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public async Task UpdatedAtStaysWhenEveryWriteIsSkippedSetsTheSameValueOrChangesOnlyTheTitle()
+    public async Task The_updated_time_stays_when_no_cell_changes()
     {
         await using var h = await SeedAsync();
         await h.Databases.UpdateRowAsync("r0", row => row with { Values = new Dictionary<string, CellValue> { ["txt11111"] = new TextCell("text", "same") } });
@@ -427,7 +384,7 @@ public sealed class DatabaseBatchTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public async Task ABatchThatChangesNothingRaisesNoCommit()
+    public async Task A_batch_that_changes_nothing_raises_no_commit()
     {
         await using var h = await SeedAsync();
         var committed = 0;
@@ -439,10 +396,8 @@ public sealed class DatabaseBatchTests(ITestOutputHelper output)
         Assert.Equal(0, body.GetProperty("rows").GetArrayLength());
     }
 
-    // ---- Answer size -------------------------------------------------------------------------------
-
     [Fact]
-    public async Task AnswerCarriesTheRowsUpToAThousandAndAskForARefetchAbove()
+    public async Task The_answer_has_up_to_a_thousand_rows_and_asks_for_a_refetch_above_that()
     {
         await using var h = await SeedAsync(1001);
         string Writes(int count, int bump = 1) => string.Join(",", Enumerable.Range(0, count).Select(i => $$$$"""{"noteId":"r{{{{i}}}}","set":{"num11111":{"t":"number","v":{{{{i + bump}}}}}}}"""));
@@ -456,30 +411,28 @@ public sealed class DatabaseBatchTests(ITestOutputHelper output)
         Assert.True(large.GetProperty("refetch").GetBoolean());
     }
 
-    // ---- Limits ------------------------------------------------------------------------------------
-
     [Fact]
-    public async Task LimitsRefuseAnUnguardedBatchBeforeAnythingIsRead()
+    public async Task An_unguarded_batch_over_a_limit_is_refused()
     {
         await using var h = await SeedAsync();
         var long10001 = new string('x', 10_001);
 
-        await AssertErrorAsync(await PostAsync(h, $$$$"""{"writes":[{"noteId":"r0","set":{"txt11111":{{{{Text(long10001)}}}}}}]}"""), "database_cell_too_long");
-        await AssertErrorAsync(await PostAsync(h, """{"writes":[{"noteId":"r0"},{"noteId":"r0"}]}"""), "invalid_request");
-        await AssertErrorAsync(await PostAsync(h, """{"writes":[{"noteId":""}]}"""), "invalid_request");
-        await AssertErrorAsync(await PostAsync(h, """{"newOptions":{"sel11111":[{"name":""}]}}"""), "invalid_request");
+        await AssertErrorAsync(await PostAsync(h, $$$$"""{"writes":[{"noteId":"r0","set":{"txt11111":{{{{Text(long10001)}}}}}}]}"""), HttpStatusCode.BadRequest, "database_cell_too_long");
+        await AssertErrorAsync(await PostAsync(h, """{"writes":[{"noteId":"r0"},{"noteId":"r0"}]}"""), HttpStatusCode.BadRequest, "invalid_request");
+        await AssertErrorAsync(await PostAsync(h, """{"writes":[{"noteId":""}]}"""), HttpStatusCode.BadRequest, "invalid_request");
+        await AssertErrorAsync(await PostAsync(h, """{"newOptions":{"sel11111":[{"name":""}]}}"""), HttpStatusCode.BadRequest, "invalid_request");
         var rows = string.Join(",", Enumerable.Range(0, 1001).Select(i => $$$$"""{"title":"t{{{{i}}}}"}"""));
-        await AssertErrorAsync(await PostAsync(h, $$$$"""{"newRows":{"rows":[{{{{rows}}}}]}}"""), "invalid_request");
+        await AssertErrorAsync(await PostAsync(h, $$$$"""{"newRows":{"rows":[{{{{rows}}}}]}}"""), HttpStatusCode.BadRequest, "invalid_request");
         var writes = string.Join(",", Enumerable.Range(0, 5_001).Select(i => $$$$"""{"noteId":"n{{{{i}}}}"}"""));
-        await AssertErrorAsync(await PostAsync(h, $$$$"""{"writes":[{{{{writes}}}}]}"""), "invalid_request");
+        await AssertErrorAsync(await PostAsync(h, $$$$"""{"writes":[{{{{writes}}}}]}"""), HttpStatusCode.BadRequest, "invalid_request");
 
-        // A guarded undo may restore text over the limit, because the data was there before.
+        // A guarded undo may restore text over the limit because the data was there before.
         var undo = await OkAsync(h, $$$$"""{"guarded":true,"writes":[{"noteId":"r0","set":{"txt11111":{{{{Text(long10001)}}}}}}]}""");
         Assert.Equal(1, undo.GetProperty("rows").GetArrayLength());
     }
 
     [Fact]
-    public async Task ABodyOverTheCapAnswers413()
+    public async Task A_body_over_the_size_limit_answers_413()
     {
         await using var h = await SeedAsync();
         var big = new string('x', (int)(Mnemo.Host.Databases.DatabaseBatchEndpoints.MaxBodyBytes + 1));
@@ -490,22 +443,20 @@ public sealed class DatabaseBatchTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public async Task ABatchOnAnUnknownDatabaseAnswers404()
+    public async Task An_unknown_database_answers_404()
     {
         await using var h = await SeedAsync();
 
         var response = await h.Client.PostAsync("/api/databases/nope/cells/batch", new StringContent("""{"writes":[]}""", Encoding.UTF8, "application/json"));
 
-        await AssertErrorAsync(response, "unknown_database", HttpStatusCode.NotFound);
+        await AssertErrorAsync(response, HttpStatusCode.NotFound, "unknown_database");
     }
-
-    // ---- The single row route ----------------------------------------------------------------------
 
     private static Task<HttpResponseMessage> PutCellsAsync(DatabaseHttpHarness h, string noteId, string json) =>
         h.Client.PutAsync($"/api/databases/db-1/rows/{noteId}/cells", new StringContent(json, Encoding.UTF8, "application/json"));
 
     [Fact]
-    public async Task TheSingleRowRouteAnswersWithWhatTheChangedCellsHeld()
+    public async Task The_single_row_route_answers_with_the_previous_cells()
     {
         await using var h = await SeedAsync();
         await h.Databases.UpdateRowAsync("r0", row => row with { Values = new Dictionary<string, CellValue> { ["txt11111"] = new TextCell("text", "old") } });
@@ -519,31 +470,32 @@ public sealed class DatabaseBatchTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public async Task TheSingleRowRouteRefusesAForeignOptionIdAndAcceptsADeletedOne()
+    public async Task The_single_row_route_refuses_an_option_of_another_property_and_accepts_a_deleted_one()
     {
         await using var h = await SeedAsync();
 
-        await AssertErrorAsync(await PutCellsAsync(h, "r0", """{"set":{"oth11111":{"t":"select","v":"optA1111"}}}"""), "database_option_unknown");
+        await AssertErrorAsync(await PutCellsAsync(h, "r0", """{"set":{"oth11111":{"t":"select","v":"optA1111"}}}"""), HttpStatusCode.BadRequest, "database_option_unknown");
         await ReadAsync(await PutCellsAsync(h, "r0", """{"set":{"mul11111":{"t":"multi","v":["tagB1111","tagA1111"]}}}"""));
 
         Assert.Equal("""{"t":"multi","v":["tagB1111","tagA1111"]}""", Encoded(await RowAsync(h, "r0"), "mul11111"));
     }
 
     [Fact]
-    public async Task TheSingleRowRouteAndRowCreationRefuseTextOverTheLimit()
+    public async Task The_single_row_route_and_row_creation_refuse_text_over_the_limit()
     {
         await using var h = await SeedAsync();
         var long10001 = new string('x', 10_001);
 
-        await AssertErrorAsync(await PutCellsAsync(h, "r0", $$$$"""{"set":{"txt11111":{{{{Text(long10001)}}}}}}"""), "database_cell_too_long");
+        await AssertErrorAsync(await PutCellsAsync(h, "r0", $$$$"""{"set":{"txt11111":{{{{Text(long10001)}}}}}}"""), HttpStatusCode.BadRequest, "database_cell_too_long");
         await AssertErrorAsync(
             await h.Client.PostAsync("/api/databases/db-1/rows", new StringContent($$$$"""{"cells":{"txt11111":{{{{Text(long10001)}}}}}}""", Encoding.UTF8, "application/json")),
+            HttpStatusCode.BadRequest,
             "database_cell_too_long");
         await ReadAsync(await PutCellsAsync(h, "r0", $$$$"""{"set":{"txt11111":{{{{Text(new string('x', 10_000))}}}}}}"""));
     }
 
     [Fact]
-    public async Task ACreatedOrEditedTimeCellIsSkippedAsReadOnlyInBothModesAndTheRestApplies()
+    public async Task A_created_or_edited_time_cell_is_skipped_as_read_only()
     {
         await using var h = await SeedAsync();
         var item = $$$$"""{"noteId":"r0","set":{"cre11111":{"t":"text","v":"x"},"txt11111":{{{{Text("kept")}}}}}}""";
@@ -559,13 +511,13 @@ public sealed class DatabaseBatchTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public async Task NamesInCellsMintAtMostThe1000OptionsAndAreTrimmed()
+    public async Task Names_in_cells_are_trimmed_and_add_at_most_1000_options()
     {
         await using var h = await SeedAsync(1100);
         string Named(int from, int count) => string.Join(",", Enumerable.Range(from, count).Select(i =>
             $$$$"""{"noteId":"r{{{{i}}}}","set":{"oth11111":{"t":"select","v":"","optionName":"  Name {{{{i}}}} "}}}"""));
 
-        await AssertErrorAsync(await PostAsync(h, $$$$"""{"writes":[{{{{Named(0, 1001)}}}}]}"""), "database_option_limit");
+        await AssertErrorAsync(await PostAsync(h, $$$$"""{"writes":[{{{{Named(0, 1001)}}}}]}"""), HttpStatusCode.BadRequest, "database_option_limit");
         Assert.Equal("none", Encoded(await RowAsync(h, "r0"), "oth11111"));
 
         await OkAsync(h, $$$$"""{"writes":[{{{{Named(0, 1000)}}}}]}""");
@@ -575,17 +527,15 @@ public sealed class DatabaseBatchTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public async Task ABatchTextCellOverTheLimitAnswersTheCellTooLongCode()
+    public async Task A_text_cell_over_the_limit_is_refused()
     {
         await using var h = await SeedAsync();
 
-        await AssertErrorAsync(await PostAsync(h, $$$$"""{"writes":[{"noteId":"r0","set":{"txt11111":{{{{Text(new string('x', 10_001))}}}}}}]}"""), "database_cell_too_long");
+        await AssertErrorAsync(await PostAsync(h, $$$$"""{"writes":[{"noteId":"r0","set":{"txt11111":{{{{Text(new string('x', 10_001))}}}}}}]}"""), HttpStatusCode.BadRequest, "database_cell_too_long");
     }
 
-    // ---- Timing ------------------------------------------------------------------------------------
-
     [Fact]
-    public async Task TimedRunsAtTheRowCapAnswerWithTheRightCounts()
+    public async Task Batches_at_the_row_limit_change_every_row()
     {
         await using var h = await SeedAsync(5_000);
         string UpdateAll(int n) => string.Join(",", Enumerable.Range(0, 5_000).Select(i =>

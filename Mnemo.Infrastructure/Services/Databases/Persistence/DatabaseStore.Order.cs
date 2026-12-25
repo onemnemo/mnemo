@@ -40,7 +40,7 @@ public sealed partial class DatabaseStore
 
             var slot = await ResolveSlotAsync(write, row.DatabaseId, afterRowId, beforeRowId, noteId, viewId).ConfigureAwait(false);
             if (slot.Failure is { } failure)
-                return DatabaseResult<RowPlaced>.Fail(failure.Kind, failure.Message);
+                return DatabaseResult<RowPlaced>.Refuse(failure.Kind, failure.Message);
 
             var key = SortKeys.Between(slot.Lower, slot.Upper);
             await WriteOrdersAsync(write, row.DatabaseId, [(noteId, viewId, key)]).ConfigureAwait(false);
@@ -74,7 +74,7 @@ public sealed partial class DatabaseStore
 
             var current = row.Orders.GetValueOrDefault(viewId);
             if (current != expect)
-                return DatabaseResult<RowPlaced>.Fail(DatabaseFailureKind.RowMoved, $"Row {noteId} has been moved in view {viewId} since.");
+                return DatabaseResult<RowPlaced>.Refuse(DatabaseFailureKind.RowMoved, $"Row {noteId} has been moved in view {viewId} since.");
 
             if (current == set)
                 return Placed(row, viewId, set);
@@ -104,12 +104,12 @@ public sealed partial class DatabaseStore
     {
         var ct = write.CancellationToken;
         if (await ReadRowAsync(write.Connection, write.Transaction, noteId, ct).ConfigureAwait(false) is not { } stored)
-            return (null, DatabaseResult<RowPlaced>.Fail(DatabaseFailureKind.RowMissing, $"Row {noteId} was not found."));
+            return (null, DatabaseResult<RowPlaced>.Refuse(DatabaseFailureKind.RowMissing, $"Row {noteId} was not found."));
         if (await ReadDatabaseAsync(write.Connection, write.Transaction, stored.Row.DatabaseId, ct).ConfigureAwait(false) is not { } database)
-            return (null, DatabaseResult<RowPlaced>.Fail(DatabaseFailureKind.DatabaseMissing, $"Database {stored.Row.DatabaseId} was not found."));
+            return (null, DatabaseResult<RowPlaced>.Refuse(DatabaseFailureKind.DatabaseMissing, $"Database {stored.Row.DatabaseId} was not found."));
         return HasView(database.Record, viewId)
             ? (stored.Row, null)
-            : (null, DatabaseResult<RowPlaced>.Fail(DatabaseFailureKind.ViewMissing, $"View {viewId} is not in database {stored.Row.DatabaseId}."));
+            : (null, DatabaseResult<RowPlaced>.Refuse(DatabaseFailureKind.ViewMissing, $"View {viewId} is not in database {stored.Row.DatabaseId}."));
     }
 
     /// <summary>Whether the database has the view and this version can read it.</summary>
@@ -117,7 +117,6 @@ public sealed partial class DatabaseStore
 
     /// <summary>The ids of the views, those this version cannot read included.</summary>
     private static HashSet<string> ViewIds(DatabaseRecord record) => DatabaseSchemaCodec.CollectIds([], record.Views);
-
 
     /// <summary>The entries of a database's rows by note id, for the given rows or for all when <paramref name="noteIds"/> is null. A row with none is left out.</summary>
     private static async Task<Dictionary<string, Dictionary<string, string>>> ReadOrdersAsync(
@@ -165,8 +164,8 @@ public sealed partial class DatabaseStore
                 UNION ALL
                 SELECT MIN(SortKey) FROM DatabaseRowOrders WHERE DatabaseId = $db AND SortKey > $key)
             """,
-            databaseId,
-            key);
+            ("$db", databaseId),
+            ("$key", key));
 
     /// <summary>The highest key below <paramref name="key"/> in either table, by the same rule as <see cref="NextKeyAsync"/>, or null.</summary>
     private static Task<string?> PreviousKeyAsync(NoteCommitStore.SharedWrite write, string databaseId, string key) =>
@@ -178,8 +177,8 @@ public sealed partial class DatabaseStore
                 UNION ALL
                 SELECT MAX(SortKey) FROM DatabaseRowOrders WHERE DatabaseId = $db AND SortKey < $key)
             """,
-            databaseId,
-            key);
+            ("$db", databaseId),
+            ("$key", key));
 
     /// <summary>The highest key of the database in either table, or null. A row above it is last in every view.</summary>
     private static Task<string?> LastKeyAsync(NoteCommitStore.SharedWrite write, string databaseId) =>
@@ -191,9 +190,10 @@ public sealed partial class DatabaseStore
                 UNION ALL
                 SELECT MAX(SortKey) FROM DatabaseRowOrders WHERE DatabaseId = $db)
             """,
-            databaseId,
-            null);
+            ("$db", databaseId));
 
+    private static async Task<string?> ScalarKeyAsync(NoteCommitStore.SharedWrite write, string sql, params (string Name, object? Value)[] parameters) =>
+        await SqliteCommands.ScalarAsync(write.Connection, write.Transaction, sql, write.CancellationToken, parameters).ConfigureAwait(false) as string;
 
     private static async Task WriteOrdersAsync(NoteCommitStore.SharedWrite write, string databaseId, IEnumerable<(string NoteId, string ViewId, string Key)> entries)
     {
@@ -221,30 +221,31 @@ public sealed partial class DatabaseStore
     /// <summary>Removes a row's entry in one view, or its entries in every view when <paramref name="viewId"/> is null.</summary>
     private static async Task DeleteOrderAsync(NoteCommitStore.SharedWrite write, string databaseId, string noteId, string? viewId)
     {
-        await using var cmd = write.Connection.CreateCommand();
-        cmd.Transaction = write.Transaction;
-        cmd.CommandText = "DELETE FROM DatabaseRowOrders WHERE DatabaseId = $db AND NoteId = $note AND ($view IS NULL OR ViewId = $view)";
-        cmd.Parameters.AddWithValue("$db", databaseId);
-        cmd.Parameters.AddWithValue("$note", noteId);
-        cmd.Parameters.AddWithValue("$view", (object?)viewId ?? DBNull.Value);
-        await cmd.ExecuteNonQueryAsync(write.CancellationToken).ConfigureAwait(false);
+        await SqliteCommands.ExecuteAsync(
+            write.Connection,
+            write.Transaction,
+            "DELETE FROM DatabaseRowOrders WHERE DatabaseId = $db AND NoteId = $note AND ($view IS NULL OR ViewId = $view)",
+            write.CancellationToken,
+            ("$db", databaseId),
+            ("$note", noteId),
+            ("$view", viewId)).ConfigureAwait(false);
     }
 
     /// <summary>Gives a view the entries of another so both show the same order until one of them changes.</summary>
     private static async Task CopyViewOrderAsync(NoteCommitStore.SharedWrite write, string databaseId, ViewOrderCopy copy)
     {
-        await using var cmd = write.Connection.CreateCommand();
-        cmd.Transaction = write.Transaction;
-        cmd.CommandText =
+        await SqliteCommands.ExecuteAsync(
+            write.Connection,
+            write.Transaction,
             """
             INSERT INTO DatabaseRowOrders (DatabaseId, NoteId, ViewId, SortKey)
             SELECT DatabaseId, NoteId, $to, SortKey FROM DatabaseRowOrders WHERE DatabaseId = $db AND ViewId = $from
             ON CONFLICT(DatabaseId, NoteId, ViewId) DO UPDATE SET SortKey = excluded.SortKey
-            """;
-        cmd.Parameters.AddWithValue("$db", databaseId);
-        cmd.Parameters.AddWithValue("$from", copy.FromViewId);
-        cmd.Parameters.AddWithValue("$to", copy.ToViewId);
-        await cmd.ExecuteNonQueryAsync(write.CancellationToken).ConfigureAwait(false);
+            """,
+            write.CancellationToken,
+            ("$db", databaseId),
+            ("$from", copy.FromViewId),
+            ("$to", copy.ToViewId)).ConfigureAwait(false);
     }
 
     private void RememberRemovedViews(DatabaseRecord before, DatabaseRecord after)
@@ -253,8 +254,6 @@ public sealed partial class DatabaseStore
         foreach (var viewId in ViewIds(before).Where(viewId => !kept.Contains(viewId)))
             _removedViews[(before.Id, viewId)] = 0;
     }
-
-    // ---- Repair ----------------------------------------------------------------------------------
 
     /// <summary>
     /// Removes entries whose database, row or view is gone. A database whose views cannot be read keeps its entries.
@@ -266,14 +265,12 @@ public sealed partial class DatabaseStore
         var (orphans, stale) = await _notes.ReadSharedAsync(async (conn, ct) =>
         {
             var found = await SqliteCommands.ScalarAsync(conn, null, $"SELECT EXISTS(SELECT 1 FROM DatabaseRowOrders WHERE {OrphanOrder});", ct).ConfigureAwait(false);
-            var used = new List<(string DatabaseId, string ViewId)>();
-            await using (var cmd = conn.CreateCommand())
-            {
-                cmd.CommandText = "SELECT DISTINCT DatabaseId, ViewId FROM DatabaseRowOrders";
-                await using var reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
-                while (await reader.ReadAsync(ct).ConfigureAwait(false))
-                    used.Add((reader.GetString(0), reader.GetString(1)));
-            }
+            var used = await SqliteCommands.ListAsync(
+                conn,
+                null,
+                "SELECT DISTINCT DatabaseId, ViewId FROM DatabaseRowOrders",
+                reader => (DatabaseId: reader.GetString(0), ViewId: reader.GetString(1)),
+                ct).ConfigureAwait(false);
 
             var gone = new List<(string DatabaseId, List<string> ViewIds)>();
             foreach (var group in used.GroupBy(entry => entry.DatabaseId, entry => entry.ViewId, StringComparer.Ordinal))
@@ -287,13 +284,9 @@ public sealed partial class DatabaseStore
 
         if (orphans)
         {
-            await _notes.WriteSharedAsync(async write =>
-            {
-                await using var cmd = write.Connection.CreateCommand();
-                cmd.Transaction = write.Transaction;
-                cmd.CommandText = $"DELETE FROM DatabaseRowOrders WHERE {OrphanOrder}";
-                return await cmd.ExecuteNonQueryAsync(write.CancellationToken).ConfigureAwait(false);
-            }, cancellationToken).ConfigureAwait(false);
+            await _notes.WriteSharedAsync(
+                write => SqliteCommands.ExecuteAsync(write.Connection, write.Transaction, $"DELETE FROM DatabaseRowOrders WHERE {OrphanOrder}", write.CancellationToken),
+                cancellationToken).ConfigureAwait(false);
         }
 
         foreach (var (databaseId, viewIds) in stale)
@@ -302,12 +295,13 @@ public sealed partial class DatabaseStore
             {
                 // Read again because an undo may have brought a view back since the first read.
                 var gone = await GoneViewsAsync(write.Connection, write.Transaction, databaseId, viewIds, write.CancellationToken).ConfigureAwait(false);
-                await using var cmd = write.Connection.CreateCommand();
-                cmd.Transaction = write.Transaction;
-                cmd.CommandText = "DELETE FROM DatabaseRowOrders WHERE DatabaseId = $db AND ViewId IN (SELECT value FROM json_each($views))";
-                cmd.Parameters.AddWithValue("$db", databaseId);
-                cmd.Parameters.AddWithValue("$views", JsonSerializer.Serialize(gone));
-                return await cmd.ExecuteNonQueryAsync(write.CancellationToken).ConfigureAwait(false);
+                return await SqliteCommands.ExecuteAsync(
+                    write.Connection,
+                    write.Transaction,
+                    "DELETE FROM DatabaseRowOrders WHERE DatabaseId = $db AND ViewId IN (SELECT value FROM json_each($views))",
+                    write.CancellationToken,
+                    ("$db", databaseId),
+                    ("$views", JsonSerializer.Serialize(gone))).ConfigureAwait(false);
             }, cancellationToken).ConfigureAwait(false);
         }
     }

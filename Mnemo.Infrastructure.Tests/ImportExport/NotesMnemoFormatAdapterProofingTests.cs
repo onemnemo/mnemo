@@ -217,6 +217,8 @@ public sealed class NotesMnemoFormatAdapterProofingTests
         public Task<NoteFolder?> GetFolderAsync(string folderId)
             => Task.FromResult(_folders.TryGetValue(folderId, out var folder) ? folder : null);
 
+        public Task<Result> SaveFolderIfUnchangedAsync(NoteFolder folder, NoteFolder? expected) => throw new NotSupportedException();
+
         public Task<Result> SaveFolderAsync(NoteFolder folder)
         {
             _folders[folder.FolderId] = folder;

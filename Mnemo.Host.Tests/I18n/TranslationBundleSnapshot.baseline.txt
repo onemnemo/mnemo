@@ -3,23 +3,23 @@
 # The hash covers every namespace, key and value, so a changed string moves it too.
 
 culture en
-sha256 274de4e2f51664d71015400242d2c7b30b1a9c079260e18087111ade8a9a8ce5
+sha256 916e4722e5f4e9222f49e0d6b2f4fb72346a62feefb7ae5ceae14c6a19abc336
 namespaces 38
-keys 3485
+keys 3482
   App 80
-  Common 127
+  Common 129
   EmojiPicker 16
   Errors 77
   FlashcardMemory 8
   FlashcardStats 8
-  Flashcards 614
+  Flashcards 615
   GlobalSearch 62
   Inbox 31
   Keybinds 186
   Library 44
   Mindmap 428
   Notes 276
-  NotesEditor 586
+  NotesEditor 581
   Onboarding 40
   Overview 43
   Permissions 6
@@ -39,30 +39,30 @@ keys 3485
   WidgetForecast 7
   WidgetGoals 18
   WidgetLeeches 4
-  WidgetLibrary 37
+  WidgetLibrary 35
   WidgetRecent 6
   WidgetRetention 4
-  WidgetStreak 6
+  WidgetStreak 7
   WidgetToday 13
 
 culture de
-sha256 2cf0e04379772c6a486820b0b87664a0bd9cb3dcaec2d818cdaa1aa5fbe7ce57
+sha256 6bbb0d70aa1868898ce8a9dc46bceba6157b85bed8bb413b015afb881760c319
 namespaces 38
-keys 3485
+keys 3482
   App 80
-  Common 127
+  Common 129
   EmojiPicker 16
   Errors 77
   FlashcardMemory 8
   FlashcardStats 8
-  Flashcards 614
+  Flashcards 615
   GlobalSearch 62
   Inbox 31
   Keybinds 186
   Library 44
   Mindmap 428
   Notes 276
-  NotesEditor 586
+  NotesEditor 581
   Onboarding 40
   Overview 43
   Permissions 6
@@ -82,30 +82,30 @@ keys 3485
   WidgetForecast 7
   WidgetGoals 18
   WidgetLeeches 4
-  WidgetLibrary 37
+  WidgetLibrary 35
   WidgetRecent 6
   WidgetRetention 4
-  WidgetStreak 6
+  WidgetStreak 7
   WidgetToday 13
 
 culture es
-sha256 5b06ca32c7cf1d10a4d0e3b008dc8adcdbadc408a194801bcb48b416bcf1cf63
+sha256 166549932e580953eb6baaf941eb2eac9c266f0dd36829d7a46b2499ef6e64be
 namespaces 38
-keys 3485
+keys 3482
   App 80
-  Common 127
+  Common 129
   EmojiPicker 16
   Errors 77
   FlashcardMemory 8
   FlashcardStats 8
-  Flashcards 614
+  Flashcards 615
   GlobalSearch 62
   Inbox 31
   Keybinds 186
   Library 44
   Mindmap 428
   Notes 276
-  NotesEditor 586
+  NotesEditor 581
   Onboarding 40
   Overview 43
   Permissions 6
@@ -125,30 +125,30 @@ keys 3485
   WidgetForecast 7
   WidgetGoals 18
   WidgetLeeches 4
-  WidgetLibrary 37
+  WidgetLibrary 35
   WidgetRecent 6
   WidgetRetention 4
-  WidgetStreak 6
+  WidgetStreak 7
   WidgetToday 13
 
 culture fr
-sha256 a1d81146dfcef0a029a6daec6fe2718df60594fd8cf792d0c6de784ce202fe3f
+sha256 f40bd57f548393e61950a9599edea3e3277fa6b4b6ebb874e7cedee2af7b7313
 namespaces 38
-keys 3485
+keys 3482
   App 80
-  Common 127
+  Common 129
   EmojiPicker 16
   Errors 77
   FlashcardMemory 8
   FlashcardStats 8
-  Flashcards 614
+  Flashcards 615
   GlobalSearch 62
   Inbox 31
   Keybinds 186
   Library 44
   Mindmap 428
   Notes 276
-  NotesEditor 586
+  NotesEditor 581
   Onboarding 40
   Overview 43
   Permissions 6
@@ -168,30 +168,30 @@ keys 3485
   WidgetForecast 7
   WidgetGoals 18
   WidgetLeeches 4
-  WidgetLibrary 37
+  WidgetLibrary 35
   WidgetRecent 6
   WidgetRetention 4
-  WidgetStreak 6
+  WidgetStreak 7
   WidgetToday 13
 
 culture ja
-sha256 038a90800dc09af069d9172b10032b4b4b2bc1dabcf2746260426a8db4c0e8ef
+sha256 53ffa27d65e5566d11ab94d956534e01fce2025e64610f31c7690fb52830ed10
 namespaces 38
-keys 3485
+keys 3482
   App 80
-  Common 127
+  Common 129
   EmojiPicker 16
   Errors 77
   FlashcardMemory 8
   FlashcardStats 8
-  Flashcards 614
+  Flashcards 615
   GlobalSearch 62
   Inbox 31
   Keybinds 186
   Library 44
   Mindmap 428
   Notes 276
-  NotesEditor 586
+  NotesEditor 581
   Onboarding 40
   Overview 43
   Permissions 6
@@ -211,30 +211,30 @@ keys 3485
   WidgetForecast 7
   WidgetGoals 18
   WidgetLeeches 4
-  WidgetLibrary 37
+  WidgetLibrary 35
   WidgetRecent 6
   WidgetRetention 4
-  WidgetStreak 6
+  WidgetStreak 7
   WidgetToday 13
 
 culture nb
-sha256 9bb6f53ab43fcabe1fb84e36c91dc1f0b748af9417ccfaf6476b8395d68c9cc3
+sha256 77c2375fbbcb91c039a80ee4a03744ded74293b1aaeb9a067a63005d062d3c56
 namespaces 38
-keys 3485
+keys 3482
   App 80
-  Common 127
+  Common 129
   EmojiPicker 16
   Errors 77
   FlashcardMemory 8
   FlashcardStats 8
-  Flashcards 614
+  Flashcards 615
   GlobalSearch 62
   Inbox 31
   Keybinds 186
   Library 44
   Mindmap 428
   Notes 276
-  NotesEditor 586
+  NotesEditor 581
   Onboarding 40
   Overview 43
   Permissions 6
@@ -254,8 +254,8 @@ keys 3485
   WidgetForecast 7
   WidgetGoals 18
   WidgetLeeches 4
-  WidgetLibrary 37
+  WidgetLibrary 35
   WidgetRecent 6
   WidgetRetention 4
-  WidgetStreak 6
+  WidgetStreak 7
   WidgetToday 13

@@ -321,8 +321,7 @@ public static class NoteTransferEndpoints
     /// <summary>The row note ids of each database by the note that holds the database.</summary>
     private static async Task<ILookup<string, string>> RowsByHostAsync(IDatabaseStore databases, CancellationToken cancellationToken)
     {
-        var hosts = (await databases.ListAsync(cancellationToken).ConfigureAwait(false))
-            .ToDictionary(database => database.Id, database => database.HostNoteId, StringComparer.Ordinal);
+        var hosts = await databases.ListHostNoteIdsAsync(cancellationToken).ConfigureAwait(false);
         var rows = await databases.ListRowDatabaseIdsAsync(cancellationToken).ConfigureAwait(false);
         return rows
             .Where(row => hosts.ContainsKey(row.Value))
@@ -478,7 +477,7 @@ public static class NoteTransferEndpoints
                 warnings: [TransferWarningDto.UploadPreviewFailed(preview.ErrorMessage)]));
         }
 
-        // A package reads its manifest and markdown is always one note so the count is accurate.
+        // A package reads its manifest and markdown is always one note. The count is accurate.
         int? noteCount = preview.Value.DiscoveredCounts.TryGetValue(NotesContentType, out var counted)
             ? counted
             : null;

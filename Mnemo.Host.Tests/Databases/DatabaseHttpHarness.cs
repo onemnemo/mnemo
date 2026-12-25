@@ -1,12 +1,10 @@
 using System.Collections.Concurrent;
-using System.Net.Http;
-using System.Threading;
-using System.Threading.Tasks;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Mnemo.Core.Identity;
 using Mnemo.Core.Models.Trash;
 using Mnemo.Core.Services;
 using Mnemo.Host.Databases;
@@ -77,6 +75,7 @@ internal sealed class DatabaseHttpHarness : IAsyncDisposable
         builder.Services.AddSingleton<INoteCommitStore>(Store);
         builder.Services.AddSingleton<INoteTrashStore>(Store);
         builder.Services.AddSingleton<IDatabaseStore>(routed);
+        builder.Services.AddSingleton(new SidGenerator(length => _ids?.Dequeue() ?? _random.Next(new HashSet<string>(), length)));
         builder.Services.AddSingleton<INoteSidMigrator>(Migrator);
         if (library is not null)
             builder.Services.AddSingleton(library);
@@ -118,6 +117,20 @@ internal sealed class DatabaseHttpHarness : IAsyncDisposable
     }
 
     private readonly bool _initialize;
+    private readonly SidGenerator _random = new();
+    private Queue<string>? _ids;
+
+    /// <summary>Makes the schema routes try these ids in order until disposed. Running out of them throws.</summary>
+    public IDisposable UseIds(params string[] ids)
+    {
+        _ids = new Queue<string>(ids);
+        return new RandomIds(this);
+    }
+
+    private sealed class RandomIds(DatabaseHttpHarness harness) : IDisposable
+    {
+        public void Dispose() => harness._ids = null;
+    }
 
     public string DatabasePath { get; }
 
@@ -263,4 +276,25 @@ internal sealed class RecordingEvents : Mnemo.Host.Events.IAppEventPublisher
         OnPublish?.Invoke(evt);
         return 1;
     }
+}
+
+/// <summary>The note trash source with a prepare step that fails when told to.</summary>
+internal sealed class FailingTrashSource(ITrashSource inner, Func<bool> fail) : ITrashSource
+{
+    public string Kind => inner.Kind;
+
+    public Task<TrashSnapshot?> PrepareAsync(string itemId, CancellationToken cancellationToken = default) =>
+        fail() ? throw new InvalidOperationException("forced") : inner.PrepareAsync(itemId, cancellationToken);
+
+    public Task<TrashSnapshot?> CaptureAsync(string itemId, string entryId, CancellationToken cancellationToken = default) => inner.CaptureAsync(itemId, entryId, cancellationToken);
+
+    public Task<TrashRestore> RestoreAsync(string entryId, TrashRestoreTarget? target = null, CancellationToken cancellationToken = default) => inner.RestoreAsync(entryId, target, cancellationToken);
+
+    public Task<TrashPurge> PurgeAsync(string entryId, CancellationToken cancellationToken = default) => inner.PurgeAsync(entryId, cancellationToken);
+
+    public Task<bool> HoldsAsync(string entryId, CancellationToken cancellationToken = default) => inner.HoldsAsync(entryId, cancellationToken);
+
+    public Task<IReadOnlyCollection<string>> HeldEntryIdsAsync(CancellationToken cancellationToken = default) => inner.HeldEntryIdsAsync(cancellationToken);
+
+    public Task ReleaseAsync(IReadOnlyCollection<string> entryIds, CancellationToken cancellationToken = default) => inner.ReleaseAsync(entryIds, cancellationToken);
 }

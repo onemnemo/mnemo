@@ -1,6 +1,5 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Routing;
 using Mnemo.Host.Contracts;
 
@@ -19,20 +18,12 @@ public static class PackageTransferEndpoints
         // The multipart body is read directly so no antiforgery filter is attached.
         endpoints.MapPost("/api/transfer/packages", async (HttpRequest request, CancellationToken cancellationToken) =>
         {
-            if (!request.HasFormContentType)
-                return Results.BadRequest(new ErrorDto("invalid_upload", "Expected a multipart form upload."));
-
-            // Raised so an oversized upload reaches the size check instead of failing as a 500.
-            var sizeLimit = request.HttpContext.Features.Get<IHttpMaxRequestBodySizeFeature>();
-            if (sizeLimit is { IsReadOnly: false })
-                sizeLimit.MaxRequestBodySize = TransferLimits.MaxRequestBytes;
-
-            IFormCollection form;
+            IFormFile? file;
             try
             {
-                form = await request
-                    .ReadFormAsync(new FormOptions { MultipartBodyLengthLimit = TransferLimits.MaxRequestBytes }, cancellationToken)
-                    .ConfigureAwait(false);
+                (file, var refusal) = await UploadedFile.ReadAsync(request, TransferLimits.MaxRequestBytes, cancellationToken).ConfigureAwait(false);
+                if (file is null)
+                    return refusal!;
             }
             catch (BadHttpRequestException)
             {
@@ -41,9 +32,6 @@ public static class PackageTransferEndpoints
                     statusCode: StatusCodes.Status413PayloadTooLarge);
             }
 
-            var file = form.Files.GetFile("file") ?? form.Files.FirstOrDefault();
-            if (file is null || file.Length == 0)
-                return Results.BadRequest(new ErrorDto("empty_upload", "No file was uploaded."));
             if (TransferStagingStore.IsProfileBackup(file.FileName))
                 return Results.BadRequest(new ErrorDto(
                     TransferStagingStore.ProfileBackupImportCode,
@@ -55,19 +43,7 @@ public static class PackageTransferEndpoints
             if (!string.Equals(extension, PackageExtension, StringComparison.OrdinalIgnoreCase))
                 return Results.BadRequest(new ErrorDto("unsupported_format", $"'{extension}' files cannot be imported."));
 
-            TransferStagingStore.SweepStale();
-            var (uploadId, path) = TransferStagingStore.CreateUpload(file.FileName);
-            try
-            {
-                await using (var stream = File.Create(path))
-                    await file.CopyToAsync(stream, cancellationToken).ConfigureAwait(false);
-            }
-            catch (Exception)
-            {
-                TransferStagingStore.DeleteUpload(uploadId);
-                throw;
-            }
-
+            var (uploadId, path) = await UploadedFile.StageAsync(file, cancellationToken).ConfigureAwait(false);
             return Results.Ok(new PackageUploadDto(uploadId, Path.GetFileName(path), file.Length));
         });
     }

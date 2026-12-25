@@ -1,5 +1,6 @@
 using System.Globalization;
 using Mnemo.Sync;
+using Mnemo.Sync.Crypto;
 using Mnemo.Sync.State;
 
 namespace Mnemo.Sync.Engine;
@@ -72,18 +73,14 @@ public static class SyncRemoteCheck
             || outline.NextWantedTryMs <= time.GetUtcNow().ToUnixTimeMilliseconds())
             return true;
 
-        var headers = await transport.ListAsync("library/", null, cancellationToken).ConfigureAwait(false);
-        if (headers.OrderBy(h => h.Name, StringComparer.Ordinal).LastOrDefault() != baseline.Header)
+        if (await LibrarySession.ListNewestHeaderAsync(transport, cancellationToken).ConfigureAwait(false) != baseline.Header)
             return true;
 
         var newest = new Dictionary<string, long>(StringComparer.Ordinal);
-        foreach (var info in await transport.ListAsync("devices/", null, cancellationToken).ConfigureAwait(false))
+        foreach (var info in await transport.ListAsync(SyncNames.Devices, null, cancellationToken).ConfigureAwait(false))
         {
-            var parts = info.Name.Split('/');
-            if (parts.Length != 4 || parts[2] != "c" || !parts[3].EndsWith(".chg", StringComparison.Ordinal)
-                || !long.TryParse(parts[3].AsSpan(0, parts[3].Length - 4), NumberStyles.None, CultureInfo.InvariantCulture, out var seq))
-                continue;
-            newest[parts[1]] = Math.Max(newest.GetValueOrDefault(parts[1]), seq);
+            if (SyncNames.TryParseChangeset(info.Name, out var device, out var seq))
+                newest[device] = Math.Max(newest.GetValueOrDefault(device), seq);
         }
 
         if (newest.GetValueOrDefault(outline.DeviceId) != outline.NextSeq - 1)

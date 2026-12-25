@@ -541,8 +541,8 @@ internal sealed class FlashcardCollectionRestore
             var cardId = landed ? mapped! : review.CardId;
             var grade = (FlashcardReviewGrade)review.Grade;
             var origin = (FlashcardReviewOrigin)review.Origin;
-            var uid = review.Uid is not null && string.Equals(cardId, review.CardId, StringComparison.Ordinal)
-                ? review.Uid
+            var uid = FlashcardPackageFields.IsUid(review.Uid) && string.Equals(cardId, review.CardId, StringComparison.Ordinal)
+                ? review.Uid!
                 : ReviewUid.For(cardId, review.ReviewedAt, grade, origin);
             await _reviews.RestoreAsync(conn, tx, new FlashcardReviewLog(
                 Id: review.Id,
@@ -560,8 +560,8 @@ internal sealed class FlashcardCollectionRestore
                 Origin: origin,
                 Uid: uid,
                 ParamsId: review.ParamsId is { } named && usable.Contains(named) ? named : null,
-                TzId: review.TzId is { Length: > 0 and <= FlashcardSchedulingParams.MaxZoneIdLength } zone ? zone : null,
-                TzOffsetMinutes: review.TzOffsetMinutes is { } offset && Math.Abs(offset) <= FlashcardSchedulingParams.MaxOffsetMinutes ? offset : null,
+                TzId: FlashcardPackageFields.ZoneId(review.TzId),
+                TzOffsetMinutes: FlashcardPackageFields.OffsetMinutes(review.TzOffsetMinutes),
                 StepIndexAfter: review.StepIndexAfter,
                 DueAfter: review.DueAfter), cancellationToken).ConfigureAwait(false);
             wrote = true;
@@ -661,7 +661,7 @@ internal sealed class FlashcardCollectionRestore
         LearningStepIndex: card.LearningStepIndex ?? 0,
         LastReviewedAt: card.LastReviewedAt,
         BuriedUntil: card.BuriedUntil,
-        LastReviewUid: string.Equals(cardId, card.Id, StringComparison.Ordinal) ? card.LastReviewUid : null);
+        LastReviewUid: FlashcardPackageFields.IsUid(card.LastReviewUid) && string.Equals(cardId, card.Id, StringComparison.Ordinal) ? card.LastReviewUid : null);
 
     private static FlashcardFact ToFact(FactSnapshotDto fact, string id, string deckId, Func<string, string> filePath)
     {

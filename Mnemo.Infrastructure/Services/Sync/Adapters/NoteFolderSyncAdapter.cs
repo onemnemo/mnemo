@@ -70,12 +70,13 @@ public sealed class NoteFolderSyncAdapter : ISyncEntityAdapter
 
         // The store refuses a folder the trash holds. The trash is only read then. The edit wins over the delete.
         // Restoring the entry also brings back what was deleted with the folder. That is better than losing it.
-        var saved = await _folders.SaveFolderAsync(folder).ConfigureAwait(false);
+        var saved = await _folders.SaveFolderIfUnchangedAsync(folder, existing).ConfigureAwait(false);
         if (!saved.IsSuccess)
         {
             if (existing is not null
                 || !await SyncTrashRevival.RestoreOwnAsync(_trash, LibraryFolderTrashSource.TrashKind, entityId, cancellationToken).ConfigureAwait(false)
-                || !(await _folders.SaveFolderAsync(folder).ConfigureAwait(false)).IsSuccess)
+                || await _folders.GetFolderAsync(entityId).ConfigureAwait(false) is not { } restored
+                || !(await _folders.SaveFolderIfUnchangedAsync(folder, restored).ConfigureAwait(false)).IsSuccess)
                 return new SyncApplyResult(SyncApplyStatus.Stale);
         }
 

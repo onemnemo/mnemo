@@ -20,6 +20,12 @@ public static class SyncWire
     public const string Paused = "paused";
     public const string Retrying = "retrying";
 
+    public const string BulkDelete = "bulkDelete";
+    public const string DeviceIdentityConflict = "deviceIdentityConflict";
+    public const string LibraryChanged = "libraryChanged";
+    public const string StorageFull = "storageFull";
+    public const string SignedOut = "signedOut";
+    public const string ChangesTooLarge = "changesTooLarge";
     public const string LibraryMissing = "libraryMissing";
     public const string PassphraseNeeded = "passphraseNeeded";
     public const string CloudDamaged = "cloudDamaged";
@@ -39,12 +45,12 @@ public static class SyncWire
 
     public static string Pause(SyncPauseReason reason) => reason switch
     {
-        SyncPauseReason.BulkDelete => "bulkDelete",
-        SyncPauseReason.DeviceIdentityConflict => "deviceIdentityConflict",
-        SyncPauseReason.LibraryChanged => "libraryChanged",
-        SyncPauseReason.StorageFull => "storageFull",
-        SyncPauseReason.SignedOut => "signedOut",
-        SyncPauseReason.ChangesTooLarge => "changesTooLarge",
+        SyncPauseReason.BulkDelete => BulkDelete,
+        SyncPauseReason.DeviceIdentityConflict => DeviceIdentityConflict,
+        SyncPauseReason.LibraryChanged => LibraryChanged,
+        SyncPauseReason.StorageFull => StorageFull,
+        SyncPauseReason.SignedOut => SignedOut,
+        SyncPauseReason.ChangesTooLarge => ChangesTooLarge,
         _ => throw new ArgumentOutOfRangeException(nameof(reason), reason, "A pause reason has no wire name."),
     };
 }
@@ -54,24 +60,6 @@ public sealed record SyncAccountDto(bool Connected);
 /// <param name="LocalItems">The item count of this device per kind. It is shown with the choice to add them to a
 /// different library.</param>
 public sealed record SyncPauseDto(string Reason, string? Kind = null, int? Count = null, int? Total = null, IReadOnlyDictionary<string, int>? LocalItems = null);
-
-public sealed record SyncRunCountsDto(
-    int Emitted,
-    int Fetched,
-    int Applied,
-    int Merged,
-    int Pending,
-    int Quarantined,
-    int Failed,
-    int BlobsUploaded,
-    int BlobsDownloaded,
-    int BlobsWanted)
-{
-    public static SyncRunCountsDto? From(SyncRunCounts? counts) => counts is null
-        ? null
-        : new(counts.Emitted, counts.Fetched, counts.Applied, counts.Merged, counts.Pending, counts.Quarantined,
-            counts.Failed, counts.BlobsUploaded, counts.BlobsDownloaded, counts.BlobsWanted);
-}
 
 /// <param name="Code">One of "offline", "rateLimited", "transient" and "internal".</param>
 public sealed record SyncErrorDto(string Code);
@@ -92,7 +80,7 @@ public sealed record SyncStatusDto(
     bool UserPaused,
     string? TurnedOffReason,
     SyncPauseDto? Pause,
-    SyncRunCountsDto? LastRun,
+    SyncRunCounts? LastRun,
     SyncErrorDto? Error,
     int QuarantinedDevices);
 
@@ -102,12 +90,13 @@ public sealed record SyncStatusDto(
 /// </summary>
 public sealed record SyncAppliedDto(IReadOnlyList<string> Kinds, IReadOnlyDictionary<string, IReadOnlyList<string>> Ids)
 {
-    public static SyncAppliedDto? From(SyncRunResult result)
+    /// <param name="applied">The ids a run wrote for each kind. The result is null when there are none.</param>
+    public static SyncAppliedDto? From(IReadOnlyDictionary<string, IReadOnlyList<string>> applied)
     {
-        var kinds = result.AppliedIds.Where(k => k.Value.Count > 0).Select(k => k.Key).Order(StringComparer.Ordinal).ToList();
+        var kinds = applied.Where(k => k.Value.Count > 0).Select(k => k.Key).Order(StringComparer.Ordinal).ToList();
         if (kinds.Count == 0)
             return null;
-        var ids = result.AppliedIds
+        var ids = applied
             .Where(k => k.Value.Count > 0 && k.Value.Count <= SyncHints.MaxIdsPerKind)
             .ToDictionary(k => k.Key, k => (IReadOnlyList<string>)k.Value.Distinct(StringComparer.Ordinal).ToList(), StringComparer.Ordinal);
         return new SyncAppliedDto(kinds, ids);

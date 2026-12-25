@@ -1,11 +1,9 @@
-import { apiFetch, apiSend } from "@/api/client"
+import { apiFetch, apiSend, jsonBody } from "@/api/client"
 
 import type { SyncEnableMode, SyncNudgeReason, SyncResolveRequest, SyncStatus, SyncVisibility } from "./types"
 
 function post(body?: unknown): RequestInit {
-  return body === undefined
-    ? { method: "POST" }
-    : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }
+  return body === undefined ? { method: "POST" } : jsonBody(body)
 }
 
 export function fetchSyncStatus(): Promise<SyncStatus> {

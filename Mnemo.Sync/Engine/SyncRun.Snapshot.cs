@@ -1,4 +1,3 @@
-using System.Globalization;
 using Mnemo.Sync;
 using Mnemo.Sync.Codec;
 using Mnemo.Sync.Crypto;
@@ -36,8 +35,8 @@ internal sealed partial class SyncRun
             return;
         NoteWork();
 
-        var reads = await ReadSealedAsync(
-            targets.Select(t => (t.Device, t.Snapshot.N, SnapshotName(t.Device, t.Snapshot.N, t.Snapshot.OwnSeq), "ss")).ToList(),
+        var reads = await ReadSideBySideAsync(
+            targets.Select(t => SyncNames.Snapshot(t.Device, t.Snapshot.N, t.Snapshot.OwnSeq)).ToList(),
             ct).ConfigureAwait(false);
         var records = new List<SyncRecord>();
         for (var i = 0; i < targets.Count; i++)
@@ -46,7 +45,7 @@ internal sealed partial class SyncRun
             SyncSnapshot? snapshot;
             try
             {
-                snapshot = reads[i] is { } bytes ? Open(bytes, device, listed.N, "ss") : null;
+                snapshot = reads[i] is { } bytes ? Open(bytes, device, listed.N, SyncNames.SnapshotData(_library.LibraryId, device, listed.N)) : null;
             }
             catch (SyncIntegrityException ex)
             {
@@ -91,7 +90,7 @@ internal sealed partial class SyncRun
         long unseenCount = 0, unseenBytes = 0;
         foreach (var info in _listing ?? Array.Empty<SyncObjectInfo>())
         {
-            if (TryParseChangeset(info.Name, out var device, out var seq)
+            if (SyncNames.TryParseChangeset(info.Name, out var device, out var seq)
                 && device != _state.DeviceId && !_state.Quarantined.ContainsKey(device)
                 && seq > _state.Cursors.GetValueOrDefault(device))
             {
@@ -124,11 +123,11 @@ internal sealed partial class SyncRun
         if (!due)
             return;
 
-        var own = await _transport.ListAsync($"devices/{_state.DeviceId}/s/", null, ct).ConfigureAwait(false);
-        var ownSnapshots = own.Select(i => TryParseSnapshot(i.Name, out _, out var n, out var seq) ? (N: n, OwnSeq: seq, i.Name) : default)
+        var own = await _transport.ListAsync(SyncNames.Snapshots(_state.DeviceId), null, ct).ConfigureAwait(false);
+        var ownSnapshots = own.Select(i => SyncNames.TryParseSnapshot(i.Name, out _, out var n, out var seq) ? (N: n, OwnSeq: seq, i.Name) : default)
             .Where(s => s.N > 0)
             .ToList();
-        var ownProgress = own.Select(i => TryParseListed(i.Name, "s", ".cur", out _, out var n) ? (N: n, i.Name) : default)
+        var ownProgress = own.Select(i => SyncNames.TryParseProgress(i.Name, out _, out var n) ? (N: n, i.Name) : default)
             .Where(s => s.N > 0)
             .ToList();
         var next = Math.Max(progress.N, ownSnapshots.Select(s => s.N).Concat(ownProgress.Select(s => s.N)).DefaultIfEmpty(0).Max()) + 1;
@@ -140,7 +139,7 @@ internal sealed partial class SyncRun
         progress.N = next;
         var records = _state.Entities.Values.SelectMany(e => e.Heads).Concat(_state.Pending).ToList();
         var snapshot = new SyncSnapshot(SyncSnapshot.CurrentFormat, _state.DeviceId, next, cursors, ownSeq, records);
-        var sealedBytes = _library.Sealer.Seal(SyncCodec.PackSnapshot(snapshot), SealedAad(_library.LibraryId, "ss", _state.DeviceId, next));
+        var sealedBytes = _library.Sealer.Seal(SyncCodec.PackSnapshot(snapshot), SyncNames.SnapshotData(_library.LibraryId, _state.DeviceId, next));
         var written = false;
         if (sealedBytes.Length > _transport.Capabilities.MaxObjectBytes)
         {
@@ -150,7 +149,7 @@ internal sealed partial class SyncRun
         }
         // False means an earlier attempt whose reply was lost already wrote this number. The next
         // snapshot takes a number after it.
-        else if (await _transport.PutNewAsync(SnapshotName(_state.DeviceId, next, ownSeq), sealedBytes, ct).ConfigureAwait(false))
+        else if (await _transport.PutNewAsync(SyncNames.Snapshot(_state.DeviceId, next, ownSeq), sealedBytes, ct).ConfigureAwait(false))
         {
             progress.OwnSeq = ownSeq;
             written = true;
@@ -158,8 +157,8 @@ internal sealed partial class SyncRun
         }
         var cursorsOnly = snapshot with { Records = new List<SyncRecord>() };
         await _transport.PutNewAsync(
-            ProgressName(_state.DeviceId, next),
-            _library.Sealer.Seal(SyncCodec.PackSnapshot(cursorsOnly), SealedAad(_library.LibraryId, "sp", _state.DeviceId, next)),
+            SyncNames.Progress(_state.DeviceId, next),
+            _library.Sealer.Seal(SyncCodec.PackSnapshot(cursorsOnly), SyncNames.ProgressData(_library.LibraryId, _state.DeviceId, next)),
             ct).ConfigureAwait(false);
         await SaveAsync(ct).ConfigureAwait(false);
 
@@ -183,12 +182,11 @@ internal sealed partial class SyncRun
 
         // A device whose clock runs fast may delete too early. A device that is behind then has to read a snapshot but
         // loses no change because only changesets this snapshot covers are deleted.
-        DateTimeOffset? now = _time.GetUtcNow();
+        var now = _time.GetUtcNow();
         var candidates = _listing
-            .Where(i => TryParseChangeset(i.Name, out var device, out var seq)
-                && device == _state.DeviceId && seq <= _state.Snapshots.OwnSeq && seq < _state.NextSeq - 1
-                && i.Created is { } created && now.Value - created >= _options.KeepChangesetsFor)
-            .Select(i => (i.Name, Seq: TryParseSeq(i.Name, out var s) ? s : 0))
+            .Select(i => (i.Name, Own: SyncNames.TryParseChangeset(i.Name, out var device, out var seq) && device == _state.DeviceId, Seq: seq, i.Created))
+            .Where(c => c.Own && c.Seq <= _state.Snapshots.OwnSeq && c.Seq < _state.NextSeq - 1
+                && c.Created is { } created && now - created >= _options.KeepChangesetsFor)
             .OrderBy(c => c.Seq)
             .ToList();
         if (candidates.Count == 0)
@@ -197,14 +195,13 @@ internal sealed partial class SyncRun
         var lastWrite = new Dictionary<string, DateTimeOffset?>(StringComparer.Ordinal);
         foreach (var info in _listing)
         {
-            var parts = info.Name.Split('/');
-            if (parts.Length < 3 || parts[0] != "devices" || parts[1] == _state.DeviceId)
+            if (SyncNames.DeviceOf(info.Name) is not { } device || device == _state.DeviceId)
                 continue;
-            var seen = lastWrite.TryGetValue(parts[1], out var before);
-            lastWrite[parts[1]] = info.Created is null || (seen && before is null) ? null : Max(before, info.Created);
+            var seen = lastWrite.TryGetValue(device, out var before);
+            lastWrite[device] = info.Created is null || (seen && before is null) ? null : Max(before, info.Created);
         }
         var active = lastWrite
-            .Where(w => w.Value is null || now.Value - w.Value.Value < _options.QuietDeviceAfter)
+            .Where(w => w.Value is null || now - w.Value.Value < _options.QuietDeviceAfter)
             .Select(w => w.Key)
             .ToList();
 
@@ -216,10 +213,11 @@ internal sealed partial class SyncRun
         {
             try
             {
-                var reads = await ReadSealedAsync(stale.Select(d => (d, progressObjects[d], ProgressName(d, progressObjects[d]), "sp")).ToList(), ct).ConfigureAwait(false);
+                var reads = await ReadSideBySideAsync(stale.Select(d => SyncNames.Progress(d, progressObjects[d])).ToList(), ct).ConfigureAwait(false);
                 for (var i = 0; i < stale.Count; i++)
                 {
-                    if (reads[i] is not { } bytes || Open(bytes, stale[i], progressObjects[stale[i]], "sp") is not { } report)
+                    var number = progressObjects[stale[i]];
+                    if (reads[i] is not { } bytes || Open(bytes, stale[i], number, SyncNames.ProgressData(_library.LibraryId, stale[i], number)) is not { } report)
                         return;
                     var peer = Peer(stale[i]);
                     peer.N = report.N;
@@ -257,14 +255,14 @@ internal sealed partial class SyncRun
     }
 
     /// <summary>Reads objects side by side. One that is gone comes back null.</summary>
-    private async Task<byte[]?[]> ReadSealedAsync(List<(string Device, long N, string Name, string Tag)> wanted, CancellationToken ct)
+    private async Task<byte[]?[]> ReadSideBySideAsync(List<string> names, CancellationToken ct)
     {
         var window = Math.Max(1, _transport.Capabilities.MaxParallelReads);
-        var bytes = new byte[]?[wanted.Count];
-        for (var start = 0; start < wanted.Count; start += window)
+        var bytes = new byte[]?[names.Count];
+        for (var start = 0; start < names.Count; start += window)
         {
-            var batch = Enumerable.Range(start, Math.Min(window, wanted.Count - start)).ToList();
-            var read = await Task.WhenAll(batch.Select(i => TryGetAsync(wanted[i].Name, ct))).ConfigureAwait(false);
+            var batch = Enumerable.Range(start, Math.Min(window, names.Count - start)).ToList();
+            var read = await Task.WhenAll(batch.Select(i => TryGetAsync(names[i], ct))).ConfigureAwait(false);
             for (var k = 0; k < batch.Count; k++)
                 bytes[batch[k]] = read[k];
         }
@@ -272,9 +270,9 @@ internal sealed partial class SyncRun
     }
 
     /// <summary>Returns null for a snapshot in a format this version does not know.</summary>
-    private SyncSnapshot? Open(byte[] bytes, string device, long n, string tag)
+    private SyncSnapshot? Open(byte[] bytes, string device, long n, string associatedData)
     {
-        var snapshot = SyncCodec.UnpackSnapshot(_library.Sealer.Open(bytes, SealedAad(_library.LibraryId, tag, device, n)));
+        var snapshot = SyncCodec.UnpackSnapshot(_library.Sealer.Open(bytes, associatedData));
         if (snapshot is not null && (snapshot.DeviceId != device || snapshot.N != n))
             throw new SyncIntegrityException("A snapshot does not belong to the slot it was found in.");
         return snapshot;
@@ -296,7 +294,7 @@ internal sealed partial class SyncRun
         var newest = new Dictionary<string, ListedSnapshot>(StringComparer.Ordinal);
         foreach (var info in _listing ?? Array.Empty<SyncObjectInfo>())
         {
-            if (TryParseSnapshot(info.Name, out var device, out var n, out var ownSeq) && device != _state.DeviceId
+            if (SyncNames.TryParseSnapshot(info.Name, out var device, out var n, out var ownSeq) && device != _state.DeviceId
                 && (!newest.TryGetValue(device, out var known) || known.N < n))
                 newest[device] = new ListedSnapshot(n, ownSeq, info.Size);
         }
@@ -309,53 +307,9 @@ internal sealed partial class SyncRun
         var newest = new Dictionary<string, long>(StringComparer.Ordinal);
         foreach (var info in _listing ?? Array.Empty<SyncObjectInfo>())
         {
-            if (TryParseListed(info.Name, "s", ".cur", out var device, out var n) && device != _state.DeviceId)
+            if (SyncNames.TryParseProgress(info.Name, out var device, out var n) && device != _state.DeviceId)
                 newest[device] = Math.Max(newest.GetValueOrDefault(device), n);
         }
         return newest;
-    }
-
-    private static string SnapshotName(string deviceId, long n, long ownSeq) =>
-        string.Create(CultureInfo.InvariantCulture, $"devices/{deviceId}/s/{n:D12}-{ownSeq:D12}.snp");
-
-    private static string ProgressName(string deviceId, long n) =>
-        string.Create(CultureInfo.InvariantCulture, $"devices/{deviceId}/s/{n:D12}.cur");
-
-    private static string SealedAad(string libraryId, string tag, string deviceId, long n) =>
-        string.Create(CultureInfo.InvariantCulture, $"{libraryId}|{tag}|{deviceId}|{n}");
-
-    private static bool TryParseChangeset(string name, out string device, out long seq) =>
-        TryParseListed(name, "c", ".chg", out device, out seq);
-
-    private static bool TryParseSnapshot(string name, out string device, out long n, out long ownSeq)
-    {
-        ownSeq = 0;
-        n = 0;
-        if (!TryParseListedText(name, "s", ".snp", out device, out var number))
-            return false;
-        var dash = number.IndexOf('-', StringComparison.Ordinal);
-        return dash > 0
-            && long.TryParse(number.AsSpan(0, dash), NumberStyles.None, CultureInfo.InvariantCulture, out n)
-            && long.TryParse(number.AsSpan(dash + 1), NumberStyles.None, CultureInfo.InvariantCulture, out ownSeq);
-    }
-
-    /// <summary>Reads <c>devices/&lt;device&gt;/&lt;folder&gt;/&lt;number&gt;&lt;extension&gt;</c>.</summary>
-    private static bool TryParseListed(string name, string folder, string extension, out string device, out long number)
-    {
-        number = 0;
-        return TryParseListedText(name, folder, extension, out device, out var text)
-            && long.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out number);
-    }
-
-    private static bool TryParseListedText(string name, string folder, string extension, out string device, out string number)
-    {
-        device = "";
-        number = "";
-        var parts = name.Split('/');
-        if (parts.Length != 4 || parts[0] != "devices" || parts[2] != folder || !parts[3].EndsWith(extension, StringComparison.Ordinal))
-            return false;
-        device = parts[1];
-        number = parts[3][..^extension.Length];
-        return true;
     }
 }

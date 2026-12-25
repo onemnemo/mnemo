@@ -131,7 +131,7 @@ public static class DatabaseTables
     {
         ArgumentNullException.ThrowIfNull(store);
         var tables = new Dictionary<string, DatabaseTable>(StringComparer.Ordinal);
-        foreach (var id in DatabaseIds(blocks).Distinct(StringComparer.Ordinal))
+        foreach (var id in DatabaseNoteParticipant.DatabaseIdsIn([.. blocks]))
         {
             if (await store.GetAsync(id, cancellationToken).ConfigureAwait(false) is not { } record)
                 continue;
@@ -146,19 +146,5 @@ public static class DatabaseTables
         }
 
         return tables;
-    }
-
-    private static IEnumerable<string> DatabaseIds(IEnumerable<Block> blocks)
-    {
-        foreach (var block in blocks)
-        {
-            if (block.Type == BlockType.Database && block.Payload is DatabasePayload payload && !string.IsNullOrEmpty(payload.DatabaseId))
-                yield return payload.DatabaseId;
-            if (block.Children is { Count: > 0 } children)
-            {
-                foreach (var id in DatabaseIds(children))
-                    yield return id;
-            }
-        }
     }
 }

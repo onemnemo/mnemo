@@ -50,25 +50,6 @@ public sealed class SyncFleetBenchTests : IDisposable
         }
     }
 
-    private sealed class Secrets : ISecretStore
-    {
-        private readonly ConcurrentDictionary<string, string> _values = new(StringComparer.Ordinal);
-
-        public Task<string?> GetAsync(string key, CancellationToken cancellationToken) =>
-            Task.FromResult(_values.TryGetValue(key, out var value) ? value : null);
-
-        public Task SetAsync(string key, string value, CancellationToken cancellationToken)
-        {
-            _values[key] = value;
-            return Task.CompletedTask;
-        }
-
-        public Task DeleteAsync(string key, CancellationToken cancellationToken)
-        {
-            _values.TryRemove(key, out _);
-            return Task.CompletedTask;
-        }
-    }
 
     private sealed record Edit(int Number, string Note, string Marker, long MadeAtMs);
 
@@ -87,7 +68,7 @@ public sealed class SyncFleetBenchTests : IDisposable
             Transport = new GoogleDriveTransport(new HttpClient(drive, disposeHandler: false), new FakeTokenSource(), TimeProvider.System, Task.Delay, new MemorySyncCacheStore());
             var directory = Path.Combine(root, id);
             Directory.CreateDirectory(directory);
-            _link = new SyncLibraryLink(directory, new Secrets());
+            _link = new SyncLibraryLink(directory, new MemorySecretStore());
         }
 
         public GoogleDriveTransport Transport { get; }

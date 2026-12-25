@@ -255,7 +255,7 @@ public sealed class NoteTrashTests
     }
 
     [Fact]
-    public async Task The_entry_of_a_page_is_found_from_the_sub_pages_it_holds()
+    public async Task The_entry_of_a_page_or_a_folder_is_found_from_the_notes_it_holds()
     {
         await using var h = await NoteSidMigrationHarness.CreateAsync();
         var folder = await FolderAsync(h, "Geology");
@@ -266,7 +266,8 @@ public sealed class NoteTrashTests
         await h.FolderTrash.CaptureAsync(folder.FolderId, "e2");
 
         Assert.Equal("e1", await h.Store.FindNoteEntryAsync(child.NoteId));
-        Assert.Null(await h.Store.FindNoteEntryAsync(filed.NoteId));
+        Assert.Equal("e2", await h.Store.FindNoteEntryAsync(filed.NoteId));
+        Assert.False(await h.Store.ReleaseNoteAsync(filed.NoteId));
         Assert.Null(await h.Store.FindNoteEntryAsync("nope"));
     }
 

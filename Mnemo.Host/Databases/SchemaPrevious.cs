@@ -1,4 +1,3 @@
-using System.Text.Json;
 using System.Text.Json.Nodes;
 using Mnemo.Infrastructure.Services.Databases.Model;
 
@@ -82,16 +81,12 @@ internal static class SchemaPrevious
             DescribeOptions(id, was, now, options, addedOptions);
         }
 
-        foreach (var (id, now) in afterProperties)
+        foreach (var id in afterProperties.Keys)
         {
             if (beforeProperties.ContainsKey(id))
                 continue;
+            // Its options are not listed. Undo deletes the property and they go with it.
             addedProperties.Add(id);
-            foreach (var option in OptionList(now))
-            {
-                if (IdOf(option) is { } optionId)
-                    addedOptions.Add(new JsonObject { ["propertyId"] = id, ["optionId"] = optionId });
-            }
         }
 
         var views = new JsonArray();
@@ -212,8 +207,6 @@ internal static class SchemaPrevious
 
         return kept;
     }
-
-    // ---- Reading stored elements ---------------------------------------------------------------------
 
     internal static List<JsonNode?> Elements(string json) => [.. JsonNode.Parse(json)!.AsArray()];
 

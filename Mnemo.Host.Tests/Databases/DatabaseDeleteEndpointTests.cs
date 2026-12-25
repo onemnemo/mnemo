@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http;
 using System.Reflection;
 using System.Text;
 using System.Text.Json;
@@ -8,8 +7,7 @@ using Mnemo.Core.Models.Trash;
 using Mnemo.Core.Services;
 using Mnemo.Host.Databases;
 using Mnemo.Infrastructure.Services.Databases.Model;
-using Mnemo.Infrastructure.Services.Databases.Persistence;
-using Xunit;
+using static Mnemo.Host.Tests.Databases.DatabaseHttp;
 
 namespace Mnemo.Host.Tests.Databases;
 
@@ -22,16 +20,9 @@ public sealed class DatabaseDeleteEndpointTests
     private const string Properties = """[{"id":"title","name":"Name","type":"title","config":{}},{"id":"txt11111","name":"Notes","type":"text","config":{}}]""";
     private const string Views = """[{"id":"p8w2n5qr","name":"Table","layout":"table","order":"i","filters":[],"sorts":[],"group":null,"visible":["title"],"widths":{},"openIn":"peek","ownerBlockId":null}]""";
 
-    private static Block DatabaseBlock(string id) => new()
+    private static async Task<DatabaseHttpHarness> SeedAsync(Func<ITrashSource, ITrashSource>? wrapTrashSource = null)
     {
-        Type = BlockType.Database,
-        Payload = new DatabasePayload(id),
-        Spans = [InlineSpan.Plain(string.Empty)],
-    };
-
-    private static async Task<DatabaseHttpHarness> SeedAsync()
-    {
-        var h = new DatabaseHttpHarness(realTrash: true);
+        var h = new DatabaseHttpHarness(realTrash: true, wrapTrashSource: wrapTrashSource);
         await h.StartAsync();
         var record = new DatabaseRecord(
             "db-1",
@@ -61,7 +52,6 @@ public sealed class DatabaseDeleteEndpointTests
 
     private static async Task WriteBodyAsync(DatabaseHttpHarness h, string noteId, params Block[] blocks) =>
         await h.Store.CommitAsync(noteId, blocks, (await h.Notes.GetNoteAsync(noteId))!.Ver, Guid.NewGuid().ToString());
-
 
     [Fact]
     public async Task Trashing_a_deleted_database_answers_with_one_batch_that_undo_restores()
@@ -124,7 +114,7 @@ public sealed class DatabaseDeleteEndpointTests
         await WriteBodyAsync(h, "host");
         var trash = TrashWithDelay.Create(h.Trash, () => WriteBodyAsync(h, "host", DatabaseBlock("db-1")));
 
-        Assert.Null(await DatabaseTrash.TakeAsync(h.Databases, trash, "db-1"));
+        Assert.Null(await DatabaseTrash.TakeAsync(h.Databases, trash, h.Logger, "db-1"));
 
         Assert.True(await h.Databases.IsLiveAsync("db-1"));
         Assert.Equal("host", (await h.Databases.GetAsync("db-1"))!.HostNoteId);
@@ -133,6 +123,19 @@ public sealed class DatabaseDeleteEndpointTests
         Assert.Equal(["host", "r0", "r1"], (await h.Notes.GetAllNoteSummariesAsync()).Select(note => note.NoteId).Order());
     }
 
+    [Fact]
+    public async Task A_database_is_taken_on_the_second_try_when_the_trash_fails_once()
+    {
+        var calls = 0;
+        await using var h = await SeedAsync(inner => new FailingTrashSource(inner, () => ++calls == 1));
+        await WriteBodyAsync(h, "host");
+
+        var action = await PostAsync(h, "/api/databases/db-1/trash");
+
+        Assert.Single(action.GetProperty("entries").EnumerateArray());
+        Assert.False(await h.Databases.IsLiveAsync("db-1"));
+        Assert.Contains(h.Logger.Warnings, warning => warning.Contains("db-1", StringComparison.Ordinal));
+    }
 
     [Fact]
     public async Task Duplicating_a_database_answers_the_id_of_a_copy_with_its_own_rows()

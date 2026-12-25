@@ -3,7 +3,6 @@ using Microsoft.Data.Sqlite;
 using Mnemo.Core.Models;
 using Mnemo.Core.Services;
 using Mnemo.Infrastructure.Services.Databases.Model;
-using Mnemo.Infrastructure.Services.Databases.Persistence;
 using Mnemo.Infrastructure.Services.Notes.Persistence;
 using Xunit.Abstractions;
 using static Mnemo.Infrastructure.Tests.Databases.NoteStoreKit;
@@ -36,13 +35,6 @@ public sealed class DatabaseRehostTimingTests(ITestOutputHelper output)
         new() { Type = BlockType.Text, Spans = [InlineSpan.Plain($"Paragraph one of note {seed}. " + new string('x', 400))] },
         new() { Type = BlockType.Text, Spans = [InlineSpan.Plain($"Paragraph two of note {seed}. " + new string('y', 400))] },
     ];
-
-    private static Block DatabaseBlock(string databaseId) => new()
-    {
-        Type = BlockType.Database,
-        Payload = new DatabasePayload(databaseId),
-        Spans = [InlineSpan.Plain(string.Empty)],
-    };
 
     private static async Task<NoteStoreKit> SeedAsync()
     {

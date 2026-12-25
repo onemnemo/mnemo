@@ -34,6 +34,9 @@ public sealed class SyncCoordinatorOptions
     /// <summary>True when another app process runs on this profile.</summary>
     public Func<bool> AnotherInstanceRunning { get; init; } = () => false;
 
+    /// <summary>True while a profile restore still has to turn sync off.</summary>
+    public Func<bool> RestoreUnfinished { get; init; } = () => false;
+
     public Func<Uri, Task> OpenBrowser { get; init; } = _ => Task.CompletedTask;
 
     /// <summary>

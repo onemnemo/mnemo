@@ -58,7 +58,7 @@ public sealed partial class SyncCoordinator
             _cloud = SyncCloud.Unknown;
             _signInError = null;
             if (_config.Enabled)
-                _pause = new SyncPauseDto(SyncWire.Pause(SyncPauseReason.SignedOut));
+                _pause = new SyncPauseDto(SyncWire.SignedOut);
         });
     });
 
@@ -104,7 +104,7 @@ public sealed partial class SyncCoordinator
                     _connected = true;
                     _signInError = null;
                     _cloud = cloud;
-                    if (_pause?.Reason == SyncWire.Pause(SyncPauseReason.SignedOut))
+                    if (_pause?.Reason == SyncWire.SignedOut)
                     {
                         _pause = null;
                         resume = true;

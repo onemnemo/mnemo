@@ -1,5 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
+using Microsoft.Data.Sqlite;
+using Mnemo.Infrastructure.Common;
 using Mnemo.Infrastructure.Services.Notes.Persistence;
 using Mnemo.Infrastructure.Storage;
 
@@ -41,11 +43,12 @@ public sealed partial class DatabaseStore
 
             await _notes.WriteSharedAsync(async write =>
             {
-                await using var cmd = write.Connection.CreateCommand();
-                cmd.Transaction = write.Transaction;
-                cmd.CommandText = "DELETE FROM Storage WHERE Key = $key;";
-                cmd.Parameters.AddWithValue("$key", NoteCommitStore.DatabasesRepairNeededKey);
-                await cmd.ExecuteNonQueryAsync(write.CancellationToken).ConfigureAwait(false);
+                await SqliteCommands.ExecuteAsync(
+                    write.Connection,
+                    write.Transaction,
+                    "DELETE FROM Storage WHERE Key = $key;",
+                    write.CancellationToken,
+                    ("$key", NoteCommitStore.DatabasesRepairNeededKey)).ConfigureAwait(false);
                 return true;
             }, cancellationToken).ConfigureAwait(false);
         }
@@ -91,18 +94,14 @@ public sealed partial class DatabaseStore
     private static async Task<(int Count, string? Last, int Skipped)> RepairDatabaseBatchAsync(NoteCommitStore.SharedWrite write, string? after)
     {
         var ct = write.CancellationToken;
-        var batch = new List<(string Id, string Host, bool InBody)>(RepairBatchSize);
-        await using (var read = write.Connection.CreateCommand())
-        {
-            read.Transaction = write.Transaction;
-            read.CommandText = "SELECT Id, HostNoteId, InHostBody FROM Databases WHERE ($after IS NULL OR Id > $after) ORDER BY Id LIMIT $limit;";
-            read.Parameters.AddWithValue("$after", (object?)after ?? DBNull.Value);
-            read.Parameters.AddWithValue("$limit", RepairBatchSize);
-            await using var reader = await read.ExecuteReaderAsync(ct).ConfigureAwait(false);
-            while (await reader.ReadAsync(ct).ConfigureAwait(false))
-                batch.Add((reader.GetString(0), reader.GetString(1), reader.GetInt32(2) != 0));
-        }
-
+        var batch = await SqliteCommands.ListAsync(
+            write.Connection,
+            write.Transaction,
+            "SELECT Id, HostNoteId, InHostBody FROM Databases WHERE ($after IS NULL OR Id > $after) ORDER BY Id LIMIT $limit;",
+            reader => (Id: reader.GetString(0), Host: reader.GetString(1), InBody: reader.GetInt32(2) != 0),
+            ct,
+            ("$after", after),
+            ("$limit", RepairBatchSize)).ConfigureAwait(false);
         if (batch.Count == 0)
             return (0, after, 0);
 
@@ -155,51 +154,44 @@ public sealed partial class DatabaseStore
     private static async Task<(int Count, string? Last, int Skipped)> RepairRowBatchAsync(NoteCommitStore.SharedWrite write, string? after)
     {
         var ct = write.CancellationToken;
-        var batch = new List<StoredProjection>(RepairBatchSize);
-        await using (var read = write.Connection.CreateCommand())
-        {
-            read.Transaction = write.Transaction;
-            // json_extract raises on malformed JSON and would fail the whole batch, so each extract is guarded.
-            read.CommandText =
-                """
-                SELECT r.NoteId, r.Title, r.Emoji, r.CreatedAt, r.ModifiedAt, s.Key IS NOT NULL,
-                       CASE WHEN json_valid(s.Value) THEN json_extract(s.Value, '$.Title') END,
-                       CASE WHEN json_valid(s.Value) THEN json_extract(s.Value, '$.Emoji') END,
-                       CASE WHEN json_valid(s.Value) THEN json_extract(s.Value, '$.CreatedAt') END,
-                       CASE WHEN json_valid(s.Value) THEN json_extract(s.Value, '$.ModifiedAt') END,
-                       COALESCE(json_valid(s.Value), 1)
-                FROM DatabaseRows r
-                LEFT JOIN Storage s ON s.Key = 'note_' || r.NoteId
-                WHERE ($after IS NULL OR r.NoteId > $after)
-                ORDER BY r.NoteId
-                LIMIT $limit;
-                """;
-            read.Parameters.AddWithValue("$after", (object?)after ?? DBNull.Value);
-            read.Parameters.AddWithValue("$limit", RepairBatchSize);
-            await using var reader = await read.ExecuteReaderAsync(ct).ConfigureAwait(false);
-            while (await reader.ReadAsync(ct).ConfigureAwait(false))
-            {
-                batch.Add(new StoredProjection(
-                    reader.GetString(0),
-                    reader.GetString(1),
-                    reader.IsDBNull(2) ? null : reader.GetString(2),
-                    reader.IsDBNull(3) ? null : reader.GetString(3),
-                    reader.IsDBNull(4) ? null : reader.GetString(4),
-                    reader.GetInt32(5) != 0,
-                    reader.IsDBNull(6) ? null : reader.GetString(6),
-                    reader.IsDBNull(7) ? null : reader.GetString(7),
-                    reader.IsDBNull(8) ? null : reader.GetString(8),
-                    reader.IsDBNull(9) ? null : reader.GetString(9),
-                    reader.GetInt32(10) != 0));
-            }
-        }
-
+        // json_extract raises on malformed JSON and would fail the whole batch. Each extract is therefore guarded.
+        const string sql =
+            """
+            SELECT r.NoteId, r.Title, r.Emoji, r.CreatedAt, r.ModifiedAt, s.Key IS NOT NULL,
+                   CASE WHEN json_valid(s.Value) THEN json_extract(s.Value, '$.Title') END,
+                   CASE WHEN json_valid(s.Value) THEN json_extract(s.Value, '$.Emoji') END,
+                   CASE WHEN json_valid(s.Value) THEN json_extract(s.Value, '$.CreatedAt') END,
+                   CASE WHEN json_valid(s.Value) THEN json_extract(s.Value, '$.ModifiedAt') END,
+                   COALESCE(json_valid(s.Value), 1)
+            FROM DatabaseRows r
+            LEFT JOIN Storage s ON s.Key = 'note_' || r.NoteId
+            WHERE ($after IS NULL OR r.NoteId > $after)
+            ORDER BY r.NoteId
+            LIMIT $limit;
+            """;
+        var batch = await SqliteCommands.ListAsync(
+            write.Connection,
+            write.Transaction,
+            sql,
+            reader => new StoredProjection(
+                reader.GetString(0),
+                reader.GetString(1),
+                Text(reader, 2),
+                Text(reader, 3),
+                Text(reader, 4),
+                reader.GetInt32(5) != 0,
+                Text(reader, 6),
+                Text(reader, 7),
+                Text(reader, 8),
+                Text(reader, 9),
+                reader.GetInt32(10) != 0),
+            ct,
+            ("$after", after),
+            ("$limit", RepairBatchSize)).ConfigureAwait(false);
         if (batch.Count == 0)
             return (0, after, 0);
 
         var skipped = 0;
-        await using var update = write.Connection.CreateCommand();
-        update.Transaction = write.Transaction;
         foreach (var row in batch)
         {
             if (!row.NoteStored)
@@ -207,10 +199,12 @@ public sealed partial class DatabaseStore
                 if (row.CreatedAt is null && row.ModifiedAt is null)
                     continue;
 
-                update.CommandText = "UPDATE DatabaseRows SET CreatedAt = NULL, ModifiedAt = NULL WHERE NoteId = $note;";
-                update.Parameters.Clear();
-                update.Parameters.AddWithValue("$note", row.NoteId);
-                await update.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+                await SqliteCommands.ExecuteAsync(
+                    write.Connection,
+                    write.Transaction,
+                    "UPDATE DatabaseRows SET CreatedAt = NULL, ModifiedAt = NULL WHERE NoteId = $note;",
+                    ct,
+                    ("$note", row.NoteId)).ConfigureAwait(false);
                 continue;
             }
 
@@ -230,17 +224,12 @@ public sealed partial class DatabaseStore
             if (row.Title == title && row.Emoji == row.NoteEmoji && row.CreatedAt == created && row.ModifiedAt == modified)
                 continue;
 
-            update.CommandText = "UPDATE DatabaseRows SET Title = $title, Emoji = $emoji, CreatedAt = $created, ModifiedAt = $modified WHERE NoteId = $note;";
-            update.Parameters.Clear();
-            update.Parameters.AddWithValue("$title", title);
-            update.Parameters.AddWithValue("$emoji", (object?)row.NoteEmoji ?? DBNull.Value);
-            update.Parameters.AddWithValue("$created", created);
-            update.Parameters.AddWithValue("$modified", modified);
-            update.Parameters.AddWithValue("$note", row.NoteId);
-            await update.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            await DatabaseNoteParticipant.WriteProjectionAsync(write.Connection, write.Transaction, row.NoteId, title, row.NoteEmoji, created, modified, ct).ConfigureAwait(false);
         }
 
         return (batch.Count, batch[^1].NoteId, skipped);
+
+        static string? Text(SqliteDataReader reader, int ordinal) => reader.IsDBNull(ordinal) ? null : reader.GetString(ordinal);
     }
 
     /// <summary>
@@ -256,7 +245,7 @@ public sealed partial class DatabaseStore
             return false;
         }
 
-        pinned = DatabaseSqlMap.Ts(DatabaseSqlMap.NoteTime(value));
+        pinned = SqlTime.Write(DatabaseSqlMap.NoteTime(value));
         return true;
     }
 }

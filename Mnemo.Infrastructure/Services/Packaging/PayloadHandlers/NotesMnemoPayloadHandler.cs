@@ -121,7 +121,8 @@ public sealed class NotesMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPaylo
                 result.Warnings.Add(TransferWarning.Failed("NoteFolderImportFailed", save.ErrorMessage, ("folderName", row.Source.Name)));
         }
 
-        // Every note id is settled before any is written so a reference to another note follows it whichever is stored first.
+        // Every note id is chosen before any is written. A reference to another note then follows it whichever is
+        // stored first.
         var packageFolderIds = new HashSet<string>(snapshot.Folders.Select(f => f.FolderId), StringComparer.Ordinal);
         var packageNoteIds = new HashSet<string>(snapshot.Notes.Select(n => n.NoteId), StringComparer.Ordinal);
         var planned = new List<(Note Source, Note Imported)>(snapshot.Notes.Count);
@@ -253,10 +254,10 @@ public sealed class NotesMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPaylo
     {
         if (_databases is null)
             return null;
-        var all = await _databases.ListAsync(cancellationToken).ConfigureAwait(false);
+        var all = await _databases.ListHostNoteIdsAsync(cancellationToken).ConfigureAwait(false);
         return all
-            .Where(d => !DatabaseHolder.IsHolder(d.HostNoteId) || heldNoteIds?.ContainsKey(d.HostNoteId) != true)
-            .ToDictionary(d => d.Id, d => d.HostNoteId, StringComparer.Ordinal);
+            .Where(pair => !DatabaseHolder.IsHolder(pair.Value) || heldNoteIds?.ContainsKey(pair.Value) != true)
+            .ToDictionary(StringComparer.Ordinal);
     }
 
     /// <summary>
@@ -273,10 +274,10 @@ public sealed class NotesMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPaylo
     {
         var mine = new List<(string From, string To)>();
         var keepsId = string.Equals(source.NoteId, imported.NoteId, StringComparison.Ordinal);
-        RewriteDatabaseBlocks(imported.Blocks, id =>
+        DatabaseNoteParticipant.RewriteDatabaseIds(imported.Blocks, id =>
         {
-            if (decided.TryGetValue(id, out var settled))
-                return settled;
+            if (decided.TryGetValue(id, out var chosen))
+                return chosen;
             var keep = keepsId && (!hosts.TryGetValue(id, out var host) || string.Equals(host, source.NoteId, StringComparison.Ordinal));
             var next = keep ? id : Guid.NewGuid().ToString();
             decided[id] = next;
@@ -284,23 +285,6 @@ public sealed class NotesMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPaylo
             return next;
         });
         return mine;
-    }
-
-    private static void RewriteDatabaseBlocks(List<Block>? blocks, Func<string, string> settle)
-    {
-        if (blocks is null)
-            return;
-        foreach (var block in blocks)
-        {
-            if (block.Payload is DatabasePayload database && !string.IsNullOrEmpty(database.DatabaseId))
-            {
-                var next = settle(database.DatabaseId);
-                if (!string.Equals(next, database.DatabaseId, StringComparison.Ordinal))
-                    block.Payload = database with { DatabaseId = next };
-            }
-
-            RewriteDatabaseBlocks(block.Children, settle);
-        }
     }
 
     /// <summary>

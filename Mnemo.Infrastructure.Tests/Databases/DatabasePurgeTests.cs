@@ -2,7 +2,6 @@ using System.Diagnostics;
 using Microsoft.Data.Sqlite;
 using Mnemo.Core.Models;
 using Mnemo.Core.Services;
-using Mnemo.Infrastructure.Services.Databases.Persistence;
 using Mnemo.Infrastructure.Services.Notes.Persistence;
 using Mnemo.Infrastructure.Services.Sync.Adapters;
 using Xunit.Abstractions;
@@ -272,8 +271,6 @@ public sealed class DatabasePurgeTests(ITestOutputHelper output)
         Assert.Equal(0, await kit.ScalarAsync("SELECT COUNT(*) FROM DatabaseRows WHERE NoteId = 'row-0'"));
     }
 
-    // ---- Fail closed -------------------------------------------------------------------------------
-
     private sealed class FailingExpansion(INoteWriteParticipant inner, Func<Exception> make) : INoteWriteParticipant
     {
         public Task OnNoteWrittenAsync(SqliteConnection connection, SqliteTransaction transaction, Note note, CancellationToken cancellationToken) =>
@@ -376,8 +373,6 @@ public sealed class DatabasePurgeTests(ITestOutputHelper output)
 
         Assert.Empty(await kit.StoredNotesAsync());
     }
-
-    // ---- Timed -------------------------------------------------------------------------------------
 
     [Fact]
     public async Task Purging_a_host_with_ten_thousand_rows_destroys_them_all()

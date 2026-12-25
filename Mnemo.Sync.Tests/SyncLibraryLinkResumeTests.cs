@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using Mnemo.Sync.Crypto;
 using Mnemo.Sync.Setup;
 
@@ -8,31 +7,12 @@ public sealed class SyncLibraryLinkResumeTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "mnemo-sync-link-" + Guid.NewGuid().ToString("N"));
     private readonly FakeSyncStore _store = new();
-    private readonly Secrets _secrets = new();
+    private readonly MemorySecretStore _secrets = new();
 
     public SyncLibraryLinkResumeTests() => Directory.CreateDirectory(_root);
 
     public void Dispose() => Directory.Delete(_root, recursive: true);
 
-    private sealed class Secrets : ISecretStore
-    {
-        public ConcurrentDictionary<string, string> Values { get; } = new(StringComparer.Ordinal);
-
-        public Task<string?> GetAsync(string key, CancellationToken cancellationToken) =>
-            Task.FromResult(Values.TryGetValue(key, out var value) ? value : null);
-
-        public Task SetAsync(string key, string value, CancellationToken cancellationToken)
-        {
-            Values[key] = value;
-            return Task.CompletedTask;
-        }
-
-        public Task DeleteAsync(string key, CancellationToken cancellationToken)
-        {
-            Values.TryRemove(key, out _);
-            return Task.CompletedTask;
-        }
-    }
 
     private async Task<(SyncLibraryLink Link, FakeSyncTransport Transport)> LinkedAsync()
     {
@@ -106,6 +86,40 @@ public sealed class SyncLibraryLinkResumeTests : IDisposable
         await link.ResumeAsync(untagged, default);
 
         Assert.Equal(2, HeaderReads(transport));
+    }
+
+    [Fact]
+    public async Task A_clear_that_stops_half_way_keeps_the_header_and_the_next_one_finishes()
+    {
+        var (link, transport) = await LinkedAsync();
+        // These names sort after the header. Deleting in listing order would delete the header first.
+        foreach (var name in new[] { "blobs/b1", "devices/a/c/000000000001.chg", "other/z" })
+            await transport.PutNewAsync(name, new byte[] { 1 }, default);
+        transport.FailDeleteFor = name => name == "other/z";
+
+        await Assert.ThrowsAsync<SyncTransportException>(() => link.ClearCloudAsync(transport, default));
+        Assert.Equal(SyncCloud.HasLibrary, await link.ProbeAsync(transport, default));
+        Assert.True(_store.Objects.ContainsKey(LibrarySession.HeaderName(1)));
+
+        transport.FailDeleteFor = null;
+        await link.ClearCloudAsync(transport, default);
+        Assert.Empty(_store.Objects);
+    }
+
+    [Fact]
+    public async Task Clearing_a_google_drive_folder_does_not_wait_for_every_object()
+    {
+        var rig = new DriveRig();
+        var link = new SyncLibraryLink(_root, _secrets);
+        await LibrarySession.CreateNewAsync(rig.Transport, "pw", SyncDevice.FastKdf, default);
+        for (var i = 1; i <= 30; i++)
+            await rig.Transport.PutNewAsync($"devices/a/c/{i:D12}.chg", new byte[] { 1 }, default);
+        rig.Delays.Clear();
+
+        await link.ClearCloudAsync(rig.Transport, default);
+
+        Assert.Empty(await rig.Transport.ListAsync("", null, default));
+        Assert.Single(rig.Delays);
     }
 
     private sealed class UntaggedTransport(FakeSyncTransport inner) : ISyncTransport

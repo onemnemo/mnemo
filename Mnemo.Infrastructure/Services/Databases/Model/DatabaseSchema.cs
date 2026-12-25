@@ -22,6 +22,12 @@ public sealed record Element<T> where T : class
 
     public bool IsRaw => Item is null;
 
+    /// <summary>The <c>id</c> in <see cref="Raw"/>, or null when it has none or the element decoded.</summary>
+    public string? RawId =>
+        Raw is { ValueKind: JsonValueKind.Object } raw && raw.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.String
+            ? id.GetString()
+            : null;
+
     public static Element<T> Of(T item) => new(item, null);
 
     public static Element<T> Unreadable(JsonElement raw) => new(null, raw.Clone());
@@ -41,6 +47,13 @@ public sealed record SelectOption(string Id)
     public string? Group { get; init; }
 
     public IReadOnlyDictionary<string, JsonElement>? Extra { get; init; }
+}
+
+public static class SelectOptionExtensions
+{
+    /// <summary>The options that can be read and are not deleted.</summary>
+    public static List<SelectOption> Live(this IReadOnlyList<Element<SelectOption>>? options) =>
+        (options ?? []).Select(element => element.Item).OfType<SelectOption>().Where(option => option.Deleted != true).ToList();
 }
 
 /// <summary>

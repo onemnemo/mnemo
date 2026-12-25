@@ -431,6 +431,8 @@ public sealed class NoteTransferImportTests : IAsyncDisposable
         public Task<NoteFolder?> GetFolderAsync(string id) =>
             Task.FromResult(Folders.FirstOrDefault(folder => folder.FolderId == id));
 
+        public Task<Result> SaveFolderIfUnchangedAsync(NoteFolder folder, NoteFolder? expected) => throw new NotSupportedException();
+
         public Task<Result> SaveFolderAsync(NoteFolder folder)
         {
             Folders.Add(folder);

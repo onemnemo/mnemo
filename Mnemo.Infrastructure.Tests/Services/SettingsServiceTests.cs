@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using System.Text.Json;
 using Mnemo.Core.Models;
 using Mnemo.Core.Services;
 using Mnemo.Infrastructure.Services;
@@ -114,5 +115,7 @@ public sealed class SettingsServiceTests
 
         public Task<Result> DeleteAsync(string key) =>
             Task.FromResult(Result.Success());
+
+        public Task<Result<bool>> ReplaceAsync(string key, JsonElement? value, Func<JsonElement?, bool> unchanged) => throw new NotSupportedException();
     }
 }

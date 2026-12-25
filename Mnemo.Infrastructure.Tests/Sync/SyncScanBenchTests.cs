@@ -85,13 +85,13 @@ public sealed class SyncScanBenchTests
 
             await TimedAsync("engine first run, full scan", () => engine.SyncOnceAsync(default), r => Assert.Equal(count, r.Emitted), r => $"emitted {r.Emitted}");
             await TimedAsync("engine run with nothing changed, full scan", () => engine.SyncOnceAsync(default), r => Assert.Equal(0, r.Emitted), r => $"emitted {r.Emitted}");
-            await TimedAsync("engine run with nothing changed, hinted to note-folder", () => engine.SyncOnceAsync(default, false, SyncScan.Hinted(new[] { "note-folder" })), r => Assert.Equal(0, r.Emitted), r => $"emitted {r.Emitted}");
-            await TimedAsync("engine run with nothing changed, no scan", () => engine.SyncOnceAsync(default, false, SyncScan.None), r => Assert.Equal(0, r.Emitted), r => $"emitted {r.Emitted}");
+            await TimedAsync("engine run with nothing changed, hinted to note-folder", () => engine.SyncOnceAsync(default, scan: SyncScan.Hinted(new Dictionary<string, IReadOnlySet<string>?> { ["note-folder"] = null })), r => Assert.Equal(0, r.Emitted), r => $"emitted {r.Emitted}");
+            await TimedAsync("engine run with nothing changed, no scan", () => engine.SyncOnceAsync(default, scan: SyncScan.None), r => Assert.Equal(0, r.Emitted), r => $"emitted {r.Emitted}");
 
             var edited = await h.Notes.GetNoteAsync("note-000007");
             edited!.Title = "edited";
             await h.Notes.SaveNoteAsync(edited);
-            await TimedAsync("engine run after one edit, hinted to note", () => engine.SyncOnceAsync(default, false, SyncScan.Hinted(new[] { "note" })), r => Assert.Equal(1, r.Emitted), r => $"emitted {r.Emitted}");
+            await TimedAsync("engine run after one edit, hinted to note", () => engine.SyncOnceAsync(default, scan: SyncScan.Hinted(new Dictionary<string, IReadOnlySet<string>?> { ["note"] = null })), r => Assert.Equal(1, r.Emitted), r => $"emitted {r.Emitted}");
         }
         finally
         {

@@ -1,15 +1,12 @@
 using System.Net;
-using System.Net.Http;
-using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using System.Threading.Tasks;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Data.Sqlite;
 using Mnemo.Core.Models;
 using Mnemo.Core.Services;
 using Mnemo.Infrastructure.Services.Databases.Model;
-using Xunit;
+using static Mnemo.Host.Tests.Databases.DatabaseHttp;
 
 namespace Mnemo.Host.Tests.Databases;
 
@@ -35,13 +32,6 @@ public sealed class DatabaseEndpointTests
 
     private const string Views = """[{"id":"p8w2n5qr","name":"Table","layout":"table","order":"i","filters":[],"sorts":[],"group":null,"visible":["title"],"widths":{},"openIn":"peek","ownerBlockId":null}]""";
 
-    private static Block DatabaseBlock(string id) => new()
-    {
-        Type = BlockType.Database,
-        Payload = new DatabasePayload(id),
-        Spans = [InlineSpan.Plain(string.Empty)],
-    };
-
     /// <summary>A started harness holding database <c>db-1</c> on host note <c>host</c> with rows r0, r1 and r2 in that order.</summary>
     private static async Task<DatabaseHttpHarness> SeedAsync(string placement = DatabaseNames.PlacementPage, bool block = true)
     {
@@ -66,24 +56,10 @@ public sealed class DatabaseEndpointTests
         return h;
     }
 
-    private static StringContent Body(string json) => new(json, Encoding.UTF8, "application/json");
-
-    private static async Task<JsonElement> ReadAsync(HttpResponseMessage response)
-    {
-        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        return document.RootElement.Clone();
-    }
-
     private static async Task<string[]> OrderAsync(DatabaseHttpHarness h)
     {
         var rows = await ReadAsync(await h.Client.GetAsync("/api/databases/db-1/rows"));
         return [.. rows.EnumerateArray().Select(r => r.GetProperty("noteId").GetString()!)];
-    }
-
-    private static async Task AssertErrorAsync(HttpResponseMessage response, HttpStatusCode status, string code)
-    {
-        Assert.Equal(status, response.StatusCode);
-        Assert.Equal(code, (await ReadAsync(response)).GetProperty("error").GetString());
     }
 
     private static async Task SetValuesAsync(DatabaseHttpHarness h, string noteId, string valuesJson)
@@ -96,7 +72,6 @@ public sealed class DatabaseEndpointTests
         cmd.Parameters.AddWithValue("$note", noteId);
         await cmd.ExecuteNonQueryAsync();
     }
-
 
     [Fact]
     public async Task A_page_database_reads_with_its_host_title_and_stored_json()
@@ -228,8 +203,6 @@ public sealed class DatabaseEndpointTests
         Assert.True(row.GetProperty("held").GetBoolean());
     }
 
-    // ---- Creating rows -----------------------------------------------------------------------------
-
     [Fact]
     public async Task A_new_row_has_an_empty_title_and_goes_to_the_end()
     {
@@ -300,7 +273,6 @@ public sealed class DatabaseEndpointTests
 
         await AssertErrorAsync(await h.Client.PostAsync("/api/databases/db-1/rows", Body("{}")), HttpStatusCode.Conflict, "database_host_unavailable");
     }
-
 
     [Fact]
     public async Task Setting_and_clearing_cells_changes_only_those_cells_and_stamps_the_edit()
@@ -402,8 +374,6 @@ public sealed class DatabaseEndpointTests
         Assert.Equal("kept", ((TextCell)(await h.Databases.GetRowAsync("r1"))!.Values["txt11111"]).Value);
     }
 
-    // ---- Position ----------------------------------------------------------------------------------
-
     [Fact]
     public async Task A_row_moves_after_before_and_between_without_stamping_an_edit()
     {
@@ -459,8 +429,6 @@ public sealed class DatabaseEndpointTests
         Assert.Equal(["r0", "r1", "r2"], await OrderAsync(h));
     }
 
-    // ---- Database title ----------------------------------------------------------------------------
-
     [Fact]
     public async Task An_inline_database_renames_and_a_page_database_does_not()
     {
@@ -477,7 +445,6 @@ public sealed class DatabaseEndpointTests
         await AssertErrorAsync(await page.Client.PutAsync("/api/databases/db-1/title", Body("""{"title":"x"}""")), HttpStatusCode.BadRequest, "database_title_page");
         Assert.Equal("Inline name", (await page.Databases.GetAsync("db-1"))!.Title);
     }
-
 
     [Fact]
     public async Task Renaming_a_note_changes_the_title_and_modified_time_and_leaves_the_version()
@@ -627,5 +594,22 @@ public sealed class DatabaseEndpointTests
         public string? SnapshotPath => null;
 
         public Task MigrateAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+    }
+
+    [Theory]
+    [InlineData("""{"cells":{"sel11111":{"t":"select","v":"nope1111"}}}""")]
+    [InlineData("""{"cells":{"mul11111":{"t":"multi","v":["opt11111","nope1111"]}}}""")]
+    public async Task A_new_row_refuses_an_option_the_property_does_not_have(string body)
+    {
+        await using var h = await SeedAsync();
+        await h.Databases.UpdateAsync("db-1", record => record with
+        {
+            Properties = DatabaseSchemaCodec.DecodeProperties("""[{"id":"sel11111","type":"select","config":{"options":[{"id":"opt11111","name":"One"}]}},{"id":"mul11111","type":"multi","config":{"options":[{"id":"opt11111","name":"One"}]}}]"""),
+        });
+
+        await AssertErrorAsync(await h.Client.PostAsync("/api/databases/db-1/rows", Body(body)), HttpStatusCode.BadRequest, "database_option_unknown");
+
+        Assert.Equal(["r0", "r1", "r2"], await OrderAsync(h));
+        Assert.Equal(HttpStatusCode.OK, (await h.Client.PostAsync("/api/databases/db-1/rows", Body(body.Replace("nope1111", "opt11111", StringComparison.Ordinal).Replace("\"opt11111\",\"opt11111\"", "\"opt11111\"", StringComparison.Ordinal)))).StatusCode);
     }
 }

@@ -39,16 +39,19 @@ public sealed class DatabasesMnemoPayloadHandler : IMnemoPayloadHandler
     public async Task<MnemoPayloadExportData> ExportAsync(MnemoPayloadExportContext context, CancellationToken cancellationToken = default)
     {
         var selected = SelectedNoteIds(context.Options.PayloadOptions);
-        var all = await _databases.ListAsync(cancellationToken).ConfigureAwait(false);
-        var candidates = all.Where(d => selected is null || selected.Contains(d.HostNoteId)).ToList();
+        var hosts = await _databases.ListHostNoteIdsAsync(cancellationToken).ConfigureAwait(false);
+        var candidates = hosts.Where(pair => selected is null || selected.Contains(pair.Value)).Select(pair => pair.Key).Order(StringComparer.Ordinal).ToList();
         // A database whose block left its host or whose host is in the trash is not part of any note. It stays
         // behind.
-        var live = await _databases.ListLiveAsync(candidates.Select(d => d.Id).ToList(), cancellationToken).ConfigureAwait(false);
+        var live = await _databases.ListLiveAsync(candidates, cancellationToken).ConfigureAwait(false);
 
         var payload = new PackagedDatabases();
-        foreach (var database in candidates.Where(d => live.Contains(d.Id)))
+        foreach (var id in candidates.Where(live.Contains))
         {
             cancellationToken.ThrowIfCancellationRequested();
+            // Throws when the database cannot be read. A package that silently left it out would look complete.
+            if (await _databases.GetAsync(id, cancellationToken).ConfigureAwait(false) is not { } database)
+                continue;
             var rows = await _databases.ListRowsAsync(database.Id, cancellationToken).ConfigureAwait(false);
             var views = DatabaseSchemaCodec.CollectIds([], database.Views);
             payload.Databases.Add(PackagedDatabase.Of(database));
@@ -117,23 +120,23 @@ public sealed class DatabasesMnemoPayloadHandler : IMnemoPayloadHandler
         {
             cancellationToken.ThrowIfCancellationRequested();
             var hostId = noteIds.GetValueOrDefault(packaged.HostNoteId, packaged.HostNoteId);
-            DatabaseRecord record;
-            List<AttachedRow> rows;
+            DatabaseResult<DatabaseAttached> attached;
             try
             {
-                record = packaged.ToRecord(decided[packaged.Id], hostId);
-                rows = rowsByDatabase[packaged.Id]
+                var record = packaged.ToRecord(decided[packaged.Id], hostId);
+                var rows = rowsByDatabase[packaged.Id]
                     .Select(r => r.ToAttached(noteIds.GetValueOrDefault(r.NoteId, r.NoteId)))
                     .ToList();
+                attached = await _databases.AttachAsync(record, rows, cancellationToken).ConfigureAwait(false);
             }
-            catch (JsonException ex)
+            // InvalidDataException when the database that would be replaced cannot be read.
+            catch (Exception ex) when (ex is JsonException or InvalidDataException)
             {
                 result.SkippedCount++;
                 result.Warnings.Add(TransferWarning.Failed("DatabaseImportFailed", ex.Message, ("databaseTitle", DisplayTitle(packaged))));
                 continue;
             }
 
-            var attached = await _databases.AttachAsync(record, rows, cancellationToken).ConfigureAwait(false);
             if (!attached.IsSuccess)
             {
                 result.SkippedCount++;
@@ -199,9 +202,9 @@ public sealed class DatabasesMnemoPayloadHandler : IMnemoPayloadHandler
             HostNoteId = record.HostNoteId,
             Placement = record.Placement,
             Title = record.Title,
-            Properties = Parse(DatabaseSchemaCodec.EncodeProperties(record.Properties)),
-            Views = Parse(DatabaseSchemaCodec.EncodeViews(record.Views)),
-            Extra = DatabaseSchemaCodec.EncodeExtra(record.Extra) is { } extra ? Parse(extra) : null,
+            Properties = DatabaseJson.Parse(DatabaseSchemaCodec.EncodeProperties(record.Properties)),
+            Views = DatabaseJson.Parse(DatabaseSchemaCodec.EncodeViews(record.Views)),
+            Extra = DatabaseSchemaCodec.EncodeExtra(record.Extra) is { } extra ? DatabaseJson.Parse(extra) : null,
             CreatedAt = record.CreatedAt,
             UpdatedAt = record.UpdatedAt,
         };
@@ -244,8 +247,8 @@ public sealed class DatabasesMnemoPayloadHandler : IMnemoPayloadHandler
             DatabaseId = row.DatabaseId,
             SortKey = row.SortKey,
             Orders = row.OrdersIn(views) is { Count: > 0 } orders ? JsonSerializer.SerializeToElement(orders) : null,
-            Values = Parse(CellValueCodec.EncodeValues(row.Values)),
-            Extra = DatabaseSchemaCodec.EncodeExtra(row.Extra) is { } extra ? Parse(extra) : null,
+            Values = DatabaseJson.Parse(CellValueCodec.EncodeValues(row.Values)),
+            Extra = DatabaseSchemaCodec.EncodeExtra(row.Extra) is { } extra ? DatabaseJson.Parse(extra) : null,
             UpdatedAt = row.UpdatedAt,
         };
 
@@ -271,11 +274,5 @@ public sealed class DatabasesMnemoPayloadHandler : IMnemoPayloadHandler
 
             return read;
         }
-    }
-
-    private static JsonElement Parse(string json)
-    {
-        using var document = JsonDocument.Parse(json);
-        return document.RootElement.Clone();
     }
 }

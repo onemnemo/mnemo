@@ -46,11 +46,12 @@ public sealed partial class SyncCoordinator
     {
         "confirmDeletes" => CommandAsync(_ =>
         {
-            RequirePause("bulkDelete");
+            RequirePause(SyncWire.BulkDelete);
             var status = Update(() =>
             {
+                if (_pause is { Kind: { } kind, Count: { } count })
+                    _confirmedDeletes = new Dictionary<string, int>(_confirmedDeletes) { [kind] = count };
                 _pause = null;
-                _confirmBulkDelete = true;
             });
             _loop.Trigger(SyncTrigger.Manual);
             return Task.FromResult(status);
@@ -67,7 +68,7 @@ public sealed partial class SyncCoordinator
         "replaceCloudLibrary" => ReplaceCloudLibraryAsync(passphrase, confirm),
         "becomeNewDevice" => CommandAsync(_ =>
         {
-            RequirePause("deviceIdentityConflict");
+            RequirePause(SyncWire.DeviceIdentityConflict);
             Link.ResetState();
             var status = Update(() => _pause = null);
             _loop.Trigger(SyncTrigger.Start);
@@ -91,7 +92,7 @@ public sealed partial class SyncCoordinator
                 var (_, _, pause, _) = await ClassifyAsync(ex).ConfigureAwait(false);
                 return Update(() => _pause = pause);
             }
-            await BuildEngine(session, null).ClearQuarantineAsync(null, ct).ConfigureAwait(false);
+            await BuildEngine(session).ClearQuarantineAsync(null, ct).ConfigureAwait(false);
             var status = Update(() => _quarantined = 0);
             _loop.Trigger(SyncTrigger.Manual);
             return status;
@@ -154,7 +155,7 @@ public sealed partial class SyncCoordinator
             _candidate = null;
             _pause = null;
             _error = null;
-            _confirmBulkDelete = false;
+            _confirmedDeletes = NoDeletes;
             if (signOut)
             {
                 _connected = false;
@@ -165,7 +166,7 @@ public sealed partial class SyncCoordinator
 
     private async Task<SyncStatusDto> AddToLibraryAsync(string? passphrase, CancellationToken ct)
     {
-        RequirePause("libraryChanged", SyncWire.LibraryMissing);
+        RequirePause(SyncWire.LibraryChanged, SyncWire.LibraryMissing);
         LibrarySession? session;
         lock (_gate)
             session = _candidate;
@@ -202,7 +203,7 @@ public sealed partial class SyncCoordinator
             RequireSignedIn();
             lock (_gate)
             {
-                var allowed = !_config.Enabled || _pause?.Reason is SyncWire.PassphraseNeeded or "libraryChanged" or SyncWire.LibraryMissing;
+                var allowed = !_config.Enabled || _pause?.Reason is SyncWire.PassphraseNeeded or SyncWire.LibraryChanged or SyncWire.LibraryMissing;
                 if (!allowed)
                     throw SyncRefusedException.Conflict("nothing_to_resolve", "The cloud library can only be replaced while it cannot be opened.");
             }
@@ -235,7 +236,7 @@ public sealed partial class SyncCoordinator
             return Linked();
         }
 
-        var pause = await LibraryPauseAsync(SyncWire.Pause(SyncPauseReason.LibraryChanged)).ConfigureAwait(false);
+        var pause = await LibraryPauseAsync(SyncWire.LibraryChanged).ConfigureAwait(false);
         var config = _config with { Enabled = true, UserPaused = false, TurnedOffReason = null };
         _configStore.Save(config);
         return Update(() =>
@@ -264,7 +265,7 @@ public sealed partial class SyncCoordinator
             _pause = null;
             _error = null;
             _replacing = false;
-            _confirmBulkDelete = false;
+            _confirmedDeletes = NoDeletes;
             _cloud = SyncCloud.HasLibrary;
         });
         _loop.Trigger(SyncTrigger.Start);

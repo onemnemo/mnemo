@@ -1,36 +1,22 @@
 using System.Net;
-using System.Net.Http;
 using System.Text;
 using System.Text.Json;
 using Mnemo.Core.Models;
 using Mnemo.Infrastructure.Services.Databases.Model;
-using Xunit;
+using static Mnemo.Host.Tests.Databases.DatabaseHttp;
 
 namespace Mnemo.Host.Tests.Databases;
 
-/// <summary>The routes that read and write the row order of one view, and that a caller naming no view still gets the shared order.</summary>
-[Collection("Database id candidate source")]
+/// <summary>
+/// The routes that read and write the row order of one view. A caller naming no view still gets the shared order.
+/// </summary>
 public sealed class DatabaseRowOrderEndpointTests
 {
     private const string Properties = """[{"id":"title","name":"Name","type":"title","config":{}}]""";
     private const string Views = """[{"id":"viewaaaa","name":"Table","layout":"table","order":"a"},{"id":"viewbbbb","name":"Board","layout":"board","order":"b"}]""";
 
-    private static async Task<DatabaseHttpHarness> SeedAsync()
-    {
-        var h = new DatabaseHttpHarness();
-        await h.StartAsync();
-        var host = new Note
-        {
-            NoteId = "host",
-            Title = "Page",
-            Blocks = [new Block { Type = BlockType.Database, Payload = new DatabasePayload("db-1"), Spans = [InlineSpan.Plain(string.Empty)] }],
-        };
-        var record = new DatabaseRecord(
-            "db-1", "host", DatabaseNames.PlacementPage, string.Empty, DatabaseSchemaCodec.DecodeProperties(Properties), DatabaseSchemaCodec.DecodeViews(Views), default, default);
-        var created = await h.Databases.CreateAsync(record, host, [.. Enumerable.Range(0, 3).Select(i => new NewRow(new Note { NoteId = $"r{i}", Title = $"Row {i}" }))]);
-        Assert.True(created.IsSuccess, created.ErrorMessage);
-        return h;
-    }
+    private static Task<DatabaseHttpHarness> SeedAsync() =>
+        StartWithDatabaseAsync(Properties, Views, [.. Enumerable.Range(0, 3).Select(i => new NewRow(new Note { NoteId = $"r{i}", Title = $"Row {i}" }))], hostTitle: "Page");
 
     private static async Task<JsonElement> SendAsync(DatabaseHttpHarness h, HttpMethod method, string path, string json = "{}", HttpStatusCode expected = HttpStatusCode.OK)
     {

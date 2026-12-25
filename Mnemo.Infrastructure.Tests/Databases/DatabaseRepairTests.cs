@@ -2,7 +2,6 @@ using System.Diagnostics;
 using Microsoft.Data.Sqlite;
 using Mnemo.Core.Models;
 using Mnemo.Infrastructure.Services.Databases.Model;
-using Mnemo.Infrastructure.Services.Notes.Persistence;
 using Xunit.Abstractions;
 using static Mnemo.Infrastructure.Tests.Databases.NoteStoreKit;
 
@@ -13,13 +12,6 @@ namespace Mnemo.Infrastructure.Tests.Databases;
 public sealed class DatabaseRepairTests(ITestOutputHelper output)
 {
     private const string FlagKey = "databases_repair_needed";
-
-    private static Block DatabaseBlock(string databaseId) => new()
-    {
-        Type = BlockType.Database,
-        Payload = new DatabasePayload(databaseId),
-        Spans = [InlineSpan.Plain(string.Empty)],
-    };
 
     private static Note HostWith(string id, params Block[] blocks)
     {
@@ -267,10 +259,5 @@ public sealed class DatabaseRepairTests(ITestOutputHelper output)
         Assert.Equal(1_000, dirtyWrites);
         Assert.Equal(0, staleLeft);
         Assert.Equal(0, cleanWrites);
-    }
-
-    private sealed class SynchronousProgress(Action<int> report) : IProgress<int>
-    {
-        public void Report(int value) => report(value);
     }
 }

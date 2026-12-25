@@ -1,6 +1,6 @@
 using Microsoft.Data.Sqlite;
+using Mnemo.Infrastructure.Common;
 using Mnemo.Infrastructure.Services.Databases.Model;
-using Mnemo.Infrastructure.Services.Flashcards.Persistence;
 
 namespace Mnemo.Infrastructure.Services.Databases.Persistence;
 
@@ -57,12 +57,6 @@ internal static class DatabaseSqlMap
         WHERE NoteId = $note
         """;
 
-    // ---- Times -----------------------------------------------------------------------------------
-
-    public static string Ts(DateTimeOffset value) => FlashcardSqlMap.Ts(value);
-
-    private static DateTimeOffset ReadTs(SqliteDataReader reader, int ordinal) => FlashcardSqlMap.ReadTs(reader, ordinal);
-
     /// <summary>
     /// A note time as the instant it names. A time with no kind is read as UTC like the note summaries do. It is not
     /// read as local time.
@@ -72,7 +66,6 @@ internal static class DatabaseSqlMap
         DateTimeKind.Local => new DateTimeOffset(value.ToUniversalTime(), TimeSpan.Zero),
         _ => new DateTimeOffset(DateTime.SpecifyKind(value, DateTimeKind.Utc), TimeSpan.Zero),
     };
-
 
     /// <summary>Reads a row of <see cref="DatabaseColumns"/>. Throws <see cref="InvalidDataException"/> when a JSON column is not the shape it should be.</summary>
     public static StoredDatabase ReadDatabase(SqliteDataReader reader)
@@ -90,8 +83,8 @@ internal static class DatabaseSqlMap
                 reader.GetString(3),
                 DatabaseSchemaCodec.DecodeProperties(propertiesJson),
                 DatabaseSchemaCodec.DecodeViews(viewsJson),
-                ReadTs(reader, 6),
-                ReadTs(reader, 7))
+                SqlTime.Read(reader, 6),
+                SqlTime.Read(reader, 7))
             {
                 Extra = DatabaseSchemaCodec.DecodeExtra(extraJson),
             };
@@ -116,13 +109,13 @@ internal static class DatabaseSqlMap
                 reader.GetString(1),
                 reader.GetString(2),
                 CellValueCodec.DecodeValues(valuesJson),
-                ReadTs(reader, 4))
+                SqlTime.Read(reader, 4))
             {
                 Extra = DatabaseSchemaCodec.DecodeExtra(extraJson),
                 Title = reader.GetString(6),
                 Emoji = reader.IsDBNull(7) ? null : reader.GetString(7),
-                CreatedAt = reader.IsDBNull(8) ? null : ReadTs(reader, 8),
-                ModifiedAt = reader.IsDBNull(9) ? null : ReadTs(reader, 9),
+                CreatedAt = SqlTime.ReadNullable(reader, 8),
+                ModifiedAt = SqlTime.ReadNullable(reader, 9),
             };
             return new StoredRow(row, valuesJson, extraJson);
         }
@@ -132,8 +125,6 @@ internal static class DatabaseSqlMap
         }
     }
 
-    // ---- Binders ---------------------------------------------------------------------------------
-
     public static void BindDatabase(SqliteCommand cmd, DatabaseRecord record, string propertiesJson, string viewsJson, string? extraJson, DateTimeOffset updatedAt)
     {
         Set(cmd, "$id", record.Id);
@@ -142,8 +133,8 @@ internal static class DatabaseSqlMap
         Set(cmd, "$title", record.Title);
         Set(cmd, "$properties", propertiesJson);
         Set(cmd, "$views", viewsJson);
-        Set(cmd, "$created", Ts(record.CreatedAt));
-        Set(cmd, "$updated", Ts(updatedAt));
+        Set(cmd, "$created", SqlTime.Write(record.CreatedAt));
+        Set(cmd, "$updated", SqlTime.Write(updatedAt));
         Set(cmd, "$extra", extraJson);
     }
 
@@ -153,12 +144,12 @@ internal static class DatabaseSqlMap
         Set(cmd, "$database", row.DatabaseId);
         Set(cmd, "$sort", row.SortKey);
         Set(cmd, "$values", valuesJson);
-        Set(cmd, "$updated", Ts(updatedAt));
+        Set(cmd, "$updated", SqlTime.Write(updatedAt));
         Set(cmd, "$extra", extraJson);
         Set(cmd, "$title", row.Title);
         Set(cmd, "$emoji", row.Emoji);
-        Set(cmd, "$created", row.CreatedAt is { } created ? Ts(created) : null);
-        Set(cmd, "$modified", row.ModifiedAt is { } modified ? Ts(modified) : null);
+        Set(cmd, "$created", row.CreatedAt is { } created ? SqlTime.Write(created) : null);
+        Set(cmd, "$modified", row.ModifiedAt is { } modified ? SqlTime.Write(modified) : null);
     }
 
     /// <summary>Sets a parameter and adds it on first use so one command can be reused across rows.</summary>

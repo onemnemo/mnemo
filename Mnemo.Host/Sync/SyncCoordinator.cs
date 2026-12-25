@@ -32,6 +32,12 @@ public sealed partial class SyncCoordinator : IHostedService, IAsyncDisposable, 
     private readonly CancellationTokenSource _stopping = new();
     private static readonly TimeSpan DisposeWait = TimeSpan.FromSeconds(5);
 
+    /// <summary>
+    /// The log line of a run has the full count. The limit keeps a store that fails every record from filling the
+    /// log.
+    /// </summary>
+    private const int LoggedFailures = 20;
+
     private SyncProcessLock? _processLock;
     private string _availability = SyncWire.NotConfigured;
     private SyncConfig _config = new();
@@ -47,7 +53,10 @@ public sealed partial class SyncCoordinator : IHostedService, IAsyncDisposable, 
     private DateTimeOffset? _nextRetryAt;
     private int _quarantined;
     private long _revision;
-    private bool _confirmBulkDelete;
+    private static readonly IReadOnlyDictionary<string, int> NoDeletes = new Dictionary<string, int>();
+
+    // The kinds and numbers the user agreed to for the next run. They are only in memory. A restart asks again.
+    private IReadOnlyDictionary<string, int> _confirmedDeletes = NoDeletes;
     private LibrarySession? _candidate;
 
     public SyncCoordinator(SyncCoordinatorOptions options, IAppEventPublisher events, ILoggerService logger, TimeProvider time)
@@ -113,7 +122,7 @@ public sealed partial class SyncCoordinator : IHostedService, IAsyncDisposable, 
             _connected = connected;
             _quarantined = link?.Quarantined ?? 0;
             if (config.Enabled && !connected)
-                _pause = new SyncPauseDto(SyncWire.Pause(SyncPauseReason.SignedOut));
+                _pause = new SyncPauseDto(SyncWire.SignedOut);
         }
 
         _options.Hints.Hinted += _loop.Changed;
@@ -146,6 +155,11 @@ public sealed partial class SyncCoordinator : IHostedService, IAsyncDisposable, 
         if (_options.AnotherInstanceRunning())
             return SyncWire.OtherInstance;
 
+        if (_options.RestoreUnfinished())
+        {
+            _logger.Error(LogCategory, "A profile restore could not turn sync off, so sync stays off until a later start does.");
+            return SyncWire.Unsupported;
+        }
         if (SyncRestoreReset.IsPending(_options.SyncDirectory))
         {
             try
@@ -227,7 +241,7 @@ public sealed partial class SyncCoordinator : IHostedService, IAsyncDisposable, 
         _config.UserPaused,
         _config.TurnedOffReason,
         _pause,
-        SyncRunCountsDto.From(_config.LastRun),
+        _config.LastRun,
         _running ? null : _error,
         _quarantined);
 
@@ -259,7 +273,7 @@ public sealed partial class SyncCoordinator : IHostedService, IAsyncDisposable, 
             {
                 return _pause.Reason switch
                 {
-                    "storageFull" or "changesTooLarge" => trigger is SyncTrigger.Manual or SyncTrigger.SlowTimer,
+                    SyncWire.StorageFull or SyncWire.ChangesTooLarge => trigger is SyncTrigger.Manual or SyncTrigger.SlowTimer,
                     SyncWire.DatabasesExist => trigger is SyncTrigger.Manual || (!_config.UserPaused && trigger is SyncTrigger.SlowTimer or SyncTrigger.Start),
                     SyncWire.CloudDamaged => trigger is SyncTrigger.Manual,
                     _ => false,
@@ -277,26 +291,29 @@ public sealed partial class SyncCoordinator : IHostedService, IAsyncDisposable, 
             trigger = SyncTrigger.RemoteTimer;
         if (await DatabasesBlockRunAsync(cancellationToken).ConfigureAwait(false) is { } blocked)
             return blocked;
-        var confirm = false;
+        var confirmed = NoDeletes;
         var atOnce = ShowsAtOnce(trigger);
         Update(() =>
         {
             _running = atOnce;
-            confirm = _confirmBulkDelete;
-            _confirmBulkDelete = false;
+            confirmed = _confirmedDeletes;
+            _confirmedDeletes = NoDeletes;
         });
 
+        SyncAppliedDto? applied = null;
         var log = SyncRunLog.Start(trigger, _options.Account?.Transport);
         try
         {
-            if (await RemoteCheckSettledAsync(trigger, log, confirm, cancellationToken).ConfigureAwait(false))
+            if (await RemoteCheckSettledAsync(trigger, log, confirmed, cancellationToken).ConfigureAwait(false))
                 return (SyncRunOutcome.Done, null);
             var session = await log.Steps.TimeAsync("resume", () => Link.ResumeAsync(Account.Transport, cancellationToken)).ConfigureAwait(false);
-            var engine = BuildEngine(session, atOnce ? null : () => Update(() => _running = true));
-            var result = await _planner.RunAsync(engine, trigger, cancellationToken, confirm).ConfigureAwait(false);
+            var engine = BuildEngine(session, atOnce ? null : () => Update(() => _running = true), ids => applied = SyncAppliedDto.From(ids));
+            var result = await _planner.RunAsync(engine, trigger, cancellationToken, confirmed).ConfigureAwait(false);
             foreach (var (kind, ids) in result.AppliedIds)
                 _options.Hints.Discard(kind, ids, result.HintMark);
             _logger.Info(LogCategory, log.Finished(result));
+            foreach (var failure in result.Failures.Take(LoggedFailures))
+                _logger.Warning(LogCategory, $"Could not apply {failure.Kind} {failure.EntityId} ({failure.Error}). The next run tries again.");
             _baseline = await SyncRemoteCheck.BaselineAsync(StateStore, session.Header, cancellationToken).ConfigureAwait(false);
 
             var config = _config with
@@ -316,8 +333,6 @@ public sealed partial class SyncCoordinator : IHostedService, IAsyncDisposable, 
                 _quarantined = result.Quarantined;
                 _revision++;
             }
-            if (SyncAppliedDto.From(result) is { } applied)
-                _events.Publish(new AppEvent(AppliedEvent, applied));
             return (SyncRunOutcome.Done, null);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -327,7 +342,7 @@ public sealed partial class SyncCoordinator : IHostedService, IAsyncDisposable, 
             {
                 _running = false;
                 // The run that takes the place of a cancelled one gets the confirmation.
-                _confirmBulkDelete |= confirm;
+                _confirmedDeletes = confirmed;
                 _revision++;
             }
             return (SyncRunOutcome.Cancelled, null);
@@ -344,7 +359,11 @@ public sealed partial class SyncCoordinator : IHostedService, IAsyncDisposable, 
                 {
                     _pause = pause;
                     _error = null;
-                    if (pause.Reason == SyncWire.Pause(SyncPauseReason.SignedOut))
+                    // The scan stopped before it recorded any delete. Dropping the confirmation here would make two
+                    // kinds ask in turns forever.
+                    if (pause.Reason == SyncWire.BulkDelete)
+                        _confirmedDeletes = confirmed;
+                    if (pause.Reason == SyncWire.SignedOut)
                         _connected = false;
                 }
                 else
@@ -354,6 +373,12 @@ public sealed partial class SyncCoordinator : IHostedService, IAsyncDisposable, 
                 _revision++;
             }
             return (outcome, retryAfter);
+        }
+        finally
+        {
+            // Also runs after a failed or cancelled run because open views have to read what it wrote.
+            if (applied is not null)
+                _events.Publish(new AppEvent(AppliedEvent, applied));
         }
     }
 

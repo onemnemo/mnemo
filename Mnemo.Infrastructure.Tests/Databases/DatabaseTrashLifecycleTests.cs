@@ -110,8 +110,6 @@ public sealed class DatabaseTrashLifecycleTests : IAsyncLifetime
             Assert.Equal(1, await CountAsync("SELECT COUNT(*) FROM Storage WHERE Key = $key;", ("$key", NoteCommitStore.NoteKey(id))));
     }
 
-    // ---- Row notes ---------------------------------------------------------------------------------
-
     [Fact]
     public async Task Purging_a_row_note_through_the_trash_service_removes_its_record_only()
     {
@@ -186,8 +184,6 @@ public sealed class DatabaseTrashLifecycleTests : IAsyncLifetime
         await AssertCorpusConsistentAsync();
     }
 
-    // ---- Host purge --------------------------------------------------------------------------------
-
     [Fact]
     public async Task Purging_the_host_through_expiry_destroys_the_database_and_its_rows_and_the_asset_read_still_works()
     {
@@ -258,7 +254,6 @@ public sealed class DatabaseTrashLifecycleTests : IAsyncLifetime
         Assert.Null(await _databases.GetRowDatabaseIdAsync("row-0"));
         await AssertCorpusConsistentAsync();
     }
-
 
     [Fact]
     public async Task A_database_moved_out_of_a_folder_keeps_its_rows_when_the_folder_is_trashed_and_expires()
@@ -362,8 +357,6 @@ public sealed class DatabaseTrashLifecycleTests : IAsyncLifetime
         Assert.All(held.Values, owner => Assert.Equal(entry, owner));
         Assert.Equal(2, (await _trash.ListAsync(new TrashListQuery(Limit: 10))).Entries[0].Entry.ContainedCount);
     }
-
-    // ---- Fail closed -------------------------------------------------------------------------------
 
     [Fact]
     public async Task A_folder_source_over_a_store_with_no_participant_refuses_to_count_hold_or_purge_while_database_records_exist()

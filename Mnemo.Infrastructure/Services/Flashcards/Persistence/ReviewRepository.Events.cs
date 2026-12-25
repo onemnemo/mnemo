@@ -64,22 +64,8 @@ public sealed partial class ReviewRepository
         return await AppendEventAsync(conn, tx, reviewEvent with { Uid = uid }, cancellationToken).ConfigureAwait(false);
     }
 
-    public async Task<string> FreeEventUidAsync(SqliteConnection conn, SqliteTransaction tx, FlashcardReviewEvent reviewEvent, CancellationToken cancellationToken)
-    {
-        await using var cmd = conn.CreateCommand();
-        cmd.Transaction = tx;
-        cmd.CommandText = "SELECT 1 FROM FlashcardReviewEvents WHERE Uid = $uid LIMIT 1;";
-        var uidParam = cmd.Parameters.Add("$uid", SqliteType.Text);
-        for (var step = 0; ; step++)
-        {
-            var uid = step == 0 && reviewEvent.Uid is not null
-                ? reviewEvent.Uid
-                : ReviewEventUid.For(reviewEvent.CardId, reviewEvent.At.AddTicks(step), reviewEvent.Kind);
-            uidParam.Value = uid;
-            if (await cmd.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is null)
-                return uid;
-        }
-    }
+    private static Task<string> FreeEventUidAsync(SqliteConnection conn, SqliteTransaction tx, FlashcardReviewEvent reviewEvent, CancellationToken cancellationToken) =>
+        FreeUidAsync(conn, tx, "FlashcardReviewEvents", reviewEvent.Uid, step => ReviewEventUid.For(reviewEvent.CardId, reviewEvent.At.AddTicks(step), reviewEvent.Kind), cancellationToken);
 
     public async Task<IReadOnlyList<FlashcardReviewEvent>> ListEventsForDeckAsync(SqliteConnection conn, string deckId, CancellationToken cancellationToken)
     {

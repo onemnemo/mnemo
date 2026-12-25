@@ -263,7 +263,7 @@ public sealed class GoogleDriveTransportTests
     }
 
     [Fact]
-    public async Task A_401_refreshes_the_token_once_and_retries()
+    public async Task A_401_refreshes_the_token_once_and_retries_with_it()
     {
         var rig = new Rig();
         rig.Handler.Fail(1, HttpStatusCode.Unauthorized);
@@ -271,6 +271,9 @@ public sealed class GoogleDriveTransportTests
         await rig.Transport.ListAsync("devices/", null, default);
 
         Assert.Equal(1, rig.Tokens.Refreshes);
+        Assert.Equal("test-token-0", rig.Handler.Tokens[0]);
+        Assert.True(rig.Handler.Tokens.Count > 1);
+        Assert.All(rig.Handler.Tokens.Skip(1), t => Assert.Equal("test-token-1", t));
     }
 
     [Fact]
@@ -326,18 +329,6 @@ public sealed class GoogleDriveTransportTests
         await Assert.ThrowsAsync<SyncTransportException>(() => rig.Transport.ListAsync("devices/", null, default));
 
         Assert.Equal(1, rig.Handler.Count("GET /drive/v3/files?"));
-    }
-
-    [Fact]
-    public async Task The_refreshed_token_is_the_one_used_after_a_401()
-    {
-        var rig = new Rig();
-        rig.Handler.Fail(1, HttpStatusCode.Unauthorized);
-
-        await rig.Transport.ListAsync("devices/", null, default);
-
-        Assert.Equal("test-token-0", rig.Handler.Tokens[0]);
-        Assert.All(rig.Handler.Tokens.Skip(1), t => Assert.Equal("test-token-1", t));
     }
 
     [Fact]

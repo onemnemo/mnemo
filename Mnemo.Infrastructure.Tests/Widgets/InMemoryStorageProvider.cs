@@ -34,6 +34,8 @@ internal sealed class InMemoryStorageProvider : IStorageProvider
         }
     }
 
+    public Task<Result<bool>> ReplaceAsync(string key, JsonElement? value, Func<JsonElement?, bool> unchanged) => throw new NotSupportedException();
+
     public Task<Result> DeleteAsync(string key)
     {
         _store.Remove(key);

@@ -1,22 +1,15 @@
 using System.Net;
-using System.Net.Http;
-using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using System.Threading.Tasks;
-using Mnemo.Core.Models;
-using Mnemo.Host.Databases;
-using Mnemo.Infrastructure.Services.Databases.Model;
-using Xunit;
+using static Mnemo.Host.Tests.Databases.DatabaseHttp;
 
 namespace Mnemo.Host.Tests.Databases;
 
 /// <summary>
-/// The property and option routes over a real store: each route's success, 404s and refusal codes, raw
-/// siblings and unknown keys surviving as parsed JSON, minted ids, the view list a new property joins, and
-/// the Name property's protection.
+/// The property and option routes over a real store. Covers each route's success, 404s and refusal codes, raw
+/// siblings and unknown keys surviving as parsed JSON, minted ids, the view list a new property joins and the
+/// protection of the Name property.
 /// </summary>
-[Collection("Database id candidate source")]
 public sealed class DatabaseSchemaEndpointTests
 {
     private const string Properties =
@@ -45,56 +38,7 @@ public sealed class DatabaseSchemaEndpointTests
 
     private static readonly string[] RawIds = ["raw11111", "raw22222", "vw333333"];
 
-    private static async Task<DatabaseHttpHarness> SeedAsync(string properties = Properties, string views = Views)
-    {
-        var h = new DatabaseHttpHarness();
-        await h.StartAsync();
-        var host = new Note
-        {
-            NoteId = "host",
-            Title = "Tasks page",
-            Blocks = [new Block { Type = BlockType.Database, Payload = new DatabasePayload("db-1"), Spans = [InlineSpan.Plain(string.Empty)] }],
-        };
-        var record = new DatabaseRecord(
-            "db-1",
-            "host",
-            DatabaseNames.PlacementPage,
-            string.Empty,
-            DatabaseSchemaCodec.DecodeProperties(properties),
-            DatabaseSchemaCodec.DecodeViews(views),
-            default,
-            default);
-        var created = await h.Databases.CreateAsync(record, host, [new NewRow(new Note { NoteId = "r0", Title = string.Empty })]);
-        Assert.True(created.IsSuccess, created.ErrorMessage);
-        return h;
-    }
-
-    /// <summary>Forces the ids the routes mint to come from this list, in order, until disposed.</summary>
-    private static IDisposable Candidates(params string[] values)
-    {
-        var queue = new Queue<string>(values);
-        DatabaseSchemaEndpoints.CandidateSource = _ => queue.Count > 0 ? queue.Dequeue() : throw new InvalidOperationException("Out of candidates.");
-        return new Reset();
-    }
-
-    private sealed class Reset : IDisposable
-    {
-        public void Dispose() => DatabaseSchemaEndpoints.CandidateSource = null;
-    }
-
-    private static StringContent Body(string json) => new(json, Encoding.UTF8, "application/json");
-
-    private static async Task<JsonElement> ReadAsync(HttpResponseMessage response)
-    {
-        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        return document.RootElement.Clone();
-    }
-
-    private static async Task AssertErrorAsync(HttpResponseMessage response, HttpStatusCode status, string code)
-    {
-        Assert.Equal(status, response.StatusCode);
-        Assert.Equal(code, (await ReadAsync(response)).GetProperty("error").GetString());
-    }
+    private static Task<DatabaseHttpHarness> SeedAsync(string properties = Properties, string views = Views) => StartWithDatabaseAsync(properties, views);
 
     private static Task<HttpResponseMessage> PostAsync(DatabaseHttpHarness h, string path, string json) =>
         h.Client.PostAsync("/api/databases/db-1" + path, Body(json));
@@ -104,12 +48,6 @@ public sealed class DatabaseSchemaEndpointTests
 
     private static async Task<JsonElement> GetAsync(DatabaseHttpHarness h) =>
         await ReadAsync(await h.Client.GetAsync("/api/databases/db-1"));
-
-    private static JsonElement Prop(JsonElement database, string id) =>
-        database.GetProperty("properties").EnumerateArray().First(p => p.GetProperty("id").GetString() == id);
-
-    private static JsonElement View(JsonElement database, string id) =>
-        database.GetProperty("views").EnumerateArray().First(p => p.GetProperty("id").GetString() == id);
 
     private static string[] PropertyIds(JsonElement database) =>
         [.. database.GetProperty("properties").EnumerateArray().Select(p => p.GetProperty("id").GetString()!)];
@@ -135,7 +73,6 @@ public sealed class DatabaseSchemaEndpointTests
         Assert.True(SameJson(Prop(before, propertyId), Prop(after, propertyId)), propertyId);
 
     private static DateTimeOffset UpdatedAt(JsonElement database) => database.GetProperty("updatedAt").GetDateTimeOffset();
-
 
     [Fact]
     public async Task Adding_a_property_appends_it_with_a_minted_id_and_stamps_the_edit()
@@ -334,7 +271,7 @@ public sealed class DatabaseSchemaEndpointTests
     {
         await using var h = await SeedAsync();
 
-        using (Candidates("raw11111", "raw22222", "vw333333", "vw111111", "title", "txt11111", "opt11111", "newprop1", "raw11111", "sta1aaaa", "newopt01", "newopt02"))
+        using (h.UseIds("raw11111", "raw22222", "vw333333", "vw111111", "title", "txt11111", "opt11111", "newprop1", "raw11111", "sta1aaaa", "newopt01", "newopt02"))
         {
             var response = await PostAsync(h, "/properties", """{"name":"Stage","type":"status","options":[{"name":"A","group":"todo"},{"name":"B","group":"done"}]}""");
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -382,7 +319,6 @@ public sealed class DatabaseSchemaEndpointTests
         await AssertErrorAsync(await PostAsync(h, "/properties", """{"name":"X","type":"text","viewId":"ghost"}"""), HttpStatusCode.NotFound, "unknown_view");
         await AssertErrorAsync(await PostAsync(h, "/properties", """{"name":"X","type":"text","viewId":"vw333333"}"""), HttpStatusCode.BadRequest, "database_element_readonly");
     }
-
 
     [Fact]
     public async Task Renaming_a_property_keeps_its_unknown_keys_and_its_siblings_and_stamps_the_edit()
@@ -549,8 +485,6 @@ public sealed class DatabaseSchemaEndpointTests
         Assert.True(SameJson(before, after));
     }
 
-    // ---- Adding an option ------------------------------------------------------------------------
-
     [Fact]
     public async Task Adding_an_option_appends_it_and_leaves_the_other_options_as_stored()
     {
@@ -624,7 +558,7 @@ public sealed class DatabaseSchemaEndpointTests
     {
         await using var h = await SeedAsync();
 
-        using (Candidates("raw22222", "opt11111", "raw11111", "vw333333", "vw111111", "title", "sta1aaaa", "newopt01"))
+        using (h.UseIds("raw22222", "opt11111", "raw11111", "vw333333", "vw111111", "title", "sta1aaaa", "newopt01"))
             Assert.Equal(HttpStatusCode.OK, (await PostAsync(h, "/properties/sel11111/options", """{"name":"Four"}""")).StatusCode);
 
         var options = Prop(await GetAsync(h), "sel11111").GetProperty("config").GetProperty("options");
@@ -664,7 +598,6 @@ public sealed class DatabaseSchemaEndpointTests
         AssertSame(before, stored, "fut11111");
         Assert.True(SameJson(before.GetProperty("views"), stored.GetProperty("views")));
     }
-
 
     [Fact]
     public async Task Changing_an_option_keeps_its_unknown_keys_and_its_siblings_and_stamps_the_edit()
@@ -729,8 +662,6 @@ public sealed class DatabaseSchemaEndpointTests
         Assert.True(SameJson(before, await GetAsync(h)));
     }
 
-    // ---- Moving an option ------------------------------------------------------------------------
-
     [Fact]
     public async Task Moving_an_option_reorders_the_array_and_leaves_raw_options_in_the_list()
     {
@@ -770,8 +701,6 @@ public sealed class DatabaseSchemaEndpointTests
 
         Assert.True(SameJson(before, await GetAsync(h)));
     }
-
-    // ---- A held host -----------------------------------------------------------------------------
 
     [Fact]
     public async Task A_database_whose_host_note_is_held_can_still_be_edited()

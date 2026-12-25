@@ -13,13 +13,6 @@ public sealed class DatabaseCopyTests(ITestOutputHelper output)
 {
     private const string Status = "k3m9x2ab";
 
-    private static Block DatabaseBlock(string id) => new()
-    {
-        Type = BlockType.Database,
-        Payload = new DatabasePayload(id),
-        Spans = [InlineSpan.Plain(string.Empty)],
-    };
-
     private static Block Text(string text) => new() { Type = BlockType.Text, Spans = [InlineSpan.Plain(text)] };
 
     private static NewRow Row(string id, string title, string? status = null, params Block[] blocks)

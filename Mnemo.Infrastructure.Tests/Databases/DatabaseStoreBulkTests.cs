@@ -1,8 +1,6 @@
 using System.Diagnostics;
-using Mnemo.Core.Models;
 using Mnemo.Core.Services;
 using Mnemo.Infrastructure.Services.Flashcards.Persistence;
-using Mnemo.Infrastructure.Tests.Widgets;
 using Xunit.Abstractions;
 using static Mnemo.Infrastructure.Tests.Databases.NoteStoreKit;
 
@@ -78,10 +76,5 @@ public sealed class DatabaseStoreBulkTests(ITestOutputHelper output)
         Assert.Equal("1", await kit.TextAsync("SELECT COUNT(*) FROM BulkProbe"));
         Assert.Equal(Rows.ToString(), await kit.TextAsync("SELECT COUNT(*) FROM DatabaseRows"));
         Assert.Contains("late-note", (await kit.IndexAsync()));
-    }
-
-    private sealed class SynchronousProgress(Action<int> report) : IProgress<int>
-    {
-        public void Report(int value) => report(value);
     }
 }

@@ -17,6 +17,9 @@ public sealed class SettingsSyncAdapterTests
 
         public bool FailReads { get; set; }
 
+        /// <summary>Runs once, right after the next plain read.</summary>
+        public Action? AfterRead { get; set; }
+
         public Task<Result> SaveAsync<T>(string key, T data)
         {
             Values[key] = JsonSerializer.Serialize(data);
@@ -27,15 +30,32 @@ public sealed class SettingsSyncAdapterTests
         {
             if (FailReads)
                 return Task.FromResult(Result<T?>.Failure("unreadable", new IOException("disk")));
-            return Task.FromResult(Values.TryGetValue(key, out var json)
+            var read = Values.TryGetValue(key, out var json)
                 ? Result<T?>.Success(JsonSerializer.Deserialize<T>(json))
-                : Result<T?>.Failure("not stored"));
+                : Result<T?>.Failure("not stored");
+            var edit = AfterRead;
+            AfterRead = null;
+            edit?.Invoke();
+            return Task.FromResult(read);
         }
 
         public Task<Result> DeleteAsync(string key)
         {
             Values.Remove(key);
             return Task.FromResult(Result.Success());
+        }
+
+        public async Task<Result<bool>> ReplaceAsync(string key, JsonElement? value, Func<JsonElement?, bool> unchanged)
+        {
+            AfterRead?.Invoke();
+            AfterRead = null;
+            var stored = await LoadAsync<JsonElement?>(key);
+            if (stored.Exception is not null)
+                return Result<bool>.Failure("unreadable", stored.Exception);
+            if (!unchanged(stored.Value))
+                return Result<bool>.Success(false);
+            await (value is { } next ? SaveAsync(key, next) : DeleteAsync(key));
+            return Result<bool>.Success(true);
         }
     }
 
@@ -85,6 +105,20 @@ public sealed class SettingsSyncAdapterTests
         _storage.FailReads = true;
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => Adapter().ScanAsync(default));
+    }
+
+    [Theory]
+    [InlineData("[\"theirs\"]")]
+    [InlineData(null)]
+    public async Task A_word_added_while_a_remote_value_is_applied_is_kept(string? remote)
+    {
+        _storage.Values["Proofing.PersonalWords"] = "[\"old\"]";
+        _storage.AfterRead = () => _storage.Values["Proofing.PersonalWords"] = "[\"old\",\"mine\"]";
+
+        var result = await Adapter().ApplyAsync("Proofing.PersonalWords", remote, "[\"old\"]", default);
+
+        Assert.Equal(SyncApplyStatus.Stale, result.Status);
+        Assert.Equal("[\"old\",\"mine\"]", _storage.Values["Proofing.PersonalWords"]);
     }
 
     [Fact]

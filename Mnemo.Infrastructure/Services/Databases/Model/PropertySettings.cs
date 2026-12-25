@@ -61,7 +61,7 @@ public static class PropertySettings
         if (property.Type != DatabaseNames.PropertyTypes.Status || property.Deleted == true)
             return null;
 
-        var live = (property.Config?.Options ?? []).Select(e => e.Item).OfType<SelectOption>().Where(o => o.Deleted != true).ToList();
+        var live = (property.Config?.Options).Live();
         if (property.Config?.Default is { } stored && live.Any(o => o.Id == stored))
             return stored;
         return live.FirstOrDefault(o => o.Group == DatabaseNames.StatusGroups.Todo)?.Id;

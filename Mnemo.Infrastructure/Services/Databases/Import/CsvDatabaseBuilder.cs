@@ -20,9 +20,6 @@ public static class CsvDatabaseBuilder
     /// <summary>A title longer than this is cut. A note title is one line in the sidebar.</summary>
     public const int MaxTitleLength = 1_000;
 
-    /// <summary>The longest text cell the database routes accept.</summary>
-    public const int MaxTextLength = 10_000;
-
     public const string TitlesCut = "CsvTitlesCut";
     public const string TextCut = "CsvTextCut";
 
@@ -41,36 +38,14 @@ public static class CsvDatabaseBuilder
         return columns;
     }
 
-    public static CsvDatabase Build(CsvTable table, string databaseId, string hostNoteId, CancellationToken cancellationToken = default)
+    public static CsvDatabase Build(CsvTable table, string databaseId, string hostNoteId, SidGenerator sids, CancellationToken cancellationToken = default)
     {
         var columns = Columns(table);
-        var sids = new SidGenerator();
-        var taken = new HashSet<string>(StringComparer.Ordinal) { TitlePropertyId };
-        var ids = new string[columns.Count];
-        ids[0] = TitlePropertyId;
-        var properties = new List<Element<DatabaseProperty>>(columns.Count)
-        {
-            Element<DatabaseProperty>.Of(new DatabaseProperty(TitlePropertyId) { Name = columns[0].Name, Type = PropertyTypes.Title, Config = new PropertyConfig() }),
-        };
-        for (var i = 1; i < columns.Count; i++)
-        {
-            ids[i] = sids.Next(taken, ItemIdLength);
-            taken.Add(ids[i]);
-            properties.Add(Element<DatabaseProperty>.Of(new DatabaseProperty(ids[i]) { Name = columns[i].Name, Type = columns[i].Type, Config = new PropertyConfig() }));
-        }
-
-        var viewId = sids.Next(taken, ItemIdLength);
-        var view = new DatabaseView(viewId)
-        {
-            Name = string.Empty,
-            Layout = Layouts.Table,
-            Order = SortKeys.Between(null, null),
-            Filters = [],
-            Sorts = [],
-            Visible = [.. ids],
-            Widths = new Dictionary<string, double>(),
-            OpenIn = OpenModes.Peek,
-        };
+        var ids = new ItemIds(sids);
+        var properties = columns.Skip(1)
+            .Select(column => new DatabaseProperty(ids.Next()) { Name = column.Name, Type = column.Type, Config = new PropertyConfig() })
+            .ToList();
+        var record = NewDatabase.Make(databaseId, hostNoteId, PlacementPage, string.Empty, ids, columns[0].Name, properties);
 
         var titlesCut = false;
         var textCut = false;
@@ -89,14 +64,14 @@ public static class CsvDatabaseBuilder
             for (var i = 1; i < columns.Count; i++)
             {
                 var raw = source[i];
-                if (columns[i].Type == PropertyTypes.Text && raw.Length > MaxTextLength)
+                if (columns[i].Type == PropertyTypes.Text && raw.Length > DatabaseLimits.TextCell)
                 {
-                    raw = Cut(raw, MaxTextLength);
+                    raw = Cut(raw, DatabaseLimits.TextCell);
                     textCut = true;
                 }
 
                 if (CsvTypeDetector.Cell(columns[i].Type, raw) is { } cell)
-                    values[ids[i]] = cell;
+                    values[properties[i - 1].Id] = cell;
             }
 
             rows.Add(new NewRow(new Note { Title = title }, values));
@@ -107,25 +82,14 @@ public static class CsvDatabaseBuilder
             warnings.Add(TitlesCut);
         if (textCut)
             warnings.Add(TextCut);
-        var record = new DatabaseRecord(
-            databaseId,
-            hostNoteId,
-            PlacementPage,
-            string.Empty,
-            properties,
-            [Element<DatabaseView>.Of(view)],
-            default,
-            default);
         return new CsvDatabase(record, rows, warnings);
     }
-
-    private const int MaxNameLength = 200;
 
     /// <summary>The name with " n" after it, the name cut first when the two would pass the limit.</summary>
     private static string Numbered(string name, int n)
     {
         var suffix = " " + n.ToString(System.Globalization.CultureInfo.InvariantCulture);
-        return Cut(name, MaxNameLength - suffix.Length) + suffix;
+        return Cut(name, DatabaseLimits.Name - suffix.Length) + suffix;
     }
 
     /// <summary>The text on one line. Each run of line breaks becomes a space and the ends are trimmed.</summary>
@@ -133,7 +97,7 @@ public static class CsvDatabaseBuilder
         System.Text.RegularExpressions.Regex.Replace(text, "[\\r\\n]+", " ").Trim();
 
     /// <summary>The first <paramref name="length"/> characters, one fewer when the cut would split a surrogate pair.</summary>
-    private static string Cut(string text, int length)
+    public static string Cut(string text, int length)
     {
         if (text.Length <= length)
             return text;
@@ -146,7 +110,7 @@ public static class CsvDatabaseBuilder
         var names = new List<string>(header.Count);
         foreach (var raw in header)
         {
-            var name = Cut(OneLine(raw), MaxNameLength);
+            var name = Cut(OneLine(raw), DatabaseLimits.Name);
             // An empty name is shown as the type's own name. It is therefore never a repeat.
             if (name.Length > 0 && !seen.Add(name))
             {

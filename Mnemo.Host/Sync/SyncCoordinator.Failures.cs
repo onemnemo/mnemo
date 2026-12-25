@@ -13,11 +13,11 @@ public sealed partial class SyncCoordinator
         switch (ex)
         {
             case SyncPausedException paused when paused.Reason == SyncPauseReason.LibraryChanged:
-                return (SyncRunOutcome.Stopped, null, await LibraryPauseAsync(SyncWire.Pause(SyncPauseReason.LibraryChanged)).ConfigureAwait(false), null);
+                return (SyncRunOutcome.Stopped, null, await LibraryPauseAsync(SyncWire.LibraryChanged).ConfigureAwait(false), null);
             case SyncPausedException paused:
                 return (SyncRunOutcome.Stopped, null, new SyncPauseDto(SyncWire.Pause(paused.Reason), paused.Kind, paused.Count, paused.Total), null);
             case LibraryChangedException:
-                return (SyncRunOutcome.Stopped, null, await LibraryPauseAsync(SyncWire.Pause(SyncPauseReason.LibraryChanged)).ConfigureAwait(false), null);
+                return (SyncRunOutcome.Stopped, null, await LibraryPauseAsync(SyncWire.LibraryChanged).ConfigureAwait(false), null);
             case LibraryMissingException:
                 return (SyncRunOutcome.Stopped, null, await LibraryPauseAsync(SyncWire.LibraryMissing).ConfigureAwait(false), null);
             case PassphraseNeededException:

@@ -5,6 +5,7 @@ using Mnemo.Sync;
 using Mnemo.Host.Events;
 using Mnemo.Host.Sync;
 using Mnemo.Sync.Transports.GoogleDrive;
+using Mnemo.Sync.Tests;
 
 namespace Mnemo.Host.Tests.Sync;
 
@@ -96,26 +97,6 @@ public sealed class FakeTimeProvider : TimeProvider
             Dispose();
             return ValueTask.CompletedTask;
         }
-    }
-}
-
-public sealed class MemorySecretStore : ISecretStore
-{
-    public ConcurrentDictionary<string, string> Values { get; } = new(StringComparer.Ordinal);
-
-    public Task<string?> GetAsync(string key, CancellationToken cancellationToken) =>
-        Task.FromResult(Values.TryGetValue(key, out var value) ? value : null);
-
-    public Task SetAsync(string key, string value, CancellationToken cancellationToken)
-    {
-        Values[key] = value;
-        return Task.CompletedTask;
-    }
-
-    public Task DeleteAsync(string key, CancellationToken cancellationToken)
-    {
-        Values.TryRemove(key, out _);
-        return Task.CompletedTask;
     }
 }
 

@@ -5,25 +5,45 @@ namespace Mnemo.Infrastructure.Storage;
 /// <summary>A null tx lets the command join the connection's open transaction if it has one.</summary>
 internal static class SqliteCommands
 {
-    public static async Task ExecuteAsync(SqliteConnection conn, SqliteTransaction? tx, string sql, CancellationToken ct)
+    /// <summary>Runs the statement and answers how many rows it changed.</summary>
+    public static async Task<int> ExecuteAsync(
+        SqliteConnection conn, SqliteTransaction? tx, string sql, CancellationToken ct, params (string Name, object? Value)[] parameters)
     {
-        await using var cmd = conn.CreateCommand();
-        if (tx is not null)
-            cmd.Transaction = tx;
-        cmd.CommandText = sql;
-        await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+        await using var cmd = Create(conn, tx, sql, parameters);
+        return await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
     }
 
     public static Task ExecuteAsync(SqliteConnection conn, string sql, CancellationToken ct) =>
         ExecuteAsync(conn, null, sql, ct);
 
-    public static async Task<object?> ScalarAsync(SqliteConnection conn, SqliteTransaction? tx, string sql, CancellationToken ct)
+    public static async Task<object?> ScalarAsync(
+        SqliteConnection conn, SqliteTransaction? tx, string sql, CancellationToken ct, params (string Name, object? Value)[] parameters)
     {
-        await using var cmd = conn.CreateCommand();
+        await using var cmd = Create(conn, tx, sql, parameters);
+        return await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
+    }
+
+    /// <summary>What <paramref name="read"/> makes of each row, in the order of the query.</summary>
+    public static async Task<List<T>> ListAsync<T>(
+        SqliteConnection conn, SqliteTransaction? tx, string sql, Func<SqliteDataReader, T> read, CancellationToken ct, params (string Name, object? Value)[] parameters)
+    {
+        await using var cmd = Create(conn, tx, sql, parameters);
+        await using var reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+        var rows = new List<T>();
+        while (await reader.ReadAsync(ct).ConfigureAwait(false))
+            rows.Add(read(reader));
+        return rows;
+    }
+
+    private static SqliteCommand Create(SqliteConnection conn, SqliteTransaction? tx, string sql, (string Name, object? Value)[] parameters)
+    {
+        var cmd = conn.CreateCommand();
         if (tx is not null)
             cmd.Transaction = tx;
         cmd.CommandText = sql;
-        return await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
+        foreach (var (name, value) in parameters)
+            cmd.Parameters.AddWithValue(name, value ?? DBNull.Value);
+        return cmd;
     }
 
     /// <summary>The rows this connection has changed since it opened.</summary>

@@ -1,17 +1,16 @@
 using System.Collections.Concurrent;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Routing;
+using Mnemo.Core.Identity;
 using Mnemo.Core.Models;
 using Mnemo.Core.Services;
 using Mnemo.Host.Contracts;
 using Mnemo.Host.Events;
-using Mnemo.Host.Library;
-using Mnemo.Host.Notes;
 using Mnemo.Host.Transfer;
 using Mnemo.Infrastructure.Services.Databases.Import;
 using Mnemo.Infrastructure.Services.Databases.Persistence;
+using static Mnemo.Host.Contracts.Input;
 
 namespace Mnemo.Host.Databases;
 
@@ -143,38 +142,24 @@ public static class DatabaseCsvImportEndpoints
 
     private static async Task<IResult> UploadAsync(HttpRequest request, CsvImportRuns runs, CancellationToken cancellationToken)
     {
-        if (!request.HasFormContentType)
-            return Results.BadRequest(new ErrorDto("invalid_upload", "Expected a multipart form upload."));
-
-        var sizeLimit = request.HttpContext.Features.Get<IHttpMaxRequestBodySizeFeature>();
-        if (sizeLimit is { IsReadOnly: false })
-            sizeLimit.MaxRequestBodySize = MaxFileBytes + 1024 * 1024;
-
-        IFormCollection form;
+        IFormFile? file;
         try
         {
-            form = await request
-                .ReadFormAsync(new FormOptions { MultipartBodyLengthLimit = MaxFileBytes + 1024 * 1024 }, cancellationToken)
-                .ConfigureAwait(false);
+            (file, var refusal) = await UploadedFile.ReadAsync(request, MaxFileBytes + 1024 * 1024, cancellationToken).ConfigureAwait(false);
+            if (file is null)
+                return refusal!;
         }
         catch (Exception ex) when (ex is BadHttpRequestException or InvalidDataException)
         {
             return TooLarge();
         }
 
-        var file = form.Files.GetFile("file") ?? form.Files.FirstOrDefault();
-        if (file is null || file.Length == 0)
-            return Results.BadRequest(new ErrorDto("empty_upload", "No file was uploaded."));
         if (file.Length > MaxFileBytes)
             return TooLarge();
 
-        TransferStagingStore.SweepStale();
-        var (uploadId, path) = TransferStagingStore.CreateUpload(file.FileName);
+        var (uploadId, path) = await UploadedFile.StageAsync(file, cancellationToken).ConfigureAwait(false);
         try
         {
-            await using (var stream = File.Create(path))
-                await file.CopyToAsync(stream, cancellationToken).ConfigureAwait(false);
-
             var table = await CsvTables.ReadAsync(await File.ReadAllBytesAsync(path, cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
             var columns = CsvDatabaseBuilder.Columns(table).Select(c => new CsvColumnDto(c.Name, c.Type)).ToList();
             runs.Register(uploadId);
@@ -199,6 +184,7 @@ public static class DatabaseCsvImportEndpoints
         INoteService notes,
         INoteFolderService folderService,
         IAppEventPublisher events,
+        SidGenerator sids,
         CancellationToken requestAborted)
     {
         var uploadId = body.UploadId;
@@ -223,9 +209,7 @@ public static class DatabaseCsvImportEndpoints
             events.Publish(new AppEvent(ProgressEvent, new { importId = uploadId, phase = "reading", done = 0, total = 0 }));
             var table = await CsvTables.ReadAsync(await File.ReadAllBytesAsync(path, token).ConfigureAwait(false), token).ConfigureAwait(false);
 
-            var title = string.IsNullOrWhiteSpace(body.Title) ? Path.GetFileNameWithoutExtension(path) : body.Title.Trim();
-            if (title.Length > CsvDatabaseBuilder.MaxTitleLength)
-                title = title[..CsvDatabaseBuilder.MaxTitleLength];
+            var title = CsvDatabaseBuilder.Cut(Blank(body.Title) ?? Path.GetFileNameWithoutExtension(path), CsvDatabaseBuilder.MaxTitleLength);
             var databaseId = Guid.NewGuid().ToString();
             var host = new Note
             {
@@ -234,7 +218,7 @@ public static class DatabaseCsvImportEndpoints
                 Order = await notes.GetNextNoteOrderAsync(folderId, token).ConfigureAwait(false),
                 Blocks = [Block.ForDatabase(databaseId)],
             };
-            var built = CsvDatabaseBuilder.Build(table, databaseId, host.NoteId, token);
+            var built = CsvDatabaseBuilder.Build(table, databaseId, host.NoteId, sids, token);
             var total = built.Rows.Count + 1;
             var progress = new ThrottledProgress(done =>
                 events.Publish(new AppEvent(ProgressEvent, new { importId = uploadId, phase = "writing", done, total })));

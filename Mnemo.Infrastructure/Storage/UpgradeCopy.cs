@@ -29,7 +29,7 @@ public static class UpgradeCopy
     private static readonly TimeSpan NextCopyAfter = TimeSpan.FromDays(1);
 
     /// <summary>Every store that refuses a database with a newer version than it knows.</summary>
-    private static readonly (string VersionTable, int Target)[] Stores =
+    internal static readonly (string VersionTable, int Target)[] Stores =
     [
         ("FlashcardSchemaVersion", FlashcardStoreSchema.TargetVersion),
         ("MindmapSchemaVersion", MindmapStoreSchema.TargetVersion),

@@ -99,4 +99,38 @@ public sealed class DatabaseRepairStartupTests
 
         Assert.Null(HostComposition.StartDatabaseRepair(provider));
     }
+
+    [Fact]
+    public async Task A_database_nothing_was_put_in_is_removed_after_the_repair_when_no_page_has_its_block()
+    {
+        using var root = new TemporaryDataRoot();
+        var modules = HostComposition.DiscoverModules(out var failures);
+        var services = new ServiceCollection();
+        HostComposition.AddMnemoBackend(services, modules);
+        await using var provider = services.BuildServiceProvider();
+        await HostComposition.InitializeBackendAsync(provider, failures);
+        var databases = provider.GetRequiredService<IDatabaseStore>();
+        async Task AddAsync(string id)
+        {
+            var created = await databases.CreateAsync(
+                new DatabaseRecord(id, "ignored", DatabaseNames.PlacementInline, string.Empty, [], [], default, default),
+                new Note { NoteId = "host-" + id, Title = "Host" },
+                [new NewRow(new Note { NoteId = "row-" + id, Title = string.Empty })]);
+            Assert.True(created.IsSuccess, created.ErrorMessage);
+        }
+
+        await AddAsync("dropped");
+        await Task.Delay(5);
+        var startedAt = DateTimeOffset.UtcNow;
+        await Task.Delay(5);
+        await AddAsync("new");
+        provider.GetRequiredService<TrashMaintenance>().StartInBackground();
+
+        await DatabaseTrash.SweepAsync(provider, HostComposition.StartDatabaseRepair(provider)!, startedAt, CancellationToken.None);
+
+        Assert.Equal(["new"], (await databases.ListAsync()).Select(database => database.Id));
+        var notes = (await provider.GetRequiredService<INoteService>().GetAllNoteSummariesAsync()).Select(note => note.NoteId);
+        Assert.Equal(["host-dropped", "host-new", "row-new"], notes.Order(StringComparer.Ordinal));
+        Assert.Empty(await provider.GetRequiredService<INoteTrashStore>().HeldNoteIdsAsync());
+    }
 }

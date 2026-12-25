@@ -54,7 +54,7 @@ internal sealed partial class SyncRun
             var live = _state.Entities.Values.Where(s => s.Kind == adapter.Kind && !s.Deleted).ToList();
             var gone = live.Where(s => (ids is null || ids.Contains(s.Id)) && !seen.Contains(s.Id)).ToList();
             var direct = gone.Count(g => adapter.CountsAsDirectDelete(g.Id, g.Body));
-            if (!_confirmBulkDelete
+            if (direct > (_confirmedDeletes?.GetValueOrDefault(adapter.Kind) ?? 0)
                 && direct > _options.BulkDeleteMinimum
                 && direct > live.Count * _options.BulkDeleteFraction)
             {

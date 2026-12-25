@@ -61,12 +61,13 @@ internal static class DatabaseHolder
             return;
 
         // An entry for a folder that took the holder with it stays for the rest of the folder.
-        await using var cmd = conn.CreateCommand();
-        cmd.Transaction = tx;
-        cmd.CommandText = "DELETE FROM TrashEntries WHERE Id = $id AND Kind = $kind AND ItemId = $item;";
-        cmd.Parameters.AddWithValue("$id", entryId);
-        cmd.Parameters.AddWithValue("$kind", NoteTrashSource.TrashKind);
-        cmd.Parameters.AddWithValue("$item", noteId);
-        await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+        await SqliteCommands.ExecuteAsync(
+            conn,
+            tx,
+            "DELETE FROM TrashEntries WHERE Id = $id AND Kind = $kind AND ItemId = $item;",
+            ct,
+            ("$id", entryId),
+            ("$kind", NoteTrashSource.TrashKind),
+            ("$item", noteId)).ConfigureAwait(false);
     }
 }

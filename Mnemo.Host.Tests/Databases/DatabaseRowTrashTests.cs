@@ -1,15 +1,13 @@
 using System.Diagnostics;
 using System.Net;
-using System.Net.Http;
 using System.Text;
 using System.Text.Json;
 using Mnemo.Core.Models;
 using Mnemo.Core.Models.Trash;
-using Mnemo.Core.Services;
 using Mnemo.Infrastructure.Services.Databases.Model;
 using Mnemo.Infrastructure.Services.Notes.Trash;
-using Xunit;
 using Xunit.Abstractions;
+using static Mnemo.Host.Tests.Databases.DatabaseHttp;
 
 namespace Mnemo.Host.Tests.Databases;
 
@@ -19,13 +17,6 @@ public sealed class DatabaseRowTrashTests(ITestOutputHelper output)
 {
     private const string Properties = """[{"id":"title","name":"Name","type":"title","config":{}}]""";
     private const string Views = """[{"id":"p8w2n5qr","name":"Table","layout":"table","order":"i","filters":[],"sorts":[],"group":null,"visible":["title"],"widths":{},"openIn":"peek","ownerBlockId":null}]""";
-
-    private static Block DatabaseBlock(string id) => new()
-    {
-        Type = BlockType.Database,
-        Payload = new DatabasePayload(id),
-        Spans = [InlineSpan.Plain(string.Empty)],
-    };
 
     private static DatabaseRecord Record(string id, string host) => new(
         id,
@@ -58,22 +49,6 @@ public sealed class DatabaseRowTrashTests(ITestOutputHelper output)
         h.Client.PostAsync($"/api/databases/{databaseId}/rows/trash", new StringContent(json, Encoding.UTF8, "application/json"));
 
     private static string Ids(IEnumerable<string> ids) => $$"""{"noteIds":{{JsonSerializer.Serialize(ids)}}}""";
-
-    private static async Task<JsonElement> ReadAsync(HttpResponseMessage response, HttpStatusCode expected = HttpStatusCode.OK)
-    {
-        var text = await response.Content.ReadAsStringAsync();
-        Assert.True(response.StatusCode == expected, $"{(int)response.StatusCode}: {text}");
-        using var document = JsonDocument.Parse(text);
-        return document.RootElement.Clone();
-    }
-
-    private static async Task AssertErrorAsync(HttpResponseMessage response, HttpStatusCode status, string code, string? mention = null)
-    {
-        var body = await ReadAsync(response, status);
-        Assert.Equal(code, body.GetProperty("error").GetString());
-        if (mention is not null)
-            Assert.Contains(mention, body.GetProperty("message").GetString());
-    }
 
     private static async Task<int> HeldCountAsync(DatabaseHttpHarness h) => (await h.Store.HeldNoteIdsAsync()).Count;
 
@@ -191,7 +166,7 @@ public sealed class DatabaseRowTrashTests(ITestOutputHelper output)
     public async Task A_failure_on_the_third_of_five_rows_answers_with_the_two_taken_and_the_failed_count()
     {
         var calls = 0;
-        await using var h = new DatabaseHttpHarness(realTrash: true, wrapTrashSource: inner => new FailingSource(inner, () => ++calls == 3));
+        await using var h = new DatabaseHttpHarness(realTrash: true, wrapTrashSource: inner => new FailingTrashSource(inner, () => ++calls == 3));
         await h.StartAsync();
         await AddDatabaseAsync(h, "db-1", "host", 5, "r");
 
@@ -208,34 +183,13 @@ public sealed class DatabaseRowTrashTests(ITestOutputHelper output)
     [Fact]
     public async Task A_failure_on_the_first_row_is_still_an_error()
     {
-        await using var h = new DatabaseHttpHarness(realTrash: true, wrapTrashSource: inner => new FailingSource(inner, () => true));
+        await using var h = new DatabaseHttpHarness(realTrash: true, wrapTrashSource: inner => new FailingTrashSource(inner, () => true));
         await h.StartAsync();
         await AddDatabaseAsync(h, "db-1", "host", 2, "r");
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => PostAsync(h, "db-1", Ids(["r0", "r1"])));
 
         Assert.Equal(0, await HeldCountAsync(h));
-    }
-
-    /// <summary>The note trash source with a prepare step that fails when told to.</summary>
-    private sealed class FailingSource(ITrashSource inner, Func<bool> fail) : ITrashSource
-    {
-        public string Kind => inner.Kind;
-
-        public Task<TrashSnapshot?> PrepareAsync(string itemId, CancellationToken cancellationToken = default) =>
-            fail() ? throw new InvalidOperationException("forced") : inner.PrepareAsync(itemId, cancellationToken);
-
-        public Task<TrashSnapshot?> CaptureAsync(string itemId, string entryId, CancellationToken cancellationToken = default) => inner.CaptureAsync(itemId, entryId, cancellationToken);
-
-        public Task<TrashRestore> RestoreAsync(string entryId, TrashRestoreTarget? target = null, CancellationToken cancellationToken = default) => inner.RestoreAsync(entryId, target, cancellationToken);
-
-        public Task<TrashPurge> PurgeAsync(string entryId, CancellationToken cancellationToken = default) => inner.PurgeAsync(entryId, cancellationToken);
-
-        public Task<bool> HoldsAsync(string entryId, CancellationToken cancellationToken = default) => inner.HoldsAsync(entryId, cancellationToken);
-
-        public Task<IReadOnlyCollection<string>> HeldEntryIdsAsync(CancellationToken cancellationToken = default) => inner.HeldEntryIdsAsync(cancellationToken);
-
-        public Task ReleaseAsync(IReadOnlyCollection<string> entryIds, CancellationToken cancellationToken = default) => inner.ReleaseAsync(entryIds, cancellationToken);
     }
 
     [Fact]

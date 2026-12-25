@@ -8,6 +8,7 @@ using Mnemo.Infrastructure.Services.Databases.Persistence;
 using Mnemo.Infrastructure.Services.Flashcards.Persistence;
 using Mnemo.Infrastructure.Services.Mindmap.Persistence;
 using Mnemo.Infrastructure.Services.Notes.Persistence;
+using Mnemo.Infrastructure.Services.ProfileBackup;
 using Mnemo.Infrastructure.Services.Sync.Adapters;
 using Mnemo.Infrastructure.Services.Sync.Adapters.Flashcards;
 using Mnemo.Sync.Assets;
@@ -60,6 +61,7 @@ public static class SyncComposition
             Assets = sp.GetRequiredService<ISyncAssetStore>(),
             PendingAssets = sp.GetRequiredService<SyncPendingAssets>(),
             AnotherInstanceRunning = instanceLock.AnotherInstanceIsRunning,
+            RestoreUnfinished = () => ProfileRestoreStartup.IsUnfinished(MnemoAppPaths.GetLocalUserDataRoot()),
             OpenBrowser = OpenBrowser,
             SignInPages = () => new GoogleSignInPages(
                 Translated(localization, "BrowserSignedIn", GoogleSignInPages.English.SignedIn),
