@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 
+import { isComposingKey } from "@/lib/composing"
+
 // Presses stop here so a rename never starts a drag.
 export function RenameInput({
   initial,
@@ -30,6 +32,7 @@ export function RenameInput({
       onBlur={() => !cancelled.current && onCommit(value)}
       onKeyDown={(event) => {
         event.stopPropagation()
+        if (isComposingKey(event)) return
         if (event.key === "Enter") onCommit(value)
         if (event.key === "Escape") {
           cancelled.current = true

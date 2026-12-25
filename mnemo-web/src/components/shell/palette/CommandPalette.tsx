@@ -12,7 +12,8 @@ import { tPlural } from "@/i18n/plural"
 import { useT } from "@/i18n/useT"
 import { isMac } from "@/keybinds/chord"
 import { firstChord, useKeybindStore } from "@/keybinds/store"
-import { useModalOpen } from "@/lib/modal-open"
+import { isComposingKey } from "@/lib/composing"
+import { usePageCover } from "@/lib/modal"
 import { cn } from "@/lib/utils"
 import { hueOfTag, useTagColours } from "@/notes/tags/tag-colours"
 import { openDeckInPeek, openMapInPeek, openNoteInPeek, usePeekStore } from "@/peek/store"
@@ -100,7 +101,7 @@ function PaletteBody() {
   const [recentRefs] = useState(readRecent)
   const [dialog, setDialog] = useState<HTMLDivElement | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
-  useModalOpen(true)
+  usePageCover(true)
   const listRef = useRef<HTMLDivElement>(null)
   const menuOpen = useRef(false)
   const scrimFoundMenu = useRef(false)
@@ -303,6 +304,7 @@ function PaletteBody() {
   }
 
   function onKeyDown(event: KeyboardEvent): void {
+    if (isComposingKey(event)) return
     if (event.key === "Escape") {
       // A menu that closed on this press already marked the event handled.
       const step = escapeStep(view, scope, event.defaultPrevented)
@@ -333,7 +335,6 @@ function PaletteBody() {
       settledOn.current = null
       setActiveKey(flat[next].key)
     } else if (event.key === "Enter") {
-      if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return
       event.preventDefault()
       runRow(active, howOf(event))
     } else if (event.key === "Backspace") {

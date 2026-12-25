@@ -1,9 +1,10 @@
 import type { Node as PMNode } from 'prosemirror-model';
 import type { EditorView } from 'prosemirror-view';
 import { whenIdle } from '@/lib/idle';
-import { isModalOpen } from '@/lib/modal-open';
+import { isPageCovered } from '@/lib/modal';
 import type { BlockRegistry } from '../registry/build';
 import { heightEstimator, NOTE_CONTENT_WIDTH, writeReservedHeight } from '../view/reserved-height';
+import { docViewOf } from '../view/view-desc';
 import { fetchHeights, MAX_BATCH, putHeights } from './api';
 import type { Margins } from './gaps';
 import { withObserverPaused } from '../windowing/dom-observer';
@@ -30,7 +31,7 @@ const HASH_SLICE_MS = 8;
 // Layout works in 1/64 px and drops the remainder. The value is written on that grid.
 const onLayoutGrid = (value: number): number => Math.round(value * 64) / 64;
 
-export interface HeightCacheOptions {
+interface HeightCacheOptions {
   readonly view: EditorView;
   readonly noteId: string;
   readonly registry: BlockRegistry;
@@ -40,18 +41,10 @@ export interface HeightCacheOptions {
   readonly windowing?: WindowingContext | null;
 }
 
-export interface HeightComparison {
-  readonly blocks: number;
-  readonly exact: number;
-  readonly maxDeviation: number;
-  readonly worstIndex: number;
-}
-
-export interface HeightCacheStats {
+interface HeightCacheStats {
   readonly width: number;
   readonly blocks: number;
   readonly exact: number;
-  readonly hitsAtStart: number;
   readonly dirty: number;
   readonly filled: boolean;
 }
@@ -66,7 +59,6 @@ export interface HeightCache {
   noteSaved(): void;
   /** Measures every block that has no stored height. */
   fill(): Promise<void>;
-  compare(): HeightComparison | null;
   stats(): HeightCacheStats;
   destroy(): void;
 }
@@ -86,7 +78,6 @@ export function attachHeightCache(options: HeightCacheOptions): HeightCache {
   let rowsLoaded = false;
   let started = false;
   let filled = false;
-  let hitsAtStart = 0;
   let destroyed = false;
   let widthToken = 0;
   let widthTimer: ReturnType<typeof setTimeout> | undefined;
@@ -201,9 +192,10 @@ export function attachHeightCache(options: HeightCacheOptions): HeightCache {
   // Reads the view's own child list. Reading every child back from the DOM is slow in a long note.
   function indicesOf(elements: ReadonlySet<Element>): Map<Element, number> {
     const found = new Map<Element, number>();
-    const { children } = (view as unknown as { docView: { children: readonly { dom: Element }[] } }).docView;
+    const children = docViewOf(view)?.children ?? [];
     for (let i = 0; i < children.length && found.size < elements.size; i += 1) {
-      if (elements.has(children[i].dom)) found.set(children[i].dom, i);
+      const dom = children[i].dom as Element;
+      if (elements.has(dom)) found.set(dom, i);
     }
     return found;
   }
@@ -378,7 +370,6 @@ export function attachHeightCache(options: HeightCacheOptions): HeightCache {
         model.setNodes(nodesOfDoc());
         model.takeChanged();
         sampleClasses();
-        hitsAtStart = model.exactCount();
         writeAll();
         scheduleFill();
       },
@@ -418,8 +409,8 @@ export function attachHeightCache(options: HeightCacheOptions): HeightCache {
     }
     // Swapping blocks would change heights under a held scrollbar thumb. The end of the drag starts the pass again.
     if (windowing?.dragging) return;
-    // Each batch blocks the page for a moment, which makes an open dialog feel slow.
-    if (isModalOpen()) {
+    // Each batch blocks the page for a moment and makes an open dialog feel slow.
+    if (isPageCovered()) {
       retryTimer = setTimeout(scheduleFill, MODAL_RETRY_MS);
       return;
     }
@@ -481,22 +472,6 @@ export function attachHeightCache(options: HeightCacheOptions): HeightCache {
     cancelFill = whenIdle(fillSlice, { timeoutMs: 400, fallbackMs: 30 });
   }
 
-  function compare(): HeightComparison | null {
-    if (!aligned() || model.count === 0) return null;
-    const elements = root.children;
-    const base = elements[0].getBoundingClientRect().top;
-    let maxDeviation = 0;
-    let worstIndex = 0;
-    for (let i = 0; i < model.count; i += 1) {
-      const deviation = Math.abs(elements[i].getBoundingClientRect().top - base - model.offsetOf(i));
-      if (deviation > maxDeviation) {
-        maxDeviation = deviation;
-        worstIndex = i;
-      }
-    }
-    return { blocks: model.count, exact: model.exactCount(), maxDeviation, worstIndex };
-  }
-
   structure.observe(root, { childList: true });
   widthObserver.observe(root);
   if (typeof document !== 'undefined' && 'fonts' in document) {
@@ -522,12 +497,10 @@ export function attachHeightCache(options: HeightCacheOptions): HeightCache {
         scheduleFill();
       });
     },
-    compare,
     stats: () => ({
       width,
       blocks: model.count,
       exact: model.exactCount(),
-      hitsAtStart,
       dirty: model.dirtySize(),
       filled,
     }),

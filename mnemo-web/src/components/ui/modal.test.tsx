@@ -5,7 +5,7 @@ import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 import { DialogHost } from "@/components/shell/DialogHost"
-import { isModalOpen } from "@/lib/modal-open"
+import { isPageCovered } from "@/lib/modal"
 import { Z_LAYERS } from "@/lib/z-layers"
 import { useDialogStore } from "@/stores/dialog"
 
@@ -124,14 +124,14 @@ it("tells the page behind it while it is open", () => {
         </StrictMode>,
       ),
     )
-  expect(isModalOpen()).toBe(false)
+  expect(isPageCovered()).toBe(false)
   show(true)
-  expect(isModalOpen()).toBe(true)
+  expect(isPageCovered()).toBe(true)
   show(false)
-  expect(isModalOpen()).toBe(false)
+  expect(isPageCovered()).toBe(false)
   show(true)
   act(() => root.render(null))
-  expect(isModalOpen()).toBe(false)
+  expect(isPageCovered()).toBe(false)
 })
 
 describe("Modal stacking", () => {
@@ -280,6 +280,31 @@ describe("Modal escape", () => {
     expect(closed).toBe(1)
 
     listbox.remove()
+  })
+
+  // The mind map keeps its zoom menu and panels mounted while closed, inert and faded out.
+  it("ignores a closed panel that stays mounted and inert", () => {
+    let closed = 0
+    act(() =>
+      root.render(
+        <StrictMode>
+          <Modal open onClose={() => (closed += 1)} title="Export" closeLabel="Close">
+            content
+          </Modal>
+        </StrictMode>,
+      ),
+    )
+
+    const panel = document.createElement("div")
+    panel.setAttribute("role", "dialog")
+    document.body.appendChild(panel)
+    escape()
+    expect(closed).toBe(0)
+
+    panel.toggleAttribute("inert", true)
+    escape()
+    expect(closed).toBe(1)
+    panel.remove()
   })
 
   it("lets a queued confirmation consume Escape without closing the modal underneath", async () => {

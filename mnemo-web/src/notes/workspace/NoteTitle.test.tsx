@@ -30,9 +30,9 @@ function type(el: HTMLHeadingElement, text: string): void {
   el.textContent = text;
 }
 
-function press(el: HTMLHeadingElement, key: string): void {
+function press(el: HTMLHeadingElement, key: string, init: KeyboardEventInit = {}): void {
   act(() => {
-    el.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    el.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init }));
   });
 }
 
@@ -112,6 +112,19 @@ describe('NoteTitle', () => {
     press(el, 'Enter');
     expect(onCommit).toHaveBeenCalledWith('Named');
     expect(onEnter).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves the Enter and Escape of an input method to it', () => {
+    const onCommit = vi.fn();
+    const onEnter = vi.fn();
+    const el = mount({ title: 'Cells', placeholder: '', onCommit, onEnter });
+    type(el, 'half');
+    press(el, 'Enter', { keyCode: 229 });
+    press(el, 'Escape', { isComposing: true });
+    expect(el.textContent).toBe('half');
+    expect(document.activeElement).toBe(el);
+    expect(onCommit).not.toHaveBeenCalled();
+    expect(onEnter).not.toHaveBeenCalled();
   });
 
   it('puts the saved title back on Escape without committing', () => {

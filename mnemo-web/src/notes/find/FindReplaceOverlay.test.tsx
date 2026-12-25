@@ -136,6 +136,24 @@ describe('the find/replace overlay', () => {
     expect(document.activeElement).toBe(container.querySelector('.notes-find-replace-input'));
   });
 
+  it('leaves the Enter and Escape of an input method to it', () => {
+    findState.replaceOpen = true;
+    mount(<FindReplaceOverlay view={fakeView()} registry={registry} />);
+    const press = (field: string, key: string, init: KeyboardEventInit) =>
+      act(() => {
+        container.querySelector(field)?.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init }));
+      });
+    for (const field of ['.notes-find-input', '.notes-find-replace-input']) {
+      press(field, 'Enter', { keyCode: 229 });
+      press(field, 'Escape', { isComposing: true });
+    }
+    expect(findState.next).not.toHaveBeenCalled();
+    expect(findState.replaceCurrent).not.toHaveBeenCalled();
+    expect(findState.close).not.toHaveBeenCalled();
+    press('.notes-find-replace-input', 'Enter', {});
+    expect(findState.replaceCurrent).toHaveBeenCalledOnce();
+  });
+
   it('counts the current match and marks a query with no matches', () => {
     findState.query = 'enzyme';
     findState.count = 3;

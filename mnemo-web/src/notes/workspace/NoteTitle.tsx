@@ -10,6 +10,7 @@ import {
 } from 'react';
 
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from '@/components/ui/context-menu';
+import { isComposingKey } from '@/lib/composing';
 import { cn } from '@/lib/utils';
 
 import { SpellingMenuRows } from '../proofing/SpellingMenuRows';
@@ -102,7 +103,7 @@ export function NoteTitle({
     byKeyboard.current = fromKeyboard !== null;
     const found = fromKeyboard ?? issueAtPoint(event.clientX, event.clientY);
     setOpen(found ? { issue: found } : null);
-    // Radix opens unless the event is answered so a press off a flagged word stays shut.
+    // Radix opens the menu unless the event is prevented. A press outside a flagged word opens nothing.
     if (found === null) event.preventDefault();
   };
 
@@ -194,8 +195,8 @@ export function NoteTitle({
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLHeadingElement>) => {
+    if (isComposingKey(event)) return;
     const opensMenu =
-      !event.nativeEvent.isComposing &&
       !event.ctrlKey &&
       !event.metaKey &&
       ((event.key === 'Enter' && event.altKey && !event.shiftKey) ||

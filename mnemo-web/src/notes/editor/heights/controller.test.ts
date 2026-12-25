@@ -14,7 +14,7 @@ const api = vi.hoisted(() => ({
 vi.mock('./api', () => api);
 
 const modal = vi.hoisted(() => ({ open: false }));
-vi.mock('@/lib/modal-open', () => ({ isModalOpen: () => modal.open }));
+vi.mock('@/lib/modal', () => ({ isPageCovered: () => modal.open }));
 
 const { attachHeightCache } = await import('./controller');
 
@@ -83,7 +83,7 @@ describe('attachHeightCache', () => {
     announceWidth(720);
 
     await vi.waitFor(() => {
-      expect(cache.stats().hitsAtStart).toBe(3);
+      expect(cache.stats().exact).toBe(3);
     });
     const written = [...editor.view.dom.children].map((el) => (el as HTMLElement).style.getPropertyValue('contain-intrinsic-size'));
     expect(written).toEqual(['auto 26.5px', 'auto 52.75px', 'auto 80px']);
@@ -175,7 +175,7 @@ describe('attachHeightCache', () => {
     announceWidth(720);
     await cache.fill();
 
-    expect(cache.stats()).toMatchObject({ blocks: 2, exact: 2, hitsAtStart: 0 });
+    expect(cache.stats()).toMatchObject({ blocks: 2, exact: 2 });
     cache.destroy();
   });
 

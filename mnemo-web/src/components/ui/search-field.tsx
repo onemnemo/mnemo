@@ -1,4 +1,5 @@
 import { AppIcon } from "@/components/icon/AppIcon"
+import { isComposingKey } from "@/lib/composing"
 import { cn } from "@/lib/utils"
 
 export function SearchField({
@@ -40,7 +41,7 @@ export function SearchField({
         value={value}
         onChange={(event) => onChange(event.target.value)}
         onKeyDown={(event) => {
-          if (event.nativeEvent.isComposing) return
+          if (isComposingKey(event)) return
           if (event.key === "Enter") onEnter?.()
           else if (event.key === "Escape" && clearOnEscape) {
             if (value) {

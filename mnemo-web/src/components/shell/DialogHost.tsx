@@ -4,7 +4,8 @@ import { useEffect, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { DIALOG_WIDTH_CLASS } from "@/components/ui/dialog-size"
 import { TextField } from "@/components/ui/text-field"
-import { useModalOpen } from "@/lib/modal-open"
+import { escapeHandler, isComposingKey } from "@/lib/composing"
+import { usePageCover } from "@/lib/modal"
 import { useFocusReturn } from "@/lib/return-focus"
 import { useDialogStore } from "@/stores/dialog"
 
@@ -20,7 +21,7 @@ export function DialogHost() {
   }, [request])
 
   const open = request != null
-  useModalOpen(open)
+  usePageCover(open)
   const focusReturn = useFocusReturn()
 
   function cancel() {
@@ -44,6 +45,7 @@ export function DialogHost() {
         <Dialog.Content
           {...focusReturn}
           data-app-dialog=""
+          onEscapeKeyDown={escapeHandler()}
           {...(request?.message ? {} : { "aria-describedby": undefined })}
           className={`animate-dialog-in fixed left-1/2 top-1/2 z-50 ${DIALOG_WIDTH_CLASS.sm} -translate-x-1/2 -translate-y-1/2 rounded-dialog bg-surface-float p-5 shadow-pop focus:outline-none`}
         >
@@ -63,7 +65,7 @@ export function DialogHost() {
                   onChange={(e) => setValue(e.target.value)}
                   placeholder={request.placeholder}
                   onKeyDown={(e) => {
-                    if (e.key === "Enter") accept()
+                    if (e.key === "Enter" && !isComposingKey(e)) accept()
                   }}
                   className="mt-3.5 w-full"
                 />
