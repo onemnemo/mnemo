@@ -66,10 +66,15 @@ export function NotePeek({
 // Editable unless its page is open behind the peek, or it is in the trash.
 function RowBody({ databaseId, noteId, refresh, head }: { databaseId: string; noteId: string; refresh: number; head?: PeekPageHead }) {
   const onPage = useNoteHeld("page", noteId)
+  const editing = useNoteHeld("peek", noteId)
   const row = useRow(databaseId, noteId)
   const readOnly = <NoteBody noteId={noteId} refresh={refresh} head={head} isRow />
-  if (row.status === "loading") return null
-  if (onPage || row.status !== "ready" || row.row.held) return readOnly
+  if (onPage) return readOnly
+  // An open editor stays when its row is trashed elsewhere because it can hold text that is not saved yet.
+  if (!editing) {
+    if (row.status === "loading") return null
+    if (row.status !== "ready" || row.row.held) return readOnly
+  }
   return <RowPageEditor noteId={noteId} maxBlocks={PEEK_MAX_BLOCKS} readOnly={readOnly} />
 }
 

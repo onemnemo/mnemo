@@ -188,7 +188,7 @@ export function EditorContextMenu({
     byKeyboard.current = !fromPress;
     const offer = fromPress ? snapshot : snapshotFor(null, null, proofing && view ? issueAtSelection(view) : null);
     if (!fromPress) setSnapshot(offer);
-    // Radix opens on this event unless it is prevented. An empty offer therefore stays shut.
+    // Radix opens on this event unless it is prevented. With nothing to offer the menu does not open.
     if (offer === null) event.preventDefault();
   };
 

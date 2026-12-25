@@ -9,6 +9,8 @@ import type { NoteSummaryDto } from "@/api/types"
 
 import { navigate } from "@/app/router"
 
+import { holdNote } from "@/notes/edit/note-places"
+
 import { setPeekStudy } from "./renderers/deck-study"
 import { usePeekStore, type PeekItem } from "./store"
 import { usePeekSubject } from "./usePeekSubject"
@@ -155,6 +157,28 @@ describe("usePeekSubject and the library list", () => {
     })
 
     expect(fetchSpy).toHaveBeenCalledTimes(1)
+    expect(closePeek).toHaveBeenCalledTimes(1)
+  })
+
+  it("stays open on a note that leaves the list while it is edited in the peek", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    client.setQueryData(NOTE_LIST_KEY, [summary("n1", "Mitochondria")])
+    const closePeek = vi.fn()
+    usePeekStore.setState({ closePeek, item: { kind: "note", id: "n1" }, back: [] })
+    fetchSpy.mockImplementation(() =>
+      Promise.resolve(new Response(JSON.stringify([]), { headers: { "Content-Type": "application/json" } })),
+    )
+    const release = holdNote("peek", "n1")
+    await render(client, { kind: "note", id: "n1" })
+
+    await act(async () => {
+      await client.invalidateQueries({ queryKey: ["notes"] })
+      await new Promise((resolve) => setTimeout(resolve, 10))
+    })
+    expect(title()).toBe("Mitochondria")
+    expect(closePeek).not.toHaveBeenCalled()
+
+    await act(async () => release())
     expect(closePeek).toHaveBeenCalledTimes(1)
   })
 

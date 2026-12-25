@@ -7,6 +7,7 @@ import { deckQueryOptions } from "@/flashcards/deck/api"
 import { useT } from "@/i18n/useT"
 import { useMindmap } from "@/mindmap/api"
 import { useNotesQuery } from "@/notes/api"
+import { useNoteHeld } from "@/notes/edit/note-places"
 
 import type { PeekPageHead } from "./renderers/NotePeek"
 import { useDeckStudy } from "./renderers/deck-study"
@@ -30,7 +31,7 @@ export function openFullFromPeek(key: string, ...params: readonly string[]): voi
   usePeekStore.getState().closePeek()
 }
 
-// A note that leaves the library list closes the peek.
+// A note that leaves the library list closes the peek, unless it is being edited there.
 export function usePeekSubject(item: PeekItem | null): PeekSubject {
   const t = useT()
   // Reads the shared list without owning it so a peek does not fetch the corpus for one title.
@@ -43,11 +44,16 @@ export function usePeekSubject(item: PeekItem | null): PeekSubject {
   const deck = useQuery({ ...deckQueryOptions(deckId ?? ""), enabled: deckId !== null })
 
   const noteId = item?.kind === "note" ? item.id : null
-  const entry = noteId === null ? undefined : notes.data?.find((note) => note.id === noteId)
+  const listed = noteId === null ? undefined : notes.data?.find((note) => note.id === noteId)
+  // An open editor closes the peek itself. A note trashed elsewhere can still hold text that is not saved yet.
+  const editing = useNoteHeld("peek", noteId ?? "")
+  const lastListed = useRef(listed)
+  if (listed) lastListed.current = listed
+  const entry = listed ?? (editing && lastListed.current?.id === noteId ? lastListed.current : undefined)
   // A row has its database before the list does, and its title as soon as it is typed.
   const databaseId = (item?.kind === "note" ? item.row?.databaseId : undefined) ?? entry?.databaseId ?? undefined
   const row = useQuery({ ...databaseRowQueryOptions(databaseId, noteId ?? undefined), enabled: false }).data
-  const missed = noteId !== null && notes.isSuccess && entry === undefined
+  const missed = noteId !== null && notes.isSuccess && entry === undefined && !editing
 
   // A miss is asked about once because the note may be new. The flag stops a replayed effect asking twice.
   const seen = useRef<{ id: string; at: number; asked: boolean } | null>(null)

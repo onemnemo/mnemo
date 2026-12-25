@@ -8,6 +8,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import type { EditorView } from "prosemirror-view"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import { invalidateNote } from "@/notes/api"
 import { clearBuilt } from "@/notes/edit/built-note-cache"
 import { block, span } from "@/notes/editor/mapper/fixtures"
 import { serializeBlocks } from "@/notes/model/wire"
@@ -15,6 +16,7 @@ import { saveOpenNotes } from "@/notes/save/open-note"
 import { NotePane } from "@/notes/workspace/NotePane"
 
 import { NotePeek } from "./renderers/NotePeek"
+import { usePeekStore } from "./store"
 
 const views = vi.hoisted(() => ({ open: [] as unknown[] }))
 vi.mock("@/notes/editor/view/mount", async (original) => {
@@ -48,6 +50,7 @@ let stored: { ver: number; text: string }
 let saves: number
 let releaseSave: (() => void) | null
 let holdSaves: boolean
+let readStatus: number
 
 const answer = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status, headers: { "Content-Type": "application/json" } })
 
@@ -61,6 +64,7 @@ async function respond(url: string, init?: RequestInit): Promise<Response> {
     return answer({ outcome: "Applied", ver: stored.ver })
   }
   if (/\/notes\/r1$/.test(url)) {
+    if (readStatus !== 200) return answer({}, readStatus)
     return answer({ id: "r1", sid: "abc123", ver: stored.ver, title: "Granite", content: "", blocks: serializeBlocks([block("Text", [span(stored.text)])]), databaseId: "db", tags: [] })
   }
   return answer([])
@@ -97,6 +101,7 @@ beforeEach(() => {
   stored = { ver: 1, text: "" }
   saves = 0
   holdSaves = false
+  readStatus = 200
   releaseSave = null
   clearBuilt()
   vi.stubGlobal("fetch", vi.fn((url: string, init?: RequestInit) => respond(String(url), init)))
@@ -179,6 +184,30 @@ describe("a row's page in the side peek", () => {
     releaseSave!()
     await settle()
     expect(host.querySelector('[data-testid="page"]')?.textContent).toBe("2:Mica")
+  })
+
+  it("keeps unsaved text and shows the banner when the row is trashed elsewhere", async () => {
+    render(true, false)
+    await settle()
+    type("Mica")
+    held.row = true
+    readStatus = 404
+    render(true, false)
+    await act(async () => void (await invalidateNote(client, "r1")))
+    await settle()
+
+    expect(host.querySelector('[data-testid="note-remote-banner"]')?.getAttribute("data-remote")).toBe("deleted")
+    expect(host.querySelector(".ProseMirror")?.textContent).toBe("Mica")
+  })
+
+  it("closes when the row is deleted and nothing is unsaved", async () => {
+    usePeekStore.setState({ item: { kind: "note", id: "r1" }, back: [] })
+    render(true, false)
+    await settle()
+    readStatus = 404
+    await act(async () => void (await invalidateNote(client, "r1")))
+    await settle()
+    expect(usePeekStore.getState().item).toBeNull()
   })
 
   it("does not take edits for a row in the trash", async () => {

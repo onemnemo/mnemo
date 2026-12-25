@@ -55,10 +55,20 @@ describe("library sync", () => {
     ])
   })
 
-  it("refetches the shared tree and every module list after a folder write elsewhere", () => {
+  it("refetches the shared tree and every module list but not note bodies after a folder write elsewhere", () => {
     libraryChanged("library", "another-window")
 
-    expect(invalidated()).toEqual([["library"], ["notes"], ["flashcards"], ["mindmap"]])
+    expect(invalidated()).toEqual([["library"], ["databases", "list"], ["notes"], ["flashcards"], ["mindmap"]])
+    const options = invalidate.mock.calls[2][0] as { predicate: (query: { queryKey: unknown[] }) => boolean }
+    expect(options.predicate({ queryKey: ["notes", "note", "n"] })).toBe(false)
+  })
+
+  it("forgets closed notes after a folder write elsewhere, since the folder can have taken them", () => {
+    client.setQueryData(["notes", "note", "idle"], { id: "idle" })
+
+    libraryChanged("library", "another-window")
+
+    expect(client.getQueryData(["notes", "note", "idle"])).toBeUndefined()
   })
 
   it("reads only the database queries again for the databases scope, not the tree or the note library", () => {
