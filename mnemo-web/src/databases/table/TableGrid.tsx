@@ -38,11 +38,12 @@ import { RowMenuItems } from "./RowMenu"
 import { groupAcceptsDrops, type DragItem, type RowMove } from "./row-drag"
 import type { RowOps } from "./row-menu"
 import { extendRange, headerState, toggleAll, toggleId } from "./row-select"
+import { isTextTarget } from "./history-keys"
 import { TitleEditor } from "./TitleEditor"
 import { useRowDrag } from "./use-row-drag"
 import { toast } from "@/stores/toast"
 
-import { CELLS_FORMAT, parseTsv, readCells, writeClipboard } from "./clipboard"
+import { CELLS_FORMAT, holdsBlock, parseTsv, readCells, writeClipboard } from "./clipboard"
 import { planClear, planFill, planPaste, rangeCopy, type PlanInput } from "./range-plan"
 import { columnAtOffset, columnOffsets, rangeRects } from "./range-geometry"
 import { RowMenuBody } from "./row-menu-body"
@@ -599,9 +600,15 @@ export function TableGrid({
   }
 
   const onPaste = (event: ClipboardEvent<HTMLDivElement>) => {
-    if (event.target !== event.currentTarget) return
+    const intoTable = stateRef.current.editing && isTextTarget(event.target) && holdsBlock(event.clipboardData)
+    if (event.target !== event.currentTarget && !intoTable) return
+    if (!layoutRef.current.editable || !cellEditingRef.current) return
+    if (intoTable) {
+      finishEdit({ ...stateRef.current, editing: false })
+      gridRef.current?.focus({ preventScroll: true })
+    }
     const range = clipboardRange()
-    if (!range || !layoutRef.current.editable || !cellEditingRef.current) return
+    if (!range) return
     event.preventDefault()
     event.stopPropagation()
     const copied = readCells(event.clipboardData?.getData(CELLS_FORMAT) ?? "") ?? undefined

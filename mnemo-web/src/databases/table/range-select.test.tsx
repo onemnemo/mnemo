@@ -290,6 +290,32 @@ describe("selecting a range", () => {
     expect(useToastStore.getState().toasts).toHaveLength(1)
   })
 
+  it.each(["title", "note"])("pastes several cells into the table while %s is being edited", async (columnId) => {
+    mount()
+    const target = cell("r1", columnId)
+    down("r1", columnId)
+    // A click only selects a text cell. Enter opens it.
+    act(() => {
+      target.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, button: 0, detail: 1 }))
+    })
+    if (columnId !== "title") key("Enter")
+    await act(() => vi.waitFor(() => expect(document.activeElement?.matches("input, textarea")).toBe(true)))
+    const field = document.activeElement!
+    const paste = (html: string, text: string) => {
+      const event = Object.assign(new Event("paste", { bubbles: true, cancelable: true }), { clipboardData: { getData: (format: string) => (format === "text/plain" ? text : format === "text/html" ? html : "") } })
+      act(() => {
+        field.dispatchEvent(event)
+      })
+      return event
+    }
+    expect(paste("<table><tr><td>a</td></tr></table>", "a").defaultPrevented).toBe(false)
+    expect(paste("", "a\tb").defaultPrevented).toBe(false)
+    expect(paste("<table><tr><td>a</td></tr><tr><td>b</td></tr></table>", "a\r\nb").defaultPrevented).toBe(true)
+    await settle()
+    expect(batches()).toHaveLength(1)
+    expect(batches()[0].writes.map((write) => write.noteId)).toEqual(["r1", "r2"])
+  })
+
   it("leaves a paste alone while a field is open and in a read only table", async () => {
     mount(false)
     down("r1", "qty")

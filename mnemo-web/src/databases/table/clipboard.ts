@@ -124,6 +124,13 @@ export function readCells(json: string): CopiedBlock | null {
   return found as unknown as CopiedBlock
 }
 
+/** Whether the clipboard has more than one table cell. Plain text with tabs does not count. */
+export function holdsBlock(data: Pick<DataTransfer, "getData">): boolean {
+  if (!/<table[\s>]/i.test(data.getData("text/html"))) return false
+  const rows = parseTsv(data.getData("text/plain"))
+  return rows.length > 1 || (rows[0]?.length ?? 0) > 1
+}
+
 /** Types whose stored value means the same in any column of the type. Option ids belong to their property. */
 const OPTION_FREE = new Set(["text", "url", "email", "phone", "number", "date", "check"])
 
