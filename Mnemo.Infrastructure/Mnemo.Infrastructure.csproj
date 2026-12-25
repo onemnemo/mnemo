@@ -8,7 +8,7 @@
   <ItemGroup>
     <PackageReference Include="Markdig" Version="0.37.0" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.15" />
-    <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.15" />
+    <PackageReference Include="Microsoft.Extensions.Http" Version="11.0.1" />
     <PackageReference Include="Velopack" Version="0.0.1298" />
     <PackageReference Include="WeCantSpell.Hunspell" Version="7.0.1" />
     <PackageReference Include="ZstdSharp.Port" Version="0.9.1" />
