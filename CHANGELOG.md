@@ -16,6 +16,8 @@ release takes in the sections of its own betas and release candidates.
 
 ## Unreleased
 
+## 0.10.0-rc.3
+
 Version 0.10.0 adds databases, a new sidebar and French, and makes long notes faster.
 
 Back up before you upgrade. A profile opened in 0.10.0 cannot be opened in 0.9. A copy of the database is made before the first start upgrades it, and is kept in the backups folder for 30 days.
