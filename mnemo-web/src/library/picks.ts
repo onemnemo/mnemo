@@ -7,7 +7,7 @@ import type { TreeRow } from "./tree-model"
 
 // A page drawn under its parent moves with it. It cannot be dragged or selected.
 export function isPickable(row: TreeRow): boolean {
-  return row.kind === "folder" || !row.item.parentNoteId
+  return row.kind === "folder" || !row.nested
 }
 
 export function rangeKeys(rows: readonly TreeRow[], keys: readonly string[], from: string, to: string): string[] {
@@ -34,7 +34,7 @@ export function resolvePicks(
     covered.add(keys[index])
     if (inside) return
     outermost.push(row)
-    if (row.kind === "folder") insideDepth = row.depth
+    insideDepth = row.depth
   })
   return { outermost, covered }
 }

@@ -5,7 +5,7 @@ import {
 } from "@/library/tree/geometry"
 
 import type { FolderWrite, ItemMove, LibraryMovePlan } from "./api"
-import { compareFolders, compareItems, effectiveFolderId, effectiveParentId } from "./tree-model"
+import { compareFolders, compareItems, effectiveFolderId, effectiveParentId, pagesBelow, subPagesByParent } from "./tree-model"
 import type { LibraryFolder, LibraryItem } from "./types"
 
 interface LibraryData {
@@ -47,6 +47,12 @@ export function planAppendMove(
   return { folderWrites: [], itemMoves: [{ kind: item.kind, id: item.id, folderId: destination, order: last + 1 }] }
 }
 
+// Pages drawn at the top of their folder. The rest follow the page above them.
+function topItems(items: readonly LibraryItem[], under: ReadonlyMap<string, readonly LibraryItem[]>): LibraryItem[] {
+  const nested = new Set([...under.values()].flat())
+  return items.filter((item) => !item.databaseId && !nested.has(item))
+}
+
 function refSiblings(target: TreeDropTarget, data: LibraryData): { id: string; key: string }[] {
   const known = new Set(data.folders.map((folder) => folder.id))
   if (known.has(target.refId ?? "")) {
@@ -56,8 +62,8 @@ function refSiblings(target: TreeDropTarget, data: LibraryData): { id: string; k
       .map(({ id }) => ({ id, key: `folder:${id}` }))
   }
   const ref = data.items.find((item) => item.id === target.refId)
-  return data.items
-    .filter((item) => item.kind === ref?.kind && !item.parentNoteId && effectiveFolderId(item, known) === target.parentId)
+  return topItems(data.items, subPagesByParent(data.items, known))
+    .filter((item) => item.kind === ref?.kind && effectiveFolderId(item, known) === target.parentId)
     .sort(compareItems)
     .map(({ id, kind }) => ({ id, key: `${kind}:${id}` }))
 }
@@ -158,12 +164,12 @@ export function planLibraryMove(
   const item = data.items.find((candidate) => candidate.id === handle.id && candidate.kind === handle.itemKind)
   if (!item) return EMPTY
 
-  const siblings = data.items
+  const under = subPagesByParent(data.items, known)
+  const siblings = topItems(data.items, under)
     .filter(
       (other) =>
         other.kind === item.kind &&
         other.id !== item.id &&
-        !other.parentNoteId &&
         effectiveFolderId(other, known) === destination,
     )
     .sort(compareItems)
@@ -180,5 +186,8 @@ export function planLibraryMove(
     if (!folderChanged && other.order === order) return
     itemMoves.push({ kind: other.kind, id: other.id, folderId: destination, order })
   })
+  if (item.kind === "note" && effectiveFolderId(item, known) !== destination) {
+    for (const page of pagesBelow(item.id, under)) itemMoves.push({ kind: "note", id: page.id, folderId: destination, order: page.order })
+  }
   return { folderWrites: [], itemMoves }
 }

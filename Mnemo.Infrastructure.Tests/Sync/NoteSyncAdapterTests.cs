@@ -154,7 +154,7 @@ public sealed class NoteSyncAdapterTests
         var result = await adapter.ApplyAsync("n1", null, current, default);
 
         Assert.Equal(SyncApplyStatus.Applied, result.Status);
-        Assert.Equal(new TrashDeleteRequest("note", "n1"), Assert.Single(trash.Requests));
+        Assert.Equal(new TrashDeleteRequest("note", "n1", Alone: true), Assert.Single(trash.Requests));
         Assert.Null(await h.Notes.GetNoteAsync("n1"));
     }
 
@@ -175,6 +175,38 @@ public sealed class NoteSyncAdapterTests
         Assert.Equal(2, stored!.Blocks.Count);
         Assert.Equal(0, await h.Trash.CountAsync());
         Assert.Equal(result.StoredBody, Assert.Single(await adapter.ScanAsync(default)).Body);
+    }
+
+    [Fact]
+    public async Task A_remote_delete_of_a_page_leaves_the_sub_pages_the_other_device_kept()
+    {
+        await using var h = await Mnemo.Infrastructure.Tests.ImportExport.NotesMarkdownImportHarness.CreateAsync();
+        var page = await h.SeedAsync(NoteOf("Cells", Para("b1", "x")));
+        var child = await h.SeedAsync(new Note { NoteId = "n2", Title = "Mitosis", ParentNoteId = page.NoteId });
+        var adapter = new NoteSyncAdapter(h.Notes, h.Folders, h.Trash, h.Storage, h.Store, h.Store);
+        var local = (await adapter.ScanAsync(default)).Single(entity => entity.Id == page.NoteId).Body;
+
+        await adapter.ApplyAsync(page.NoteId, null, local, default);
+
+        Assert.Equal(child.NoteId, Assert.Single(await adapter.ScanAsync(default)).Id);
+    }
+
+    [Fact]
+    public async Task An_edit_to_a_sub_page_that_was_deleted_with_its_parent_brings_back_only_that_page()
+    {
+        await using var h = await Mnemo.Infrastructure.Tests.ImportExport.NotesMarkdownImportHarness.CreateAsync();
+        var page = await h.SeedAsync(NoteOf("Cells", Para("b1", "x")));
+        var child = await h.SeedAsync(new Note { NoteId = "n2", Title = "Mitosis", ParentNoteId = page.NoteId, Blocks = [Para("b2", "y")] });
+        await h.Trash.DeleteAsync([new TrashDeleteRequest("note", page.NoteId)]);
+        var adapter = new NoteSyncAdapter(h.Notes, h.Folders, h.Trash, h.Storage, h.Store, h.Store);
+
+        var edited = Body(new Note { NoteId = "n2", Title = "Mitosis", ParentNoteId = page.NoteId, CreatedAt = child.CreatedAt, Blocks = [Para("b2", "edited elsewhere")] });
+        var result = await adapter.ApplyAsync(child.NoteId, edited, null, default);
+
+        Assert.Equal(SyncApplyStatus.Applied, result.Status);
+        Assert.NotNull(await h.Notes.GetNoteAsync(child.NoteId));
+        Assert.Null(await h.Notes.GetNoteAsync(page.NoteId));
+        Assert.Equal(1, await h.Trash.CountAsync());
     }
 
     [Fact]

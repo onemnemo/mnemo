@@ -20,7 +20,7 @@ export function rowPositions(depths: readonly number[]): RowPosition[] {
 export function modelMeasuredRows(rows: readonly TreeRow[], surface: Box, sample: Box, stride: number): MeasuredRow[] {
   return rows.map((row, index) => ({
     key: treeKeyOf(row),
-    kind: row.kind === "folder" ? "folder" : row.item.parentNoteId ? "child" : "note",
+    kind: row.kind === "folder" ? "folder" : row.nested ? "child" : "note",
     id: row.id,
     depth: row.depth,
     folderId: row.kind === "folder" ? row.id : row.item.folderId,

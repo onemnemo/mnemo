@@ -17,6 +17,8 @@ export interface ItemRowModel {
   item: LibraryItem
   childCount: number
   expanded: boolean
+  /** Drawn under its parent page and moves with it. */
+  nested: boolean
 }
 
 export type TreeRow = FolderRowModel | ItemRowModel
@@ -132,7 +134,7 @@ function shownItems(items: readonly LibraryItem[], filter: LibraryFilter): Libra
   return items.filter((item) => kinds.includes(item.kind))
 }
 
-export interface ShownInTree {
+interface ShownInTree {
   items: readonly LibraryItem[]
   /** For each note left out, the nearest note above it that is drawn. */
   standIn: ReadonlyMap<string, string>
@@ -162,6 +164,37 @@ export function withoutRows(items: readonly LibraryItem[]): ShownInTree {
     if (above) standIn.set(note.id, above)
   }
   return { items: items.filter((item) => item.kind !== "note" || !hidden.has(item.id)), standIn }
+}
+
+/** The pages under each page that are drawn there. A sub-page filed in another folder than its parent is drawn on its own. */
+export function subPagesByParent(items: readonly LibraryItem[], known: ReadonlySet<string>): ReadonlyMap<string, readonly LibraryItem[]> {
+  const notes = new Map(items.filter((item) => item.kind === "note").map((item) => [item.id, item]))
+  const under = new Map<string, LibraryItem[]>()
+  for (const note of notes.values()) {
+    // A row is drawn in its database and follows it.
+    const parent = note.parentNoteId && !note.databaseId ? notes.get(note.parentNoteId) : undefined
+    if (!parent || parent.id === note.id || effectiveFolderId(parent, known) !== effectiveFolderId(note, known)) continue
+    const list = under.get(parent.id)
+    if (list) list.push(note)
+    else under.set(parent.id, [note])
+  }
+  return under
+}
+
+/** Every page below one page, parents before their sub-pages. */
+export function pagesBelow(id: string, under: ReadonlyMap<string, readonly LibraryItem[]>): LibraryItem[] {
+  const found: LibraryItem[] = []
+  const seen = new Set([id])
+  const pending = [id]
+  for (let at = 0; at < pending.length; at++) {
+    for (const child of under.get(pending[at]) ?? []) {
+      if (seen.has(child.id)) continue
+      seen.add(child.id)
+      found.push(child)
+      pending.push(child.id)
+    }
+  }
+  return found
 }
 
 // Sorted so every caller breaks a loop in the same place.
@@ -198,14 +231,14 @@ export function buildLibraryTree({ folders, items, filter, collapsed, expandedNo
     const sorted = shownItems(list, filter).sort(
       (a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) || compareItems(a, b),
     )
-    const stack = sorted.map((item) => ({ item, depth })).reverse()
+    const stack = sorted.map((item) => ({ item, depth, nested: false })).reverse()
     while (stack.length > 0) {
-      const { item, depth: level } = stack.pop()!
+      const { item, depth: level, nested } = stack.pop()!
       const children = item.kind === "note" ? (hierarchy.childrenOf.get(item.id) ?? []) : []
       const expanded = children.length > 0 && expandedNotes.has(item.id)
-      rows.push({ kind: "item", id: item.id, depth: level, item, childCount: children.length, expanded })
+      rows.push({ kind: "item", id: item.id, depth: level, item, childCount: children.length, expanded, nested })
       if (!expanded) continue
-      for (let i = children.length - 1; i >= 0; i--) stack.push({ item: children[i], depth: level + 1 })
+      for (let i = children.length - 1; i >= 0; i--) stack.push({ item: children[i], depth: level + 1, nested: true })
     }
   }
 

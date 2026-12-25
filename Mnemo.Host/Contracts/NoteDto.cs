@@ -81,6 +81,9 @@ public sealed record NoteDto(
         model.Tags);
 }
 
+/// <summary>The trash entry that brings a note back. Null when the note has none of its own.</summary>
+public sealed record NoteTrashEntryDto(string? EntryId);
+
 /// <summary>Its position is assigned by the server.</summary>
 public sealed record CreateNoteDto(string? Title, string? FolderId, string? ParentNoteId);
 

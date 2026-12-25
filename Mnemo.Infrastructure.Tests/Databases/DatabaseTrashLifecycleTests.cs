@@ -259,7 +259,6 @@ public sealed class DatabaseTrashLifecycleTests : IAsyncLifetime
         await AssertCorpusConsistentAsync();
     }
 
-    // ---- Folder trash ------------------------------------------------------------------------------
 
     [Fact]
     public async Task A_database_moved_out_of_a_folder_keeps_its_rows_when_the_folder_is_trashed_and_expires()
@@ -310,6 +309,42 @@ public sealed class DatabaseTrashLifecycleTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_page_takes_its_sub_pages_but_not_its_rows_or_what_is_under_them()
+    {
+        await SeedAsync("host", "db-1", 2);
+        await SaveUnderAsync("child", "host");
+        await SaveUnderAsync("row-child", "row-0");
+
+        var entry = await DeleteNoteAsync("host");
+
+        Assert.Equal(["child", "host"], (await HeldAsync()).Keys.Order());
+        Assert.Equal(1, (await _trash.ListAsync(new TrashListQuery(Limit: 10))).Entries[0].Entry.ContainedCount);
+
+        Assert.Equal(TrashRestoreOutcome.Restored, Assert.Single(await _trash.RestoreAsync([entry])).Outcome);
+        Assert.Empty(await HeldAsync());
+        Assert.Equal(["row-0", "row-1"], (await _databases.ListRowsAsync("db-1")).Select(r => r.NoteId).Order());
+    }
+
+    [Fact]
+    public async Task A_deleted_row_takes_the_pages_under_it()
+    {
+        await SeedAsync("host", "db-1", 2);
+        await SaveUnderAsync("row-child", "row-0");
+
+        var entry = await DeleteNoteAsync("row-0");
+
+        Assert.Equal(["row-0", "row-child"], (await HeldAsync()).Keys.Order());
+        await _trash.RestoreAsync([entry]);
+        Assert.Empty(await HeldAsync());
+    }
+
+    private async Task SaveUnderAsync(string noteId, string parentId)
+    {
+        var put = await _profile.Notes.PutAsync(new Note { NoteId = noteId, Title = noteId, ParentNoteId = parentId });
+        Assert.Equal(NoteCommitOutcome.Applied, put.Outcome);
+    }
+
+    [Fact]
     public async Task The_confirm_count_and_the_capture_leave_row_notes_out()
     {
         var folder = await FolderAsync("Work");
@@ -328,6 +363,7 @@ public sealed class DatabaseTrashLifecycleTests : IAsyncLifetime
         Assert.Equal(2, (await _trash.ListAsync(new TrashListQuery(Limit: 10))).Entries[0].Entry.ContainedCount);
     }
 
+    // ---- Fail closed -------------------------------------------------------------------------------
 
     [Fact]
     public async Task A_folder_source_over_a_store_with_no_participant_refuses_to_count_hold_or_purge_while_database_records_exist()

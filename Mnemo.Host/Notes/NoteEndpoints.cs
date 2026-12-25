@@ -11,6 +11,7 @@ using Mnemo.Host.Databases;
 using Mnemo.Host.Trash;
 using Mnemo.Infrastructure.Services.Databases.Model;
 using Mnemo.Infrastructure.Services.Databases.Persistence;
+using Mnemo.Infrastructure.Services.Notes.Persistence;
 using Mnemo.Infrastructure.Services.Notes.Trash;
 using static Mnemo.Host.Contracts.Input;
 
@@ -242,6 +243,11 @@ public static class NoteEndpoints
                 ? Results.NotFound(new ErrorDto("unknown_note", $"No note '{id}'."))
                 : Results.Ok(TrashActionDto.FromModel(action));
         }).RequireNotesMigrated().RequireTrash();
+
+        // A sub-page is in the trash under the entry of the page above it. Its own id is not in the list.
+        endpoints.MapGet("/api/notes/{id}/trash-entry", async (string id, INoteTrashStore store, CancellationToken cancellationToken) =>
+            new NoteTrashEntryDto(await store.FindNoteEntryAsync(id, cancellationToken).ConfigureAwait(false)))
+            .RequireNotesMigrated().RequireTrash();
 
         // Metadata is not part of the version so renames do not move it.
         endpoints.MapPut("/api/notes/{id}/content", async (

@@ -10,9 +10,9 @@ import {
 } from "@/events/types"
 import { databaseListKey, databasesKey, invalidateDatabase } from "@/databases/api"
 import { invalidateFlashcardLibrary } from "@/flashcards/api"
-import { refreshAfterFolderWrite } from "@/library/api"
+import { refreshAfterOutsideFolderWrite } from "@/library/api"
 import { invalidateLibrary } from "@/library/keys"
-import { dropAllIdleNotes, dropIdleNote, invalidateNoteLibrary } from "@/notes/api"
+import { dropIdleNote, invalidateNoteLibrary } from "@/notes/api"
 
 // Refetches lists after a write from elsewhere. The echo of this window's own writes is skipped.
 export function installLibrarySync(client: QueryClient): () => void {
@@ -32,7 +32,7 @@ export function installLibrarySync(client: QueryClient): () => void {
     }
 
     // The shared tree lists every module's items. Any scope refetches it.
-    if (notice.scope === "library") refreshAfterFolderWrite(client)
+    if (notice.scope === "library") refreshAfterOutsideFolderWrite(client)
     else invalidateLibrary(client)
     if (notice.scope === "notes") void invalidateNoteLibrary(client)
     else if (notice.scope === "flashcards") void invalidateFlashcardLibrary(client)
@@ -48,10 +48,8 @@ export function installLibrarySync(client: QueryClient): () => void {
 
   // Notices may have been lost while the stream was down. Everything shown is refetched.
   const offReconnect = onAppEvent(EventType.Reconnected, () => {
-    dropAllIdleNotes(client)
-    void invalidateNoteLibrary(client)
     void invalidateFlashcardLibrary(client)
-    refreshAfterFolderWrite(client)
+    refreshAfterOutsideFolderWrite(client)
     void client.invalidateQueries({ queryKey: databasesKey })
   })
 

@@ -32,6 +32,13 @@ public interface ITrashSource
     /// <remarks>Idempotent for the same entry id.</remarks>
     Task<TrashSnapshot?> CaptureAsync(string itemId, string entryId, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Captures the item without the items that would go with it. The same as <see cref="CaptureAsync"/> for a kind
+    /// that has none.
+    /// </summary>
+    Task<TrashSnapshot?> CaptureAloneAsync(string itemId, string entryId, CancellationToken cancellationToken = default) =>
+        CaptureAsync(itemId, entryId, cancellationToken);
+
     async Task<IReadOnlyDictionary<string, TrashSnapshot>> CaptureManyAsync(
         IReadOnlyDictionary<string, string> entryIdsByItem,
         CancellationToken cancellationToken = default)

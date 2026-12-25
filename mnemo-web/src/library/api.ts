@@ -1,8 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
-import { apiFetch, apiSend, ApiError } from "@/api/client"
-import { readNoteSummary } from "@/notes/api"
+import { apiFetch, apiSend, ApiError, jsonBody } from "@/api/client"
+import { dropAllIdleNotes, invalidateNoteLibrary, readNoteSummary } from "@/notes/api"
 import { metadataUpdateOf } from "@/notes/note-metadata"
+import { saveOpenNotes } from "@/notes/save/open-note"
 import type { TrashActionDto } from "@/trash/types"
 
 import { invalidateLibrary, libraryItemsKey, libraryKey } from "./keys"
@@ -13,10 +14,6 @@ import type { LibraryFolder, LibraryItem } from "./types"
 const foldersKey = [...libraryKey, "folders"] as const
 // Every write that changes how an item shows or where it sits invalidates the library key.
 const LIBRARY_STALE_MS = 5 * 60_000
-
-function json(body: unknown, method = "POST"): RequestInit {
-  return { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }
-}
 
 interface LibraryData {
   folders: LibraryFolder[]
@@ -52,16 +49,24 @@ export function useLibraryData(): LibraryData {
 const EMPTY_FOLDERS: LibraryFolder[] = []
 const EMPTY_ITEMS: LibraryItem[] = []
 
-// Note, deck and map queries are separate and must refresh too.
-export function refreshAfterFolderWrite(client: QueryClient): void {
+// Note, deck and map queries are separate and must refresh too. This also reads open notes and open card forms again.
+function refreshAfterFolderWrite(client: QueryClient): void {
   invalidateLibrary(client)
   for (const queryKey of [["notes"], ["flashcards"], ["mindmap"]]) void client.invalidateQueries({ queryKey })
+}
+
+/** For a folder write made outside this window. The body of an open note is left to its editor. */
+export function refreshAfterOutsideFolderWrite(client: QueryClient): void {
+  invalidateLibrary(client)
+  dropAllIdleNotes(client)
+  void invalidateNoteLibrary(client)
+  for (const queryKey of [["flashcards"], ["mindmap"]]) void client.invalidateQueries({ queryKey })
 }
 
 export function useCreateLibraryFolder() {
   const client = useQueryClient()
   return useMutation<LibraryFolder, ApiError, { name: string; parentId: string | null }>({
-    mutationFn: (body) => apiFetch<LibraryFolder>("/library/folders", json(body)),
+    mutationFn: (body) => apiFetch<LibraryFolder>("/library/folders", jsonBody(body)),
     onSuccess: () => refreshAfterFolderWrite(client),
   })
 }
@@ -75,13 +80,17 @@ export interface FolderWrite {
 }
 
 function writeFolder({ id, ...body }: FolderWrite): Promise<void> {
-  return apiSend(`/library/folders/${id}`, json(body, "PUT"))
+  return apiSend(`/library/folders/${id}`, jsonBody(body, "PUT"))
 }
 
 export function useDeleteLibraryFolder() {
   const client = useQueryClient()
   return useMutation<TrashActionDto, ApiError, string>({
-    mutationFn: (id) => apiFetch<TrashActionDto>(`/library/folders/${id}`, { method: "DELETE" }),
+    mutationFn: async (id) => {
+      // A page in the folder can be open with text not saved yet.
+      await saveOpenNotes()
+      return apiFetch<TrashActionDto>(`/library/folders/${id}`, { method: "DELETE" })
+    },
     onSuccess: () => refreshAfterFolderWrite(client),
   })
 }
@@ -108,14 +117,14 @@ export interface ItemMove {
 
 async function writeItemMove(move: ItemMove): Promise<void> {
   if (move.kind === "deck") {
-    await apiSend(`/decks/${move.id}/move`, json({ folderId: move.folderId, sortOrder: move.order }))
+    await apiSend(`/decks/${move.id}/move`, jsonBody({ folderId: move.folderId, sortOrder: move.order }))
   } else if (move.kind === "map") {
-    await apiSend(`/mindmaps/${encodeURIComponent(move.id)}/folder`, json({ folderId: move.folderId }, "PUT"))
+    await apiSend(`/mindmaps/${encodeURIComponent(move.id)}/folder`, jsonBody({ folderId: move.folderId }, "PUT"))
   } else {
     const note = await readNoteSummary(move.id)
     if (!note) return
     const { id, ...body } = metadataUpdateOf(note, { folderId: move.folderId, order: move.order })
-    await apiSend(`/notes/${id}/metadata`, json(body, "PUT"))
+    await apiSend(`/notes/${id}/metadata`, jsonBody(body, "PUT"))
   }
 }
 

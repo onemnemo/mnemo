@@ -159,7 +159,9 @@ internal static class TrashCapture
         TrashSnapshot? captured;
         try
         {
-            captured = await source.CaptureAsync(request.ItemId, entry.Id, cancellationToken).ConfigureAwait(false);
+            captured = request.Alone
+                ? await source.CaptureAloneAsync(request.ItemId, entry.Id, cancellationToken).ConfigureAwait(false)
+                : await source.CaptureAsync(request.ItemId, entry.Id, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex)
         {

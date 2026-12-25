@@ -227,6 +227,124 @@ public sealed class NoteTrashTests
     }
 
     [Fact]
+    public async Task A_page_takes_its_sub_pages_with_it_and_brings_them_back()
+    {
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
+        var folder = await FolderAsync(h, "Geology");
+        var page = await NoteAsync(h, "Rock cycle", folder.FolderId);
+        var child = await SubPageAsync(h, "Granite", page);
+        var grandchild = await SubPageAsync(h, "Quartz", child);
+        var beside = await NoteAsync(h, "Fossils", folder.FolderId);
+        var changes = new List<NoteChange>();
+        h.Store.Changed += (_, change) => changes.Add(change);
+
+        var snapshot = await h.Store.CaptureNoteAsync(page.NoteId, "e1");
+
+        Assert.Equal(2, snapshot!.ContainedCount);
+        Assert.Equal([beside.NoteId], (await h.Notes.GetAllNotesAsync()).Select(n => n.NoteId));
+        Assert.Contains(changes, change => change.Kind == NoteChangeKind.Library);
+        Assert.Equal(2, (await h.Store.CaptureNoteAsync(page.NoteId, "e1"))!.ContainedCount);
+
+        var restore = await h.Store.RestoreNoteAsync("e1");
+
+        Assert.Equal(TrashRestoreOutcome.Restored, restore.Outcome);
+        Assert.Equal(folder.FolderId, restore.DestinationId);
+        Assert.Equal(page.NoteId, (await h.Notes.GetNoteAsync(child.NoteId))!.ParentNoteId);
+        Assert.Equal(child.NoteId, (await h.Notes.GetNoteAsync(grandchild.NoteId))!.ParentNoteId);
+        Assert.Empty(await h.Store.HeldNoteEntryIdsAsync());
+    }
+
+    [Fact]
+    public async Task The_entry_of_a_page_is_found_from_the_sub_pages_it_holds()
+    {
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
+        var folder = await FolderAsync(h, "Geology");
+        var page = await NoteAsync(h, "Rock cycle");
+        var child = await SubPageAsync(h, "Granite", page);
+        var filed = await NoteAsync(h, "Fossils", folder.FolderId);
+        await h.Store.CaptureNoteAsync(page.NoteId, "e1");
+        await h.FolderTrash.CaptureAsync(folder.FolderId, "e2");
+
+        Assert.Equal("e1", await h.Store.FindNoteEntryAsync(child.NoteId));
+        Assert.Null(await h.Store.FindNoteEntryAsync(filed.NoteId));
+        Assert.Null(await h.Store.FindNoteEntryAsync("nope"));
+    }
+
+    [Fact]
+    public async Task A_sub_page_in_another_folder_stays_when_its_parent_goes()
+    {
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
+        var folder = await FolderAsync(h, "Geology");
+        var page = await NoteAsync(h, "Rock cycle");
+        var elsewhere = await SubPageAsync(h, "Granite", page, folder.FolderId);
+
+        var snapshot = await h.Store.CaptureNoteAsync(page.NoteId, "e1");
+
+        Assert.Equal(0, snapshot!.ContainedCount);
+        Assert.NotNull(await h.Notes.GetNoteAsync(elsewhere.NoteId));
+    }
+
+    [Fact]
+    public async Task A_sub_page_deleted_before_its_parent_keeps_its_own_entry()
+    {
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
+        var page = await NoteAsync(h, "Rock cycle");
+        var child = await SubPageAsync(h, "Granite", page);
+        await h.Store.CaptureNoteAsync(child.NoteId, "e1");
+
+        Assert.Equal(0, (await h.Store.CaptureNoteAsync(page.NoteId, "e2"))!.ContainedCount);
+        await h.Store.RestoreNoteAsync("e2");
+
+        Assert.NotNull(await h.Notes.GetNoteAsync(page.NoteId));
+        Assert.Null(await h.Notes.GetNoteAsync(child.NoteId));
+        Assert.Equal(["e1"], await h.Store.HeldNoteEntryIdsAsync());
+    }
+
+    [Fact]
+    public async Task Sub_pages_come_back_to_the_root_with_their_parent_when_the_folder_went_away()
+    {
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
+        var folder = await FolderAsync(h, "Geology");
+        var page = await NoteAsync(h, "Rock cycle", folder.FolderId);
+        var child = await SubPageAsync(h, "Granite", page);
+        await h.Store.CaptureNoteAsync(page.NoteId, "e1");
+        await h.Folders.DeleteFolderAsync(folder.FolderId);
+
+        Assert.Equal(TrashRestoreOutcome.Rooted, (await h.Store.RestoreNoteAsync("e1")).Outcome);
+
+        Assert.Null((await h.Notes.GetNoteAsync(page.NoteId))!.FolderId);
+        Assert.Null((await h.Notes.GetNoteAsync(child.NoteId))!.FolderId);
+    }
+
+    [Fact]
+    public async Task Purging_a_page_destroys_the_sub_pages_that_went_with_it()
+    {
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
+        var page = await NoteAsync(h, "Rock cycle");
+        await SubPageAsync(h, "Granite", page);
+        await h.Store.CaptureNoteAsync(page.NoteId, "e1");
+
+        await h.Store.PurgeNoteAsync("e1");
+
+        Assert.Empty(await IndexAsync(h));
+        Assert.False(await h.Store.NoteHoldsAsync("e1"));
+    }
+
+    [Fact]
+    public async Task Pages_stored_under_each_other_go_and_come_back_once()
+    {
+        await using var h = await NoteSidMigrationHarness.CreateAsync();
+        var page = await NoteAsync(h, "Rock cycle");
+        var child = await SubPageAsync(h, "Granite", page);
+        page.ParentNoteId = child.NoteId;
+        Assert.True((await h.Notes.SaveNoteAsync(page)).IsSuccess);
+
+        Assert.Equal(1, (await h.Store.CaptureNoteAsync(page.NoteId, "e1"))!.ContainedCount);
+        Assert.Equal(TrashRestoreOutcome.Restored, (await h.Store.RestoreNoteAsync("e1")).Outcome);
+        Assert.Equal(2, (await h.Notes.GetAllNotesAsync()).Count());
+    }
+
+    [Fact]
     public async Task A_folder_takes_its_subtree_with_it()
     {
         await using var h = await NoteSidMigrationHarness.CreateAsync();
@@ -456,6 +574,13 @@ public sealed class NoteTrashTests
             Blocks = body is null ? null : Body(body),
         };
 
+        Assert.True((await h.Notes.SaveNoteAsync(note)).IsSuccess);
+        return (await h.Notes.GetNoteAsync(note.NoteId))!;
+    }
+
+    private static async Task<Note> SubPageAsync(NoteSidMigrationHarness h, string title, Note parent, string? folderId = null)
+    {
+        var note = new Note { Title = title, ParentNoteId = parent.NoteId, FolderId = folderId ?? parent.FolderId };
         Assert.True((await h.Notes.SaveNoteAsync(note)).IsSuccess);
         return (await h.Notes.GetNoteAsync(note.NoteId))!;
     }
