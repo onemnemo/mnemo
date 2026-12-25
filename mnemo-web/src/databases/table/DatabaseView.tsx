@@ -1,71 +1,65 @@
 import { useQueryClient } from "@tanstack/react-query"
-import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react"
+import { useCallback, useContext, useId, useMemo, useRef, useState } from "react"
 
 import { isMissing } from "@/api/client"
 import type { NoteSummaryDto } from "@/api/types"
 import { navigateTo } from "@/app/router"
 import { AppIcon } from "@/components/icon/AppIcon"
 import { Button } from "@/components/ui/button"
-import { IconButton } from "@/components/ui/icon-button"
-import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu"
-import { EmptyState } from "@/components/ui/empty-state"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs } from "@/components/ui/tabs"
 import { intlLocale } from "@/i18n/intl-locale"
 import { useI18nStore } from "@/i18n/store"
-import { tPlural } from "@/i18n/plural"
 import { dialog } from "@/stores/dialog"
-import { toast } from "@/stores/toast"
 import { useT } from "@/i18n/useT"
 import { saveBeforeLeaving } from "@/lib/leaving"
 import { NoteEditableContext } from "@/lib/scroller-context"
 import { noteListKey } from "@/notes/api"
 import { DatabaseHeader } from "@/notes/editor/blocks/DatabaseBlock"
-import { openRowInPeek, usePeekStore } from "@/peek/store"
+import { openRowInPeek } from "@/peek/store"
 
 import { invalidateDatabase, useDatabaseQuery, useRenameDatabase } from "../api"
 import { useDatabaseRows, useDatabaseSchema, useDatabaseView } from "../hooks"
 import { exportViewCsv } from "../export/export-csv"
 import { boardColumns } from "../board/board-layout"
-import type { RowMove } from "./row-drag"
 import { groupPropertyOf, type ViewGroupResult } from "../view/engine"
 import { END_VAR } from "../reach"
 import { BoardView } from "../board/BoardView"
-import { isDrawn, LAYOUTS, layoutInfo, type Layout } from "../layout/layouts"
+import { isDrawn, layoutInfo, type Layout } from "../layout/layouts"
 import { ListView } from "../list/ListView"
-import { itemsOf, liveProperties, orderedViews, visiblePropertiesOf, type Property, type View } from "../model/schema"
+import { liveProperties, orderedViews, visiblePropertiesOf, type View } from "../model/schema"
 import { CellEditingContext, type CellEditing } from "./cell-editing"
-import { readCollapsed, writeCollapsed } from "./collapsed-groups"
-import { FilterBar, type OpenPill } from "./FilterBar"
-import { pruneSelection } from "./row-select"
+import { FilterBar } from "./FilterBar"
 import type { RowOps } from "./row-menu"
 import { readOpenView, writeOpenView } from "./open-view"
-import { planBulk, type BulkEdit } from "./bulk-edit"
+import { AddViewMenu } from "./AddViewMenu"
 import { BulkEditMenu } from "./BulkEditMenu"
 import { BulkEditor } from "./BulkEditor"
+import { NoResults } from "./NoResults"
 import { SelectionBar } from "./SelectionBar"
 import { TableGrid } from "./TableGrid"
-import { attachToast, undo } from "../history"
-import { groupLabelText } from "../layout/group-name"
 import { useDatabaseHistory } from "../use-history"
-import { useRowOrders } from "../row/row-order"
 import { useRowTitle } from "../use-row-title"
-import { blurAround, useHistoryClaim } from "./history-claim"
-import { isPrimary, isTextTarget, runHistoryKey, type HistoryKeyEvent } from "./history-keys"
-import { writeClipboard } from "./clipboard"
-import { planClear, rangeCopy, type PlanInput } from "./range-plan"
+import { blurAround } from "./history-claim"
+import { useBulkEdit } from "./use-bulk-edit"
 import { useCellWrites } from "./use-cell-writes"
+import { useCollapsedGroups } from "./use-collapsed-groups"
 import { useColumnActions } from "./use-column-actions"
+import { useFilterBar } from "./use-filter-bar"
+import { useNewRow } from "./use-new-row"
+import { usePeekOrder } from "./use-peek-order"
 import { useRowActions } from "./use-row-actions"
+import { useRowMove } from "./use-row-move"
 import { useRowNotices } from "./use-row-notices"
+import { useSelectedRows } from "./use-selected-rows"
 import { useTabActions } from "./use-tab-actions"
+import { useTickedClipboard } from "./use-ticked-clipboard"
 import { useAddView, useViewActions } from "./use-view-actions"
+import { useViewKeys } from "./use-view-keys"
 import { clearFresh, isFresh } from "../fresh"
 import { ViewSettings } from "./ViewSettings"
 import { ViewTabs } from "./ViewTabs"
 import { ViewToolbar } from "./ViewToolbar"
-
-const NO_IDS: ReadonlySet<string> = new Set()
 
 const OPEN_AS_PAGE = "page"
 
@@ -80,23 +74,15 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
   const language = useI18nStore((state) => state.language)
   const panelId = useId()
   const [chosenViewId, setChosenViewId] = useState<string | null>(() => readOpenView(databaseId))
-  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => readCollapsed(databaseId))
-  const [rowSelection, setRowSelection] = useState<ReadonlySet<string>>(NO_IDS)
-  const [pendingEdit, setPendingEdit] = useState<string | null>(null)
-  const [awaitingRow, setAwaitingRow] = useState(false)
   // Search is not saved with the view.
   const [search, setSearch] = useState("")
   const [searchOpen, setSearchOpen] = useState(false)
-  const [openPill, setOpenPill] = useState<OpenPill | null>(null)
-  const [barOpen, setBarOpen] = useState(false)
   // Focus the title of a new database for naming.
   const [focusTitle, setFocusTitle] = useState(() => isFresh(databaseId))
   const titleFocused = useCallback(() => {
     clearFresh(databaseId)
     setFocusTitle(false)
   }, [databaseId])
-  // Bulk edit of the selected rows. The row ids are fixed when the editor opens.
-  const [bulk, setBulk] = useState<{ propertyId: string; rowIds: readonly string[]; collapsed: number; anchorId: string } | null>(null)
 
   const database = useDatabaseQuery(databaseId)
   const schemaQuery = useDatabaseSchema(databaseId)
@@ -105,7 +91,7 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
   const history = useDatabaseHistory(databaseId)
   const viewRef = useRef<HTMLDivElement>(null)
   const onPress = () => {
-    keys.claim()
+    claim()
     if (viewRef.current) blurAround(viewRef.current)
   }
 
@@ -126,68 +112,13 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
   const viewActions = useViewActions(databaseId, schema, selected, editable)
   const tabActions = useTabActions(databaseId, schema, editable)
   const addView = useAddView(databaseId, schema, selected?.id)
-  const filters = itemsOf(selected?.filters)
-  const sorts = itemsOf(selected?.sorts)
-  const filterCount = filters.length
-  const hasBarContent = filterCount > 0 || sorts.length > 0
-  const inactiveFilterIds = useMemo(() => new Set(state.result?.inactiveFilterIds), [state.result])
-  const inactiveSortIds = useMemo(() => new Set(state.result?.inactiveSortIds), [state.result])
-  // Close the bar when the last filter or sort is removed. It then stays closed for the next one.
-  useEffect(() => {
-    if (!hasBarContent) setBarOpen(false)
-  }, [hasBarContent])
-  const showPill = useCallback((pill: OpenPill | null) => {
-    if (pill) setBarOpen(true)
-    setOpenPill(pill)
-  }, [])
-  const filterColumn = useCallback(
-    (property: Property) => {
-      const existing = itemsOf(selected?.filters).find((filter) => filter.propertyId === property.id)
-      if (existing) {
-        showPill({ kind: "filter", id: existing.id })
-        return
-      }
-      void viewActions?.addFilter(property).then((id) => {
-        if (id !== null) showPill({ kind: "filter", id })
-      })
-    },
-    [selected, viewActions, showPill],
-  )
+  const { filters, sorts, hasBarContent, inactiveFilterIds, inactiveSortIds, openPill, setOpenPill, barOpen, setBarOpen, showPill, filterColumn, closeBar } =
+    useFilterBar(selected, state.result, viewActions)
   const toggleSearch = useCallback((open: boolean) => {
     setSearchOpen(open)
     if (!open) setSearch("")
   }, [])
   const result = state.result
-  const switchView = useCallback((viewId: string) => {
-    // Save first because the click that switches views can remove an open cell editor before it saves.
-    saveBeforeLeaving()
-    setChosenViewId(viewId)
-    writeOpenView(databaseId, viewId)
-    setRowSelection(NO_IDS)
-    setBulk(null)
-    setOpenPill(null)
-    setBarOpen(false)
-  }, [databaseId])
-  const [settingsOpen, setSettingsOpen] = useState(false)
-  const openSettings = (viewId: string) => {
-    // The selection bar replaces the settings button. Clear the selection to show the button.
-    if (viewId === selected?.id) setRowSelection(NO_IDS)
-    else switchView(viewId)
-    setSettingsOpen(true)
-  }
-  const deleteView = (viewId: string) => {
-    void dialog
-      .confirm({
-        title: t("NotesEditor", "DatabaseDeleteViewTitle"),
-        message: t("NotesEditor", "DatabaseDeleteViewBody"),
-        confirmLabel: t("NotesEditor", "DatabaseDeleteViewConfirm"),
-        cancelLabel: t("Common", "Cancel"),
-        destructive: true,
-      })
-      .then((ok) => {
-        if (ok) tabActions?.remove(viewId)
-      })
-  }
   const clearFilters = useCallback(() => viewActions?.clearFilters(), [viewActions])
   // A sort on a removed property is skipped. Rows count as sorted only if some sort is not skipped.
   const sorted = selected !== undefined && result !== undefined && (selected.sorts?.length ?? 0) > result.inactiveSortIds.length
@@ -204,212 +135,66 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
     [openInPage, databaseId, panelId],
   )
 
-  const toggleGroup = useCallback(
-    (groupKey: string) => {
-      const key = `${selected?.id ?? ""}:${groupKey}`
-      setCollapsed((current) => {
-        const next = new Set(current)
-        if (!next.delete(key)) next.add(key)
-        return next
-      })
-    },
-    [selected?.id],
-  )
-  useEffect(() => {
-    writeCollapsed(databaseId, collapsed)
-  }, [databaseId, collapsed])
-  // Collapsed groups are stored per view id. A board ignores groups collapsed while the view was a table.
-  const collapsedHere = useMemo(() => {
-    if (isBoard) return NO_IDS
-    const prefix = `${selected?.id ?? ""}:`
-    const keys = new Set<string>()
-    for (const key of collapsed) if (key.startsWith(prefix)) keys.add(key.slice(prefix.length))
-    return keys
-  }, [collapsed, selected?.id, isBoard])
-
-  const setAllGroups = useCallback(
-    (collapse: boolean) => {
-      const prefix = `${selected?.id ?? ""}:`
-      setCollapsed((current) => {
-        const next = new Set(current)
-        for (const group of result?.groups ?? []) {
-          if (group.key === "all") continue
-          if (collapse) next.add(prefix + group.key)
-          else next.delete(prefix + group.key)
-        }
-        return next
-      })
-    },
-    [selected?.id, result],
-  )
-
+  const { collapsedHere, toggleGroup, setAllGroups } = useCollapsedGroups(databaseId, selected?.id, result, isBoard)
   const hiddenColumns = useMemo(() => new Set(isBoard ? (selected?.group?.hidden ?? []) : []), [isBoard, selected?.group?.hidden])
   const shownIds = useMemo(
     () => new Set(result?.groups.flatMap((group) => (hiddenColumns.has(group.key) ? [] : group.rows.map((row) => row.noteId)))),
     [result, hiddenColumns],
   )
-  useEffect(() => {
-    setRowSelection((current) => pruneSelection(current, shownIds))
-  }, [shownIds])
-  // Show a toast if a filter hides a card after it is dropped.
-  const [movedAway, setMovedAway] = useState<{ rowId: string; entryId: number; groupKey: string } | null>(null)
-  const moveRow = useCallback(
-    (move: RowMove) => {
-      void rowActions?.move(move).then((entryId) => {
-        if (isBoard && entryId !== null && move.place.groupKey !== move.sourceGroupKey) setMovedAway({ rowId: move.rowId, entryId, groupKey: move.place.groupKey })
-      })
-    },
-    [rowActions, isBoard],
-  )
-  useEffect(() => {
-    if (movedAway === null) return
-    setMovedAway(null)
-    if (shownIds.has(movedAway.rowId) || !rows?.some((row) => row.noteId === movedAway.rowId) || !schema || !selected) return
-    const property = groupPropertyOf(selected, schema)
-    const group = { key: movedAway.groupKey, value: null, rows: [], calcs: {} }
-    const text = t("NotesEditor", "DatabaseCardMovedHidden", { column: groupLabelText(group, property, t) })
-    const toastId = toast.action(text, { primary: { label: t("Common", "Undo"), onClick: () => void undo(databaseId, movedAway.entryId) } })
-    attachToast(databaseId, movedAway.entryId, toastId)
-  }, [movedAway, shownIds, rows, schema, selected, t, databaseId])
-
-  // A filter can hide a new row. Show a toast that opens it.
-  const createdEntry = useRef<{ rowId: string; entryId: number } | null>(null)
-  useEffect(() => {
-    if (pendingEdit === null || shownIds.has(pendingEdit) || !rows?.some((row) => row.noteId === pendingEdit)) return
-    setPendingEdit(null)
-    const made = createdEntry.current
-    if (made?.rowId !== pendingEdit) return
-    createdEntry.current = null
-    const toastId = toast.action(t("NotesEditor", "DatabaseRowCreatedHidden"), { primary: { label: t("NotesEditor", "DatabaseRowOpen"), onClick: () => openRow(made.rowId) } })
-    attachToast(databaseId, made.entryId, toastId)
-  }, [pendingEdit, rows, shownIds, t, openRow, databaseId])
-
-  const createAndEdit = useCallback(
-    (groupKey: string, afterRowId?: string, beforeRowId?: string) => {
-      if (collapsedHere.has(groupKey)) toggleGroup(groupKey)
-      if (!rowActions) return
-      setAwaitingRow(true)
-      void rowActions.create(groupKey, afterRowId, beforeRowId).then((made) => {
-        setAwaitingRow(false)
-        if (made === null) return
-        createdEntry.current = made
-        // Clear the search because it would hide the empty row.
-        toggleSearch(false)
-        setPendingEdit(made.rowId)
-      })
-    },
-    [rowActions, collapsedHere, toggleGroup, toggleSearch],
-  )
-  const editStarted = useCallback(() => setPendingEdit(null), [])
+  const { rowSelection, setRowSelection, clearSelection, openTicked, hiddenTicked, trashRows, duplicateTicked } = useSelectedRows({
+    result,
+    shownIds,
+    collapsedHere,
+    rowActions,
+  })
+  const moveRow = useRowMove({ databaseId, schema, view: selected, rows, shownIds, isBoard, rowActions })
+  const { pendingEdit, awaitingRow, createAndEdit, editStarted } = useNewRow({
+    databaseId,
+    rows,
+    shownIds,
+    collapsedHere,
+    rowActions,
+    openRow,
+    toggleGroup,
+    toggleSearch,
+  })
   const openRowOther = useCallback(
     (noteId: string) => (openInPage ? openRowInPeek(noteId, databaseId, panelId) : navigateTo(`#/notes/${noteId}`)),
     [openInPage, databaseId, panelId],
   )
-  const trashRows = useCallback(
-    (ids: readonly string[]) => {
-      setRowSelection((current) => {
-        const next = new Set(current)
-        for (const id of ids) next.delete(id)
-        return next
+  const { bulk, bulkRows, closeBulk, applyBulk, pickBulk } = useBulkEdit({ rows, openTicked, hiddenTicked, writes })
+  const { onViewKey, claim, held } = useViewKeys({ viewRef, history, editable, rowActions, rowSelection, openTicked, duplicateTicked, trashRows })
+  useTickedClipboard({ databaseId, viewRef, held, schema, view: selected, rows, openTicked, writes, editable })
+
+  const switchView = useCallback((viewId: string) => {
+    // Save first because the click that switches views can remove an open cell editor before it saves.
+    saveBeforeLeaving()
+    setChosenViewId(viewId)
+    writeOpenView(databaseId, viewId)
+    clearSelection()
+    closeBulk()
+    closeBar()
+  }, [databaseId, clearSelection, closeBulk, closeBar])
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const openSettings = (viewId: string) => {
+    // The selection bar replaces the settings button. Clear the selection to show the button.
+    if (viewId === selected?.id) clearSelection()
+    else switchView(viewId)
+    setSettingsOpen(true)
+  }
+  const deleteView = (viewId: string) => {
+    void dialog
+      .confirm({
+        title: t("NotesEditor", "DatabaseDeleteViewTitle"),
+        message: t("NotesEditor", "DatabaseDeleteViewBody"),
+        confirmLabel: t("NotesEditor", "DatabaseDeleteViewConfirm"),
+        cancelLabel: t("Common", "Cancel"),
+        destructive: true,
       })
-      void rowActions?.trash(ids)
-    },
-    [rowActions],
-  )
-  // Selected rows in display order. Rows in collapsed groups are not copied or edited.
-  const openTicked = useMemo(() => {
-    if (rowSelection.size === 0) return []
-    const ids = new Set<string>()
-    for (const group of result?.groups ?? []) {
-      if (group.key !== "all" && collapsedHere.has(group.key)) continue
-      for (const row of group.rows) if (rowSelection.has(row.noteId)) ids.add(row.noteId)
-    }
-    return [...ids]
-  }, [rowSelection, result, collapsedHere])
-
-  // A ref because some writes finish after the editor has closed. Creating an option is one.
-  const rowsRef = useRef(rows)
-  rowsRef.current = rows
-  const rowsOf = (ids: readonly string[]) => {
-    const byId = new Map((rowsRef.current ?? []).map((row) => [row.noteId, row]))
-    return ids.flatMap((id) => byId.get(id) ?? [])
+      .then((ok) => {
+        if (ok) tabActions?.remove(viewId)
+      })
   }
-  const applyBulk = (property: Property, rowIds: readonly string[], hidden: number, edit: BulkEdit) => {
-    const plan = planBulk(rowsOf(rowIds), property, edit)
-    void writes.applyPlan({ ...plan, counts: { ...plan.counts, collapsed: hidden } }, "edit")
-  }
-  const pickBulk = (property: Property, anchorId: string) => {
-    const hidden = rowSelection.size - openTicked.length
-    if (property.type === "check") applyBulk(property, openTicked, hidden, { kind: "check" })
-    else setBulk({ propertyId: property.id, rowIds: openTicked, collapsed: hidden, anchorId })
-  }
-
-  const duplicateTicked = () => {
-    const hidden = rowSelection.size - openTicked.length
-    if (hidden > 0) toast.info(tPlural(t, "NotesEditor", "DatabaseBulkCollapsed", hidden))
-    void rowActions?.duplicateMany(openTicked)
-  }
-
-  // Ctrl+D duplicates the selected rows even if the focus is elsewhere in the view.
-  const onDuplicateKey = (event: HistoryKeyEvent) => {
-    if (!isPrimary(event) || event.shiftKey || event.altKey || event.defaultPrevented || event.key.toLowerCase() !== "d") return
-    if (!editable || !rowActions || openTicked.length === 0 || isTextTarget(event.target)) return
-    event.preventDefault()
-    event.stopPropagation()
-    duplicateTicked()
-  }
-  // Keys from an open menu also bubble here. Only delete for keys from the rows, the selection bar or the body.
-  const onTrashKey = (event: HistoryKeyEvent) => {
-    if ((event.key !== "Delete" && event.key !== "Backspace") || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return
-    if (event.defaultPrevented || !editable || !rowActions || rowSelection.size === 0 || isTextTarget(event.target)) return
-    const target = event.target instanceof Element ? event.target : null
-    const onRows = target?.closest('[role="tabpanel"], [data-selection-bar]')
-    if (target !== document.body && !(onRows && viewRef.current?.contains(onRows))) return
-    event.preventDefault()
-    event.stopPropagation()
-    trashRows([...rowSelection])
-  }
-  const onViewKey = (event: HistoryKeyEvent) => {
-    onDuplicateKey(event)
-    onTrashKey(event)
-    runHistoryKey(event, history, editable)
-  }
-  const keys = useHistoryClaim(onViewKey)
-
-  // Copy and cut use the selected rows if the focus is in the view or on the body.
-  const copyTicked = useRef<(event: ClipboardEvent) => void>(() => undefined)
-  copyTicked.current = (event) => {
-    const target = event.target
-    if (openTicked.length === 0 || event.defaultPrevented || !event.clipboardData || !keys.held() || isTextTarget(target)) return
-    // Copy the selected text instead of the rows.
-    const marked = window.getSelection()
-    if (marked && !marked.isCollapsed && marked.anchorNode && viewRef.current?.contains(marked.anchorNode)) return
-    if (target !== document.body && !(target instanceof Node && viewRef.current?.contains(target))) return
-    const shown = schema && selected ? visiblePropertiesOf(selected, schema) : []
-    const byId = new Map((rows ?? []).map((row) => [row.noteId, row]))
-    const input: PlanInput = {
-      databaseId,
-      checkWords: { yes: t("NotesEditor", "DatabaseCheckYes"), no: t("NotesEditor", "DatabaseCheckNo") },
-      rowIds: openTicked,
-      columnIds: shown.map((property) => property.id),
-      rowOf: (id) => byId.get(id),
-      propertyOf: (id) => shown.find((property) => property.id === id),
-      locale: intlLocale(language),
-    }
-    const range = { rowFrom: 0, rowTo: openTicked.length - 1, columnFrom: 0, columnTo: shown.length - 1 }
-    event.preventDefault()
-    writeClipboard(event.clipboardData, rangeCopy(range, input))
-    if (event.type === "cut" && editable) void writes.applyPlan(planClear(range, input, shown.find((property) => property.type === "title")?.id ?? null), "cut")
-  }
-  useEffect(() => {
-    const onClipboard = (event: ClipboardEvent) => copyTicked.current(event)
-    document.addEventListener("copy", onClipboard)
-    document.addEventListener("cut", onClipboard)
-    return () => {
-      document.removeEventListener("copy", onClipboard)
-      document.removeEventListener("cut", onClipboard)
-    }
-  }, [])
 
   const ops = useMemo<RowOps | null>(
     () =>
@@ -451,26 +236,9 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
   }
 
   const noPages = result?.total === 0 && !hasBarContent && !searchOpen
-
-  // The row in the peek, only if it was opened from this view. The peek steps through the rows in this view's order.
-  const peeked = usePeekStore((store) => (store.item?.kind === "note" && store.item.row?.source === panelId ? store.item.id : null))
-  const peeking = peeked !== null
-  const peekOrder = useMemo(() => {
-    if (!peeking || !result) return null
-    const groups = isBoard
-      ? boardProperty ? boardColumns(result.groups, boardProperty, hiddenColumns).map((column) => column.group) : []
-      : result.groups.filter((group) => group.key === "all" || !collapsedHere.has(group.key))
-    return [...new Set(groups.flatMap((group) => group.rows.map((row) => row.noteId)))]
-  }, [peeking, result, isBoard, boardProperty, hiddenColumns, collapsedHere])
-  useEffect(() => {
-    if (peekOrder) useRowOrders.getState().publish(panelId, peekOrder)
-  }, [panelId, peekOrder])
-  useEffect(() => {
-    if (peeking) return () => useRowOrders.getState().withdraw(panelId)
-  }, [panelId, peeking])
+  const peeked = usePeekOrder({ panelId, result, isBoard, boardProperty, hiddenColumns, collapsedHere })
 
   const bulkProperty = bulk ? editableColumns.find((property) => property.id === bulk.propertyId) : undefined
-  const bulkRows = bulk ? rowsOf(bulk.rowIds) : []
 
   if (isMissing(database.error) || isMissing(schemaQuery.error)) {
     return (
@@ -521,7 +289,7 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
         announce={announce}
         onDuplicate={openTicked.length > 0 ? duplicateTicked : null}
         onDelete={() => ops.trash([...rowSelection])}
-        onClear={() => setRowSelection(NO_IDS)}
+        onClear={clearSelection}
       >
         <BulkEditMenu
           id={buttonId}
@@ -540,7 +308,7 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
       data-database-editable={editable ? "" : undefined}
       onKeyDown={onViewKey}
       onPointerDownCapture={onPress}
-      onFocusCapture={keys.claim}
+      onFocusCapture={claim}
       className="group/database"
     >
       {title !== null || selected ? (
@@ -632,28 +400,7 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
                       items={views.map((view) => ({ value: view.id, label: viewLabel(view), icon: layoutInfo(view.layout)?.icon }))}
                     />
                   )}
-                  {editable && addView ? (
-                    <Menu>
-                      <MenuTrigger asChild>
-                        <IconButton icon="plus" iconSize={14} label={t("NotesEditor", "DatabaseAddView")} className="shrink-0" />
-                      </MenuTrigger>
-                      <MenuContent align="start">
-                        {LAYOUTS.map((info) => (
-                          <MenuItem
-                            key={info.id}
-                            icon={info.icon}
-                            onSelect={() => {
-                              void addView(info.id).then((id) => {
-                                if (id !== null) switchView(id)
-                              })
-                            }}
-                          >
-                            {t("NotesEditor", info.layoutKey)}
-                          </MenuItem>
-                        ))}
-                      </MenuContent>
-                    </Menu>
-                  ) : null}
+                  {editable && addView ? <AddViewMenu addView={addView} onAdded={switchView} /> : null}
                 </div>
               )
             }
@@ -767,33 +514,16 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
             locale={intlLocale(language)}
             onEdit={(edit) => applyBulk(bulkProperty, bulk.rowIds, bulk.collapsed, edit)}
             onClose={(how) => {
-              setBulk(null)
+              closeBulk()
               // Return focus to the button after a keyboard close. A click outside has already moved focus.
               if (how !== "outside-grid" && how !== "outside-cell") (document.getElementById(bulk.anchorId) ?? document.getElementById(`${panelId}-bulk`))?.focus({ preventScroll: true })
             }}
           />
         ) : null}
         {selected && result && result.total > 0 && result.shown === 0 ? (
-          <EmptyState
-            title={t("NotesEditor", "DatabaseNoResults")}
-            description={t("NotesEditor", "DatabaseNoResultsBody")}
-            action={
-              (viewActions && filterCount > 0) || search !== "" ? (
-                <div className="flex flex-wrap justify-center gap-2">
-                  {viewActions && filterCount > 0 ? (
-                    <Button variant="outline" size="sm" onClick={clearFilters}>
-                      {t("NotesEditor", "DatabaseClearFilters")}
-                    </Button>
-                  ) : null}
-                  {search !== "" ? (
-                    <Button variant="outline" size="sm" onClick={() => toggleSearch(false)}>
-                      {t("NotesEditor", "DatabaseClearSearch")}
-                    </Button>
-                  ) : null}
-                </div>
-              ) : undefined
-            }
-            className="gap-1.5 py-4 [&_h2]:text-[15px] [&_h2]:font-semibold"
+          <NoResults
+            onClearFilters={viewActions && filters.length > 0 ? clearFilters : null}
+            onClearSearch={search !== "" ? () => toggleSearch(false) : null}
           />
         ) : null}
         {!known && selected ? (
