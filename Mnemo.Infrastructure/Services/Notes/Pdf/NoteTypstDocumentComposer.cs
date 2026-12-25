@@ -107,7 +107,8 @@ internal static class NoteTypstDocumentComposer
         sb.Append(")\n");
         sb.Append("#set text(font: (\"Geist\", \"New Computer Modern\"), size: ")
           .Append(Pt(options.BaseFontSizePt)).Append(", fill: rgb(\"#000000\"))\n");
-        sb.Append("#show raw: set text(font: (\"Geist Mono\", \"DejaVu Sans Mono\"))\n");
+        // The ligatures of the font would draw "-->" as an arrow over the letter before it.
+        sb.Append("#show raw: set text(font: (\"Geist Mono\", \"DejaVu Sans Mono\"), ligatures: false)\n");
         NoteTypstRhythm.AppendPreamble(sb, options.BaseFontSizePt);
         sb.Append('\n');
     }

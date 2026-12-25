@@ -3,6 +3,9 @@ import type { Node as PMNode, Schema } from 'prosemirror-model';
 export const TABLE_COL_W = 180;
 // Below this a column is too narrow to aim at so resizing stops here.
 export const TABLE_MIN_COL_W = 72;
+// Pasted tables with this many columns fill the page width.
+const FIT_COLS_MIN = 5;
+const FIT_COLS_MAX = 10;
 
 export interface Rect {
   readonly r0: number;
@@ -470,7 +473,7 @@ export function gridToTable(schema: Schema, grid: readonly (readonly GridValue[]
     ),
   );
   return schema.nodes.table.create(
-    { columnWidths: Array.from({ length: width }, () => TABLE_COL_W) },
+    { columnWidths: Array.from({ length: width }, () => TABLE_COL_W), fullWidth: width >= FIT_COLS_MIN && width <= FIT_COLS_MAX },
     [schema.nodes.line.create(), ...body],
   );
 }

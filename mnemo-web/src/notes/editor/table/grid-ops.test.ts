@@ -86,6 +86,10 @@ describe('writeCells', () => {
 });
 
 describe('gridToTable', () => {
+  it.each([[4, false], [6, true], [10, true], [11, false]])('with %i columns fills the page width: %s', (columns, fits) => {
+    expect(gridToTable(schema, [Array.from({ length: columns }, () => 'a')]).attrs.fullWidth).toBe(fits);
+  });
+
   it('builds a table padded to the widest row', () => {
     const out = gridToTable(schema, [['a', 'b', 'c'], ['d', 'e']]);
     expect(out.type.name).toBe('table');

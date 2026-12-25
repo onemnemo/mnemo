@@ -1,5 +1,6 @@
 .inline-marks code {
   font-family: var(--font-mono);
+  font-variant-ligatures: none;
   font-size: 0.88em;
   background: var(--inline-code-fill, color-mix(in srgb, currentColor 10%, transparent));
   color: var(--inline-code-ink, inherit);

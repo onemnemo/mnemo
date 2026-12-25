@@ -6,6 +6,8 @@
   font-size: 1rem;
   line-height: 1.65;
   color: var(--text-primary);
+  /* Its own stacking context so Chromium reuses the drawn note while a menu over it animates. */
+  isolation: isolate;
 }
 .notes-doc .ProseMirror {
   outline: none;
@@ -28,7 +30,8 @@
   margin: 0 0 8px;
 }
 
-/* Chromium only since WebKit leaves typed text unpainted in skipped blocks (mnemo#34 and WebKit#321501). Paint containment clips gutter chrome placed outside the block. */
+/* Chromium only because WebKit leaves typed text unpainted in skipped blocks (mnemo#34 and WebKit#321501). Paint
+ * containment clips gutter chrome placed outside the block. */
 :where(:root[data-engine="chromium"]) .notes-doc .ProseMirror > * {
   content-visibility: auto;
   contain-intrinsic-size: 34px;
@@ -36,6 +39,14 @@
 }
 .notes-doc[data-render="full"] .ProseMirror > * {
   content-visibility: visible;
+}
+/* Typed text goes missing from a skipped block. The block with the caret is therefore never skipped. It gets the
+ * same containment as a drawn content-visibility block so nothing moves when the caret does. */
+@media screen {
+  :where(:root[data-engine="chromium"]) .notes-doc:not([data-render="full"]) .ProseMirror:not([data-windowing]) > .notes-caret-block:not(.notes-table, .notes-database-block) {
+    content-visibility: visible;
+    contain: layout style paint;
+  }
 }
 @media print {
   .notes-doc .ProseMirror > * {
@@ -46,7 +57,8 @@
   margin-bottom: 0;
 }
 
-/* One layout regime when windowing is on, for measuring and for drawing, so a stored height is the height a block has on screen. Layout containment keeps child margins from collapsing through the block. */
+/* With windowing on, blocks are measured and drawn under the same layout rules so a stored height matches the
+ * screen. Layout containment keeps child margins from collapsing through the block. */
 .notes-doc .ProseMirror[data-windowing] > * {
   content-visibility: visible;
   contain-intrinsic-size: none;
@@ -66,7 +78,8 @@
   );
 }
 
-/* On a long note each run of shells is drawn as its first shell, sized to the run, so layout only walks the live blocks. */
+/* In a long note each run of shells is drawn as its first shell with the height of the run. Layout then
+ * only visits the live blocks. */
 .notes-doc .ProseMirror[data-windowing][data-shell-runs] > [data-shell]:not([data-spacer]) {
   display: none;
 }
@@ -75,7 +88,8 @@
   margin: 0 !important;
   padding: 0 !important;
   border: 0 !important;
-  /* The run's box shrinks as blocks above the viewport become live, so the browser must anchor scrolling to a live block instead. */
+  /* The run's box shrinks as blocks above the viewport become live. The browser must anchor scrolling to a live
+     block instead. */
   overflow-anchor: none;
 }
 
@@ -102,8 +116,8 @@
   color: var(--text-faded);
 }
 
-/* A copy sync kept because two devices changed the same words. A light amber
- * wash, with no change to layout, ties the copy to the bar above it. */
+/* A copy that sync kept because two devices changed the same words. The amber background ties it to the
+ * bar above it. */
 .notes-doc .notes-sync-conflict {
   background: var(--callout-warn);
   border-radius: var(--radius-md);
@@ -276,6 +290,7 @@
   margin: 0;
   padding: 0 14px 14px;
   font-family: var(--font-mono);
+  font-variant-ligatures: none;
   line-height: var(--notes-code-line-height);
   color: var(--ink-2);
 }
@@ -296,6 +311,7 @@
   flex-shrink: 0;
   padding: 0 0 14px 14px;
   font-family: var(--font-mono);
+  font-variant-ligatures: none;
   line-height: var(--notes-code-line-height);
   text-align: right;
   font-variant-numeric: tabular-nums;
@@ -441,7 +457,7 @@
 .notes-doc .ProseMirror > .notes-table {
   content-visibility: visible;
 }
-/* A database table hangs its row controls in the page margin, which paint containment would clip. */
+/* A database table hangs its row controls in the page margin. Paint containment would clip them. */
 .notes-doc .ProseMirror > .notes-database-block {
   content-visibility: visible;
 }
@@ -1161,7 +1177,7 @@
 .notes-doc .notes-image-media.is-resizing .notes-image-readout {
   display: inline-flex;
 }
-/* The toolbar has the Caption button, so this chip only shows for the keyboard. */
+/* The toolbar has the Caption button. This chip only shows for the keyboard. */
 .notes-doc .notes-image-caption-add {
   position: absolute;
   bottom: 8px;
@@ -1260,11 +1276,14 @@
 /* A block drawn by the island sets its own colours. */
 .notes-database-block[data-database-island] {
   --db-reach: 0px;
-  margin: 6px 0 12px;
+  margin: 20px 0 16px;
   padding: 0;
   color: var(--ink);
 }
-/* A top-level table or board wider than the text column grows to the right, into the pane's free space. */
+.notes-doc .ProseMirror > .notes-database-block[data-database-island]:first-child {
+  margin-top: 0;
+}
+/* A top-level table or board wider than the text column grows to the right into the pane's free space. */
 .notes-doc .ProseMirror > .notes-database-block[data-database-island] {
   --db-reach: var(--note-overhang, 0px);
 }
@@ -1272,9 +1291,8 @@
 .notes-doc .ProseMirror > .notes-database-block[data-database-island]:has(> * > [data-fills-page]) {
   --db-reach: 0px;
 }
-/* Only the loading state reserves height, the title, the tab bar, the header row and two rows, so
- * the read that follows does not move what is below. A missing database or a short table is as
- * tall as it is. */
+/* Only the loading state reserves height so loading does not move what is below. It covers the title, the tab bar,
+ * the header row and two rows. */
 .notes-database-block [data-database-state='loading'] {
   min-height: 196px;
 }
@@ -1415,6 +1433,7 @@
   box-shadow: inset 0 0 0 1px var(--line-soft);
   color: var(--ink);
   font-family: var(--font-mono);
+  font-variant-ligatures: none;
   font-size: 13px;
   outline: none;
   transition: box-shadow var(--duration-fast);
@@ -2104,6 +2123,11 @@
   to {
     visibility: hidden;
   }
+}
+
+/* Above the side peek while a page is edited in it, and below the app menus. The layers are in lib/z-layers.ts. */
+body[data-peek-editor] :is(.notes-equation-flyout, .notes-link-flyout, .notes-link-chip, .notes-formatting-toolbar, .notes-slash-menu) {
+  z-index: 94;
 }
 
 /* Drawn on the body since block paint containment would clip it. */

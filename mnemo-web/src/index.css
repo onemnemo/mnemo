@@ -11,6 +11,8 @@
 @theme inline {
     --font-sans: var(--font-sans);
     --font-mono: var(--font-mono);
+    /* The font draws operators such as -> over the letter before them. */
+    --font-mono--font-feature-settings: "liga" 0, "calt" 0;
     --font-math: var(--font-math);
 
     --radius-sm: var(--radius-sm);
@@ -197,7 +199,7 @@
         from { opacity: 0; transform: translateY(var(--travel-toast)) scale(0.96); }
     }
 
-    /* The onboarding eyes. Reduced motion takes the duration to zero, which leaves them still. */
+    /* The onboarding eyes. Reduced motion takes the duration to zero and they stay still. */
     --animate-eyes-look: eyes-look calc(6400ms * var(--motion-scale)) ease-in-out infinite;
     --animate-eyes-blink: eyes-blink calc(6400ms * var(--motion-scale)) linear infinite;
     @keyframes eyes-blink {
@@ -379,8 +381,8 @@
     .queue-scroll:focus-within {
         scrollbar-color: var(--line) transparent;
     }
-    /* A database's sideways scroller: the bar shows while the pointer is over it or it moves, and a
-     * fade marks an edge that hides columns. */
+    /* A database's sideways scroller. The bar shows while the pointer is over it or it moves. A fade marks
+     * an edge that hides columns. */
     .db-scroll {
         scrollbar-width: thin;
         scrollbar-color: transparent transparent;
@@ -458,6 +460,7 @@
 }
 .chat-prose code {
     font-family: var(--font-mono);
+    font-variant-ligatures: none;
     font-size: 0.875em;
     background: var(--surface-subtle);
     padding: 0.15em 0.35em;

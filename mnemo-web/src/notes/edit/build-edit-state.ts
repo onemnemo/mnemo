@@ -27,6 +27,7 @@ import { imageCaptionCaretPlugin } from '../editor/blocks/image-caption-caret';
 import { codeHighlightPlugin } from '../editor/code/highlight';
 import { codeKeymap } from '../editor/code/code-keymap';
 import { crossBlockRangePlugin } from '../editor/commands/range-delete';
+import { caretBlockDrawnPlugin } from '../editor/pipeline/caret-block-drawn';
 import { columnLanesPlugin } from '../editor/pipeline/column-lanes';
 import { slashHintPlugin } from '../editor/pipeline/slash-hint';
 import { syncConflictPlugin } from '../editor/pipeline/sync-conflict';
@@ -122,6 +123,7 @@ export function editorPlugins(
     // The bar over a copy that sync kept because two devices changed the same words. It is a decoration with
     // two buttons and handles no keys.
     syncConflictPlugin(),
+    caretBlockDrawnPlugin(),
     columnLanesPlugin(),
     dragMarksPlugin(),
     findPlugin(),
@@ -145,7 +147,7 @@ export function editorPlugins(
 }
 
 // Quarantine is only for content the schema cannot represent.
-export interface BuildNoteOptions {
+interface BuildNoteOptions {
   /** Overrides the Notes.Windowing setting. Tests and the fuzz run use it. */
   readonly windowing?: boolean;
 }
