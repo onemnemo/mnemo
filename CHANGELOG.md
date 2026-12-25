@@ -10,11 +10,77 @@ leading `v`. The release workflow copies that section into the release notes. A 
 candidate without its own section uses the matching finished release section, while nightly
 builds without a section receive a short generated fallback.
 
-Changes land under `## Unreleased` as they merge, in the same Added, Changed and Fixed groups.
-`scripts/release.ps1` moves them under the new version when a release is cut, and a finished
-release takes in the sections of its own betas and release candidates.
+Changes land under `## Unreleased
 
-## Unreleased
+Version 0.10.0 adds databases, a new sidebar and French, and makes long notes faster.
+
+Back up before you upgrade. A profile opened in 0.10.0 cannot be opened in 0.9. A copy of the database is made before the first start upgrades it, and is kept in the backups folder for 30 days.
+
+### Added
+
+- **Databases.** Keep pages in a database and view it as a table, a list or a board. Add one from the slash menu, the sidebar, the command palette or a CSV file.
+- **Databases.** Properties hold text, numbers, choices, dates, checkboxes, links and more. Numbers can be shown as money or with a unit.
+- **Databases.** Filter, sort, group and search each view. Every view keeps its own settings and its own row order.
+- **Databases.** Each row is a page. Open it beside the table or as a full page, and write in it like any other note.
+- **Databases.** Select several cells or rows to copy, fill, edit, duplicate or delete them together, with undo.
+- **Databases.** Export a database as CSV, Markdown or PDF. Databases are included in .mnemo files and backups.
+- **Sidebar.** Switch between a dropdown, a list or a compact row and hide modules you do not use.
+- **Sidebar.** Select several items with Ctrl or Shift to move or delete them together. Drag them to the bottom to move them to the trash.
+- **Sidebar.** Drop files on a folder to import them there.
+- **Sidebar.** Click your profile to open Trash, Import and Settings. Ctrl and comma also opens Settings.
+- **Notes.** Previews of the blocks show beside the slash and insert menus. They can be turned off in Settings.
+- **Notes.** Empty pages have their own icon.
+- **Mindmaps.** Add maps to Favourites from the star above the map or from their menu.
+- **App and platform.** The app is now available in French. Pick it in Settings. A new profile on a system set to French starts in French.
+
+### Changed
+
+- **Notes.** Typing, opening menus, dragging blocks, copying and spell checking are faster in long notes.
+- **Notes.** A note with more than 300 blocks draws only the blocks near the screen, so it opens and scrolls faster.
+- **Notes.** Each block of a note is now stored on its own, so a save writes only the blocks that changed.
+- **Notes.** Creating and listing pages is faster in a library with thousands of pages.
+- **Notes.** Tags have a new look. Add them with a picker, rename or recolour them, and delete one from all pages with undo.
+- **Notes.** Find and replace, the image toolbar and the PDF export dialog have new designs. Cropping uses a frame you can resize, with a choice of shapes.
+- **Notes.** A page with two or more headings shows a short line for each at its right edge. Hover to list them and click to jump.
+- **Notes.** A new page starts with an empty name and shows "Untitled" as a placeholder.
+- **Notes.** The add icon and add cover buttons show only when you hover the cover or the title.
+- **Import.** Notes, decks, maps and CSV files can be imported together from one dialog. A file that fails stays in the list with the reason.
+- **Import.** Properties at the top of a Markdown file, such as tags and dates, are left out instead of showing as text on the page.
+- **Sidebar.** Study, Trash and Import are no longer listed. Trash and Import are in the profile menu. Start a session from Flashcards or with "Study due cards" in the command palette.
+- **Sidebar.** Folders no longer show item counts. Hovering a row shows its menu button, and the new button creates pages, databases, decks, maps and folders.
+- **Flashcards.** The Cram and Test labels are grey like Review, and Review in menus uses the Study button's play icon.
+- **Home.** A new profile starts with an empty Home that you fill with widgets.
+- **App and platform.** Tabs and the bar above a page are quieter. The bar shows the folder and title of pages, decks and maps, and each part of the path can be clicked.
+- **App and platform.** The app starts faster, opens pages faster the first time and gives memory back when idle.
+- **App and platform.** The app has a new icon and logo. The logo choice in Settings is gone.
+- **App and platform.** The first-run setup has a new look, and menus and dialogs share one style. English texts are shorter.
+- **App and platform.** The downloads on the release page have shorter names, such as Mnemo-Setup-win-x64.exe.
+
+### Fixed
+
+- **Notes.** Text typed right after Enter could end up in the line above.
+- **Notes.** Signs such as `!=` and `-->` in code show and print in PDF export the way they are written.
+- **Notes.** Long words in a table with many columns no longer print over the next column in PDF export.
+- **Notes.** Exports, PDFs and backups include text that was typed but not saved yet.
+- **Notes.** Sub-pages follow their page when it is moved to another folder or to Trash, and come back with it when it is restored.
+- **Notes.** Text typed just before a page or its folder is deleted is saved first.
+- **Notes.** Deleting or duplicating a page stops with a warning when its latest text could not be saved.
+- **Notes.** A new title is kept when the star, icon or cover is changed right after it.
+- **Notes.** Pasted tables with 5 to 10 columns fit the page width.
+- **Mindmaps.** A label on a coloured shape uses a text colour that can be read.
+- **Mindmaps.** A new child lines up with its siblings.
+- **Mindmaps.** Escape closes a dialog that is open over a map.
+- **Flashcards.** Editing a card that cannot be loaded now says so instead of doing nothing.
+- **Flashcards.** A refused undo no longer removes the review from the session summary.
+- **Home.** The study time shown for the cards due matches the Flashcards page.
+- **Import.** A damaged .mnemo file now says that it is damaged.
+- **Trash.** Something deleted in the last minute of a day shows as deleted today. The dates now update while the page is open.
+- **App and platform.** Changes made while the computer is offline are saved. They were shown but lost when the app closed before the network came back.
+- **App and platform.** Closing the window waits for changes that are still being saved.
+- **App and platform.** A page, card, deck or map that cannot be read shows an error instead of loading forever.
+- **App and platform.** A button's hint no longer covers its open menu.
+- **App and platform.** Closing a dialog or side peek returns the keyboard to where it was.
+- **App and platform.** Enter and Escape no longer send a form or close a dialog while an input method, such as Japanese, is converting text.
 
 ## 0.9.6
 
