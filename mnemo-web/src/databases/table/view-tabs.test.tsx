@@ -5,11 +5,10 @@ import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { useI18nStore } from "@/i18n/store"
+import { typeInto } from "@/test/type-into"
 
 import type { TabActions } from "./use-tab-actions"
 import { ViewTabs, type ViewTab } from "./ViewTabs"
-
-;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 const NAMES = { DatabaseViewSettings: "View settings", DatabaseDuplicateView: "Duplicate view", DatabaseDeleteView: "Delete view", DatabaseViewMoveLeft: "Move left", DatabaseViewMoveRight: "Move right", DatabaseViewName: "View name" }
 const VIEWS: ViewTab[] = [
@@ -102,7 +101,7 @@ describe("choosing a view", () => {
     expect(menu()).not.toBeNull()
   })
 
-  it("leaves the press to move the focus, so what is being typed elsewhere is written", () => {
+  it("lets a press move focus so other fields are written", () => {
     mount("a")
     const event = new MouseEvent("pointerdown", { bubbles: true, cancelable: true, button: 0, buttons: 1 })
     act(() => void tabs()[0].dispatchEvent(Object.assign(event, { pointerId: 1, pointerType: "mouse" })))
@@ -154,8 +153,7 @@ describe("the menu", () => {
     const type = (text: string) => {
       const input = menu()!.querySelector("input")!
       act(() => {
-        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, text)
-        input.dispatchEvent(new Event("input", { bubbles: true }))
+        typeInto(input, text)
       })
       return input
     }

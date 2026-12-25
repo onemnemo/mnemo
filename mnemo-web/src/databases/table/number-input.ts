@@ -1,5 +1,3 @@
-/** Reads a number typed into a cell in the app's locale. Pure: the locale is an input. */
-
 import type { PropertyConfig } from "../model/schema"
 import { currencyOf, numberFormatOf, numberFormatter, perLocale, tidyNumber, unitOf } from "./format"
 

@@ -5,7 +5,7 @@ import { PartialRestoreError } from "./restore-error"
 
 const mocks = vi.hoisted(() => ({ fetch: vi.fn() }))
 
-vi.mock("@/api/client", () => ({ apiFetch: mocks.fetch, apiFetchExpecting: vi.fn() }))
+vi.mock("@/api/client", async (original) => ({ ...(await original<object>()), apiFetch: mocks.fetch, apiFetchExpecting: vi.fn() }))
 
 const sent = () => mocks.fetch.mock.calls.map(([path]) => path)
 

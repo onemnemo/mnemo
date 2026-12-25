@@ -4,28 +4,25 @@ import { createPortal } from "react-dom"
 
 import { Button } from "@/components/ui/button"
 import { IconButton } from "@/components/ui/icon-button"
-import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu"
+import { Menu, MenuContent, MenuItem, MenuSubMenu, MenuTrigger } from "@/components/ui/menu"
 import { useT } from "@/i18n/useT"
 import { NoteScrollerContext } from "@/lib/scroller-context"
-import { cn } from "@/lib/utils"
 
 import type { DatabaseRow } from "../api"
 import { GroupLabel } from "../layout/GroupHeader"
-import { editableProperties } from "../layout/item-values"
+import { groupLabelText } from "../layout/group-name"
 import { useContentReach } from "../reach"
 import { useScrollEdges } from "../scroll-edges"
-import { RowPropertyEditor } from "../layout/RowPropertyEditor"
+import { ItemPropertyEditor } from "../layout/RowPropertyEditor"
 import { useItemView } from "../layout/use-item-view"
 import type { DatabaseSchema, Property, View } from "../model/schema"
-import { CellEditingContext } from "../table/cell-editing"
-import { editKindOf } from "../table/cell-keys"
 import { NewRowLine } from "../table/NewRowLine"
 import type { RowMove } from "../table/row-drag"
 import type { RowOps } from "../table/row-menu"
 import { findVerticalScroller } from "../table/use-window"
-import type { ViewGroupResult } from "../view/engine"
+import { groupPropertyOf, type ViewGroupResult } from "../view/engine"
 import { BoardCard } from "./BoardCard"
-import { boardColumns, boardGroupProperty, COLUMN_PAGE, type BoardColumn } from "./board-layout"
+import { boardColumns, COLUMN_PAGE, type BoardColumn } from "./board-layout"
 import { useCardDrag, type CardDrop } from "./use-card-drag"
 
 const cardId = (boardId: string, rowId: string) => `${boardId}-card-${rowId}`
@@ -82,7 +79,6 @@ export function BoardView({
 }) {
   const t = useT()
   const boardId = useId()
-  const cellEditing = useContext(CellEditingContext)
   const boardRef = useRef<HTMLDivElement>(null)
   const sideRef = useRef<HTMLDivElement>(null)
   // Also kept in state because the scroller mounts late if the board had no group property yet.
@@ -95,14 +91,16 @@ export function BoardView({
   const reachStyle = useContentReach(sideEl)
   const ghostRef = useRef<HTMLDivElement>(null)
   const provided = useContext(NoteScrollerContext)
-  const groupProperty = useMemo(() => boardGroupProperty(view, schema), [view, schema])
+  const groupProperty = useMemo(() => groupPropertyOf(view, schema), [view, schema])
   const showIcon = view.showIcon !== false
   const canEdit = ops !== null
 
   const hiddenKeys = useMemo(() => new Set(view.group?.hidden ?? []), [view.group?.hidden])
   const columns = useMemo(() => (groupProperty ? boardColumns(groups, groupProperty, hiddenKeys) : []), [groups, groupProperty, hiddenKeys])
-  // Hidden columns are listed at the end of the board, in the engine's order, so they can be shown again.
-  const hiddenColumns = useMemo(() => groups.filter((group) => hiddenKeys.has(group.key)), [groups, hiddenKeys])
+  const hiddenColumns = useMemo(
+    () => (groupProperty ? boardColumns(groups, groupProperty).filter((column) => hiddenKeys.has(column.key)) : []),
+    [groups, groupProperty, hiddenKeys],
+  )
   const [limits, setLimits] = useState<ReadonlyMap<string, number>>(new Map())
   const limitOf = useCallback((key: string) => limits.get(key) ?? COLUMN_PAGE, [limits])
   const shownColumns = useMemo(() => columns.map((column) => column.group.rows.slice(0, limitOf(column.key)).map((row) => row.noteId)), [columns, limitOf])
@@ -152,20 +150,11 @@ export function BoardView({
     reveal,
     pendingEdit,
     onEditStarted,
+    allProperties,
     onMenu: setMenuRow,
   })
 
-  const editingProperties = useMemo(() => editableProperties(cellEditing ? allProperties : []), [allProperties, cellEditing])
-  const { startEdit } = items
-  const editProperty = useCallback(
-    (rowId: string, propertyId: string) => {
-      const property = allProperties.find((each) => each.id === propertyId)
-      if (!property || !cellEditing) return
-      if (editKindOf(property) === "toggle") cellEditing.writes.toggle(rowId, propertyId)
-      else startEdit(rowId, propertyId)
-    },
-    [allProperties, cellEditing, startEdit],
-  )
+  const { editingProperties, editProperty } = items
   const takesCards = useCallback((key: string) => columns.some((column) => column.key === key && column.takesCards), [columns])
   const scrollerOf = useCallback(() => provided?.current ?? findVerticalScroller(boardRef.current), [provided])
   const dropCard = useCallback(
@@ -210,8 +199,32 @@ export function BoardView({
     )
   }
 
-  const editingRow = items.editing ? rowOf.get(items.editing.rowId) : undefined
-  const editingProperty = items.editing ? allProperties.find((property) => property.id === items.editing?.propertyId) : undefined
+  const showItems = onSetColumnHidden
+    ? hiddenColumns.map(({ key, group }) => (
+        <MenuItem key={key} onSelect={() => onSetColumnHidden(key, false)}>
+          {groupLabelText(group, groupProperty, t)}
+        </MenuItem>
+      ))
+    : []
+
+  if (columns.length === 0 && hiddenColumns.length > 0) {
+    return (
+      <div data-board-empty className="flex flex-col items-center gap-2.5 py-8 text-center">
+        <p className="text-[14px] text-ink-2">{t("NotesEditor", "DatabaseBoardAllHidden")}</p>
+        {showItems.length > 0 ? (
+          <Menu>
+            <MenuTrigger asChild>
+              <Button variant="outline" size="sm">
+                {t("NotesEditor", "DatabaseBoardShowColumn")}
+              </Button>
+            </MenuTrigger>
+            <MenuContent align="center">{showItems}</MenuContent>
+          </Menu>
+        ) : null}
+      </div>
+    )
+  }
+
   const activeMounted = items.active !== null && shownColumns.some((column) => column.includes(items.active ?? ""))
 
   return (
@@ -224,26 +237,27 @@ export function BoardView({
       aria-activedescendant={activeMounted && items.active !== null ? cardId(boardId, items.active) : undefined}
       data-database-board
       data-grid-id={boardId}
-      onKeyDown={items.onKeyDown}
-      onFocus={items.onFocus}
-      onPointerDown={(event) => {
-        // The keys belong to the board after a press anywhere in it, as they do to a table's grid.
-        if (event.target instanceof Element && !event.target.closest("input, [role='menu']")) items.focusFromPress()
-      }}
+      {...items.gridProps}
       className="relative outline-none"
     >
       <div ref={setSide} style={reachStyle} className="db-scroll overflow-x-auto pb-2">
-        <div className="flex w-max items-start gap-4">
+        <div className="flex w-max items-start gap-2.5">
           {columns.map((column, at) => {
             const rows = column.group.rows
             const shown = shownColumns[at]
             const more = rows.length - shown.length
             const adds = canEdit && column.takesCards
             return (
-              <div key={column.key} role="row" data-column-key={column.key} style={{ width: COLUMN_WIDTH }} className="relative flex shrink-0 flex-col gap-2 rounded-dialog bg-canvas-sunken p-2.5">
+              <div
+                key={column.key}
+                role="row"
+                aria-label={groupLabelText(column.group, groupProperty, t)}
+                data-column-key={column.key}
+                style={{ width: COLUMN_WIDTH }}
+                className="relative flex shrink-0 flex-col gap-2 rounded-dialog bg-canvas-sunken p-2.5"
+              >
                 <div data-column-header className="group/column flex h-8 items-center gap-1.5 px-0.5">
                   <GroupLabel group={column.group} property={groupProperty} />
-                  <span className="text-[13px] tabular-nums text-ink-3">{rows.length}</span>
                   <span className="ml-auto flex items-center opacity-0 group-hover/column:opacity-100 focus-within:opacity-100 has-[[data-state=open]]:opacity-100">
                     {onSetColumnHidden ? (
                       <Menu>
@@ -254,6 +268,11 @@ export function BoardView({
                           <MenuItem icon="eye-off" onSelect={() => onSetColumnHidden(column.key, true)}>
                             {t("NotesEditor", "DatabaseBoardHideColumn")}
                           </MenuItem>
+                          {showItems.length > 0 ? (
+                            <MenuSubMenu icon="eye" label={t("NotesEditor", "DatabaseBoardShowColumn")}>
+                              {showItems}
+                            </MenuSubMenu>
+                          ) : null}
                         </MenuContent>
                       </Menu>
                     ) : null}
@@ -306,7 +325,7 @@ export function BoardView({
                     type="button"
                     data-load-more={column.key}
                     onClick={() => setLimits((current) => new Map(current).set(column.key, shown.length + COLUMN_PAGE))}
-                    className={cn("flex h-8 items-center rounded-md px-2 text-left text-[13.5px] text-ink-3 hover:bg-frame-hover")}
+                    className="flex h-8 items-center rounded-md px-2 text-left text-[13.5px] text-ink-3 hover:bg-frame-hover"
                   >
                     {t("NotesEditor", "DatabaseLoadMore")}
                   </button>
@@ -319,26 +338,6 @@ export function BoardView({
               </div>
             )
           })}
-          {hiddenColumns.length > 0 ? (
-            <div data-hidden-columns className="flex w-[220px] shrink-0 flex-col gap-0.5">
-              <div className="flex h-8 items-center px-1 text-[13.5px] text-ink-3">{t("NotesEditor", "DatabaseBoardHiddenColumns")}</div>
-              {hiddenColumns.map((group) => (
-                <div key={group.key} data-hidden-column={group.key} className="group/hidden flex h-8 items-center gap-1.5 rounded-md px-1 hover:bg-frame-hover">
-                  <GroupLabel group={group} property={groupProperty} />
-                  <span className="text-[13px] tabular-nums text-ink-3">{group.rows.length}</span>
-                  {onSetColumnHidden ? (
-                    <IconButton
-                      icon="eye"
-                      iconSize={14}
-                      label={t("NotesEditor", "DatabaseBoardShowColumn")}
-                      className="ml-auto p-1 opacity-0 group-hover/hidden:opacity-100 focus-visible:opacity-100"
-                      onClick={() => onSetColumnHidden(group.key, false)}
-                    />
-                  ) : null}
-                </div>
-              ))}
-            </div>
-          ) : null}
         </div>
       </div>
       {drag && rowOf.get(drag.id)
@@ -373,17 +372,7 @@ export function BoardView({
             document.body,
           )
         : null}
-      {cellEditing && editingRow && editingProperty && items.editing ? (
-        <RowPropertyEditor
-          key={`${items.editing.rowId}:${items.editing.propertyId}`}
-          gridId={boardId}
-          anchorId={cardId(boardId, items.editing.rowId)}
-          row={editingRow}
-          property={editingProperty}
-          locale={locale}
-          onClose={(how) => items.finishEdit(how !== "outside-grid" && how !== "outside-cell")}
-        />
-      ) : null}
+      <ItemPropertyEditor items={items} gridId={boardId} anchorId={cardId} rowOf={rowOf} properties={allProperties} locale={locale} />
     </div>
   )
 }

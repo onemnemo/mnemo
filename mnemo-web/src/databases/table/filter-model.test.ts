@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 
+import { usablePropertyOf } from "../model/registry"
 import { decodeSchema, type Property } from "../model/schema"
 import {
   afterIdFor,
@@ -12,7 +13,6 @@ import {
   pickableProperties,
   rangeValueOf,
   sortDropIndex,
-  usablePropertyOf,
   valueKindOf,
 } from "./filter-model"
 

@@ -576,6 +576,7 @@
     "StudySessionEndedTitle": "Sesión de estudio terminada",
     "StudySessionEndedMessage": "La última acción no se guardó. No se pudo iniciar una sesión nueva. Inténtalo de nuevo desde el mazo.",
     "StudyUndoErrorTitle": "No se pudo deshacer el último repaso",
+    "StudyUndoRefusedMessage": "La tarjeta ha cambiado desde el repaso, así que el repaso se conserva.",
     "TestModeChip": "Test",
     "StudyChipNoScheduleTip": "No cambia tu programación",
     "StudyMenuAheadTip": "Las respuestas actualizan las fechas de repaso",

@@ -4,7 +4,7 @@ import type { DateValue } from "../model/date"
 import { perLocale } from "./format"
 
 /** The time set when Include time is turned on. */
-export const DEFAULT_TIME = "09:00"
+const DEFAULT_TIME = "09:00"
 
 const pad = (value: number, width = 2) => String(value).padStart(width, "0")
 
@@ -92,6 +92,8 @@ const numericOrder = perLocale((locale): ("day" | "month" | "year")[] => {
   const parts = new Intl.DateTimeFormat(locale, { year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date(2001, 10, 22))
   return parts.flatMap((part) => (part.type === "day" || part.type === "month" || part.type === "year" ? [part.type] : []))
 })
+
+const DOTTED_ORDER: ("day" | "month" | "year")[] = ["day", "month", "year"]
 
 const TIME = /^(\d{1,2})(?::(\d{2}))?\s*([ap]\.?\s*m\.?)?$/i
 
@@ -191,7 +193,8 @@ export function parseTypedDate(text: string, locale: string): { day: string; tim
     day = validDay(Number(iso[1]), Number(iso[2]), Number(iso[3]))
     rest = iso[4]
   } else if (numeric) {
-    const order = numericOrder(locale)
+    const dotted = /^\d{1,2}\.\s*\d{1,2}\./.test(trimmed)
+    const order = dotted ? DOTTED_ORDER : numericOrder(locale)
     const value = (part: "day" | "month" | "year") => Number(numeric[order.indexOf(part) + 1])
     let year = value("year")
     if (numeric[order.indexOf("year") + 1].length <= 2) year += 2000

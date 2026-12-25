@@ -89,11 +89,10 @@ export function FolderRow({
           <NewMenuContent
             align="end"
             kinds={kinds}
-            importKinds={kinds.slice(0, 1)}
             inFolder={folder.name}
             create={(kind) => actions.create(kind, folder.id)}
             newFolder={() => onNewFolder(folder.id)}
-            importKind={(kind) => (several ? actions.importAll(folder) : actions.importInto(kind, folder))}
+            onImport={() => (several ? actions.importAll(folder) : actions.importInto(kinds[0] ?? "note", folder))}
           />
         ),
       }}

@@ -7,7 +7,7 @@ import { ApiError } from "@/api/client"
 import { EventType, type NoteChangedEventData } from "@/events/types"
 import { onAppEvent } from "@/events/subscribers"
 
-import { databaseKey, databaseRowKey, databaseRowQueryOptions, databaseRowsKey, type DatabaseRow } from "../api"
+import { databaseRowKey, databaseRowQueryOptions, databaseRowsKey, invalidateRows, type DatabaseRow } from "../api"
 import { writeRowToCaches } from "../rows-cache"
 
 async function refreshRow(client: QueryClient, databaseId: string, noteId: string): Promise<void> {
@@ -24,11 +24,11 @@ async function refreshRow(client: QueryClient, databaseId: string, noteId: strin
 }
 
 /** After this many notices without a pause, the whole row list is read instead of single rows. */
-export const NOTICE_BURST = 20
+const NOTICE_BURST = 20
 /** A pause this long ends a run of notices. */
-export const NOTICE_QUIET_MS = 200
+const NOTICE_QUIET_MS = 200
 /** How often the list is read during a long run of notices. */
-export const NOTICE_LIST_MS = 3000
+const NOTICE_LIST_MS = 3000
 
 export function useRowNotices(databaseId: string, rows: readonly DatabaseRow[] | undefined): void {
   const client = useQueryClient()
@@ -77,8 +77,7 @@ export function useRowNotices(databaseId: string, rows: readonly DatabaseRow[] |
     const readList = () => {
       window.clearTimeout(listTimer)
       listTimer = undefined
-      void client.invalidateQueries({ queryKey: databaseRowsKey(databaseId), exact: true })
-      void client.invalidateQueries({ queryKey: [...databaseKey(databaseId), "row"] })
+      void invalidateRows(client, databaseId)
     }
     const endRun = () => {
       run = 0

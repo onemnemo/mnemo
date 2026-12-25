@@ -1,11 +1,14 @@
 /** The grid renders this panel instead of the row. Right-clicks and pointer presses in it never reach the row. */
 
-import { type ReactNode, useMemo } from "react"
+import { type ReactNode, useMemo, useState } from "react"
 
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover"
 
 import type { EditorClose } from "./cell-editing"
 import { ROW_HEIGHT } from "./use-window"
+
+// Space kept between the panel and the window edge.
+const PANEL_MARGIN = 10
 
 interface Measurable {
   getBoundingClientRect: () => DOMRect
@@ -31,12 +34,25 @@ function useCellAnchor(cellDomId: string, keepPlace: boolean) {
   }, [cellDomId, keepPlace])
 }
 
+/** True if the panel fits neither below nor above the cell. */
+function fitsBesideOnly(cell: DOMRect, height: number): boolean {
+  const needed = height + PANEL_MARGIN
+  return cell.top < needed && window.innerHeight - cell.bottom < needed
+}
+
+/** For a panel that covers the cell. True if it does not fit below and there is more room above. */
+function fitsAbove(cell: DOMRect, height: number): boolean {
+  const below = window.innerHeight - cell.top - PANEL_MARGIN
+  return below < height && cell.bottom - PANEL_MARGIN > below
+}
+
 export function EditorPanel({
   gridId,
   cellDomId,
   onClose,
   cover,
   keepPlace = false,
+  height = 0,
   label,
   className,
   children,
@@ -48,11 +64,20 @@ export function EditorPanel({
   cover: boolean
   /** Stay at the last position if the cell is removed from the page. */
   keepPlace?: boolean
+  /** Rough panel height, used to pick the side. */
+  height?: number
   label: string
   className?: string
   children: ReactNode
 }) {
   const anchor = useCellAnchor(cellDomId, keepPlace)
+  // Picked once. The panel must not switch sides when its list gets shorter.
+  const [side] = useState<"top" | "right" | "bottom">(() => {
+    if (height === 0) return "bottom"
+    const cell = anchor.current.getBoundingClientRect()
+    if (cover) return fitsAbove(cell, height) ? "top" : "bottom"
+    return fitsBesideOnly(cell, height) ? "right" : "bottom"
+  })
   const outside = (target: EventTarget | null): EditorClose =>
     target instanceof Element && target.closest("[data-grid-id]")?.getAttribute("data-grid-id") === gridId ? "outside-cell" : "outside-grid"
   return (
@@ -60,7 +85,7 @@ export function EditorPanel({
       <PopoverAnchor virtualRef={anchor} />
       <PopoverContent
         label={label}
-        side="bottom"
+        side={side}
         align="start"
         sideOffset={cover ? -ROW_HEIGHT : 2}
         avoidCollisions={!cover}

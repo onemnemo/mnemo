@@ -5,19 +5,16 @@ import { useCreateLibraryFolder } from "@/library/api"
 import { useFolderActions } from "@/library/folder-actions"
 import { NewMenuContent } from "@/library/NewMenuItems"
 import { openImport, openImportOf } from "@/library/transfer"
-import { primaryFirst, type LibraryKind } from "@/library/types"
+import { KIND_ORDER, MODE_KIND, primaryFirst } from "@/library/types"
 
 import type { Mode } from "./navigation"
-
-const KIND_OF_MODE: Record<Exclude<Mode, "home">, LibraryKind> = { notes: "note", decks: "deck", maps: "map" }
-const ALL: readonly LibraryKind[] = ["note", "deck", "map"]
 
 export function SidebarNewMenu({ mode, hidden, className }: { mode: Mode; hidden: readonly Mode[]; className: string }) {
   const t = useT()
   const actions = useFolderActions({ filter: "all", folders: [], items: [] })
   const createFolder = useCreateLibraryFolder()
-  const shown = ALL.filter((kind) => !hidden.some((value) => value !== "home" && KIND_OF_MODE[value] === kind))
-  const kinds = primaryFirst(shown, mode === "home" ? "note" : KIND_OF_MODE[mode])
+  const shown = KIND_ORDER.filter((kind) => !hidden.some((value) => value !== "home" && MODE_KIND[value] === kind))
+  const kinds = primaryFirst(shown, mode === "home" ? "note" : MODE_KIND[mode])
   const label = t("Library", "New")
 
   return (
@@ -30,10 +27,9 @@ export function SidebarNewMenu({ mode, hidden, className }: { mode: Mode; hidden
       <NewMenuContent
         align="end"
         kinds={kinds}
-        importKinds={kinds.slice(0, 1)}
         create={(kind) => actions.create(kind, null)}
         newFolder={() => void createFolder.mutateAsync({ name: t("Library", "NewFolder"), parentId: null })}
-        importKind={(kind) => (mode === "home" ? openImport("home") : openImportOf(kind))}
+        onImport={() => (mode === "home" ? openImport("home") : openImportOf(kinds[0] ?? "note"))}
       />
     </Menu>
   )

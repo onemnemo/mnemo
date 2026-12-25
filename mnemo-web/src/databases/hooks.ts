@@ -1,5 +1,3 @@
-/** What a database screen reads: the decoded schema, the rows with pending edits on top, and a view's result. */
-
 import { useQuery } from "@tanstack/react-query"
 import { useMemo, useSyncExternalStore } from "react"
 

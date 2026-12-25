@@ -9,10 +9,10 @@ import type { TrashActionDto } from "@/trash/types"
 import { useUndoDelete } from "@/trash/undo"
 
 import { databaseRowsKey, useDuplicateDatabaseRow, useTrashDatabaseRows, type DatabaseRow } from "./api"
+import { MAX_TRASH_ROWS } from "./batch"
 import { attachToast, beginEntry, undo, type Part } from "./history"
+import { useHistoryApi } from "./use-history"
 
-/** The most rows the host trashes in one call. */
-export const TRASH_CHUNK = 1000
 const BUSY_DELAY = 500
 
 /** Shows a progress toast if the work takes a while. Call the returned function when done. */
@@ -43,6 +43,7 @@ export const createdPart = (rows: readonly DatabaseRow[]): Part => ({
 export function useRowVerbs(): RowVerbs {
   const t = useT()
   const client = useQueryClient()
+  useHistoryApi()
   const offerUndo = useUndoDelete()
   const duplicateRow = useDuplicateDatabaseRow().mutateAsync
   const trashRows = useTrashDatabaseRows().mutateAsync
@@ -69,9 +70,9 @@ export function useRowVerbs(): RowVerbs {
         let failed = false
         const recorder = beginEntry(databaseId, "Rows")
         const endBusy = noteIds.length > 1 ? showWhileBusy(t("Trash", "MovingManyFormat", { 0: noteIds.length })) : undefined
-        for (let at = 0; at < noteIds.length; at += TRASH_CHUNK) {
+        for (let at = 0; at < noteIds.length; at += MAX_TRASH_ROWS) {
           try {
-            const { action } = await trashRows({ databaseId, noteIds: noteIds.slice(at, at + TRASH_CHUNK) })
+            const { action } = await trashRows({ databaseId, noteIds: noteIds.slice(at, at + MAX_TRASH_ROWS) })
             entries.push(...action.entries)
             // There is no batch to undo if the rows were already in the trash.
             if (action.entries.length > 0) batches.push(action.batchId)

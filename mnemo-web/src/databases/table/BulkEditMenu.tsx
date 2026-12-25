@@ -1,5 +1,3 @@
-/** The selection bar's "Edit property": picks the property to set on every ticked row. */
-
 import { useRef } from "react"
 
 import { AppIcon } from "@/components/icon/AppIcon"
@@ -49,7 +47,7 @@ export function BulkEditMenu({
         }}
       >
         {properties
-          .filter((property) => property.type === "check" || editKindOf(property) !== null)
+          .filter((property) => editKindOf(property) !== "none")
           .map((property) => (
             <MenuItem
               key={property.id}

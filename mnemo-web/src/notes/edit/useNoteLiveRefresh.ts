@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 
+import { isMissing } from '@/api/client';
 import { isOwnBurst, isOwnOrigin } from '@/events/origin';
 import { onAppEvent } from '@/events/subscribers';
 import {
@@ -12,13 +13,13 @@ import {
   type NoteChangedEventData,
 } from '@/events/types';
 import type { NoteStatus } from '../authority/authority';
-import { fetchStoredNoteVersion, invalidateNote } from '../api';
+import { fetchStoredNoteVersion, followListedNote, invalidateNote } from '../api';
 import { decideNoteChange, stillIdle, type EditorActivity, type NoteChangeAction } from './note-change';
 
 /** What the editor knows about the stored note beyond its own text. */
 export type RemoteState = 'none' | 'newer' | 'deleted';
 
-export interface NoteLiveRefreshOptions {
+interface NoteLiveRefreshOptions {
   readonly noteId: string;
   readonly status: () => NoteStatus | null;
   /** Saves the note now. A version conflict is shown to the user. */
@@ -28,6 +29,10 @@ export interface NoteLiveRefreshOptions {
   readonly refetch: () => Promise<unknown>;
   /** Rebuilds the editor on what was last fetched. */
   readonly remount: () => void;
+  /** The last read of the note answered 404. */
+  readonly gone: boolean;
+  /** Leaves a note that is gone and has nothing unsaved. */
+  readonly onGone: () => void;
 }
 
 export interface NoteLiveRefresh {
@@ -62,7 +67,9 @@ export function useNoteLiveRefresh(options: NoteLiveRefreshOptions): NoteLiveRef
       // The user may have typed during the fetch. The document is then not replaced.
       if (stillIdle(before, status(), activity())) remount();
       else setRemote('newer');
-    } catch {
+    } catch (error) {
+      // After any other failure the next notice tries again.
+      if (isMissing(error)) setRemote('deleted');
     } finally {
       reloading.current = false;
     }
@@ -112,6 +119,7 @@ export function useNoteLiveRefresh(options: NoteLiveRefreshOptions): NoteLiveRef
       return;
     }
     if (remoteRef.current === 'deleted') setRemote('none');
+    followListedNote(client, noteId);
     act(decide('content', ver));
   }, [client, act, decide, setRemote]);
 
@@ -137,6 +145,15 @@ export function useNoteLiveRefresh(options: NoteLiveRefreshOptions): NoteLiveRef
     };
   }, [options.noteId, act, decide, recheck]);
 
+  // A note deleted in this window was saved first and its editor closes. A note deleted elsewhere already has the
+  // banner.
+  useEffect(() => {
+    if (!options.gone || remoteRef.current === 'deleted') return;
+    const { status, onGone } = latest.current;
+    if (status()?.dirty) setRemote('deleted');
+    else onGone();
+  }, [options.gone, setRemote]);
+
   const showNewer = useCallback(() => {
     const { status, activity, save, refetch, remount } = latest.current;
     const before = status();
@@ -155,11 +172,13 @@ export function useNoteLiveRefresh(options: NoteLiveRefreshOptions): NoteLiveRef
         // Text typed during the fetch is kept. Saving it shows the conflict.
         else if (after?.dirty) save();
       })
-      .catch(() => undefined)
+      .catch((error: unknown) => {
+        if (isMissing(error)) setRemote('deleted');
+      })
       .finally(() => {
         reloading.current = false;
       });
-  }, []);
+  }, [setRemote]);
 
   const clear = useCallback(() => setRemote('none'), [setRemote]);
 

@@ -16,3 +16,8 @@ export function hasValue(row: DatabaseRow, property: Property): boolean {
 export function editableProperties(properties: readonly Property[]): Property[] {
   return properties.filter((property) => property.type !== "title" && editKindOf(property) !== "none")
 }
+
+const PLAIN_TYPES: ReadonlySet<string> = new Set(["number", "date", "created", "edited"])
+
+/** Plain values are drawn in the secondary ink. */
+export const isPlainValue = (property: Property): boolean => PLAIN_TYPES.has(property.type ?? "")

@@ -154,7 +154,7 @@ export function ToastHost() {
 
   return (
     <div
-      // The empty column above the stack must not swallow canvas clicks.
+      // The empty column above the stack must let clicks through to the canvas.
       role="region"
       data-toast-region
       aria-label={t("App", "NotificationsLabel")}

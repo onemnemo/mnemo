@@ -265,7 +265,7 @@ export function blockMenuItems({
             selected.size > 1 ? ne('DeleteBlocksFormat', { 0: selected.size }) : t('Common', 'Delete'),
           icon: 'common/trash',
           danger: true,
-          // The selection announcer speaks the clear. This stays quiet to avoid a double announcement.
+          // The selection announcer already announces the clear.
           announce: null,
           build: (s) => buildDeleteSelected(s, registry, selected),
         }

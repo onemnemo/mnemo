@@ -1,5 +1,3 @@
-/** Saves the rows of a view as a CSV file: the view's filters, sorts and visible properties, with no search. */
-
 import { describeError } from "@/api/error-copy"
 import { announceExport, exportFileName, exportSaveOptions, saveExport } from "@/api/export-file"
 import { intlLocale } from "@/i18n/intl-locale"
@@ -44,8 +42,7 @@ export function viewExport(input: Pick<CsvExportInput, "schema" | "view" | "rows
   return { properties, rows }
 }
 
-/** The CSV text of a view, as `viewExport` picks it. */
-export function viewCsv(input: CsvExportInput, t: TranslateFn): string {
+function viewCsv(input: CsvExportInput, t: TranslateFn): string {
   const { properties, rows } = viewExport(input)
   return formatCsv(viewTable(properties, rows, (property) => propertyLabel(property, t)))
 }

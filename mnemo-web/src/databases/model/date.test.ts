@@ -1,10 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  compareDateValues,
   dayOf,
   encodeDateValue,
-  formatInstant,
   instantOf,
   isValidDateValue,
   MAX_INSTANT,
@@ -32,13 +30,8 @@ describe('date vectors', () => {
     }
   });
 
-  it.each(vectors.dateOrder)('orders as the vector says: $name', ({ a, b, zone, expected }) => {
-    expect(Math.sign(compareDateValues(parsed(a), parsed(b), zone))).toBe(expected);
-    expect(Math.sign(compareDateValues(parsed(b), parsed(a), zone))).toBe(expected === 0 ? 0 : -expected);
-  });
-
   it.each(vectors.instants)('starts at the vector instant: $name', ({ value, zone, utc }) => {
-    expect(formatInstant(instantOf(parsed(value), zone))).toBe(utc);
+    expect(new Date(instantOf(parsed(value), zone)).toISOString()).toBe(utc);
   });
 });
 
@@ -107,7 +100,7 @@ describe('zone offsets read from the cache', () => {
     const wall = (start: string) => ({ start, tz: 'Europe/Oslo' });
     const read = () =>
       ['2026-03-29T03:30', '2026-03-29T01:30', '2026-03-29T02:30', '2026-03-30T00:00', '2026-03-28T23:59'].map((start) =>
-        formatInstant(instantOf(wall(start), 'UTC')),
+        new Date(instantOf(wall(start), 'UTC')).toISOString(),
       );
 
     const first = read();

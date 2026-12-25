@@ -13,12 +13,10 @@ import { useToastStore } from "@/stores/toast"
 
 import { databaseKey, databaseRowsKey, rowFromDto } from "../api"
 import { entriesForTests, resetHistoryForTests } from "../history"
+import { STAMP } from "../layout/view-test-support"
 import { resetRowsCacheForTests } from "../rows-cache"
 import { DatabaseView } from "./DatabaseView"
 
-;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
-
-const STAMP = "2026-12-05T08:00:00.0000000+00:00"
 const database = {
   id: "db",
   title: "Reading list",
@@ -147,6 +145,14 @@ describe("Ctrl+Z with focus on the body", () => {
     expect(key(document.body, "z").defaultPrevented).toBe(false)
     await settle()
     expect(undoCalls()).toBe(0)
+  })
+
+  it("undoes after a click on the empty page", async () => {
+    await tickTheBox()
+    press(document.body.appendChild(document.createElement("div")))
+    expect(key(document.body, "z").defaultPrevented).toBe(true)
+    await settle()
+    expect(undoCalls()).toBe(1)
   })
 
   it("lets go for a dialog that is not a confirm of its own", async () => {

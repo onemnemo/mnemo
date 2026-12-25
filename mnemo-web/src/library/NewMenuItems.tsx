@@ -1,10 +1,10 @@
 import { useRef } from "react"
 
 import { AppIcon } from "@/components/icon/AppIcon"
-import { MenuContent, MenuItem, MenuSectionLabel, MenuSeparator, MenuSubMenu } from "@/components/ui/menu"
+import { MenuContent, MenuItem, MenuSectionLabel, MenuSeparator } from "@/components/ui/menu"
 import { useT } from "@/i18n/useT"
 
-import { CREATE_ICON, CREATE_KEY, KIND_KEY, newKinds, type LibraryKind, type NewKind } from "./types"
+import { CREATE_ICON, CREATE_KEY, newKinds, type LibraryKind, type NewKind } from "./types"
 
 const ICON = "text-ink-3 group-data-[highlighted]/item:text-ink-2"
 
@@ -13,19 +13,17 @@ const ICON = "text-ink-3 group-data-[highlighted]/item:text-ink-2"
 export function NewMenuContent({
   align,
   kinds,
-  importKinds,
   inFolder,
   create,
   newFolder,
-  importKind,
+  onImport,
 }: {
   align: "start" | "end"
   kinds: readonly LibraryKind[]
-  importKinds: readonly LibraryKind[]
   inFolder?: string
   create: (kind: NewKind) => void
   newFolder: () => void
-  importKind: (kind: LibraryKind) => void
+  onImport: () => void
 }) {
   const t = useT()
   const pending = useRef<(() => void) | null>(null)
@@ -56,23 +54,9 @@ export function NewMenuContent({
         {t("Library", "NewFolder")}
       </MenuItem>
       <MenuSeparator />
-      {importKinds.length > 1 ? (
-        <MenuSubMenu emphasis icon="sidebar/import" label={t("Sidebar", "Import")}>
-          {importKinds.map((kind) => (
-            <MenuItem key={kind} onSelect={choose(() => importKind(kind))}>
-              {t("Library", KIND_KEY[kind])}
-            </MenuItem>
-          ))}
-        </MenuSubMenu>
-      ) : (
-        <MenuItem
-          emphasis
-          leading={<AppIcon name="sidebar/import" size={16} className={ICON} />}
-          onSelect={choose(() => importKind(importKinds[0] ?? "note"))}
-        >
-          {t("Sidebar", "Import")}
-        </MenuItem>
-      )}
+      <MenuItem emphasis leading={<AppIcon name="sidebar/import" size={16} className={ICON} />} onSelect={choose(onImport)}>
+        {t("Sidebar", "Import")}
+      </MenuItem>
     </MenuContent>
   )
 }

@@ -84,7 +84,7 @@ function mountBoard(view: object = boardView, boardWidth?: number) {
 }
 
 describe("dragging a card", () => {
-  it("moves it to another column with its value and place as one entry, which undo puts back", async () => {
+  it("moves a card to another column as one undo entry", async () => {
     mountBoard()
     dragTo("r1", columnX(1), 300)
     await frame()
@@ -204,7 +204,7 @@ describe("dragging a card", () => {
 
   const sortedView = { ...boardView, sorts: [{ id: "so1", propertyId: "qty", direction: "asc" }] }
 
-  it("asks about the sort, records the cleared sort with the move, and one undo puts all of it back", async () => {
+  it("clears the sort after asking and undoes it with the move", async () => {
     mountBoard(sortedView)
     dragTo("r1", columnX(1), 300)
     drop()
@@ -249,7 +249,7 @@ describe("dragging a card", () => {
     expect(entriesForTests("db").undo).toHaveLength(0)
   })
 
-  it("says when a filter hides the card it moved, and its Undo puts it back", async () => {
+  it("offers Undo when a filter hides the moved card", async () => {
     mountBoard({ ...boardView, filters: [{ id: "f1", propertyId: "s", condition: "is", value: ["todo", "doing"] }] })
     dragTo("r1", columnX(2), 300)
     drop()

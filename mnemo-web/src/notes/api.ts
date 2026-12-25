@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react"
 
 import { queryOptions, replaceEqualDeep, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query"
 
-import { apiFetch, apiFetchExpecting, apiSend, ApiError } from "@/api/client"
+import { apiFetch, apiFetchExpecting, apiSend, ApiError, jsonBody, retryUnlessMissing } from "@/api/client"
 import { queryClient } from "@/app/query-client"
 import type {
   CommitNoteChangeDto,
@@ -12,13 +12,13 @@ import type {
   NoteDto,
   NoteFolderDto,
   NoteSummaryDto,
-  UpdateNoteMetadataDto,
 } from "@/api/types"
 import { databaseListKey } from "@/databases/list"
 import { invalidateLibrary } from "@/library/keys"
-import { databasesIn, movesNote, syncNoteEmptiness, syncNoteMetadata } from "@/notes/metadata-cache"
+import { cachedSummary, databasesIn, movesNote, syncNoteEmptiness, syncNoteMetadata } from "@/notes/metadata-cache"
+import { metadataUpdateOf, type NoteMetadataPatch } from "@/notes/note-metadata"
 import { blocksJsonText } from "@/notes/model/wire"
-import { saveOpenNote } from "@/notes/save/open-note"
+import { saveOpenNotes } from "@/notes/save/open-note"
 import type { TrashActionDto } from "@/trash/types"
 
 // A move changes the order and breadcrumbs below it, so most writes invalidate the whole tree.
@@ -68,13 +68,17 @@ export function invalidateNote(client: QueryClient, id: string): Promise<void> {
   return client.invalidateQueries({ queryKey: noteKey(id) })
 }
 
+/**
+ * Copies what the refetched list says about an open note onto its header. Reads the note again if the copy is not
+ * possible.
+ */
+export function followListedNote(client: QueryClient, id: string): void {
+  if (!syncNoteMetadata(client, noteListKey, noteKey(id), id)) void invalidateNote(client, id)
+}
+
 /** The stored version of a note, or null when the library no longer lists it. Shares the list fetch. */
 export async function fetchStoredNoteVersion(client: QueryClient, id: string): Promise<number | null> {
-  const list = await client.fetchQuery({
-    queryKey: noteListKey,
-    queryFn: () => apiFetch<NoteSummaryDto[]>("/notes"),
-    staleTime: 0,
-  })
+  const list = await client.fetchQuery(noteListQueryOptions({ staleTime: 0 }))
   return list.find((note) => note.id === id)?.ver ?? null
 }
 
@@ -86,14 +90,6 @@ export function dropAllIdleNotes(client: QueryClient): void {
 /** Forgets a cached note nobody is showing. The next open reads what is stored now. */
 export function dropIdleNote(client: QueryClient, id: string): void {
   client.removeQueries({ queryKey: noteKey(id), type: "inactive" })
-}
-
-function json(body: unknown): RequestInit {
-  return {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  }
 }
 
 function noteListQueryOptions(options: { enabled?: boolean; staleTime?: number } = {}) {
@@ -148,8 +144,7 @@ export function noteQueryOptions(id: string | undefined) {
     enabled: Boolean(id),
     staleTime: NOTE_STALE_MS,
     gcTime: NOTE_GC_MS,
-    // A missing note does not come back on retry so the error shows at once.
-    retry: (_count, error) => error.status !== 404,
+    retry: retryUnlessMissing,
   })
 }
 
@@ -168,6 +163,9 @@ function useNotesMutation<TArgs, TResult = unknown>(mutationFn: (args: TArgs) =>
   })
 }
 
+// One write at a time. Each one starts from what the previous one stored.
+const metadataScope = { id: "note-metadata" }
+
 // For writes that change only the lists and the page header. The refreshed list entry is copied onto
 // the open note instead of downloading its body again. A move refreshes everything.
 function useNoteMetadataMutation<TArgs extends { id: string }>(
@@ -177,9 +175,10 @@ function useNoteMetadataMutation<TArgs extends { id: string }>(
   const client = useQueryClient()
   return useMutation<unknown, ApiError, TArgs>({
     mutationFn,
+    scope: metadataScope,
     onSuccess: async (_result, args) => {
       invalidateLibrary(client)
-      const cached = client.getQueryData<NoteSummaryDto[]>(noteListKey)?.find((note) => note.id === args.id)
+      const cached = cachedSummary(client, noteListKey, args.id)
       if (moves(cached, args)) return client.invalidateQueries({ queryKey: notesKey })
       await client.invalidateQueries({ queryKey: noteListKey })
       if (!syncNoteMetadata(client, noteListKey, noteKey(args.id), args.id)) {
@@ -203,7 +202,7 @@ export async function readNoteSummary(id: string): Promise<NoteSummaryDto | unde
 }
 
 export function useCreateNote() {
-  return useNotesMutation((body: CreateNoteDto) => apiFetch<NoteDto>("/notes", json(body)))
+  return useNotesMutation((body: CreateNoteDto) => apiFetch<NoteDto>("/notes", jsonBody(body)))
 }
 
 // A node view cannot hold a hook. These read the cache that useNotesQuery fills.
@@ -212,21 +211,21 @@ export function noteListLoaded(): boolean {
 }
 
 export function readCachedNoteTitle(id: string): string | undefined {
-  return queryClient.getQueryData<NoteSummaryDto[]>(noteListKey)?.find((note) => note.id === id)?.title
+  return cachedSummary(queryClient, noteListKey, id)?.title
 }
 
 export function readCachedNoteEmoji(id: string): string | undefined {
-  return queryClient.getQueryData<NoteSummaryDto[]>(noteListKey)?.find((note) => note.id === id)?.emoji ?? undefined
+  return cachedSummary(queryClient, noteListKey, id)?.emoji ?? undefined
 }
 
 /** Whether a note is the page of a database. Only as current as the loaded note list. */
 export function readCachedIsDatabasePage(id: string): boolean {
-  return Boolean(queryClient.getQueryData<NoteSummaryDto[]>(noteListKey)?.find((note) => note.id === id)?.pageDatabaseId)
+  return Boolean(cachedSummary(queryClient, noteListKey, id)?.pageDatabaseId)
 }
 
 /** The database a note is a row of. Only as current as the loaded note list. */
 export function readCachedNoteDatabase(id: string): string | undefined {
-  return queryClient.getQueryData<NoteSummaryDto[]>(noteListKey)?.find((note) => note.id === id)?.databaseId ?? undefined
+  return cachedSummary(queryClient, noteListKey, id)?.databaseId ?? undefined
 }
 
 // Fires on every list write so a card built before the fetch can redraw.
@@ -239,38 +238,49 @@ export function subscribeToNoteList(listener: () => void): () => void {
 
 // Not a hook so the slash menu can await it before writing the block.
 export async function createChildNote(parentNoteId: string): Promise<string> {
-  const parent = queryClient.getQueryData<NoteSummaryDto[]>(noteListKey)?.find((note) => note.id === parentNoteId)
+  const parent = cachedSummary(queryClient, noteListKey, parentNoteId)
   const created = await apiFetch<NoteDto>(
     "/notes",
-    json({ parentNoteId: parentNoteId || null, folderId: parent?.folderId ?? null } satisfies CreateNoteDto),
+    jsonBody({ parentNoteId: parentNoteId || null, folderId: parent?.folderId ?? null } satisfies CreateNoteDto),
   )
   invalidateLibrary(queryClient)
   await queryClient.invalidateQueries({ queryKey: notesKey })
   return created.id
 }
 
-// The endpoint replaces all metadata. Send the whole summary.
+/** The newest metadata this window has. The list is behind the open note while a row is being renamed. */
+async function newestSummary(client: QueryClient, id: string): Promise<NoteSummaryDto | undefined> {
+  const open = client.getQueryState<NoteDto>(noteKey(id))
+  if (open?.data && !open.isInvalidated) return open.data
+  return (await client.fetchQuery(noteListQueryOptions())).find((note) => note.id === id)
+}
+
+// The endpoint replaces all metadata. The rest of the record is filled in when the write is sent.
 export function useUpdateNoteMetadata() {
-  return useNoteMetadataMutation(
-    ({ id, ...body }: UpdateNoteMetadataDto & { id: string }) =>
-      apiSend(`/notes/${id}/metadata`, { ...json(body), method: "PUT" }),
-    movesNote,
+  const client = useQueryClient()
+  return useNoteMetadataMutation(async ({ id, ...patch }: NoteMetadataPatch & { id: string }) => {
+    const note = await newestSummary(client, id)
+    if (!note) return
+    const { id: _id, ...body } = metadataUpdateOf(note, patch)
+    await apiSend(`/notes/${id}/metadata`, jsonBody(body, "PUT"))
+  }, movesNote)
+}
+
+export function useRenameNote() {
+  return useNoteMetadataMutation(({ id, title }: { id: string; title: string }) =>
+    apiSend(`/notes/${id}/title`, jsonBody({ title }, "PUT")),
   )
 }
 
 // The host applies tag changes to stored tags. A slightly old snapshot is safe.
 export function useEditNoteTags() {
   return useNoteMetadataMutation(({ id, ...body }: { id: string; add?: string[]; remove?: string[] }) =>
-    apiSend(`/notes/${id}/tags`, json(body)),
+    apiSend(`/notes/${id}/tags`, jsonBody(body)),
   )
 }
 
-// A 409 returns the stored version to rebase on. Keep requestId stable across retries so a lost response is not a conflict.
-export function useCommitNoteContent() {
-  return useNotesMutation(({ id, ...body }: CommitNoteContentDto & { id: string }) => commitNoteContent(id, body))
-}
-
-// A 409 is an answer. apiFetchExpecting returns it instead of throwing.
+// A 409 carries the stored version and is returned instead of thrown. Keep requestId stable across retries. A
+// retry after a lost response is then not a conflict.
 export function commitNoteContent(id: string, body: CommitNoteContentDto): Promise<NoteCommitResultDto> {
   return apiFetchExpecting<NoteCommitResultDto>(`/notes/${id}/content`, [409], {
     method: "PUT",
@@ -285,8 +295,8 @@ function commitBodyText(body: CommitNoteContentDto): string {
 }
 
 /** Sends only the blocks an edit changed. A 409 carries Stale or Mismatch. */
-export function commitNoteChange(id: string, body: CommitNoteChangeDto): Promise<NoteCommitResultDto> {
-  return apiFetchExpecting<NoteCommitResultDto>(`/notes/${id}/content/changes`, [409], json(body)).then((response) => response.data)
+function commitNoteChange(id: string, body: CommitNoteChangeDto): Promise<NoteCommitResultDto> {
+  return apiFetchExpecting<NoteCommitResultDto>(`/notes/${id}/content/changes`, [409], jsonBody(body)).then((response) => response.data)
 }
 
 const savingNotes = new Set<string>()
@@ -344,7 +354,7 @@ async function commitAndCache(
   try {
     result = await send()
   } catch (error) {
-    // The host may have saved before the failure, so the cache may be out of date.
+    // The host may have saved before the failure and the cache may be out of date.
     markNoteStale(client, id)
     throw error
   } finally {
@@ -352,7 +362,7 @@ async function commitAndCache(
   }
   if (result.outcome === "Applied" || result.outcome === "AlreadyApplied") {
     const before = client.getQueryState(noteKey(id))
-    // Another write asked for a fresh read, so its metadata may be newer than what is cached.
+    // Another write requested a fresh read. That read's metadata may be newer than what is cached.
     const unsure = before?.isInvalidated === true || (before !== undefined && before.fetchStatus !== "idle")
     const cached = client.getQueryData<NoteDto>(noteKey(id))
     const blocks = cached ? savedBlocks(cached) : null
@@ -363,7 +373,7 @@ async function commitAndCache(
     }
     // A read in flight may hold the text from before this save and would overwrite it.
     void client.cancelQueries({ queryKey: noteKey(id), exact: true })
-    // The host runs on this machine, so its save time matches this clock.
+    // The host runs on this machine. Its save time matches this clock.
     const modifiedAt = new Date().toISOString()
     client.setQueryData<NoteDto>(noteKey(id), (previous) =>
       previous && blocks ? { ...previous, blocks, ver: result.ver, modifiedAt } : previous,
@@ -377,7 +387,7 @@ async function commitAndCache(
     // Setting the data cleared the stale mark. Restoring it makes an open note read again after the save.
     if (unsure) void client.invalidateQueries({ queryKey: noteKey(id), exact: true })
   } else {
-    // The stored note differs from the cache, so the next open reads it.
+    // The stored note differs from the cache. The next open reads it.
     markNoteStale(client, id)
   }
   return result
@@ -391,13 +401,16 @@ function markNoteStale(client: QueryClient, id: string): void {
 
 /** The host copies the stored note with its databases. The caller saves an open note first. */
 export function useDuplicateNote() {
-  return useNotesMutation(async ({ id, title }: { id: string; title: string }) => {
-    await saveOpenNote(id)
-    return apiFetch<NoteDto>(`/notes/${encodeURIComponent(id)}/duplicate`, json({ title }))
-  })
+  return useNotesMutation(({ id, title }: { id: string; title: string }) =>
+    apiFetch<NoteDto>(`/notes/${encodeURIComponent(id)}/duplicate`, jsonBody({ title })),
+  )
 }
 
 export function useDeleteNote() {
-  return useNotesMutation((id: string) => apiFetch<TrashActionDto>(`/notes/${id}`, { method: "DELETE" }))
+  return useNotesMutation(async (id: string) => {
+    // The pages below the note are deleted with it. Any of them can be open with unsaved text.
+    await saveOpenNotes()
+    return apiFetch<TrashActionDto>(`/notes/${id}`, { method: "DELETE" })
+  })
 }
 

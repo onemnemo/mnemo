@@ -1,5 +1,3 @@
-/** The layouts a view can have, with the icon and names each one shows. */
-
 import type { IconName } from "@/components/icon/icon-registry"
 
 export type Layout = "table" | "board" | "list"

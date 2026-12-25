@@ -1,10 +1,8 @@
 // @vitest-environment jsdom
 
-/** The row cache, the pending-edit overlay and the hooks over them, against a fake host. */
-
-import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query"
-import { act, StrictMode } from "react"
-import { createRoot, type Root } from "react-dom/client"
+import { QueryClient, useQuery } from "@tanstack/react-query"
+import { act } from "react"
+import type { Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { DatabaseDto, DatabaseRowDto } from "@/api/types"
@@ -25,6 +23,7 @@ import {
   useSetDatabaseCells,
   type WritableCell,
 } from "./api"
+import { type HookResult, mountHook, tick, until } from "./hook-test-support"
 import { useDatabaseRows, useDatabaseView } from "./hooks"
 import { resetRowsCacheForTests, rowsCacheEntriesForTests } from "./rows-cache"
 import { getPending, pendingEntriesForTests, resetPendingForTests } from "./rows-overlay"
@@ -181,36 +180,10 @@ function installHost(initial: DatabaseRowDto[]): FakeHost {
 let root: Root | null = null
 let client: QueryClient
 
-;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
-
-function Probe<T>({ use, out }: { use: () => T; out: { current: T | undefined } }) {
-  out.current = use()
-  return null
-}
-
-function mount<T>(use: () => T): { current: T | undefined } {
-  const out: { current: T | undefined } = { current: undefined }
-  root = createRoot(document.createElement("div"))
-  act(() =>
-    root!.render(
-      <StrictMode>
-        <QueryClientProvider client={client}>
-          <Probe use={use} out={out} />
-        </QueryClientProvider>
-      </StrictMode>,
-    ),
-  )
-  return out
-}
-
-const tick = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)))
-
-async function until(check: () => boolean): Promise<void> {
-  for (let attempt = 0; attempt < 50; attempt++) {
-    if (check()) return
-    await tick()
-  }
-  throw new Error("The condition never held.")
+function mount<T>(use: () => T): HookResult<T> {
+  const mounted = mountHook(client, use)
+  root = mounted.root
+  return mounted.result
 }
 
 let peeked: string | undefined
@@ -322,7 +295,7 @@ describe("optimistic cell writes", () => {
     expect(cell(screen, "n1")).toBe("second")
   })
 
-  it("does not let a late older answer overwrite a newer edit, and never shows the old value", async () => {
+  it("ignores a late answer to an older edit", async () => {
     const host = installHost(base())
     const first = host.hold("PUT cells")
     const second = host.hold("PUT cells")
@@ -445,7 +418,7 @@ describe("create and move", () => {
     expect(ids(screen)).toEqual(["n1", "n2", "new1"])
   })
 
-  it("keeps a moved row in its new place when a refetch begun before the move lands after it", async () => {
+  it("keeps a moved row in place against an older refetch", async () => {
     const host = installHost(base())
     const screen = await mountLoaded()
     const slowGet = host.hold("GET rows")
@@ -670,6 +643,8 @@ describe("sort key ownership", () => {
     slowGet.release()
     await until(() => host.count("GET rows") === 3)
     await until(() => client.getQueryState(databaseRowsKey("d1"))?.fetchStatus === "idle")
+    // The screen updates one timer after the cache.
+    await until(() => ids(screen)?.[0] === "n2")
     expect(ids(screen)).toEqual(["n2", "n1"])
   })
 })
@@ -690,7 +665,7 @@ describe("a new view", () => {
     return { host, screen }
   }
 
-  it("shows the order of the view it copies at once, and keeps it when a read from before the copy lands", async () => {
+  it("shows the copied order at once and keeps it against an older read", async () => {
     const { host, screen } = await mountMoved()
     const stale = host.hold("GET rows")
     await act(async () => {
@@ -702,11 +677,12 @@ describe("a new view", () => {
     await act(async () => {
       await screen.current!.duplicateView.mutateAsync({ databaseId: "d1", viewId: "v1" })
     })
-    expect(orderIn(screen, "v2")).toEqual(["n2", "n1"])
+    // The screen updates one timer after the cache. Both reads are still held here.
+    await until(() => orderIn(screen, "v2")[0] === "n2")
 
     stale.release()
     fresh.release()
-    await until(() => host.count("GET rows") === 3)
+    await until(() => host.count("GET rows") === 3 && client.isFetching() === 0)
     await tick()
     expect(orderIn(screen, "v2")).toEqual(["n2", "n1"])
     expect(screen.current!.view.rows!.find((row) => row.noteId === "n1")!.orders).toEqual({ v1: "m", v2: "m" })
@@ -714,13 +690,17 @@ describe("a new view", () => {
 
   it("sends the open view and copies its order when a view is added", async () => {
     const { host, screen } = await mountMoved()
+    const read = host.hold("GET rows")
 
     await act(async () => {
       await screen.current!.add.mutateAsync({ databaseId: "d1", name: "Table", layout: "table", orderFromViewId: "v1" })
     })
 
+    await until(() => orderIn(screen, "v2")[0] === "n2")
     expect(orderIn(screen, "v2")).toEqual(["n2", "n1"])
     await until(() => host.count("GET rows") === 2)
+    read.release()
+    await until(() => client.isFetching() === 0)
   })
 })
 
@@ -823,7 +803,7 @@ describe("useDatabaseView", () => {
 })
 
 describe("removing a property for good", () => {
-  it("reads the rows again so they lose the key, and writes the database", async () => {
+  it("reads the rows again and writes the database", async () => {
     const host = installHost(base())
     const screen = await mountLoaded()
     expect(cell(screen, "n1", "p2")).toBe("two")

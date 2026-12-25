@@ -1,5 +1,3 @@
-/** A property's name on a row's page. Where the row can be edited it opens the property's menu. */
-
 import { useQueryClient } from "@tanstack/react-query"
 import { useRef, useState } from "react"
 

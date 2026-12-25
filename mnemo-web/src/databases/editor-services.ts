@@ -1,6 +1,6 @@
 // Database services for note blocks. The block module uses these and never imports the database api.
 
-import { ApiError } from "@/api/client"
+import { isMissing } from "@/api/client"
 import type { DatabaseDto } from "@/api/types"
 import { queryClient } from "@/app/query-client"
 import { useI18nStore } from "@/i18n/store"
@@ -23,8 +23,6 @@ import { markFresh } from "./fresh"
 import { decodeSchema } from "./model/schema"
 import { makeDatabase, reportRefusal } from "./new-database"
 import { DatabaseView } from "./table/DatabaseView"
-
-const isMissing = (error: unknown) => error instanceof ApiError && error.status === 404
 
 export const databaseReadServices: DatabaseReadServices = { View: DatabaseView }
 

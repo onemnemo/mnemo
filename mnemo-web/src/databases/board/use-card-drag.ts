@@ -1,12 +1,10 @@
 /** Drags board cards with pointer events. The drag copy moves through its style to avoid re-rendering the board. */
 
-import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from "react"
+import { useCallback, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from "react"
 
-import { holdTouchScroll, TOUCH_HOLD_MS } from "../layout/touch-hold"
+import { usePressDrag, type Point } from "../layout/use-press-drag"
 import { autoScrollDelta, overDropArea } from "../table/row-drag"
 import { boardDropPlace, CARD_GAP, type BoardDropPlace, type ColumnBox } from "./board-drag"
-
-const THRESHOLD = 4
 
 export interface CardDrag {
   readonly id: string
@@ -22,21 +20,6 @@ export interface CardDrop {
   readonly rowId: string
   readonly sourceColumnKey: string
   readonly place: BoardDropPlace
-}
-
-interface Session {
-  readonly id: string
-  readonly columnKey: string
-  readonly startX: number
-  readonly startY: number
-  x: number
-  y: number
-  started: boolean
-  armed: boolean
-  place: BoardDropPlace | null
-  /** The pointer moved since the drop place was last worked out. */
-  stale: boolean
-  frame: number
 }
 
 function measure(board: HTMLElement, takesCards: (key: string) => boolean): ColumnBox[] {
@@ -73,142 +56,90 @@ export function useCardDrag({
   const [drag, setDrag] = useState<CardDrag | null>(null)
   const live = useRef({ scroller, takesCards, onDrop })
   live.current = { scroller, takesCards, onDrop }
-  const stop = useRef<(() => void) | null>(null)
-
-  useEffect(() => () => stop.current?.(), [])
+  const follow = usePressDrag()
 
   const begin = useCallback(
     (rowId: string, columnKey: string, event: ReactPointerEvent) => {
       if (event.button !== 0) return
-      const card = event.currentTarget as HTMLElement
-      stop.current?.()
-      const touch = event.pointerType === "touch"
-      const session: Session = { id: rowId, columnKey, startX: event.clientX, startY: event.clientY, x: event.clientX, y: event.clientY, started: false, armed: !touch, place: null, stale: false, frame: 0 }
-      let release: (() => void) | null = null
-      const hold = touch
-        ? window.setTimeout(() => {
-            session.armed = true
-            release = holdTouchScroll()
-          }, TOUCH_HOLD_MS)
-        : undefined
-      const start = card.getBoundingClientRect()
+      const start = event.currentTarget.getBoundingClientRect()
       const offsetX = event.clientX - start.left
       const offsetY = event.clientY - start.top
+      let started = false
+      let place: BoardDropPlace | null = null
+      /** The pointer moved since the drop place was last computed. */
+      let stale = false
 
-      const moveGhost = () => {
+      const moveGhost = (at: Point) => {
         const ghost = ghostRef.current
-        if (ghost) ghost.style.transform = `translate(${String(session.x - offsetX)}px, ${String(session.y - offsetY)}px)`
+        if (ghost) ghost.style.transform = `translate(${String(at.x - offsetX)}px, ${String(at.y - offsetY)}px)`
       }
 
-      const update = () => {
-        session.stale = false
+      const update = (at: Point) => {
+        stale = false
         const board = boardRef.current
         if (!board) return
         // A wide board is wider than the note's text column. The column scroller is checked instead.
         const columns = sideScrollerRef.current ?? board
-        const over = overDropArea(session.x, session.y, columns.getBoundingClientRect(), [live.current.scroller()?.getBoundingClientRect()])
-        const place = over ? boardDropPlace(measure(board, live.current.takesCards), session.x, session.y, { id: rowId, columnKey }) : null
-        session.place = place
+        const over = overDropArea(at.x, at.y, columns.getBoundingClientRect(), [live.current.scroller()?.getBoundingClientRect()])
+        const next = over ? boardDropPlace(measure(board, live.current.takesCards), at.x, at.y, { id: rowId, columnKey }) : null
+        place = next
         setDrag((current) => {
           if (!current) return current
-          const same = current.place?.columnKey === place?.columnKey && current.place?.index === place?.index && current.place?.lineTop === place?.lineTop
-          return same ? current : { ...current, place }
+          const same = current.place?.columnKey === next?.columnKey && current.place?.index === next?.index && current.place?.lineTop === next?.lineTop
+          return same ? current : { ...current, place: next }
         })
       }
 
-      const tick = () => {
-        let moved = false
-        const element = live.current.scroller()
-        if (element) {
-          const rect = element.getBoundingClientRect()
-          const delta = autoScrollDelta(session.y, rect.top, rect.bottom)
-          if (delta !== 0) {
-            const before = element.scrollTop
-            element.scrollTop += delta
-            moved ||= element.scrollTop !== before
-          }
-        }
-        const side = sideScrollerRef.current
-        if (side && side.scrollWidth > side.clientWidth) {
-          const rect = side.getBoundingClientRect()
-          const delta = autoScrollDelta(session.x, rect.left, rect.right)
-          if (delta !== 0) {
-            const before = side.scrollLeft
-            side.scrollLeft += delta
-            moved ||= side.scrollLeft !== before
-          }
-        }
-          // Measures cards at most once per frame.
-        if (moved || session.stale) update()
-        moveGhost()
-        session.frame = requestAnimationFrame(tick)
-      }
-
-      const onMove = (move: PointerEvent) => {
-        if (session.started && (move.buttons & 1) === 0) {
-          finish()
-          return
-        }
-        session.x = move.clientX
-        session.y = move.clientY
-        if (!session.started) {
-          if (Math.hypot(session.x - session.startX, session.y - session.startY) < THRESHOLD) return
-          if (!session.armed) {
-            finish()
-            return
-          }
-          session.started = true
-          document.body.style.userSelect = "none"
+      follow(event, {
+        onStart: () => {
+          started = true
           window.getSelection()?.removeAllRanges()
           setDrag({ id: rowId, columnKey, place: null, left: start.left, top: start.top, width: start.width })
-          session.frame = requestAnimationFrame(tick)
-        }
-        moveGhost()
-        session.stale = true
-      }
-
-      const finish = () => {
-        window.removeEventListener("pointermove", onMove)
-        window.removeEventListener("pointerup", onUp)
-        window.removeEventListener("pointercancel", onCancel)
-        window.removeEventListener("keydown", onKey, true)
-        window.removeEventListener("blur", onCancel)
-        cancelAnimationFrame(session.frame)
-        window.clearTimeout(hold)
-        release?.()
-        document.body.style.userSelect = ""
-        stop.current = null
-        setDrag(null)
+        },
+        onMove: (at) => {
+          moveGhost(at)
+          stale = true
+        },
+        onFrame: (at) => {
+          let moved = false
+          const element = live.current.scroller()
+          if (element) {
+            const rect = element.getBoundingClientRect()
+            const delta = autoScrollDelta(at.y, rect.top, rect.bottom)
+            if (delta !== 0) {
+              const before = element.scrollTop
+              element.scrollTop += delta
+              moved ||= element.scrollTop !== before
+            }
+          }
+          const side = sideScrollerRef.current
+          if (side && side.scrollWidth > side.clientWidth) {
+            const rect = side.getBoundingClientRect()
+            const delta = autoScrollDelta(at.x, rect.left, rect.right)
+            if (delta !== 0) {
+              const before = side.scrollLeft
+              side.scrollLeft += delta
+              moved ||= side.scrollLeft !== before
+            }
+          }
+          // Measures cards at most once per frame.
+          if (moved || stale) update(at)
+          moveGhost(at)
+        },
+        onEnd: (how, at) => {
+          if (how === "drop" && stale) update(at)
+          setDrag(null)
           // Stop the click that fires after a drag.
-        if (session.started) {
-          const swallow = (click: MouseEvent) => click.stopPropagation()
-          window.addEventListener("click", swallow, { capture: true, once: true })
-          window.setTimeout(() => window.removeEventListener("click", swallow, { capture: true }), 0)
-        }
-      }
-      const onUp = () => {
-        if (session.started && session.stale) update()
-        const { started, place } = session
-        finish()
-        if (started && place && !place.unchanged) live.current.onDrop({ rowId, sourceColumnKey: columnKey, place })
-      }
-      const onCancel = () => finish()
-      // In the capture phase and stopped, so the side peek behind the board does not take the Escape.
-      const onKey = (key: KeyboardEvent) => {
-        if (key.key !== "Escape" || !session.started) return
-        key.preventDefault()
-        key.stopPropagation()
-        finish()
-      }
-
-      window.addEventListener("pointermove", onMove)
-      window.addEventListener("pointerup", onUp)
-      window.addEventListener("pointercancel", onCancel)
-      window.addEventListener("keydown", onKey, true)
-      window.addEventListener("blur", onCancel)
-      stop.current = finish
+          if (started) {
+            const swallow = (click: MouseEvent) => click.stopPropagation()
+            window.addEventListener("click", swallow, { capture: true, once: true })
+            window.setTimeout(() => window.removeEventListener("click", swallow, { capture: true }), 0)
+          }
+          if (how === "drop" && place && !place.unchanged) live.current.onDrop({ rowId, sourceColumnKey: columnKey, place })
+        },
+      })
     },
-    [boardRef, sideScrollerRef, ghostRef],
+    [boardRef, sideScrollerRef, ghostRef, follow],
   )
 
   return { drag, begin }

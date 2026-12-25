@@ -3,7 +3,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useMemo, useSyncExternalStore } from "react"
 
-import { ApiError } from "@/api/client"
+import { isMissing } from "@/api/client"
 
 import { databaseRowQueryOptions, databaseRowsKey, invalidateDatabase, type DatabaseRow } from "../api"
 import { useDatabaseSchema } from "../hooks"
@@ -16,8 +16,6 @@ export type RowState =
   | { readonly status: "missing"; readonly what: "database" | "row" }
   | { readonly status: "error"; readonly retry: () => void }
   | { readonly status: "ready"; readonly row: DatabaseRow; readonly schema: DatabaseSchema }
-
-const isMissing = (error: unknown) => error instanceof ApiError && error.status === 404
 
 export function useRow(databaseId: string, noteId: string): RowState {
   const client = useQueryClient()

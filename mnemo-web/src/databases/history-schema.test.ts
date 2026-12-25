@@ -60,7 +60,7 @@ describe("schemaSteps", () => {
     expect(steps[2].redo).toMatchObject({ set: { deleted: false } })
   })
 
-  it("keeps the options a type change made, since a cell can still name them", () => {
+  it("keeps the options a type change made", () => {
     const after = database({
       properties: [{ id: "p1", name: "S", type: "select", config: { options: [{ id: "o1", name: "x" }] } }] as never,
     })
@@ -69,7 +69,7 @@ describe("schemaSteps", () => {
     expect(steps[0].undo).toMatchObject({ kind: "property", propertyId: "p1", expect: { type: "select" }, set: { type: "text" } })
   })
 
-  it("puts back the cells a type change rewrote, for the type the property then has", () => {
+  it("restores the cells a type change rewrote", () => {
     const after = database({ properties: [{ id: "p1", name: "S", type: "select", config: {} }] as never })
     const before = { r1: { t: "text", v: " x " } }
     const now = { r1: { t: "select", v: "o1" } }
@@ -136,7 +136,7 @@ describe("one entry for several schema edits", () => {
     expect(entriesForTests("db").undo.map((entry) => entry.parts.length)).toEqual([1, 2, 1])
   })
 
-  it("makes two edits one entry, and leaves nothing behind when the second fails", async () => {
+  it("merges two edits into one entry and drops it if the second fails", async () => {
     await inOneEntry("db", "View", async (entry) => {
       recordSchemaEdit("db", "View", viewEdit("B", "A"), { request: intoEntry({}, entry) })
       recordSchemaEdit("db", "View", viewEdit("C", "B"), { request: intoEntry({}, entry) })

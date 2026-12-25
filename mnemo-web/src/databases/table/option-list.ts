@@ -1,7 +1,7 @@
 /** Options for the select, multi and status menus. */
 
 import { STATUS_GROUP_NAMES } from "../model/registry"
-import type { Property, SelectOption } from "../model/schema"
+import { itemsOf, type Property, type SelectOption } from "../model/schema"
 
 export type StatusGroup = (typeof STATUS_GROUP_NAMES)[number]
 
@@ -9,7 +9,7 @@ export type StatusGroup = (typeof STATUS_GROUP_NAMES)[number]
 export const MAX_SHOWN = 100
 
 /** New options use these colours in turn. Only Default is offered of Default and Grey because they look the same. */
-export const OPTION_COLORS = ["red", "amber", "green", "teal", "blue", "violet", "pink"] as const
+const OPTION_COLORS = ["red", "amber", "green", "teal", "blue", "violet", "pink"] as const
 
 export const COLOR_CHOICES: readonly { id: string; labelKey: string }[] = [
   { id: "none", labelKey: "TableTintNone" },
@@ -30,8 +30,8 @@ export function statusDefaultId(property: Property): string | null {
 }
 
 /** Includes deleted options. */
-export function allOptions(property: Property): SelectOption[] {
-  return (property.config?.options ?? []).flatMap((element) => (element.kind === "item" ? [element.item] : []))
+function allOptions(property: Property): SelectOption[] {
+  return itemsOf(property.config?.options)
 }
 
 export function liveOptions(property: Property): SelectOption[] {

@@ -2,9 +2,11 @@ import { useCallback } from "react"
 
 import { useSetRowTitle } from "./api"
 import { beginEntry } from "./history"
+import { useHistoryApi } from "./use-history"
 
 /** Renames a row and records it in history. `before` is the old title. If it is undefined, nothing is recorded. */
 export function useRowTitle(databaseId: string): (noteId: string, before: string | undefined, title: string) => void {
+  useHistoryApi()
   const setTitle = useSetRowTitle().mutateAsync
   return useCallback(
     (noteId, before, title) => {

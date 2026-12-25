@@ -89,6 +89,8 @@ function Editor({ noteId }: { noteId: string }) {
     activity: () => ({ focused, composing }),
     refetch: refetch as () => Promise<unknown>,
     remount: remount as () => void,
+    gone: false,
+    onGone: () => undefined,
   });
 
   probe.view = view;

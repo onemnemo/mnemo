@@ -1,6 +1,6 @@
 import { notifyManager, queryOptions, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query"
 
-import { apiFetch, apiFetchResponse, apiSend, ApiError } from "@/api/client"
+import { apiFetch, apiFetchResponse, apiSend, ApiError, jsonBody } from "@/api/client"
 import type {
   AddDatabaseOptionDto,
   AddDatabasePropertyDto,
@@ -34,7 +34,8 @@ import type {
   TrashDatabaseRowsResultDto,
 } from "@/api/types"
 import { invalidateLibrary } from "@/library/keys"
-import { invalidateNote, invalidateNoteLibrary, noteKey } from "@/notes/api"
+import { invalidateNoteLibrary, noteKey } from "@/notes/api"
+import { saveOpenNote, saveOpenNotes } from "@/notes/save/open-note"
 import type { TrashActionDto } from "@/trash/types"
 
 import { decodeCell, encodeCell, type CellValue } from "./model/cell"
@@ -53,8 +54,8 @@ export { databaseListKey, databasesKey, fetchDatabases } from "./list"
 // Creating, editing and moving a row write the answer into the row caches instead.
 export const databaseKey = (id: string) => [...databasesKey, "database", id] as const
 export const databaseRowsKey = (id: string) => [...databaseKey(id), "rows"] as const
-/** A row page sits under the rows key, so a write to the database refetches it with the rest. */
-export const databaseRowKey = (id: string, noteId: string) => [...databaseKey(id), "row", noteId] as const
+const singleRowsKey = (id: string) => [...databaseKey(id), "row"] as const
+export const databaseRowKey = (id: string, noteId: string) => [...singleRowsKey(id), noteId] as const
 
 /** `ref` and `raw` cells are read only. */
 export type WritableCell = Exclude<CellValue, { kind: "raw" | "ref" }>
@@ -115,18 +116,6 @@ export function cellsToWire(cells: Readonly<Record<string, WritableCell>>): Reco
   return wire
 }
 
-function put(body: unknown): RequestInit {
-  return {
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  }
-}
-
-function post(body: unknown): RequestInit {
-  return { ...put(body), method: "POST" }
-}
-
 const path = (id: string) => `/databases/${encodeURIComponent(id)}`
 const rowPath = (id: string, noteId: string) => `${path(id)}/rows/${encodeURIComponent(noteId)}`
 
@@ -143,7 +132,7 @@ export function trashDatabase(id: string): Promise<TrashActionDto> {
 
 /** The caller must then add the copy to the note. Returns the copy's id. */
 export async function duplicateDatabase(id: string, hostNoteId: string): Promise<string> {
-  return (await apiFetch<{ id: string }>(`${path(id)}/duplicate`, post({ hostNoteId }))).id
+  return (await apiFetch<{ id: string }>(`${path(id)}/duplicate`, jsonBody({ hostNoteId }))).id
 }
 
 /**
@@ -152,13 +141,15 @@ export async function duplicateDatabase(id: string, hostNoteId: string): Promise
  * kept and listed in `changed`. After a partial failure `action.failedCount` is set. Show the Undo toast
  * only if `action.entries.length > 0`.
  */
-export function trashDatabaseRows(
+export async function trashDatabaseRows(
   databaseId: string,
   noteIds: readonly string[],
   expect?: TrashDatabaseRowsDto["expect"],
 ): Promise<TrashDatabaseRowsResultDto> {
+  // A row's page can be open with unsaved text.
+  await saveOpenNotes()
   const body: TrashDatabaseRowsDto = { noteIds: [...noteIds], ...(expect ? { expect } : {}) }
-  return apiFetch<TrashDatabaseRowsResultDto>(`${path(databaseId)}/rows/trash`, post(body))
+  return apiFetch<TrashDatabaseRowsResultDto>(`${path(databaseId)}/rows/trash`, jsonBody(body))
 }
 
 /**
@@ -166,7 +157,7 @@ export function trashDatabaseRows(
  * and listed.
  */
 export function restoreDatabaseSchema(databaseId: string, changes: readonly SchemaRestoreChange[]): Promise<SchemaRestoreResultDto> {
-  return apiFetch<SchemaRestoreResultDto>(`${path(databaseId)}/schema/restore`, post({ changes }))
+  return apiFetch<SchemaRestoreResultDto>(`${path(databaseId)}/schema/restore`, jsonBody({ changes }))
 }
 
 /** The host leaves out rows whose note is in the trash. */
@@ -213,7 +204,7 @@ export function createDatabase(options: {
     title: options.title ?? null,
     parentNoteId: options.parentNoteId,
   }
-  return apiFetch<DatabaseCreatedDto>("/databases", post(body))
+  return apiFetch<DatabaseCreatedDto>("/databases", jsonBody(body))
 }
 
 /** The row goes last without a neighbour. With `viewId` the neighbours are from that view. Other views get it last. */
@@ -234,7 +225,7 @@ export async function createDatabaseRow(
     cells: options.cells ? cellsToWire(options.cells) : undefined,
     ...(options.clear && options.clear.length > 0 ? { clear: [...options.clear] } : {}),
   }
-  return rowFromDto(await apiFetch<DatabaseRowDto>(`${path(id)}/rows`, post(body)))
+  return rowFromDto(await apiFetch<DatabaseRowDto>(`${path(id)}/rows`, jsonBody(body)))
 }
 
 /**
@@ -254,7 +245,7 @@ export interface CellPrevious {
   title?: string
 }
 
-export function previousFromDto(dto: CellPreviousDto): CellPrevious {
+function previousFromDto(dto: CellPreviousDto): CellPrevious {
   if (dto.propertyId === "title") return { noteId: dto.noteId, propertyId: "title", value: null, title: typeof dto.value === "string" ? dto.value : "" }
   return { noteId: dto.noteId, propertyId: dto.propertyId, value: dto.value === null || dto.value === undefined ? null : decodeCell(dto.value) }
 }
@@ -269,7 +260,7 @@ export async function setDatabaseCellsWithPrevious(
     set: change.set ? cellsToWire(change.set) : undefined,
     clear: change.clear ? [...change.clear] : undefined,
   }
-  const dto = await apiFetch<DatabaseRowDto>(`${rowPath(id, noteId)}/cells`, put(body))
+  const dto = await apiFetch<DatabaseRowDto>(`${rowPath(id, noteId)}/cells`, jsonBody(body, "PUT"))
   return { row: rowFromDto(dto), previous: (dto.previous ?? []).map(previousFromDto) }
 }
 
@@ -323,7 +314,7 @@ export async function moveDatabaseRow(
   place: { afterRowId?: string; beforeRowId?: string },
 ): Promise<RowPlaced> {
   const body: MoveDatabaseRowDto = { afterRowId: place.afterRowId ?? null, beforeRowId: place.beforeRowId ?? null, viewId }
-  return placedFromDto(await apiFetch<DatabaseRowPlacedDto>(`${rowPath(id, noteId)}/position`, put(body)))
+  return placedFromDto(await apiFetch<DatabaseRowPlacedDto>(`${rowPath(id, noteId)}/position`, jsonBody(body, "PUT")))
 }
 
 /**
@@ -332,17 +323,17 @@ export async function moveDatabaseRow(
  */
 export async function restoreRowPlace(id: string, noteId: string, viewId: string, expect: string | null, set: string | null): Promise<RowPlaced> {
   const body: RestoreRowPlaceDto = { viewId, expect, set }
-  return placedFromDto(await apiFetch<DatabaseRowPlacedDto>(`${rowPath(id, noteId)}/position/restore`, put(body)))
+  return placedFromDto(await apiFetch<DatabaseRowPlacedDto>(`${rowPath(id, noteId)}/position/restore`, jsonBody(body, "PUT")))
 }
 
 /** Inline databases only. Rename the note for a page database. */
 export function renameDatabase(id: string, title: string): Promise<DatabaseDto> {
-  return apiFetch<DatabaseDto>(`${path(id)}/title`, put({ title }))
+  return apiFetch<DatabaseDto>(`${path(id)}/title`, jsonBody({ title }, "PUT"))
 }
 
 /** Only database rows accept an empty title. */
 export function setNoteTitle(noteId: string, title: string): Promise<void> {
-  return apiSend(`/notes/${encodeURIComponent(noteId)}/title`, put({ title }))
+  return apiSend(`/notes/${encodeURIComponent(noteId)}/title`, jsonBody({ title }, "PUT"))
 }
 
 // ---- Properties and options -----------------------------------------------------------------------
@@ -365,17 +356,17 @@ export function addDatabaseProperty(id: string, request: AddDatabasePropertyDto)
     ...(request.atStart ? { atStart: true } : {}),
     options: request.options,
   }
-  return apiFetch<DatabaseDto>(`${path(id)}/properties`, post(body))
+  return apiFetch<DatabaseDto>(`${path(id)}/properties`, jsonBody(body))
 }
 
 /** Copies settings and values. The copy goes right after the original and is shown in one view only. */
 export function duplicateDatabaseProperty(id: string, propertyId: string, request: DuplicateDatabasePropertyDto): Promise<DatabaseDto> {
-  return apiFetch<DatabaseDto>(`${path(id)}/properties/${encodeURIComponent(propertyId)}/duplicate`, post(request))
+  return apiFetch<DatabaseDto>(`${propertyPath(id, propertyId)}/duplicate`, jsonBody(request))
 }
 
 /** Only the named keys change. A type change keeps the config keys. */
 export function editDatabaseProperty(id: string, propertyId: string, change: EditDatabasePropertyDto): Promise<DatabaseDto> {
-  return apiFetch<DatabaseDto>(propertyPath(id, propertyId), put({ set: change.set, clear: change.clear }))
+  return apiFetch<DatabaseDto>(propertyPath(id, propertyId), jsonBody({ set: change.set, clear: change.clear }, "PUT"))
 }
 
 /**
@@ -395,7 +386,7 @@ export function addDatabaseOption(id: string, propertyId: string, request: AddDa
     group: request.group ?? null,
     afterOptionId: request.afterOptionId ?? null,
   }
-  return apiFetch<DatabaseDto>(`${propertyPath(id, propertyId)}/options`, post(body))
+  return apiFetch<DatabaseDto>(`${propertyPath(id, propertyId)}/options`, jsonBody(body))
 }
 
 export function editDatabaseOption(
@@ -404,7 +395,7 @@ export function editDatabaseOption(
   optionId: string,
   change: EditDatabaseOptionDto,
 ): Promise<DatabaseDto> {
-  return apiFetch<DatabaseDto>(optionPath(id, propertyId, optionId), put({ set: change.set, clear: change.clear }))
+  return apiFetch<DatabaseDto>(optionPath(id, propertyId, optionId), jsonBody({ set: change.set, clear: change.clear }, "PUT"))
 }
 
 /** Without `afterOptionId` the option moves to the start. */
@@ -415,7 +406,7 @@ export function moveDatabaseOption(
   place: { afterOptionId?: string } = {},
 ): Promise<DatabaseDto> {
   const body: MoveDatabaseOptionDto = { afterOptionId: place.afterOptionId ?? null }
-  return apiFetch<DatabaseDto>(`${optionPath(id, propertyId, optionId)}/position`, put(body))
+  return apiFetch<DatabaseDto>(`${optionPath(id, propertyId, optionId)}/position`, jsonBody(body, "PUT"))
 }
 
 // ---- Views, filters and sorts ---------------------------------------------------------------------
@@ -431,13 +422,13 @@ const del: RequestInit = { method: "DELETE" }
 export function addDatabaseView(id: string, request: AddDatabaseViewDto): Promise<DatabaseDto> {
   return apiFetch<DatabaseDto>(
     `${path(id)}/views`,
-    post({ name: request.name, layout: request.layout, ...(request.orderFromViewId ? { orderFromViewId: request.orderFromViewId } : {}) }),
+    jsonBody({ name: request.name, layout: request.layout, ...(request.orderFromViewId ? { orderFromViewId: request.orderFromViewId } : {}) }),
   )
 }
 
 /** `widths` is merged into the stored widths. `group` replaces the whole group. */
 export function editDatabaseView(id: string, viewId: string, change: EditDatabaseViewDto): Promise<DatabaseDto> {
-  return apiFetch<DatabaseDto>(viewPath(id, viewId), put({ set: change.set, clear: change.clear }))
+  return apiFetch<DatabaseDto>(viewPath(id, viewId), jsonBody({ set: change.set, clear: change.clear }, "PUT"))
 }
 
 /** The host returns 409 `database_last_view` if no other view this build can show would remain. */
@@ -448,25 +439,25 @@ export function deleteDatabaseView(id: string, viewId: string): Promise<Database
 /** A null `afterViewId` moves the view first. */
 export function moveDatabaseView(id: string, viewId: string, afterViewId: string | null): Promise<DatabaseDto> {
   const body: MoveDatabaseViewDto = { afterViewId }
-  return apiFetch<DatabaseDto>(`${viewPath(id, viewId)}/position`, put(body))
+  return apiFetch<DatabaseDto>(`${viewPath(id, viewId)}/position`, jsonBody(body, "PUT"))
 }
 
 /** Copies the filters and sorts too. The copy goes right after the original. */
 export function duplicateDatabaseView(id: string, viewId: string): Promise<DatabaseDto> {
-  return apiFetch<DatabaseDto>(`${viewPath(id, viewId)}/duplicate`, post({}))
+  return apiFetch<DatabaseDto>(`${viewPath(id, viewId)}/duplicate`, jsonBody({}))
 }
 
 /** The new filter goes last. Leave `value` out for conditions that need none. */
 export function addViewFilter(id: string, viewId: string, request: AddViewFilterDto): Promise<DatabaseDto> {
   return apiFetch<DatabaseDto>(
     `${viewPath(id, viewId)}/filters`,
-    post({ propertyId: request.propertyId, condition: request.condition, value: request.value }),
+    jsonBody({ propertyId: request.propertyId, condition: request.condition, value: request.value }),
   )
 }
 
 /** `clear` can remove the value. */
 export function editViewFilter(id: string, viewId: string, filterId: string, change: EditViewFilterDto): Promise<DatabaseDto> {
-  return apiFetch<DatabaseDto>(filterPath(id, viewId, filterId), put({ set: change.set, clear: change.clear }))
+  return apiFetch<DatabaseDto>(filterPath(id, viewId, filterId), jsonBody({ set: change.set, clear: change.clear }, "PUT"))
 }
 
 export function deleteViewFilter(id: string, viewId: string, filterId: string): Promise<DatabaseDto> {
@@ -477,12 +468,12 @@ export function deleteViewFilter(id: string, viewId: string, filterId: string): 
 export function addViewSort(id: string, viewId: string, request: AddViewSortDto): Promise<DatabaseDto> {
   return apiFetch<DatabaseDto>(
     `${viewPath(id, viewId)}/sorts`,
-    post({ propertyId: request.propertyId, direction: request.direction }),
+    jsonBody({ propertyId: request.propertyId, direction: request.direction }),
   )
 }
 
 export function editViewSort(id: string, viewId: string, sortId: string, change: EditViewSortDto): Promise<DatabaseDto> {
-  return apiFetch<DatabaseDto>(sortPath(id, viewId, sortId), put({ set: change.set, clear: change.clear }))
+  return apiFetch<DatabaseDto>(sortPath(id, viewId, sortId), jsonBody({ set: change.set, clear: change.clear }, "PUT"))
 }
 
 /** Without `afterSortId` the sort moves to the start. */
@@ -493,7 +484,7 @@ export function moveViewSort(
   place: { afterSortId?: string } = {},
 ): Promise<DatabaseDto> {
   const body: MoveViewSortDto = { afterSortId: place.afterSortId ?? null }
-  return apiFetch<DatabaseDto>(`${sortPath(id, viewId, sortId)}/position`, put(body))
+  return apiFetch<DatabaseDto>(`${sortPath(id, viewId, sortId)}/position`, jsonBody(body, "PUT"))
 }
 
 export function deleteViewSort(id: string, viewId: string, sortId: string): Promise<DatabaseDto> {
@@ -508,7 +499,12 @@ const retryUnlessMissing = (count: number, error: ApiError) => error.status !== 
 export function databaseQueryOptions(id: string | undefined) {
   return queryOptions<DatabaseDto, ApiError>({
     queryKey: databaseKey(id ?? ""),
-    queryFn: () => fetchDatabase(id!),
+    queryFn: async ({ client }) => {
+      const fetched = await fetchDatabase(id!)
+      // An edit can be answered while an older read is still on its way.
+      const cached = client.getQueryData<DatabaseDto>(databaseKey(id!))
+      return cached && isLaterStamp(cached.updatedAt, fetched.updatedAt) ? cached : fetched
+    },
     enabled: Boolean(id),
     retry: retryUnlessMissing,
   })
@@ -547,9 +543,17 @@ export function invalidateDatabase(client: QueryClient, id: string): Promise<voi
   return client.invalidateQueries({ queryKey: databaseKey(id) })
 }
 
+/** Reads the rows list and the rows of open row pages again. They have separate keys. */
+export async function invalidateRows(client: QueryClient, databaseId: string): Promise<void> {
+  await Promise.all([
+    client.invalidateQueries({ queryKey: databaseRowsKey(databaseId) }),
+    client.invalidateQueries({ queryKey: singleRowsKey(databaseId) }),
+  ])
+}
+
 function useDatabaseMutation<TArgs extends { databaseId: string }, TResult = unknown>(
   mutationFn: (args: TArgs) => Promise<TResult>,
-  options: { notes?: boolean; list?: boolean; noteId?: (args: TArgs) => string; recorded?: (result: TResult, args: TArgs) => void; silentError?: boolean } = {},
+  options: { notes?: boolean; list?: boolean; recorded?: (result: TResult, args: TArgs) => void; silentError?: boolean } = {},
 ) {
   const client = useQueryClient()
   return useMutation<TResult, ApiError, TArgs>({
@@ -562,7 +566,6 @@ function useDatabaseMutation<TArgs extends { databaseId: string }, TResult = unk
         invalidateLibrary(client)
         void invalidateNoteLibrary(client)
       }
-      if (options.noteId) void invalidateNote(client, options.noteId(args))
       if (options.list) void client.invalidateQueries({ queryKey: databaseListKey })
       await invalidateDatabase(client, args.databaseId)
     },
@@ -576,8 +579,6 @@ export function writeMovedRow(client: QueryClient, databaseId: string, row: Data
 
 function writeRow(client: QueryClient, databaseId: string, row: DatabaseRow, kind: RowAnswer): void {
   writeRowToCaches(client, databaseId, row, { rows: databaseRowsKey(databaseId), row: databaseRowKey(databaseId, row.noteId) }, kind)
-  // The block in a note reads a short page of rows under its own key, which no write here updates.
-  void client.invalidateQueries({ queryKey: [...databaseRowsKey(databaseId), "page"] })
 }
 
 export function useCreateDatabaseRow() {
@@ -598,7 +599,10 @@ export function useCreateDatabaseRow() {
 export function useDuplicateDatabaseRow() {
   const client = useQueryClient()
   return useMutation<DatabaseRow, ApiError, { databaseId: string; noteId: string }>({
-    mutationFn: ({ databaseId, noteId }) => duplicateDatabaseRow(databaseId, noteId),
+    mutationFn: async ({ databaseId, noteId }) => {
+      await saveOpenNote(noteId)
+      return duplicateDatabaseRow(databaseId, noteId)
+    },
     onSuccess: (row, args) => {
       followRowNotes(client, [row.noteId])
       writeRow(client, args.databaseId, row, "create")
@@ -668,9 +672,12 @@ export async function writeBatchOutcome(client: QueryClient, databaseId: string,
     )
     const renamed = outcome.previous.filter((entry) => entry.propertyId === "title").map((entry) => entry.noteId)
     followRowNotes(client, [...new Set([...outcome.created, ...renamed])])
-    void client.invalidateQueries({ queryKey: [...databaseRowsKey(databaseId), "page"] })
   })
-  if (outcome.refetch) await client.refetchQueries({ queryKey: databaseRowsKey(databaseId), exact: true })
+  if (!outcome.refetch) return
+  await Promise.all([
+    client.refetchQueries({ queryKey: databaseRowsKey(databaseId), exact: true }),
+    client.invalidateQueries({ queryKey: singleRowsKey(databaseId) }),
+  ])
 }
 
 /**
@@ -781,8 +788,6 @@ export function useSetRowTitle() {
     },
     onSuccess: (_result, args) => {
       followRowNotes(client, [args.noteId])
-      // The block in a note reads a short page of rows under its own key.
-      void client.invalidateQueries({ queryKey: [...databaseRowsKey(args.databaseId), "page"] })
     },
     onError: (_error, args, context) => {
       if (context?.previous !== undefined) writeTitle(client, args.databaseId, args.noteId, context.previous, args.title)
@@ -847,11 +852,10 @@ export function useDuplicateDatabaseProperty() {
   const client = useQueryClient()
   return useMutation<DatabaseDto, ApiError, { databaseId: string; propertyId: string } & DuplicateDatabasePropertyDto>({
     mutationFn: ({ databaseId, propertyId, ...request }) => duplicateDatabaseProperty(databaseId, propertyId, request),
-    onSuccess: (database) => {
-      recordSchemaEdit(database.id, "Property", database)
+    onSuccess: (database, args) => {
+      recordSchemaEdit(database.id, "Property", database, { request: args })
       writeDatabaseIfNewer(client, database)
-      void client.invalidateQueries({ queryKey: databaseRowsKey(database.id) })
-      void client.invalidateQueries({ queryKey: [...databaseKey(database.id), "row"] })
+      void invalidateRows(client, database.id)
     },
   })
 }
@@ -864,8 +868,7 @@ export function useDeleteDatabaseProperty() {
       // Rows lose their cells permanently. Earlier history cannot be undone.
       clearHistory(database.id)
       writeDatabaseIfNewer(client, database)
-      void client.invalidateQueries({ queryKey: databaseRowsKey(database.id) })
-      void client.invalidateQueries({ queryKey: [...databaseKey(database.id), "row"] })
+      void invalidateRows(client, database.id)
     },
   })
 }
@@ -876,11 +879,10 @@ export function useEditDatabaseProperty() {
   return useMutation<DatabaseDto, ApiError, { databaseId: string; propertyId: string } & EditDatabasePropertyDto>({
     mutationFn: ({ databaseId, propertyId, ...change }) => editDatabaseProperty(databaseId, propertyId, change),
     onSuccess: (database, args) => {
-      recordSchemaEdit(database.id, "Property", database)
+      recordSchemaEdit(database.id, "Property", database, { request: args })
       writeDatabaseIfNewer(client, database)
       if (args.set?.type === undefined) return
-      void client.invalidateQueries({ queryKey: databaseRowsKey(database.id) })
-      void client.invalidateQueries({ queryKey: [...databaseKey(database.id), "row"] })
+      void invalidateRows(client, database.id)
     },
   })
 }

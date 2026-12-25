@@ -4,10 +4,8 @@ import '../page/notes-editor.css';
 import '../proofing/proofing.css';
 
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
-import { Selection, type EditorState } from 'prosemirror-state';
+import { Selection } from 'prosemirror-state';
 
-import { describeError } from '@/api/error-copy';
 import { useTabScroll, type ScrollAnchors } from '@/app/tabs/scroll';
 import { useT } from '@/i18n/useT';
 import { PageBarSlot } from '@/components/shell/pagebar/page-bar-slots';
@@ -16,15 +14,14 @@ import { useAfterPaint } from '@/lib/useAfterPaint';
 import { FillingDatabaseContext, NoteEditableContext, NoteOverhangContext, NoteScrollerContext } from '@/lib/scroller-context';
 import { cn } from '@/lib/utils';
 import { formatRelative } from '@/lib/relative-date';
-import { useSettingValue } from '@/settings/store';
 import type { NoteSummaryDto } from '@/api/types';
 
 import { RowProperties } from '@/databases/row/RowProperties';
 import { rowHintStyle } from '@/databases/row/row-hint';
 import { useRowTitle } from '@/databases/use-row-title';
 
-import { useEditNoteTags, useNoteChangeCommitter, useNoteContentCommitter, useUpdateNoteMetadata } from '../api';
-import { metadataUpdateOf } from '../note-metadata';
+import { useEditNoteTags, useRenameNote, useUpdateNoteMetadata } from '../api';
+import type { NoteMetadataPatch } from '../note-metadata';
 import { hasCover } from './covers';
 import { AddHeaderChrome } from './AddHeaderChrome';
 import { COVER_BANNER_HEIGHT, CoverBanner } from './CoverBanner';
@@ -34,17 +31,8 @@ import { NoteTitle } from './NoteTitle';
 import { overhangOf } from './overhang';
 import { PasteProgressOverlay } from '../clipboard/PasteProgressOverlay';
 import { windowingOf } from '../editor/windowing/live-plugin';
-import type { DocumentMapper } from '../editor/mapper/document';
-import { createMarkdownSerializer } from '../editor/mapper/serialize-markdown';
-import type { BlockRegistry } from '../editor/registry/build';
-import type { EditorServices } from '../editor/registry/types';
-import { editorSchema } from '../editor/schema';
 import { documentWordCount } from '../editor/projection/word-count';
-import { useReadOnly } from '../edit/useReadOnly';
-import { restoreDeletedNote } from '../edit/restore-deleted-note';
-import { useNoteLiveRefresh } from '../edit/useNoteLiveRefresh';
-import { useNoteSession } from '../edit/useNoteSession';
-import { useReloadAfterImport } from '../edit/useReloadAfterImport';
+import { useNoteEditor, type NoteEditorSource } from '../edit/useNoteEditor';
 import { useSpellcheck } from '../edit/useSpellcheck';
 import { useEquationAlign } from '../page/useEquationAlign';
 import { useProofing } from '../proofing/useProofing';
@@ -55,12 +43,9 @@ import { BlockGutter } from '../editor/chrome/BlockGutter';
 import { CalloutIconPicker } from '../editor/chrome/CalloutIconPicker';
 import { EditorContextMenu } from '../editor/chrome/EditorContextMenu';
 import { FindReplaceOverlay } from '../find/FindReplaceOverlay';
-import { createPersist } from '../save/persist';
-import { useSaveShortcut } from '../save/useSaveShortcut';
 import { BlockSelectionAnnouncer } from '../selection/BlockSelectionAnnouncer';
 import { BlockSelectionOverlay } from '../selection/BlockSelectionOverlay';
 import { SelectionBands } from '../selection/SelectionBands';
-import { toast } from '@/stores/toast';
 import { NoteRemoteBanner } from './NoteRemoteBanner';
 import { PaneActions } from './PaneActions';
 import { SaveStateIndicator } from './SaveStateIndicator';
@@ -69,43 +54,24 @@ import { useWiderThan, type PageFill } from './page-fill';
 import { useEditorMeasure } from './useEditorMeasure';
 import { NoteIndex } from './NoteIndex';
 import { NodeViewPortals } from '../editor/view/NodeViewPortal';
-import { createPortalRegistry } from '../editor/view/portal-registry';
 
 /** The caller keys this by note identity so switching notes remounts it. */
 export function NoteSurface({
-  noteId,
-  sid,
-  ver,
-  state,
-  registry,
-  mapper,
-  services,
   onReload,
-  onRefetch,
-  onRemount,
   note,
   fill,
-}: {
-  noteId: string;
-  sid: string;
-  ver: number;
-  state: EditorState;
-  registry: BlockRegistry;
-  mapper: DocumentMapper;
-  services?: Partial<EditorServices>;
+  ...editor
+}: NoteEditorSource & {
   onReload: () => void;
-  onRefetch: () => Promise<unknown>;
-  onRemount: () => void;
   note: NoteSummaryDto;
   /** How wide the page of a database is. Null on any other note because it keeps the note width. */
   fill: PageFill | null;
 }) {
   const t = useT();
   const nt = (key: string, params?: Record<string, string | number>) => t('Notes', key, params);
-  const queryClient = useQueryClient();
-  const commit = useNoteContentCommitter();
-  const commitChange = useNoteChangeCommitter();
+  const { noteId, state, registry } = editor;
   const updateNote = useUpdateNoteMetadata();
+  const renameNote = useRenameNote();
   const editTags = useEditNoteTags();
   const paneRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -118,8 +84,8 @@ export function NoteSurface({
   const databaseId = note.databaseId ?? null;
   const renameRow = useRowTitle(databaseId ?? '');
 
-  const patch = (next: Partial<Pick<NoteSummaryDto, 'title' | 'emoji' | 'cover' | 'coverCrop'>>) =>
-    void updateNote.mutateAsync(metadataUpdateOf(note, next));
+  const patch = (next: Pick<NoteMetadataPatch, 'emoji' | 'cover' | 'coverCrop'>) =>
+    void updateNote.mutateAsync({ id: noteId, ...next });
 
   const [bannerWidth, setBannerWidth] = useState(0);
   const measureBandAspect = () => {
@@ -127,78 +93,13 @@ export function NoteSurface({
     return width > 0 ? width / COVER_BANNER_HEIGHT : 0;
   };
 
-  const persist = useMemo(
-    () => createPersist({ fromDoc: mapper.fromDoc, commit, commitChange, opened: { doc: state.doc, ver } }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [noteId],
-  );
-
-  const portals = useMemo(() => createPortalRegistry({ lazyRoot: () => scrollRef.current }), []);
-  const viewServices = { ...services, portals };
-
-  const { ref, saveState, view, save, status, subscribe, keepMine } = useNoteSession({
-    noteId,
-    sid,
-    ver,
-    state,
-    registry,
-    persist,
-    services: viewServices,
-  });
-  const live = useNoteLiveRefresh({
-    noteId,
-    status,
-    save,
-    activity: () => ({
-      // A rebuild removes the title field without a blur, so a title being typed would be lost.
-      focused: (view?.hasFocus() ?? false) || (titleRef.current !== null && document.activeElement === titleRef.current),
-      composing: view?.composing ?? false,
-    }),
-    refetch: onRefetch,
-    remount: onRemount,
-  });
-  const deleted = live.remote === 'deleted';
-
-  // A note deleted elsewhere can no longer be saved, so it stops taking edits.
-  useReadOnly(view, deleted);
-
-  const keepMineOnScreen = () =>
-    void keepMine().then((result) => {
-      // The text on screen is the newest version now, so the offer of a newer one is out of date.
-      if (result?.status === 'saved') live.clear();
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const { ref, view, portals, viewServices, saveState, autosave, save, subscribe, remote, deleted, showNewer, keepMine, copyText, restore } =
+    useNoteEditor(editor, {
+      scroller: () => scrollRef.current,
+      // A rebuild removes the title field without a blur and a title being typed would be lost.
+      fieldFocused: () => titleRef.current !== null && document.activeElement === titleRef.current,
     });
-
-  const copyText = async () => {
-    if (!view) return;
-    const markdown = createMarkdownSerializer(registry, editorSchema().inline, { emptyParagraph: 'blank' });
-    try {
-      await navigator.clipboard.writeText(markdown.document(view.state.doc));
-      toast.success(t('NotesEditor', 'CodeCopiedLabel'));
-    } catch {
-      toast.warning(t('Errors', 'RequestFailed'));
-    }
-  };
-
-  const restore = () => {
-    restoreDeletedNote(queryClient, noteId).then(
-      (restored) => {
-        if (!restored) {
-          toast.warning(nt('NoteRestoreMissing'));
-          return;
-        }
-        // Unsaved text stays and saves normally now; a clean editor rebuilds on the restored note.
-        if (status()?.dirty) {
-          live.clear();
-          save();
-        } else {
-          void onRefetch().then(onRemount);
-        }
-      },
-      (error: unknown) => toast.warning(describeError(t, error) ?? t('Errors', 'RequestFailed')),
-    );
-  };
-
-  useReloadAfterImport({ noteId, status, onRemount });
 
   // A windowed note stores its scroll position by block so heights that settle after the open do not move it.
   useEffect(() => {
@@ -215,7 +116,6 @@ export function NoteSurface({
   // Pointer chrome can wait a frame. Find, proofing and the context menu take the view at once.
   const chromeView = useAfterPaint(view);
 
-  const titleRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     if (!view) return;
     const toTitle = () => {
@@ -232,10 +132,6 @@ export function NoteSurface({
     view.dom.addEventListener(LEAVE_TOP_EVENT, toTitle);
     return () => view.dom.removeEventListener(LEAVE_TOP_EVENT, toTitle);
   }, [view]);
-
-  // Read reactively so a change to autosave applies to an unsaved edit at once.
-  const autosave = useSettingValue('Editor.AutoSave', true);
-  useSaveShortcut(save);
 
   const [wordCount, setWordCount] = useState(0);
   const refreshWordCount = useCallback(
@@ -266,7 +162,7 @@ export function NoteSurface({
     <div ref={paneRef} className="relative flex h-full min-h-0 flex-col">
       <PageBarSlot slot="meta">
         {deleted ? null : (
-          <SaveStateIndicator state={saveState} autosave={autosave} onReload={onReload} onKeepMine={keepMineOnScreen} onSave={save} />
+          <SaveStateIndicator state={saveState} autosave={autosave} onReload={onReload} onKeepMine={keepMine} onSave={save} />
         )}
         <span className="whitespace-nowrap text-[12.5px] tabular-nums text-ink-3">
           {nt('EditedFormat', { 0: formatRelative(note.modifiedAt, Date.now(), t) })}
@@ -281,7 +177,7 @@ export function NoteSurface({
           fill={roomToFill ? fill : null}
         />
       </PageBarSlot>
-      <NoteRemoteBanner remote={live.remote} onShowNewer={live.showNewer} onCopyText={() => void copyText()} onRestore={restore} />
+      <NoteRemoteBanner remote={remote} onShowNewer={showNewer} onCopyText={copyText} onRestore={restore} />
       <div ref={scrollRef} className="scroll-thin relative min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]">
         {/* Hovering the cover or anything from the title up shows the add icon and add cover buttons. */}
         <div ref={coverHeadRef} data-note-head>
@@ -306,7 +202,7 @@ export function NoteSurface({
             <NoteTitle
               title={note.title}
               placeholder={nt('Untitled')}
-              onCommit={(next) => (databaseId ? renameRow(noteId, note.title, next) : patch({ title: next }))}
+              onCommit={(next) => (databaseId ? renameRow(noteId, note.title, next) : void renameNote.mutateAsync({ id: noteId, title: next }))}
               elementRef={titleRef}
               proofing={proofing.active ? titleProofing : null}
               onEnter={() => {
@@ -321,12 +217,15 @@ export function NoteSurface({
               <RowProperties databaseId={databaseId} noteId={noteId} editable={!deleted} />
             </div>
           ) : null}
-          <NoteTags
-            tags={note.tags}
-            onAdd={(tag) => void editTags.mutateAsync({ id: noteId, add: [tag] })}
-            onRemove={(tag) => void editTags.mutateAsync({ id: noteId, remove: [tag] })}
-          />
-          <div className="mb-4" />
+          {/* The toolbar of a page's database sits close under the title. */}
+          <div className={fill ? '-mt-2' : undefined}>
+            <NoteTags
+              tags={note.tags}
+              onAdd={(tag) => void editTags.mutateAsync({ id: noteId, add: [tag] })}
+              onRemove={(tag) => void editTags.mutateAsync({ id: noteId, remove: [tag] })}
+            />
+          </div>
+          <div className={!fill ? 'mb-4' : note.tags.length > 0 ? 'mb-2' : undefined} />
           {/* Always rendered because ProseMirror mounts into this element. */}
           <EditorContextMenu view={view} registry={registry} services={viewServices} proofing={proofing.actions}>
             <div

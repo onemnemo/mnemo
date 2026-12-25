@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 
-
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { act, StrictMode } from "react"
 import { createRoot, type Root } from "react-dom/client"
@@ -14,6 +13,7 @@ import { useDialogStore } from "@/stores/dialog"
 
 import { databaseKey, databaseRowsKey, rowFromDto } from "../api"
 import { entriesForTests, resetHistoryForTests } from "../history"
+import { key, pointer, rowDto, settle, STAMP } from "../layout/view-test-support"
 import { resetRowsCacheForTests } from "../rows-cache"
 import { clearFresh, isFresh, markFresh } from "../fresh"
 import { DatabaseView } from "./DatabaseView"
@@ -23,8 +23,6 @@ const hoisted = vi.hoisted(() => ({ undo: vi.fn(), peek: vi.fn(), page: vi.fn() 
 vi.mock("@/trash/undo", () => ({ useUndoDelete: () => hoisted.undo }))
 vi.mock("@/peek/store", async (original) => ({ ...(await original<typeof import("@/peek/store")>()), openRowInPeek: hoisted.peek }))
 vi.mock("@/app/router", async (original) => ({ ...(await original<typeof import("@/app/router")>()), navigateTo: hoisted.page }))
-
-;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 const EN = {
   DatabaseUntitled: "Untitled database",
@@ -66,7 +64,6 @@ const EN = {
 }
 const HANDLE = "Drag to move, click for options"
 
-const STAMP = "2026-12-05T08:00:00.0000000+00:00"
 const properties = [
   { id: "title", name: "Name", type: "title" },
   { id: "qty", name: "Pages", type: "number" },
@@ -94,20 +91,6 @@ function databaseDto(view: object, props: unknown[] = properties): DatabaseDto {
     views: [view],
     createdAt: STAMP,
     updatedAt: STAMP,
-  }
-}
-
-function rowDto(index: number, values: Record<string, unknown> = {}): DatabaseRowDto {
-  return {
-    noteId: `r${String(index)}`,
-    title: `Row ${String(index)}`,
-    emoji: null,
-    createdAt: STAMP,
-    modifiedAt: null,
-    updatedAt: STAMP,
-    sortKey: String(index).padStart(6, "0"),
-    values,
-    held: false,
   }
 }
 
@@ -224,10 +207,6 @@ const writes = (): Call[] =>
     }))
 const writesTo = (pattern: RegExp) => writes().filter((call) => pattern.test(call.url))
 
-const settle = async () => {
-  for (let round = 0; round < 4; round++) await act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)))
-}
-
 const rowIds = () => [...host.querySelectorAll<HTMLElement>("[data-row-id]")].map((row) => row.dataset.rowId)
 const gutter = (rowId: string) => host.querySelector<HTMLElement>(`[data-row-gutter="${rowId}"]`)!
 const handle = (rowId: string) => gutter(rowId).querySelector<HTMLButtonElement>(`button[aria-label="${HANDLE}"]`)!
@@ -238,17 +217,6 @@ const choose = (label: string) => act(() => item(label).click())
 const button = (label: string) => [...document.querySelectorAll<HTMLButtonElement>("button")].find((el) => el.textContent?.trim() === label)!
 const titleInput = () => document.querySelector<HTMLInputElement>('input[aria-label="Row name"]')
 
-const pointer = (target: EventTarget, type: string, init: PointerEventInit = {}) =>
-  act(() => {
-    target.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, button: 0, pointerId: 1, ...init }))
-  })
-const key = (target: EventTarget, name: string) => {
-  const event = new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true })
-  act(() => {
-    target.dispatchEvent(event)
-  })
-  return event
-}
 const shiftClick = (target: Element) =>
   act(() => {
     target.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, shiftKey: true }))
@@ -276,7 +244,7 @@ describe("gutter", () => {
     expect(host.querySelector('[data-row-id="n1"] [data-active]')).not.toBeNull()
   })
 
-  it("undoes an added row by trashing it when it is unchanged, and redoes by restoring it", async () => {
+  it("undoes an added row with trash and redoes it with restore", async () => {
     mount(tableView)
     act(() => gutter("r1").querySelector<HTMLButtonElement>('button[aria-label="Add a row below"]')!.click())
     await settle()
@@ -427,15 +395,16 @@ describe("drag", () => {
     expect(writes()[0].url).toMatch(/\/databases\/db\/rows\/r1\/position$/)
   })
 
-  it("opens the menu when the press does not move", () => {
+  it("opens the menu when the press does not move", async () => {
     mount(tableView)
     pointer(handle("r1"), "pointerdown", { clientX: 5, clientY: 5 })
     pointer(window, "pointerup", { clientX: 5, clientY: 5 })
     expect(menuLabels()).toContain("Duplicate")
+    await settle()
     expect(writes()).toHaveLength(0)
   })
 
-  it("ticks the row when the handle is clicked, and keeps a selection the row is already in", () => {
+  it("ticks the row when the handle is clicked", () => {
     mount(tableView)
     pointer(handle("r1"), "pointerdown", { clientX: 5, clientY: 5 })
     pointer(window, "pointerup", { clientX: 5, clientY: 5 })
@@ -461,7 +430,7 @@ describe("drag", () => {
     expect(writes()).toHaveLength(0)
   })
 
-  it("ends when a move arrives with no button down, so a release outside the window leaves nothing stuck", async () => {
+  it("ends on a move with no button down", async () => {
     mount(tableView)
     dragHandle("r1", 2)
     expect(host.querySelector("[data-drop-line]")).not.toBeNull()
@@ -480,7 +449,7 @@ describe("drag", () => {
     expect(host.querySelector("[data-drop-line]")).toBeNull()
   })
 
-  it("waits for a touch press to hold still before it drags, so a swipe is left to scroll", async () => {
+  it("drags on touch only after a still press", async () => {
     mount(tableView)
     pointer(handle("r1"), "pointerdown", { clientX: 5, clientY: 5, pointerType: "touch" })
     pointer(window, "pointermove", { clientX: 5, clientY: LINE(2), buttons: 1, pointerType: "touch" })
@@ -496,7 +465,7 @@ describe("drag", () => {
     expect(writesTo(/\/rows\/r1\/position$/)).toHaveLength(1)
   })
 
-  it("is cancelled by Escape, which goes no further than the drag", async () => {
+  it("is cancelled by Escape without passing the key on", async () => {
     mount(tableView)
     const later = vi.fn()
     document.addEventListener("keydown", later)
@@ -577,8 +546,8 @@ describe("drag", () => {
   it("sets the value of the group it is dropped in, along with the move", async () => {
     mount(groupedView, { rows: groupedRows })
     // Entries: none header, r4, new, Reading header, r1, r2, new, Done header, r3, new.
-    dragHandle("r1", 11)
-    pointer(window, "pointerup", { clientX: 5, clientY: LINE(11) })
+    dragHandle("r1", 9)
+    pointer(window, "pointerup", { clientX: 5, clientY: LINE(9) })
     await settle()
 
     const cells = writesTo(/\/rows\/r1\/cells$/)
@@ -596,9 +565,9 @@ describe("drag", () => {
     // Entries: none header, r3, new, Reading header, r1, r2, new.
     dragHandle("r1", 1)
     expect(host.querySelector("[data-drop-line]")).toBeNull()
-    pointer(window, "pointermove", { clientX: 5, clientY: LINE(7), buttons: 1 })
-    expect(host.querySelector<HTMLElement>("[data-drop-line]")?.style.top).toBe(`${String(LINE(7) - 1)}px`)
-    pointer(window, "pointerup", { clientX: 5, clientY: LINE(7) })
+    pointer(window, "pointermove", { clientX: 5, clientY: LINE(6), buttons: 1 })
+    expect(host.querySelector<HTMLElement>("[data-drop-line]")?.style.top).toBe(`${String(LINE(6) - 1)}px`)
+    pointer(window, "pointerup", { clientX: 5, clientY: LINE(6) })
   })
 })
 
@@ -766,7 +735,7 @@ describe("selection", () => {
     expect(after.filter((url) => /\/cells/.test(url))).toHaveLength(0)
   })
 
-  it("is cleared by Escape even while a cell is active, and not while a title is being edited", () => {
+  it("is cleared by Escape from a cell but not from a title field", () => {
     mount(tableView)
     const grid = host.querySelector<HTMLElement>('[role="grid"]')!
     act(() => host.querySelector<HTMLElement>('[data-row-id="r1"] [data-column-id="qty"]')!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })))
@@ -774,6 +743,14 @@ describe("selection", () => {
     act(() => tickBox("r2").click())
     key(grid, "Escape")
     expect(host.querySelector("[data-selection-bar]")).toBeNull()
+
+    act(() => tickBox("r2").click())
+    act(() => host.querySelector<HTMLElement>('[data-row-id="r1"] [data-column-id="title"]')!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })))
+    act(() => grid.focus())
+    key(grid, "Q")
+    key(titleInput()!, "Escape")
+    expect(titleInput()).toBeNull()
+    expect(host.querySelector("[data-selection-bar]")).not.toBeNull()
   })
 
   it("deletes more than a thousand rows in chunks under one undo", async () => {
@@ -829,8 +806,13 @@ describe("footer", () => {
     expect(host.querySelector("[data-footer] button")).toBeNull()
   })
 
-  it("draws a footer under each group", () => {
+  it("draws no footer under groups until a calculation is chosen", () => {
     mount(groupedView, { rows: groupedRows })
+    expect(host.querySelector("[data-footer]")).toBeNull()
+  })
+
+  it("draws a footer under each group once a calculation is chosen", () => {
+    mount({ ...groupedView, calcs: { qty: "sum" } }, { rows: groupedRows })
     expect(host.querySelectorAll("[data-footer]")).toHaveLength(3)
   })
 })
@@ -893,7 +875,7 @@ describe("groups and new rows", () => {
     expect(titleInput()).not.toBeNull()
   })
 
-  it("keeps what is typed while the new row is on its way and starts its title with it", async () => {
+  it("starts the new title with text typed while the row was added", async () => {
     mount(tableView)
     act(() => button("New").click())
     const grid = host.querySelector<HTMLElement>('[role="grid"]')!

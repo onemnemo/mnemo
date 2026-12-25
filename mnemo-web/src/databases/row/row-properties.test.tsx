@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { DatabaseView } from "../table/DatabaseView"
 import { databaseRowKey, rowFromDto } from "../api"
 import { entriesForTests } from "../history"
-import { button, click, key, menuItem, pointer, rowDto, settle, ViewHarness } from "../layout/view-test-support"
+import { button, click, found, key, menuItem, pointer, rowDto, settle, ViewHarness } from "../layout/view-test-support"
 import { RowProperties } from "./RowProperties"
 
 const hoisted = vi.hoisted(() => ({ undo: vi.fn(), external: vi.fn() }))
@@ -235,7 +235,7 @@ describe("the property menu on a row's page", () => {
     click(item)
     await settle()
     expect(harness.writesTo(/\/properties$/)[0].body).toMatchObject({ type: "text", viewId: "v1" })
-    expect(document.activeElement).toBe(control("pnew"))
+    await found("The focused value", () => (document.activeElement === control("pnew") ? document.activeElement : null))
   })
 })
 

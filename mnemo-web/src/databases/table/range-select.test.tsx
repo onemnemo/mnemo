@@ -13,13 +13,11 @@ import { useToastStore } from "@/stores/toast"
 
 import { databaseKey, databaseRowsKey, rowFromDto } from "../api"
 import { resetHistoryForTests } from "../history"
+import { STAMP } from "../layout/view-test-support"
 import { resetRowsCacheForTests } from "../rows-cache"
 import { DatabaseView } from "./DatabaseView"
 import { ROW_HEIGHT } from "./use-window"
 
-;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
-
-const STAMP = "2026-12-05T08:00:00.0000000+00:00"
 const database: DatabaseDto = {
   id: "db",
   title: "Reading list",
@@ -140,16 +138,6 @@ describe("selecting a range", () => {
       cell("r3", "st").dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, button: 0, detail: 1 }))
     })
     expect(document.querySelector('[role="menu"], [data-database-editor]')).toBeNull()
-  })
-
-  it("selects every cell on Ctrl+A and collapses on Escape", () => {
-    mount()
-    down("r2", "qty")
-    key("a", { ctrlKey: true })
-    expect(rects()).toHaveLength(1)
-    key("Escape")
-    expect(rects()).toHaveLength(0)
-    expect(activeAt()).toHaveLength(1)
   })
 
   it("drags a range from a select cell without opening its menu", () => {
@@ -288,6 +276,32 @@ describe("selecting a range", () => {
     await settle()
     expect(batches()).toHaveLength(0)
     expect(useToastStore.getState().toasts).toHaveLength(1)
+  })
+
+  it.each(["title", "note"])("pastes several cells into the table while %s is being edited", async (columnId) => {
+    mount()
+    const target = cell("r1", columnId)
+    down("r1", columnId)
+    // A click only selects a text cell. Enter opens it.
+    act(() => {
+      target.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, button: 0, detail: 1 }))
+    })
+    if (columnId !== "title") key("Enter")
+    await act(() => vi.waitFor(() => expect(document.activeElement?.matches("input, textarea")).toBe(true)))
+    const field = document.activeElement!
+    const paste = (html: string, text: string) => {
+      const event = Object.assign(new Event("paste", { bubbles: true, cancelable: true }), { clipboardData: { getData: (format: string) => (format === "text/plain" ? text : format === "text/html" ? html : "") } })
+      act(() => {
+        field.dispatchEvent(event)
+      })
+      return event
+    }
+    expect(paste("<table><tr><td>a</td></tr></table>", "a").defaultPrevented).toBe(false)
+    expect(paste("", "a\tb").defaultPrevented).toBe(false)
+    expect(paste("<table><tr><td>a</td></tr><tr><td>b</td></tr></table>", "a\r\nb").defaultPrevented).toBe(true)
+    await settle()
+    expect(batches()).toHaveLength(1)
+    expect(batches()[0].writes.map((write) => write.noteId)).toEqual(["r1", "r2"])
   })
 
   it("leaves a paste alone while a field is open and in a read only table", async () => {

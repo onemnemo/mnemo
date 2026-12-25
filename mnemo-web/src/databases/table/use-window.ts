@@ -7,6 +7,8 @@ import { useCallback, useContext, useLayoutEffect, useRef, useState, type RefObj
 
 import { NoteScrollerContext } from "@/lib/scroller-context"
 
+import { scrollToReveal } from "./grid-keys"
+
 export const ROW_HEIGHT = 38
 export const HEADER_HEIGHT = 36
 export const OVERSCAN = 10
@@ -43,6 +45,14 @@ export function findVerticalScroller(from: HTMLElement | null): HTMLElement | nu
     return el
   }
   return null
+}
+
+/** Scrolls just enough to show the row at `index`. Works from the index because the row may not be mounted. */
+export function revealRow(body: HTMLElement | null, scroller: HTMLElement | null, index: number): void {
+  if (!body || !scroller) return
+  const bodyTop = body.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop
+  const next = scrollToReveal(bodyTop + index * ROW_HEIGHT, ROW_HEIGHT, scroller.scrollTop, scroller.clientHeight, ROW_HEIGHT)
+  if (next !== scroller.scrollTop) scroller.scrollTop = next
 }
 
 export function useWindowedRows(count: number, bodyRef: RefObject<HTMLElement | null>): WindowRange {

@@ -21,5 +21,6 @@ export function backspaceStep(view: PaletteView, scope: Scope, query: string): L
 }
 
 export function leadsIntoCommands(view: PaletteView, scope: Scope, previous: string, next: string): boolean {
-  return view.kind === "search" && !scope && previous === "" && next.startsWith(">")
+  // A lone > also replaces whatever was selected.
+  return view.kind === "search" && !scope && (next === ">" || (previous === "" && next.startsWith(">")))
 }

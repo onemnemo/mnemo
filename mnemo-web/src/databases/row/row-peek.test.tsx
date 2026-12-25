@@ -40,7 +40,7 @@ const table = { id: "v1", name: "All", layout: "table", order: "a", visible: ["t
 let harness: ViewHarness
 
 // NotePeek loads lazily with the read-only editor. That can take over 10 s when every worker is busy.
-beforeAll(() => import("@/peek/renderers/NotePeek").then(() => undefined))
+beforeAll(() => import("@/peek/renderers/NotePeek").then(() => undefined), 30_000)
 
 beforeEach(() => {
   harness = new ViewHarness()

@@ -13,12 +13,10 @@ import { useToastStore } from "@/stores/toast"
 
 import { databaseKey, databaseRowsKey, rowFromDto } from "../api"
 import { getSnapshot, resetHistoryForTests } from "../history"
+import { settle, STAMP } from "../layout/view-test-support"
 import { resetRowsCacheForTests } from "../rows-cache"
 import { DatabaseView } from "./DatabaseView"
 
-;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
-
-const STAMP = "2026-12-05T08:00:00.0000000+00:00"
 const dto: DatabaseDto = {
   id: "db",
   title: "Reading list",
@@ -62,10 +60,6 @@ afterEach(() => {
   useI18nStore.setState({ bundle: {} })
   useToastStore.setState({ toasts: [] })
 })
-
-const settle = async () => {
-  for (let round = 0; round < 4; round++) await act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)))
-}
 
 /** Shows the table and clicks "Move to Trash" in the row menu. */
 async function trashRow() {

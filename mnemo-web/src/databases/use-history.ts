@@ -1,19 +1,18 @@
-/** The history of one database, wired to the host and the query caches. */
-
 import { useQueryClient, type QueryClient } from "@tanstack/react-query"
-import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react"
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react"
 
 import type { TrashDatabaseRowsDto } from "@/api/types"
+import { onShutdown } from "@/app/shutdown"
 import { createTranslate } from "@/i18n/translate"
 import { useI18nStore } from "@/i18n/store"
 import { toast } from "@/stores/toast"
-import { restoreBatch, useTrashInvalidator } from "@/trash/api"
+import { invalidateTrash, restoreBatch } from "@/trash/api"
 
 import {
   batchDatabaseCells,
   databaseRowsKey,
-  databaseListKey,
   invalidateDatabase,
+  invalidateRows,
   restoreRowPlace,
   restoreDatabaseSchema,
   trashDatabaseRows,
@@ -22,11 +21,9 @@ import {
   writeDatabaseIfNewer,
 } from "./api"
 import { normalizeCell } from "./batch"
-import { EMPTY_SNAPSHOT, getSnapshot, redo, setHistoryApi, subscribeHistory, undo, type CreatedRow, type HistoryApi } from "./history"
+import { EMPTY_SNAPSHOT, getSnapshot, historyIdle, redo, setHistoryApi, subscribeHistory, undo, type CreatedRow, type HistoryApi } from "./history"
 import { encodeCell } from "./model/cell"
 import { finishMove, startMove } from "./rows-cache"
-import { invalidateLibrary } from "@/library/keys"
-import { invalidateNoteLibrary } from "@/notes/api"
 
 const t = () => createTranslate(useI18nStore.getState().bundle)
 
@@ -34,8 +31,10 @@ function labelText(label: string): string {
   return t()("NotesEditor", `DatabaseHistoryLabel${label}`)
 }
 
+// Undo and redo are not mutations. Closing the window has to wait for them here.
+onShutdown(historyIdle)
+
 let installedFor: QueryClient | null = null
-let invalidateTrash: () => void = () => undefined
 
 function rowsToExpect(rows: Readonly<Record<string, CreatedRow>>): NonNullable<TrashDatabaseRowsDto["expect"]> {
   const cells = (values: CreatedRow["values"]) =>
@@ -57,24 +56,19 @@ function makeApi(client: QueryClient): HistoryApi {
     },
     async trash(databaseId, noteIds, expect) {
       const answer = await trashDatabaseRows(databaseId, noteIds, expect && rowsToExpect(expect))
-      invalidateLibrary(client)
-      void invalidateNoteLibrary(client)
-      void client.invalidateQueries({ queryKey: databaseListKey })
+      invalidateTrash(client)
       await invalidateDatabase(client, databaseId)
-      invalidateTrash()
       return answer
     },
     async restoreBatch(batchId) {
       const result = await restoreBatch(batchId)
-      invalidateTrash()
-      invalidateLibrary(client)
-      void invalidateNoteLibrary(client)
+      invalidateTrash(client)
       return result
     },
     async restoreSchema(databaseId, changes) {
       const answer = await restoreDatabaseSchema(databaseId, changes)
       writeDatabaseIfNewer(client, answer.database)
-      void client.invalidateQueries({ queryKey: databaseRowsKey(databaseId) })
+      void invalidateRows(client, databaseId)
       return answer
     },
     async restorePlace(databaseId, noteId, viewId, expect, set) {
@@ -120,19 +114,19 @@ export interface DatabaseHistory {
   redo: () => Promise<boolean>
 }
 
-/** The history every view of the database in this window shares. */
-export function useDatabaseHistory(databaseId: string): DatabaseHistory {
+/** Gives the history its calls. Every hook that records entries needs this because an undo can run before a view is open. */
+export function useHistoryApi(): void {
   const client = useQueryClient()
-  const invalidate = useTrashInvalidator()
-  const latest = useRef(invalidate)
-  latest.current = invalidate
   useEffect(() => {
-    invalidateTrash = () => latest.current()
-    if (installedFor !== client) {
-      installedFor = client
-      setHistoryApi(makeApi(client))
-    }
+    if (installedFor === client) return
+    installedFor = client
+    setHistoryApi(makeApi(client))
   }, [client])
+}
+
+/** Shared by every view of the database in this window. */
+export function useDatabaseHistory(databaseId: string): DatabaseHistory {
+  useHistoryApi()
 
   const snapshot = useSyncExternalStore(subscribeHistory, () => getSnapshot(databaseId), () => EMPTY_SNAPSHOT)
   const undoIt = useCallback((entryId?: number) => undo(databaseId, entryId), [databaseId])

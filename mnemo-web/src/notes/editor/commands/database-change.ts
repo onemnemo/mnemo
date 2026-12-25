@@ -105,7 +105,7 @@ export function dispatchBlockChange(
   return true;
 }
 
-export interface PastedBlocks {
+interface PastedBlocks {
   build(state: EditorState, copies: DatabaseCopies): Transaction;
   send(tr: Transaction): void;
   /** Called when the paste has to wait. Returns what ends the wait. */

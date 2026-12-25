@@ -8,26 +8,14 @@ import { notifyManager } from "@tanstack/react-query"
 import type { CellValue } from "./model/cell"
 import type { DatabaseRow, WritableCell } from "./api"
 
-export interface PendingCell {
-  readonly noteId: string
-  readonly propertyId: string
+/** By row id and property id. Null means the cell is being cleared. */
+type PendingCells = ReadonlyMap<string, ReadonlyMap<string, WritableCell | null>>
+
+/** One entry for a whole write. Adding it copies the list once instead of once per cell. */
+export interface PendingEntry {
   readonly mutationId: number
-  /** The cell being written, or null for a cell being cleared. */
-  readonly value: WritableCell | null
+  readonly cells: PendingCells
 }
-
-/**
- * The cells of one batch write: one entry however many cells it holds, so adding it copies the list of
- * entries once and not once per cell. `null` is a cell being cleared.
- */
-export interface PendingBatch {
-  readonly mutationId: number
-  readonly cells: ReadonlyMap<string, ReadonlyMap<string, WritableCell | null>>
-}
-
-export type PendingEntry = PendingCell | PendingBatch
-
-const isBatch = (entry: PendingEntry): entry is PendingBatch => "cells" in entry
 
 const NONE: readonly PendingEntry[] = Object.freeze([])
 const byDatabase = new Map<string, readonly PendingEntry[]>()
@@ -61,20 +49,12 @@ export function addPending(
   noteId: string,
   change: { set?: Readonly<Record<string, WritableCell>>; clear?: readonly string[] },
 ): void {
-  const added: PendingCell[] = []
-  for (const [propertyId, value] of Object.entries(change.set ?? {})) added.push({ noteId, propertyId, mutationId, value })
-  for (const propertyId of change.clear ?? []) added.push({ noteId, propertyId, mutationId, value: null })
-  if (added.length === 0) return
-  byDatabase.set(databaseId, [...getPending(databaseId), ...added])
-  emit()
+  const cells = new Map<string, WritableCell | null>(Object.entries(change.set ?? {}))
+  for (const propertyId of change.clear ?? []) cells.set(propertyId, null)
+  if (cells.size > 0) addPendingBatch(databaseId, mutationId, new Map([[noteId, cells]]))
 }
 
-/** Adds the cells of a batch write as one entry. A batch that names no cell adds nothing. */
-export function addPendingBatch(
-  databaseId: string,
-  mutationId: number,
-  cells: ReadonlyMap<string, ReadonlyMap<string, WritableCell | null>>,
-): void {
+export function addPendingBatch(databaseId: string, mutationId: number, cells: PendingCells): void {
   if (cells.size === 0) return
   byDatabase.set(databaseId, [...getPending(databaseId), { mutationId, cells }])
   emit()
@@ -90,26 +70,12 @@ export function settlePending(databaseId: string, mutationId: number): void {
     const settled = current.filter((entry) => entry.mutationId === mutationId)
     if (settled.length === 0) return
 
-    const singles = new Set<string>()
-    const batches: PendingBatch[] = []
-    for (const entry of settled) {
-      if (isBatch(entry)) batches.push(entry)
-      else singles.add(`${entry.noteId}\u0000${entry.propertyId}`)
-    }
-    const covers = (noteId: string, propertyId: string) =>
-      singles.has(`${noteId}\u0000${propertyId}`) || batches.some((batch) => batch.cells.get(noteId)?.has(propertyId))
-
+    const covers = (noteId: string, propertyId: string) => settled.some((entry) => entry.cells.get(noteId)?.has(propertyId))
     const kept: PendingEntry[] = []
     for (const entry of current) {
       if (entry.mutationId === mutationId) continue
-      if (entry.mutationId > mutationId) {
-        kept.push(entry)
-      } else if (isBatch(entry)) {
-        const pruned = pruneBatch(entry, covers)
-        if (pruned) kept.push(pruned)
-      } else if (!covers(entry.noteId, entry.propertyId)) {
-        kept.push(entry)
-      }
+      const left = entry.mutationId > mutationId ? entry : pruneEntry(entry, covers)
+      if (left) kept.push(left)
     }
     if (kept.length === 0) byDatabase.delete(databaseId)
     else byDatabase.set(databaseId, kept)
@@ -118,11 +84,11 @@ export function settlePending(databaseId: string, mutationId: number): void {
 }
 
 /** Returns the same entry if no cell is covered. Returns null if no cells are left. */
-function pruneBatch(batch: PendingBatch, covers: (noteId: string, propertyId: string) => boolean): PendingBatch | null {
+function pruneEntry(entry: PendingEntry, covers: (noteId: string, propertyId: string) => boolean): PendingEntry | null {
   let any = false
   let all = true
   const cells = new Map<string, ReadonlyMap<string, WritableCell | null>>()
-  for (const [noteId, row] of batch.cells) {
+  for (const [noteId, row] of entry.cells) {
     let kept: Map<string, WritableCell | null> | undefined
     for (const [propertyId, value] of row) {
       if (covers(noteId, propertyId)) {
@@ -134,8 +100,8 @@ function pruneBatch(batch: PendingBatch, covers: (noteId: string, propertyId: st
     }
     if (kept) cells.set(noteId, kept)
   }
-  if (all) return batch
-  return any ? { mutationId: batch.mutationId, cells } : null
+  if (all) return entry
+  return any ? { mutationId: entry.mutationId, cells } : null
 }
 
 /** Databases with pending cells plus listeners left. Zero when nothing is in flight. */
@@ -153,19 +119,11 @@ export function resetPendingForTests(): void {
 export function applyPending(rows: readonly DatabaseRow[], pending: readonly PendingEntry[]): readonly DatabaseRow[] {
   if (pending.length === 0) return rows
   const byRow = new Map<string, Map<string, WritableCell | null>>()
-  const rowOf = (noteId: string) => {
-    let cells = byRow.get(noteId)
-    if (!cells) byRow.set(noteId, (cells = new Map()))
-    return cells
-  }
   for (const entry of pending) {
-    if (isBatch(entry)) {
-      for (const [noteId, cells] of entry.cells) {
-        const target = rowOf(noteId)
-        for (const [propertyId, value] of cells) target.set(propertyId, value)
-      }
-    } else {
-      rowOf(entry.noteId).set(entry.propertyId, entry.value)
+    for (const [noteId, cells] of entry.cells) {
+      let target = byRow.get(noteId)
+      if (!target) byRow.set(noteId, (target = new Map()))
+      for (const [propertyId, value] of cells) target.set(propertyId, value)
     }
   }
 

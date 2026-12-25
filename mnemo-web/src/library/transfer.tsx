@@ -8,7 +8,7 @@ import { useNoteTransfer } from "@/notes/transfer/store"
 import { importsAny, type ImportContext } from "./import/route"
 import { subtreeItemIds } from "./subtree"
 import { folderChain } from "./tree-model"
-import { filterKinds, type LibraryFilter, type LibraryFolder, type LibraryItem, type LibraryKind } from "./types"
+import { filterKinds, MODE_KIND, type LibraryFilter, type LibraryFolder, type LibraryItem, type LibraryKind } from "./types"
 
 const NoteOverlay = lazyView(() => import("@/notes/transfer/NoteTransferOverlay").then((m) => m.NoteTransferOverlay))
 const CsvOverlay = lazyView(() => import("@/databases/import/ImportCsvDialog").then((m) => m.ImportCsvOverlay))
@@ -63,15 +63,13 @@ const TRANSFER: Record<
   },
 }
 
-const MODE_KIND = { home: "note", notes: "note", decks: "deck", maps: "map" } as const
-
 // Home takes every kind of file and sends each to its own module.
-export function openImport(mode: keyof typeof MODE_KIND): void {
+export function openImport(mode: "home" | keyof typeof MODE_KIND): void {
   if (mode === "home") openImportAll()
   else openImportOf(MODE_KIND[mode])
 }
 
-export function openImportAll(destination?: ImportDestination, dropped?: readonly Root[]): void {
+function openImportAll(destination?: ImportDestination, dropped?: readonly Root[]): void {
   useNoteTransfer.getState().open({ direction: "import", scope: null, destination, dropped, context: "all" })
 }
 

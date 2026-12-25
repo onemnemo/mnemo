@@ -13,14 +13,14 @@ export function isLaterStamp(a: string, b: string): boolean {
 }
 
 /** Same as the host's `ORDER BY SortKey, NoteId`, by UTF-16 code unit. This is the order in a view where no row has been moved. */
-export function compareRows(a: DatabaseRow, b: DatabaseRow): number {
+function compareRows(a: DatabaseRow, b: DatabaseRow): number {
   if (a.sortKey !== b.sortKey) return a.sortKey < b.sortKey ? -1 : 1
   if (a.noteId !== b.noteId) return a.noteId < b.noteId ? -1 : 1
   return 0
 }
 
 /** Returns the row with the later `updatedAt`. A tie returns the incoming one. A move does not change `updatedAt`. See {@link writeRowToCaches} for how positions are merged. */
-export function mergeRow(existing: DatabaseRow | undefined, incoming: DatabaseRow): DatabaseRow {
+function mergeRow(existing: DatabaseRow | undefined, incoming: DatabaseRow): DatabaseRow {
   if (existing === undefined) return incoming
   return isLaterStamp(existing.updatedAt, incoming.updatedAt) ? existing : incoming
 }
@@ -60,7 +60,7 @@ function insertSorted(rows: DatabaseRow[], row: DatabaseRow): void {
 }
 
 /** A held row is left out of the result. */
-export function mergeRowIntoList(
+function mergeRowIntoList(
   list: readonly DatabaseRow[],
   incoming: DatabaseRow,
   movedIn: string | null = null,

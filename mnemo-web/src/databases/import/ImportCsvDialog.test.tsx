@@ -11,6 +11,8 @@ import { useI18nStore } from "@/i18n/store"
 import { libraryKey } from "@/library/keys"
 import { useToastStore } from "@/stores/toast"
 
+import { until } from "../hook-test-support"
+
 const api = vi.hoisted(() => ({
   uploadCsv: vi.fn(),
   importCsv: vi.fn(),
@@ -49,15 +51,6 @@ function renderDialog() {
       </StrictMode>,
     ),
   )
-}
-
-const tick = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)))
-async function until(check: () => boolean): Promise<void> {
-  for (let attempt = 0; attempt < 80; attempt++) {
-    if (check()) return
-    await tick()
-  }
-  throw new Error("The condition never held.")
 }
 
 const hasText = (text: string) => document.body.textContent?.includes(text) ?? false

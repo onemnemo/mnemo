@@ -51,7 +51,7 @@ export const COMMANDS: readonly Command[] = [
   { id: "theme", group: "appearance", label: ["GlobalSearch", "CmdTheme"], icon: "palette", choice: "theme" },
 ]
 
-export const SUGGESTED: readonly CommandId[] = ["study", "new-page", "new-deck", "new-map"]
+export const SUGGESTED: readonly CommandId[] = ["study", "new-page", "new-database", "new-deck", "new-map"]
 
 export function availableCommands(commands: readonly Command[], context: { hasDecks: boolean }): Command[] {
   return commands.filter((command) => !command.needsDecks || context.hasDecks)
@@ -111,6 +111,14 @@ export function commandSections(entries: readonly CommandEntry[], query: string)
     .filter((entry) => entry.match)
     .sort((a, b) => (b.match?.score ?? 0) - (a.match?.score ?? 0))
   return ranked.length > 0 ? [{ group: null, entries: ranked }] : []
+}
+
+/** The create commands a plain search lists under its results. Scattered letters are not enough to match. */
+export function createMatches(entries: readonly CommandEntry[], query: string): CommandEntry[] {
+  const words = query.trim().toLowerCase()
+  if (!words) return []
+  const create = entries.filter((entry) => entry.command.group === "create" && entry.label.toLowerCase().includes(words))
+  return commandSections(create, query).flatMap((section) => section.entries)
 }
 
 export interface Choice {

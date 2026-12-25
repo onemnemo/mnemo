@@ -654,7 +654,7 @@ export function BlockGutter({
           if (!loc) return;
           const current = getBlockSelection(view.state);
           const next = applyGrip(view.state.doc, registry, current, loc.pos, loc.node, intent);
-          // The grip stays quiet so the two live regions never double up.
+          // The grip announces nothing because the other live region already does.
           if (next !== current) setBlockSelection(view, next);
           if (intent === 'select') {
             itemRanRef.current = false;

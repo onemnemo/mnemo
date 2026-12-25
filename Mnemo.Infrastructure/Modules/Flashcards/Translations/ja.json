@@ -568,6 +568,7 @@
     "StudySessionEndedTitle": "学習セッションが終了しました",
     "StudySessionEndedMessage": "直前の操作は保存されず、新しいセッションも開始できませんでした。",
     "StudyUndoErrorTitle": "復習を取り消せませんでした",
+    "StudyUndoRefusedMessage": "復習後にカードが変更されたため、復習はそのまま残ります。",
     "TestModeChip": "テスト",
     "StudyChipNoScheduleTip": "スケジュールは変わりません",
     "StudyMenuAheadTip": "評価に応じて期限が更新されます",

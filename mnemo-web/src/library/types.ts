@@ -31,6 +31,9 @@ export function filterKinds(filter: LibraryFilter): readonly LibraryKind[] {
   return typeof filter === "string" ? [filter] : filter
 }
 
+/** The kind each part of the sidebar holds. */
+export const MODE_KIND = { notes: "note", decks: "deck", maps: "map" } as const
+
 export const KIND_ORDER: readonly LibraryKind[] = ["note", "deck", "map"]
 
 /** What the New menus make. A database is a page in the library and is listed right after it. */

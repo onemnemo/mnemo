@@ -62,7 +62,7 @@ export function pageBlockView(
 
     if (resolved === undefined) {
       dom.setAttribute('data-page-state', 'resolving');
-      // Left blank on purpose since a placeholder bar is drawn instead.
+      // Left blank because a placeholder bar is drawn instead.
       title.textContent = '';
       drawNeutralMark(mark);
       return;

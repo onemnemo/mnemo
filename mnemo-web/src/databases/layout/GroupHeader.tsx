@@ -63,7 +63,6 @@ export function GroupHeader({
           onClick={() => onToggle(group.key)}
         />
         <GroupLabel group={group} property={property} />
-        <span className="text-[13px] tabular-nums text-ink-3">{group.rows.length}</span>
         {editable ? (
           <span className="flex items-center opacity-0 transition-opacity duration-[var(--duration-fast)] focus-within:opacity-100 group-hover/group:opacity-100 has-[[data-state=open]]:opacity-100">
             <IconButton

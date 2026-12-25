@@ -1,7 +1,7 @@
 import { useCallback } from "react"
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query"
 
-import { apiFetch, apiFetchExpecting, type ApiError } from "@/api/client"
+import { apiFetch, apiFetchExpecting, jsonBody, type ApiError } from "@/api/client"
 import { libraryKey } from "@/library/keys"
 import { PartialRestoreError } from "@/trash/restore-error"
 import type {
@@ -19,14 +19,6 @@ const listKey = [...trashKey, "list"] as const
 
 // Refreshing one list alone would leave other views stale after a restore.
 const OWNER_KEYS = [["flashcards"], ["notes"], ["mindmap"], ["databases"], libraryKey] as const
-
-function json(body: unknown): RequestInit {
-  return {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  }
-}
 
 function query(params: Record<string, string | number | undefined>): string {
   const search = new URLSearchParams()
@@ -46,7 +38,7 @@ export function fetchTrashCount() {
 }
 
 export function restoreEntries(entryIds: string[], destinationId?: string) {
-  return apiFetch<TrashRestoreResponseDto>("/trash/restore", json({ entryIds, destinationId: destinationId ?? null }))
+  return apiFetch<TrashRestoreResponseDto>("/trash/restore", jsonBody({ entryIds, destinationId: destinationId ?? null }))
 }
 
 export async function restoreBatch(batchId: string) {

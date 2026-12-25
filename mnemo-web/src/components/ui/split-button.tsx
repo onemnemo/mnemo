@@ -36,7 +36,7 @@ interface MenuProps {
 }
 
 /** Without a menu (or with `false`, from `cond && items`) no chevron is drawn and this is a plain button. */
-export type SplitButtonProps = BaseProps & (MenuProps | { menu?: false | null; menuLabel?: undefined })
+type SplitButtonProps = BaseProps & (MenuProps | { menu?: false | null; menuLabel?: undefined })
 
 /**
  * A primary action joined to a chevron that opens a menu of related actions. It only has a solid style

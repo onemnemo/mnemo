@@ -1,5 +1,3 @@
-/** How a stored value is written in a cell. Pure: the locale is an input. */
-
 import { formatNumber } from "../model/cell"
 import type { DateValue } from "../model/date"
 import type { PropertyConfig } from "../model/schema"
@@ -7,7 +5,7 @@ import type { PropertyConfig } from "../model/schema"
 const WALL = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?$/
 
 /** Stored by the host. Only add to the end. Unknown values read as plain. */
-export const NUMBER_FORMATS = ["plain", "separators", "percent", "currency", "unit"] as const
+const NUMBER_FORMATS = ["plain", "separators", "percent", "currency", "unit"] as const
 export type NumberFormat = (typeof NUMBER_FORMATS)[number]
 export const DATE_FORMATS = ["medium", "long", "short", "iso"] as const
 export type DateFormat = (typeof DATE_FORMATS)[number]
@@ -64,18 +62,22 @@ export function perLocale<T>(make: (locale: string) => T): (locale: string) => T
   }
 }
 
-const numberFormatters = new Map<string, Intl.NumberFormat>()
-
-/** Building a formatter costs far more than using one, and every number cell asks for one as it mounts. */
-export function numberFormatter(locale: string, options: Intl.NumberFormatOptions): Intl.NumberFormat {
-  const key = `${locale} ${JSON.stringify(options)}`
-  let made = numberFormatters.get(key)
-  if (!made) {
-    made = new Intl.NumberFormat(locale, options)
-    numberFormatters.set(key, made)
+/** Caches `make` per locale and options. Every number and date cell needs a formatter. */
+function cachedFormatter<O, T>(make: (locale: string, options: O) => T): (locale: string, options: O) => T {
+  const made = new Map<string, T>()
+  return (locale, options) => {
+    const key = `${locale} ${JSON.stringify(options)}`
+    let found = made.get(key)
+    if (found === undefined) {
+      found = make(locale, options)
+      made.set(key, found)
+    }
+    return found
   }
-  return made
 }
+
+export const numberFormatter = cachedFormatter((locale, options: Intl.NumberFormatOptions) => new Intl.NumberFormat(locale, options))
+const dateFormatter = cachedFormatter((locale, options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(locale, options))
 
 /** Percent does not multiply. 50 shows as 50%. A currency without set decimals uses its usual ones. */
 export function formatNumberCell(value: number, config: PropertyConfig | undefined, locale: string): string {
@@ -88,19 +90,6 @@ export function formatNumberCell(value: number, config: PropertyConfig | undefin
   const text = numberFormatter(locale, { ...(places ?? { maximumFractionDigits: 20 }), useGrouping: format === "separators" || format === "unit" }).format(shown)
   if (format === "percent") return `${text}%`
   return format === "unit" ? `${text}\u00a0${unitOf(config)}` : text
-}
-
-const dateFormatters = new Map<string, Intl.DateTimeFormat>()
-
-/** Building a formatter costs far more than using one, and every date cell asks for one as it mounts. */
-function dateFormatter(locale: string, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
-  const key = `${locale} ${JSON.stringify(options)}`
-  let made = dateFormatters.get(key)
-  if (!made) {
-    made = new Intl.DateTimeFormat(locale, options)
-    dateFormatters.set(key, made)
-  }
-  return made
 }
 
 function wallDate(text: string): { date: Date; hasTime: boolean } | null {

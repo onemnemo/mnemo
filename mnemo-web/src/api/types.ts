@@ -851,6 +851,8 @@ export interface GlobalSearchResponseDto {
   groups: SearchResultGroupDto[]
 }
 
+// The database types below mirror Mnemo.Host/Contracts/Databases.
+
 /**
  * `properties` and `views` are the stored JSON arrays. An element the host could not read is sent as stored.
  * Check each one when reading. For a `page` database `title` is the host note's title.

@@ -13,12 +13,13 @@ import { useToastStore } from "@/stores/toast"
 
 import { databaseKey, databaseRowsKey, rowFromDto } from "../api"
 import { entriesForTests, resetHistoryForTests } from "../history"
+import { STAMP } from "../layout/view-test-support"
 import { resetRowsCacheForTests } from "../rows-cache"
 import { DatabaseView } from "./DatabaseView"
 
-;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+// Many edits on a full table. These can take more than 5 s when every worker is busy.
+vi.setConfig({ testTimeout: 15_000 })
 
-const STAMP = "2026-12-05T08:00:00.0000000+00:00"
 const properties = [
   { id: "title", name: "Name", type: "title" },
   { id: "genre", name: "Genre", type: "select", config: { options: [{ id: "hist", name: "History" }, { id: "sci", name: "Science" }] } },
@@ -51,8 +52,9 @@ const dto = (n: number): DatabaseRowDto => ({
 const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } })
 
 interface Batch {
-  writes: { noteId: string; title?: string; clear?: string[] }[]
+  writes: { noteId: string; title?: string; set?: Record<string, unknown>; clear?: string[]; expect?: Record<string, unknown> }[]
   newRows?: { rows: { title?: string; set?: Record<string, unknown>; clear?: string[] }[] }
+  guarded?: boolean
 }
 
 let root: Root | null = null
@@ -60,22 +62,47 @@ let client: QueryClient
 let host: HTMLElement
 let fetchMock: ReturnType<typeof vi.fn>
 let made = 0
+let held: DatabaseRowDto[]
+/** Answers a batch like the host does when it changes too many rows to send back. */
+let answerWithoutRows: boolean
+
+/** Applies a batch to the held rows. `previous` holds the values from before the write. */
+function applyBatch(body: Batch) {
+  const previous: { noteId: string; propertyId: string; value: unknown }[] = []
+  const changed = body.writes.map((write) => {
+    const row = held.find((each) => each.noteId === write.noteId)!
+    if (write.title !== undefined) previous.push({ noteId: row.noteId, propertyId: "title", value: row.title })
+    const values: Record<string, unknown> = { ...row.values, ...write.set }
+    for (const propertyId of [...Object.keys(write.set ?? {}), ...(write.clear ?? [])]) previous.push({ noteId: row.noteId, propertyId, value: row.values[propertyId] ?? null })
+    for (const propertyId of write.clear ?? []) delete values[propertyId]
+    return { ...row, title: write.title ?? row.title, values: values as DatabaseRowDto["values"] }
+  })
+  const created = (body.newRows?.rows ?? []).map((row, index) => ({ ...dto(index + 3), title: row.title ?? "", values: (row.set ?? {}) as DatabaseRowDto["values"] }))
+  held = [...held.map((row) => changed.find((each) => each.noteId === row.noteId) ?? row), ...created]
+  return { rows: [...changed, ...created], created: created.map((row) => row.noteId), previous, skipped: [] }
+}
 
 beforeEach(() => {
-  useI18nStore.setState({ language: "en", bundle: { NotesEditor: { DatabaseViews: "Views", DatabaseViewTable: "Table", DatabaseRangeCut_other: "Cut {count} cells", DatabaseRangeCleared_other: "Cleared {count} cells" }, Common: { Undo: "Undo" } } })
+  useI18nStore.setState({ language: "en", bundle: { NotesEditor: { DatabaseViews: "Views", DatabaseViewTable: "Table", DatabaseRangeCut_other: "Cut {count} cells", DatabaseRowsDuplicating: "Duplicating {count} rows", DatabaseRangeCleared_other: "Cleared {count} cells" }, Common: { Undo: "Undo" } } })
   client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity, gcTime: Infinity } } })
   host = document.createElement("div")
   document.body.appendChild(host)
   made = 0
+  held = [dto(1), dto(2)]
+  answerWithoutRows = false
   fetchMock = vi.fn((url: string, init?: RequestInit) => {
     const target = String(url)
     if (init?.method === "POST" && target.endsWith("/cells/batch")) {
-      const body = JSON.parse(String(init.body)) as Batch
-      const changed = body.writes.map((write) => ({ ...dto(Number(write.noteId.slice(1))), title: write.title ?? `Row ${write.noteId.slice(1)}` }))
-      const created = (body.newRows?.rows ?? []).map((row, index) => ({ ...dto(index + 3), title: row.title ?? "", values: row.set ?? {} }))
-      const previous = body.writes.map((write) => ({ noteId: write.noteId, propertyId: "title", value: `Row ${write.noteId.slice(1)}` }))
-      return Promise.resolve(json({ rows: [...changed, ...created], created: created.map((row) => row.noteId), previous, skipped: [] }))
+      const answer = applyBatch(JSON.parse(String(init.body)) as Batch)
+      return Promise.resolve(json(answerWithoutRows ? { ...answer, rows: [], refetch: true } : answer))
     }
+    if (init?.method === "POST" && target.endsWith("/rows/trash")) {
+      const { noteIds } = JSON.parse(String(init.body)) as { noteIds: string[] }
+      held = held.filter((row) => !noteIds.includes(row.noteId))
+      return Promise.resolve(json({ action: { batchId: "b1", entries: noteIds.map((id) => ({ id: `e-${id}`, itemId: id })), skippedCount: 0 }, skipped: [] }))
+    }
+    if (!init?.method && target.endsWith("/databases/db")) return Promise.resolve(json(databaseWith({})))
+    if (!init?.method && target.endsWith("/databases/db/rows")) return Promise.resolve(json(held))
     if (init?.method === "POST" && target.endsWith("/duplicate")) {
       made++
       return Promise.resolve(json({ ...dto(10 + made), sortKey: `9${String(made)}` }))
@@ -99,7 +126,7 @@ afterEach(() => {
 
 function mount(view: Record<string, unknown> = {}) {
   client.setQueryData(databaseKey("db"), databaseWith(view))
-  client.setQueryData(databaseRowsKey("db"), [dto(1), dto(2)].map(rowFromDto))
+  client.setQueryData(databaseRowsKey("db"), held.map(rowFromDto))
   root = createRoot(host)
   act(() =>
     root!.render(
@@ -211,17 +238,17 @@ describe("ticked rows", () => {
     window.getSelection()!.removeAllRanges()
   })
 
-  it("are left alone once something outside the view was pressed", () => {
+  it.each(["button", "p"])("are not copied after a click on a %s outside the view", (tag) => {
     mount()
     tick("r2")
-    const other = document.body.appendChild(document.createElement("button"))
+    const other = document.body.appendChild(document.createElement(tag))
     act(() => {
       other.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, cancelable: true }))
     })
     expect(clipboard("copy", document.body).event.defaultPrevented).toBe(false)
   })
 
-  it("are cleared by a cut, which says Cut and keeps the names", async () => {
+  it("are cleared by a cut that keeps the titles", async () => {
     mount()
     const box = tick("r2")
     clipboard("cut", box)
@@ -236,6 +263,38 @@ describe("ticked rows", () => {
     tick("r1")
     const box = tick("r2")
     expect(key(box, "d").defaultPrevented).toBe(true)
+    await settle()
+    await settle()
+    expect(calls("/duplicate").map(([url]) => url.split("/").at(-2))).toEqual(["r1", "r2"])
+    expect(entriesForTests("db").undo).toHaveLength(1)
+  })
+
+  it("show progress when duplicating is slow", async () => {
+    mount()
+    tick("r1")
+    const box = tick("r2")
+    let release = () => {}
+    const answer = fetchMock.getMockImplementation() as (...args: unknown[]) => Promise<Response>
+    fetchMock.mockImplementationOnce((...args: unknown[]) => new Promise((resolve) => (release = () => resolve(answer(...args)))))
+    vi.useFakeTimers()
+    try {
+      key(box, "d")
+      await act(() => vi.advanceTimersByTimeAsync(600))
+      expect(useToastStore.getState().toasts.map(({ type, title }) => ({ type, title }))).toEqual([{ type: "progress", title: "Duplicating 2 rows" }])
+      release()
+      await act(() => vi.advanceTimersByTimeAsync(50))
+      expect(useToastStore.getState().toasts).toHaveLength(0)
+      expect(calls("/duplicate")).toHaveLength(2)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("are each duplicated from the selection bar", async () => {
+    mount()
+    tick("r1")
+    tick("r2")
+    act(() => [...host.querySelectorAll<HTMLButtonElement>("[data-selection-bar] button")].find((el) => el.textContent === "DatabaseRowDuplicate")!.click())
     await settle()
     await settle()
     expect(calls("/duplicate").map(([url]) => url.split("/").at(-2))).toEqual(["r1", "r2"])
@@ -262,5 +321,55 @@ describe("edit toasts", () => {
       await settle()
     }
     expect(useToastStore.getState().toasts).toHaveLength(1)
+  })
+})
+
+describe("undoing an edit of many cells", () => {
+  const science = { t: "select", v: "sci" }
+  const history = { t: "select", v: "hist" }
+  const done = { t: "status", v: "done" }
+  const guarded = () => batches().filter((batch) => batch.guarded).map((batch) => batch.writes)
+  const trashed = () => calls("/rows/trash").map(([, init]) => JSON.parse(String(init!.body)) as { noteIds: string[]; expect: Record<string, { title: string }> })
+
+  async function undo() {
+    key(grid(), "z")
+    for (let round = 0; round < 6; round++) await settle()
+  }
+
+  async function pastePastTheEnd() {
+    mount()
+    down("r2", "title")
+    clipboard("paste", grid(), "Two\tScience\r\nThree\tHistory")
+    await settle()
+    await undo()
+  }
+
+  it.each([false, true])("restores pasted cells and titles and trashes the new rows with refetch %s", async (refetch) => {
+    answerWithoutRows = refetch
+    await pastePastTheEnd()
+    expect(guarded()).toEqual([[{ noteId: "r2", set: { genre: history }, title: "Row 2", expect: { genre: science, title: "Two" } }]])
+    expect(trashed().map((body) => body.noteIds)).toEqual([["r3"]])
+    expect(trashed()[0].expect.r3.title).toBe("Three")
+  })
+
+  it("writes cut values back", async () => {
+    mount()
+    clipboard("cut", tick("r2"))
+    await settle()
+    await undo()
+    expect(guarded()).toEqual([[{ noteId: "r2", set: { genre: history, st: done }, expect: { genre: null, st: null } }]])
+  })
+
+  it("restores the values a fill replaced", async () => {
+    held = [dto(1), { ...dto(2), values: { genre: { t: "select", v: "sci" }, st: { t: "status", v: "done" } } }]
+    mount()
+    down("r1", "genre")
+    act(() => {
+      cell("r2", "genre").dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0, shiftKey: true }))
+    })
+    key(grid(), "d")
+    await settle()
+    await undo()
+    expect(guarded()).toEqual([[{ noteId: "r2", set: { genre: science }, expect: { genre: history } }]])
   })
 })

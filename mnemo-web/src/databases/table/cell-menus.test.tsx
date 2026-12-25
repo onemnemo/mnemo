@@ -10,12 +10,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import type { DatabaseDto, DatabaseRowDto } from "@/api/types"
 import { useI18nStore } from "@/i18n/store"
 import { useToastStore } from "@/stores/toast"
+import { typeInto } from "@/test/type-into"
 
 import { databaseKey, databaseRowsKey, rowFromDto } from "../api"
+import { settle, STAMP } from "../layout/view-test-support"
 import { resetRowsCacheForTests } from "../rows-cache"
 import { DatabaseView } from "./DatabaseView"
-
-;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 const EN = {
   DatabaseRowUntitled: "Untitled",
@@ -31,7 +31,6 @@ const EN = {
   DatabaseDateClear: "Clear",
 }
 
-const STAMP = "2026-12-05T08:00:00.0000000+00:00"
 const properties = [
   { id: "title", name: "Name", type: "title" },
   {
@@ -189,13 +188,8 @@ function click(target: Element) {
 
 function type(input: HTMLInputElement, value: string) {
   act(() => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value)
-    input.dispatchEvent(new Event("input", { bubbles: true }))
+    typeInto(input, value)
   })
-}
-
-const settle = async () => {
-  for (let round = 0; round < 4; round++) await act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)))
 }
 
 const cellWrites = () =>
@@ -428,6 +422,21 @@ describe("date picker", () => {
     await settle()
     expect(panel()).toBeNull()
     expect(cellWrites()).toEqual([{ row: "r2", body: { set: { due: { t: "date", v: { start: "2026-12-24" } } } } }])
+  })
+
+  it("opens beside a cell with too little room above and below", async () => {
+    const rect = (top: number) => vi.spyOn(cell("r1", "due"), "getBoundingClientRect").mockReturnValue(new DOMRect(400, top, 100, 38))
+    mount()
+    rect(300)
+    click(cell("r1", "due"))
+    await settle()
+    expect(panel()!.dataset.side).toMatch(/left|right/)
+    press("Escape", {}, panel()!.querySelector("input")!)
+    await settle()
+    rect(10)
+    click(cell("r1", "due"))
+    await settle()
+    expect(panel()!.dataset.side).toMatch(/top|bottom/)
   })
 
   it("turns on a range that ends where it starts and clears the value", async () => {

@@ -11,10 +11,11 @@ import { useI18nStore } from "@/i18n/store"
 import { useT } from "@/i18n/useT"
 import { cn } from "@/lib/utils"
 
-import type { DatabaseSchema, View, ViewFilter, ViewSort } from "../model/schema"
+import { usablePropertyOf } from "../model/registry"
+import { itemsOf, type DatabaseSchema, type View, type ViewFilter, type ViewSort } from "../model/schema"
 import { propertyLabel } from "./column-edits"
 import { FilterEditor } from "./FilterEditor"
-import { activeSortNames, filterSummary, itemsOf, pickableProperties, usablePropertyOf } from "./filter-model"
+import { activeSorts, filterSummary, pickableProperties } from "./filter-model"
 import { PropertyMenu } from "./PropertyMenu"
 import { SortEditor } from "./SortEditor"
 import type { ViewActions } from "./use-view-actions"
@@ -24,14 +25,13 @@ export type OpenPill = { readonly kind: "sort" } | { readonly kind: "filter"; re
 const PILL_CLASS =
   "inline-flex h-7 max-w-[280px] items-center gap-1.5 rounded-full border px-2.5 text-[13px] whitespace-nowrap outline-none"
 const ACTIVE_CLASS = "border-line bg-canvas text-ink"
-const ACCENT_CLASS = "border-accent/40 bg-accent-wash text-accent-ink"
 const INACTIVE_CLASS = "border-line-soft bg-frame text-ink-3"
 const BUTTON_CLASS =
   "transition-colors duration-[var(--duration-fast)] hover:bg-frame-hover focus-visible:outline-2 focus-visible:outline-accent data-[state=open]:bg-frame-hover"
 
 /** A pill is plain text when the table cannot be edited. */
-function Pill({ id, inactive, editable, accent = false, children }: { id: string; inactive: boolean; editable: boolean; accent?: boolean; children: ReactNode }) {
-  const className = cn(PILL_CLASS, inactive ? INACTIVE_CLASS : accent ? ACCENT_CLASS : ACTIVE_CLASS)
+function Pill({ id, inactive, editable, wide = false, children }: { id: string; inactive: boolean; editable: boolean; wide?: boolean; children: ReactNode }) {
+  const className = cn(PILL_CLASS, wide && "max-w-full", inactive ? INACTIVE_CLASS : ACTIVE_CLASS)
   if (!editable) {
     return (
       <span data-pill={id} data-inactive={inactive ? "" : undefined} className={className}>
@@ -73,17 +73,17 @@ function SortPill({
   onOpenChange: (open: boolean) => void
 }) {
   const t = useT()
-  const names = activeSortNames(schema, sorts, inactiveIds, t)
-  // Two names fit on the pill; more read as a count.
-  const text = names.length === 0 ? tPlural(t, "NotesEditor", "DatabaseSortCount", sorts.length) : names.length <= 2 ? names.join(", ") : tPlural(t, "NotesEditor", "DatabaseSortCount", names.length)
-  // One sort shows its direction; several show both arrows.
-  const only = names.length === 1 && sorts.length === 1 ? sorts[0] : undefined
-  const arrow = only ? (only.direction === "desc" ? "arrow-down" : "arrow-up") : "arrow-up-down"
+  const active = activeSorts(schema, sorts, inactiveIds, t)
   return (
     <Popover open={editable && open} onOpenChange={onOpenChange}>
-      <Pill id="sort" inactive={names.length === 0} editable={editable} accent>
-        <AppIcon name={arrow} size={13} className="shrink-0" />
-        <span className="truncate">{text}</span>
+      <Pill id="sort" inactive={active.length === 0} editable={editable} wide>
+        {active.map((sort) => (
+          <span key={sort.id} data-direction={sort.descending ? "desc" : "asc"} className="flex min-w-0 items-center gap-1 not-first:ml-1">
+            <AppIcon name={sort.descending ? "arrow-down" : "arrow-up"} size={13} title={t("NotesEditor", sort.descending ? "DatabaseSortDescending" : "DatabaseSortAscending")} className="shrink-0 text-ink-2" />
+            <span className="truncate font-medium">{sort.name}</span>
+          </span>
+        ))}
+        {active.length === 0 ? <span className="truncate">{tPlural(t, "NotesEditor", "DatabaseSortCount", sorts.length)}</span> : null}
       </Pill>
       {editable && actions ? (
         <PopoverContent label={t("NotesEditor", "DatabaseSortButton")} onOpenAutoFocus={focusFirstField} className="w-[340px]">

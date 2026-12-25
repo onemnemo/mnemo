@@ -219,7 +219,7 @@ describe("failures while undoing", () => {
     expect(entriesForTests("d1").redo[0].parts[0]).toMatchObject({ batchIds: ["y"] })
   })
 
-  it("keeps the batches the host could not restore yet, so the next undo tries them", async () => {
+  it("keeps batches that failed to restore for the next undo", async () => {
     record("d1", "Rows", { kind: "rows-trashed", noteIds: ["a", "b"], batchIds: ["x", "y"] })
     fake.restoreBatch.mockRejectedValueOnce(Object.assign(new Error("busy"), { status: 503 }))
 
@@ -254,7 +254,7 @@ describe("failures while undoing", () => {
 })
 
 describe("undo and redo", () => {
-  it("sends a guarded write that sets the before value and expects the after value, then redoes the reverse", async () => {
+  it("guards undo and redo with the expected values", async () => {
     record("d1", "Cell", cellsPart(change("n1", "p1", text("old"), text("new")), change("n2", "p1", null, text("x"))))
 
     expect(await undo("d1")).toBe(true)
@@ -378,7 +378,7 @@ describe("undo and redo", () => {
     expect(fake.said).toEqual(["nothing"])
   })
 
-  it("keeps a move whose restore failed for a reason that may pass, so it can be undone later", async () => {
+  it("keeps a move after a transient restore failure", async () => {
     record("d1", "Move", { kind: "row-moved", noteId: "n1", viewId: "v1", before: "k0", after: "k1" })
     fake.restorePlace.mockRejectedValueOnce(Object.assign(new Error("down"), { status: 503 }))
 
@@ -467,7 +467,7 @@ describe("undo and redo", () => {
 })
 
 describe("chunks", () => {
-  it("splits an undo of 12,000 rows into calls of at most 5,000 and keeps only the later chunks on a 5xx", async () => {
+  it("splits a large undo into chunks and keeps the unsent ones on a 5xx", async () => {
     const cells = Array.from({ length: 12_000 }, (_, i) => change(`n${i}`, "p1", null, text("a")))
     record("d1", "Paste", cellsOf(cells))
     fake.batch.mockResolvedValueOnce(outcome()).mockRejectedValueOnce(Object.assign(new Error("down"), { status: 500 }))

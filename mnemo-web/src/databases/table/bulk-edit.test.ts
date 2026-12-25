@@ -43,7 +43,7 @@ describe("sharedCell", () => {
 })
 
 describe("bulkAnswer", () => {
-  it("writes nothing for a cancel, an unchanged answer, or an empty answer over a field that opened empty", () => {
+  it("writes nothing on cancel or without a change", () => {
     expect(bulkAnswer(null, "x")).toBe("skip")
     expect(bulkAnswer("x", "x")).toBe("skip")
     expect(bulkAnswer("", "")).toBe("skip")

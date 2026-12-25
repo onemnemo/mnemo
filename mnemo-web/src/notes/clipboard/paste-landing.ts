@@ -59,7 +59,7 @@ export const pastePlaces: StateField<PastePlaces> = {
   },
 };
 
-export interface PasteLanding {
+interface PasteLanding {
   /** Keeps the place while the paste waits. Returns what ends the wait. */
   hold(): () => void;
   /** Builds the paste at the caret. Uses the kept place once the user has moved on. */

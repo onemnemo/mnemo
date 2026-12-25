@@ -1,5 +1,3 @@
-/** The writes the row controls make: add, duplicate, trash and move, each with the view and schema it was drawn from. */
-
 import { useMemo } from "react"
 
 import { useT } from "@/i18n/useT"
@@ -14,11 +12,11 @@ import {
   useMoveDatabaseRow,
   useSetDatabaseCells,
 } from "../api"
-import { normalizeCell } from "../batch"
+import { MAX_TRASH_ROWS, normalizeCell } from "../batch"
 import { beginEntry, type CellChange } from "../history"
 import { intoEntry } from "../history-schema"
 import type { DatabaseSchema, View } from "../model/schema"
-import { createdPart, showWhileBusy, TRASH_CHUNK, useRowVerbs } from "../use-row-verbs"
+import { createdPart, showWhileBusy, useRowVerbs } from "../use-row-verbs"
 import { groupPropertyOf } from "../view/engine"
 import { newRowCells, newRowClear } from "../view/newRow"
 import { groupCellChange, type RowMove } from "./row-drag"
@@ -81,7 +79,7 @@ export function useRowActions(
       },
       duplicateMany: async (noteIds) => {
         // Undo trashes the copies in one call. Do not make more than that call accepts.
-        if (noteIds.length > TRASH_CHUNK) {
+        if (noteIds.length > MAX_TRASH_ROWS) {
           toast.warning(t("NotesEditor", "DatabaseRangeTooLarge"))
           return
         }

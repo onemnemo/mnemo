@@ -12,8 +12,6 @@ import type { DatabaseRowDto } from "@/api/types"
 import { databaseRowKey, databaseRowsKey, rowFromDto, useSetRowTitle, type DatabaseRow } from "./api"
 import { fetchRowsMerged, resetRowsCacheForTests } from "./rows-cache"
 
-;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
-
 const STAMP = "2026-12-05T08:00:00.0000000+00:00"
 const dto = (id: string): DatabaseRowDto => ({
   noteId: id,

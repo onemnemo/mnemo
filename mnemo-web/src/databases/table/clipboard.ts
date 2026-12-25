@@ -4,7 +4,7 @@ import type { DatabaseRow, WritableCell } from "../api"
 import { type BatchCell, MAX_OPTION_NAME, MAX_TEXT_CELL } from "../batch"
 import { decodeCell, encodeCell } from "../model/cell"
 import { read, readInstant } from "../model/registry"
-import type { Property } from "../model/schema"
+import { isRecord, type Property } from "../model/schema"
 import { initialText } from "./field-cell"
 import { ordered, parseTypedDate, wallOf } from "./date-edit"
 import { dateFormatOf, decimalsOf, formatDateCell, formatInstantCell, formatNumberCell, numberFormatOf, tidyNumber } from "./format"
@@ -33,7 +33,6 @@ export function parseTsv(text: string): string[][] {
     if (char === '"' && value === "" && !pending) {
       pending = true
       at++
-      let closed = false
       while (at < end) {
         if (text[at] === '"') {
           if (text[at + 1] === '"') {
@@ -42,12 +41,10 @@ export function parseTsv(text: string): string[][] {
             continue
           }
           at++
-          closed = true
           break
         }
         value += text[at++]
       }
-      if (!closed) pending = true
       continue
     }
     if (char === "\t") {
@@ -78,7 +75,7 @@ export function parseTsv(text: string): string[][] {
   return rows.map((line) => (line.length < width ? [...line, ...Array<string>(width - line.length).fill("")] : line))
 }
 
-const escapeHtml = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+const cellHtml = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\n/g, "<br>")
 
 /** Keeps the stored values when cells are pasted back into Mnemo. */
 export const CELLS_FORMAT = "application/x-mnemo-cells+json"
@@ -99,10 +96,8 @@ export function writeClipboard(data: DataTransfer, block: CopiedBlock): void {
   const values = block.rows.map((row) => row.map((cell) => cell.text))
   data.setData(CELLS_FORMAT, JSON.stringify({ version: 1, ...block }))
   data.setData("text/plain", formatTsv(values))
-  data.setData("text/html", `<table>${values.map((row) => `<tr>${row.map((value) => `<td>${escapeHtml(value)}</td>`).join("")}</tr>`).join("")}</table>`)
+  data.setData("text/html", `<table>${values.map((row) => `<tr>${row.map((value) => `<td>${cellHtml(value)}</td>`).join("")}</tr>`).join("")}</table>`)
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value)
 
 /** Checks every field because any program can write this clipboard type. */
 export function readCells(json: string): CopiedBlock | null {
@@ -119,6 +114,13 @@ export function readCells(json: string): CopiedBlock | null {
   if (!columns.every((column) => isRecord(column) && typeof column.propertyId === "string" && typeof column.type === "string")) return null
   if (!rows.every((row) => Array.isArray(row) && row.length === columns.length && row.every((cell) => isRecord(cell) && typeof cell.text === "string"))) return null
   return found as unknown as CopiedBlock
+}
+
+/** Whether the clipboard has more than one table cell. Plain text with tabs does not count. */
+export function holdsBlock(data: Pick<DataTransfer, "getData">): boolean {
+  if (!/<table[\s>]/i.test(data.getData("text/html"))) return false
+  const rows = parseTsv(data.getData("text/plain"))
+  return rows.length > 1 || (rows[0]?.length ?? 0) > 1
 }
 
 /** Types that can be copied between columns as stored. Option ids only work in their own column. */

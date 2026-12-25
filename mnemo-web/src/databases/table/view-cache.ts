@@ -5,9 +5,7 @@ import type { QueryClient } from "@tanstack/react-query"
 import type { DatabaseDto, EditDatabaseViewDto } from "@/api/types"
 
 import { databaseKey } from "../api"
-
-export const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value)
+import { isRecord } from "../model/schema"
 
 /** Updates the cache right away. The next edit builds on it. */
 export function patchCachedView(

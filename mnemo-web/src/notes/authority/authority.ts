@@ -3,7 +3,7 @@
 import type { Node as PMNode } from 'prosemirror-model';
 import type { EditorState, Transaction } from 'prosemirror-state';
 
-import { createHeadlessHandle, type EditorHandle } from './handle';
+import { createHeadlessHandle, type AppliedChange, type EditorHandle } from './handle';
 import { createCommandQueue } from './queue';
 
 export type SaveState =
@@ -64,7 +64,8 @@ export interface NoteAuthority {
   snapshot(): NoteSnapshot;
   status(): NoteStatus;
   dispatch(tr: Transaction): Promise<DispatchResult>;
-  // Only the editor view calls this because deferring updateState even by a microtask leaves the state behind the DOM and the next observer flush drops or duplicates typed text.
+  // Only the editor view calls this. Deferring updateState even by a microtask leaves the state behind the DOM.
+  // The next observer flush then drops or duplicates typed text.
   dispatchLocal(tr: Transaction): DispatchResult;
   run<T>(command: (access: AuthorityAccess) => T | Promise<T>): Promise<T>;
   save(persist: Persist): Promise<SaveResult>;
@@ -111,16 +112,25 @@ export function createNoteAuthority(options: AuthorityOptions): NoteAuthority {
     if (destroyed) throw new Error(`Note authority for ${noteId} has been destroyed.`);
   }
 
-  function apply(tr: Transaction): DispatchResult {
-    const applied = handle.apply(tr);
-    const changed = applied.transactions.some((each) => each.docChanged);
-    if (!changed) return { rev, changed: false };
-
+  function countChange(): void {
     rev += 1;
     // version_conflict stays until the user reloads or keeps their text because autosave has stopped.
     if (saveState !== 'saving' && saveState !== 'version_conflict') saveState = 'dirty';
     notify();
-    return { rev, changed: true };
+  }
+
+  function apply(tr: Transaction): DispatchResult {
+    let applied: AppliedChange;
+    try {
+      applied = handle.apply(tr);
+    } catch (error) {
+      // The editor's plugins run after the document has changed. The edit can stand although one of them failed.
+      if (handle.state.doc !== tr.before) countChange();
+      throw error;
+    }
+    const changed = applied.transactions.some((each) => each.docChanged);
+    if (changed) countChange();
+    return { rev, changed };
   }
 
   const access: AuthorityAccess = {

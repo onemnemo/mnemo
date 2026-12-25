@@ -1,5 +1,3 @@
-/** The popover of a filter pill: the condition, the value field for the property's type, and Delete filter. */
-
 import { useCallback, useEffect, useRef, useState } from "react"
 
 import { AppIcon } from "@/components/icon/AppIcon"
@@ -11,6 +9,7 @@ import { Segmented } from "@/components/ui/segmented"
 import { intlLocale } from "@/i18n/intl-locale"
 import { useI18nStore } from "@/i18n/store"
 import { useT } from "@/i18n/useT"
+import { saveOnLeave } from "@/lib/leaving"
 
 import { specOf } from "../model/registry"
 import type { Property, ViewFilter } from "../model/schema"
@@ -60,7 +59,13 @@ function useDebouncedWrite() {
     stop()
     pending.current = null
   }, [stop])
-  useEffect(() => flush, [flush])
+  useEffect(() => {
+    const forget = saveOnLeave(flush)
+    return () => {
+      forget()
+      flush()
+    }
+  }, [flush])
   return { schedule, cancel, flush }
 }
 

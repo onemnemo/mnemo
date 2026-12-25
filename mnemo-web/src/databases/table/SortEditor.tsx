@@ -1,5 +1,3 @@
-/** The popover of the sort pill: each sort with its property and direction, reorder by drag, add and delete. */
-
 import { useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react"
 
 import { AppIcon } from "@/components/icon/AppIcon"
@@ -9,11 +7,11 @@ import { Menu, MenuCheckItem, MenuContent, MenuTrigger } from "@/components/ui/m
 import { useT } from "@/i18n/useT"
 import { cn } from "@/lib/utils"
 
-import { specOf } from "../model/registry"
+import { specOf, usablePropertyOf } from "../model/registry"
 import type { DatabaseSchema, ViewSort } from "../model/schema"
 import { moveId, propertyLabel } from "./column-edits"
 import { capture, DRAG_THRESHOLD, useEscapeWatch } from "./escape-watch"
-import { afterIdFor, pickableProperties, sortDropIndex, usablePropertyOf } from "./filter-model"
+import { afterIdFor, pickableProperties, sortDropIndex } from "./filter-model"
 import { PropertyMenu } from "./PropertyMenu"
 import type { ViewActions } from "./use-view-actions"
 

@@ -135,7 +135,14 @@ function reveal(view: EditorView, pos: number): void {
 function selectCaretBlock(view: EditorView, registry: BlockRegistry): boolean {
   const { state } = view;
   const sel = state.selection;
-  if (!(sel instanceof TextSelection) || !sel.empty || overlayOwnsEscape()) return false;
+  if (!(sel instanceof TextSelection) || !sel.empty) return false;
+  const peek = view.dom.closest<HTMLElement>('[data-peek]');
+  if (peek) {
+    // Focus returns to the panel where the next Escape closes it.
+    peek.focus({ preventScroll: true });
+    return true;
+  }
+  if (overlayOwnsEscape()) return false;
   const found = deepestBlockAt(state.doc, registry, sel.head);
   if (!found) return false;
   const leaves = sidsWithin(state.doc, registry, found.pos, found.node);

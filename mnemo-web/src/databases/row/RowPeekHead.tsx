@@ -1,5 +1,3 @@
-/** The top of a database row in the side peek: its icon, its title and its values, all editable but the icon. */
-
 import { useRef } from "react"
 
 import { useT } from "@/i18n/useT"

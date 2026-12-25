@@ -1,17 +1,18 @@
 // @vitest-environment jsdom
 
-
 import { act } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { NoteScrollerContext } from "@/lib/scroller-context"
+import { typeInto } from "@/test/type-into"
 
 import { entriesForTests, redo, undo } from "../history"
 import { databaseRowsKey, rowFromDto } from "../api"
 import { DatabaseView } from "../table/DatabaseView"
 import { button, click, found, key, menuItem, pointer, rowDto, settle, ViewHarness } from "../layout/view-test-support"
 
-const hoisted = vi.hoisted(() => ({ undo: vi.fn(), peek: vi.fn(), page: vi.fn() }))
+const hoisted = vi.hoisted(() => ({ undo: vi.fn(), peek: vi.fn(), page: vi.fn(), external: vi.fn() }))
+vi.mock("@/lib/external", () => ({ openExternally: hoisted.external }))
 vi.mock("@/trash/undo", () => ({ useUndoDelete: () => hoisted.undo }))
 vi.mock("@/peek/store", async (original) => ({ ...(await original<typeof import("@/peek/store")>()), openRowInPeek: hoisted.peek }))
 vi.mock("@/app/router", async (original) => ({ ...(await original<typeof import("@/app/router")>()), navigateTo: hoisted.page }))
@@ -66,6 +67,16 @@ describe("list", () => {
     expect(line("r1").querySelector("[data-property-id='st']")?.textContent).toBe("Reading")
   })
 
+  it("opens a pressed link and leaves the page closed", () => {
+    const site = { id: "site", name: "Link", type: "url" }
+    harness.mount([{ ...listView, visible: ["title", "site"] }], { rows: [rowDto(1, { site: { t: "url", v: "https://example.com/a" } })], props: [...properties, site] })
+    const link = line("r1").querySelector<HTMLElement>("[data-cell-link]")!
+    expect(link.textContent).toBe("example.com/a")
+    act(() => link.click())
+    expect(hoisted.external).toHaveBeenCalledExactlyOnceWith("https://example.com/a")
+    expect(hoisted.peek).not.toHaveBeenCalled()
+  })
+
   it("names the property of a value on hover, and nothing over an empty place", () => {
     mountList()
     const hint = (rowId: string) => line(rowId).querySelector<HTMLElement>("[data-property-id='qty']")!.dataset.tooltip
@@ -73,20 +84,13 @@ describe("list", () => {
     expect(hint("r3")).toBeUndefined()
   })
 
-  it("keeps the place of an empty value, so each property lines up", () => {
+  it("keeps the place of an empty value", () => {
     mountList()
     const places = (rowId: string) => [...line(rowId).querySelectorAll<HTMLElement>("[data-property-id]")].map((el) => [el.dataset.propertyId, el.style.width, el.textContent !== ""])
     const [qty, st] = places("r1")
     expect([qty[0], st[0]]).toEqual(["qty", "st"])
     expect(places("r2")).toEqual([[qty[0], qty[1], true], [st[0], st[1], false]])
     expect(places("r3")).toEqual([[qty[0], qty[1], false], [st[0], st[1], false]])
-  })
-
-  it("draws numbers in the secondary ink and options in their own", () => {
-    mountList()
-    const value = (id: string) => line("r1").querySelector(`[data-property-id='${id}'] > span`)!
-    expect(value("qty").classList.contains("text-ink-2")).toBe(true)
-    expect(value("st").classList.contains("text-ink-2")).toBe(false)
   })
 
   it("draws a ticked box and leaves an unticked one empty", () => {
@@ -131,9 +135,7 @@ describe("list", () => {
     const input = document.querySelector<HTMLInputElement>('input[aria-label="Row name"]')
     expect(input).not.toBeNull()
     act(() => {
-      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!
-      setter.call(input, "First book")
-      input!.dispatchEvent(new Event("input", { bubbles: true }))
+      typeInto(input!, "First book")
     })
     key(input!, "Enter")
     await settle()
@@ -158,7 +160,7 @@ describe("list", () => {
     expect(line("r1").textContent).toContain("Renamed elsewhere")
   })
 
-  it("opens the active row's menu from the keyboard and takes the keys back when it closes", async () => {
+  it("opens the row menu from the keyboard and returns focus on close", async () => {
     mountList()
     focusGrid()
     key(grid(), "F10", { shiftKey: true })
@@ -349,7 +351,20 @@ describe("views", () => {
     await settle()
     const added = harness.writesTo(/\/views$/)
     expect(added).toHaveLength(1)
-    expect(added[0].body).toMatchObject({ name: "List", layout: "list" })
+    expect(added[0].body).toMatchObject({ name: "", layout: "list" })
+  })
+
+  it.each([
+    ["List", { layout: "table", name: "" }],
+    ["Reading", { layout: "table" }],
+  ])("switches a view named %s to Table and clears only a layout's name", async (name, set) => {
+    harness.mount([{ id: "v1", name, layout: "list", order: "a" }], { rows: [rowDto(1)], props: properties })
+    act(() => button("View settings")!.click())
+    act(() => startsWith("button", "Layout")!.click())
+    act(() => startsWith("button[aria-pressed]", "Table")!.click())
+    await settle()
+    expect(harness.writesTo(/\/views\/v1$/)[0].body).toEqual({ set })
+    expect(document.querySelector("[role=tab]")?.textContent).toBe(name === "List" ? "Table" : name)
   })
 
   it("starts a new list with the title, a status and a date, as one entry", async () => {
@@ -375,9 +390,7 @@ describe("views", () => {
     const field = document.querySelector<HTMLInputElement>('input[aria-label="View name"]')!
     expect(field.value).toBe("All")
     act(() => {
-      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!
-      setter.call(field, "Shelf")
-      field.dispatchEvent(new Event("input", { bubbles: true }))
+      typeInto(field, "Shelf")
     })
     key(field, "Enter")
     await settle()

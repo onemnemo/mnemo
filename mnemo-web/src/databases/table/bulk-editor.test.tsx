@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 
-
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { act, createRef, StrictMode } from "react"
 import { createRoot, type Root } from "react-dom/client"
@@ -8,17 +7,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { DatabaseDto, DatabaseRowDto } from "@/api/types"
 import { useI18nStore } from "@/i18n/store"
+import { saveBeforeLeaving } from "@/lib/leaving"
 import { NoteScrollerContext } from "@/lib/scroller-context"
 import { useToastStore } from "@/stores/toast"
+import { typeInto } from "@/test/type-into"
 
 import { databaseKey, databaseRowsKey, rowFromDto } from "../api"
 import { resetHistoryForTests } from "../history"
+import { STAMP } from "../layout/view-test-support"
 import { resetRowsCacheForTests } from "../rows-cache"
 import { DatabaseView } from "./DatabaseView"
 
-;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+// These tests make many edits on a full table. They can take over 5 s when every worker is busy.
+vi.setConfig({ testTimeout: 15_000 })
 
-const STAMP = "2026-12-05T08:00:00.0000000+00:00"
 const properties = [
   { id: "title", name: "Name", type: "title" },
   { id: "note", name: "Note", type: "text" },
@@ -58,7 +60,7 @@ const rows = () => [
 ]
 
 interface Batch {
-  writes: { noteId: string; set?: Record<string, unknown>; clear?: string[] }[]
+  writes: { noteId: string; set?: Record<string, unknown>; clear?: string[]; expect?: Record<string, unknown> }[]
 }
 
 let root: Root | null = null
@@ -92,14 +94,16 @@ beforeEach(() => {
   fetchMock = vi.fn((url: string, init?: RequestInit) => {
     if (init?.method === "POST" && String(url).endsWith("/cells/batch")) {
       const body = JSON.parse(String(init.body)) as Batch
+      const previous: { noteId: string; propertyId: string; value: unknown }[] = []
       const changed = body.writes.map((write) => {
         const at = held.findIndex((row) => row.noteId === write.noteId)
+        for (const propertyId of [...Object.keys(write.set ?? {}), ...(write.clear ?? [])]) previous.push({ noteId: write.noteId, propertyId, value: held[at].values[propertyId] ?? null })
         const values = { ...held[at].values, ...(write.set as DatabaseRowDto["values"]) }
         for (const id of write.clear ?? []) delete values[id]
         held[at] = { ...held[at], values }
         return held[at]
       })
-      return Promise.resolve(new Response(JSON.stringify({ rows: changed, created: [], previous: [], skipped: [] }), { status: 200, headers: { "Content-Type": "application/json" } }))
+      return Promise.resolve(new Response(JSON.stringify({ rows: changed, created: [], previous, skipped: [] }), { status: 200, headers: { "Content-Type": "application/json" } }))
     }
     return Promise.resolve(new Response(null, { status: 204 }))
   })
@@ -166,8 +170,7 @@ async function edit(name: string) {
 function type(text: string) {
   const element = field()
   act(() => {
-    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(element, text)
-    element.dispatchEvent(new Event("input", { bubbles: true }))
+    typeInto(element, text)
   })
 }
 
@@ -177,6 +180,27 @@ async function press(target: Element, key: string) {
   })
   await settle()
 }
+
+describe("leaving the page with the editor open", () => {
+  it("writes the text typed so far to every ticked row, once", async () => {
+    mount()
+    tick("r1", "r2")
+    await edit("Note")
+    type("both")
+
+    act(() => saveBeforeLeaving())
+    act(() => root!.unmount())
+    root = null
+    await settle()
+
+    expect(batches().map(({ writes }) => writes.map(({ noteId, set }) => [noteId, set]))).toEqual([
+      [
+        ["r1", { note: { t: "text", v: "both" } }],
+        ["r2", { note: { t: "text", v: "both" } }],
+      ],
+    ])
+  })
+})
 
 describe("ticked rows in a collapsed group", () => {
   it("are left out of the edit, and the toast says how many", async () => {
@@ -200,6 +224,70 @@ describe("ticked rows in a collapsed group", () => {
       host.querySelector('[data-row-gutter="r1"] [role="checkbox"]')!.dispatchEvent(new KeyboardEvent("keydown", { key: "d", ctrlKey: true, bubbles: true, cancelable: true }))
     })
     expect(toasts()).toContain("1 row left out")
+  })
+})
+
+describe("Delete with rows ticked", () => {
+  const press = (on: Element) => act(() => void on.dispatchEvent(new KeyboardEvent("keydown", { key: "Delete", bubbles: true, cancelable: true })))
+  const sent = (path: string) =>
+    (fetchMock.mock.calls as [string, RequestInit | undefined][]).filter(([url]) => String(url).endsWith(path)).map(([, init]) => JSON.parse(String(init?.body)) as unknown)
+
+  const cellWrites = () => (fetchMock.mock.calls as [string, RequestInit | undefined][]).map(([url]) => String(url)).filter((url) => /\/cells(\/batch)?$/.test(url))
+
+  it("moves them to the Trash from a checkbox", async () => {
+    mount()
+    tick("r1", "r2")
+    press(host.querySelector('[data-row-gutter="r1"] [role="checkbox"]')!)
+    await settle()
+    expect(sent("/rows/trash")).toEqual([{ noteIds: ["r1", "r2"] }])
+  })
+
+  it("says that it is running when it takes long, until it is done", async () => {
+    mount()
+    let answer: (response: Response) => void = () => undefined
+    fetchMock.mockImplementationOnce(() => new Promise<Response>((resolve) => (answer = resolve)))
+    tick("r1", "r2")
+    press(host.querySelector('[data-row-gutter="r1"] [role="checkbox"]')!)
+    expect(toasts()).toEqual([])
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 600)))
+    expect(toasts()).toEqual(["MovingManyFormat"])
+    answer(new Response(null, { status: 500 }))
+    await act(() => vi.waitFor(() => expect(toasts()).toEqual(["MutationErrorTitle"])))
+  })
+
+  it("does nothing from an open menu", async () => {
+    mount()
+    tick("r1", "r2")
+    openMenu()
+    press(items()[0])
+    await settle()
+    expect(sent("/rows/trash")).toEqual([])
+  })
+
+  it("does not clear the active cell when the key is held", async () => {
+    mount()
+    const grid = host.querySelector<HTMLElement>('[role="grid"]')!
+    act(() => grid.focus())
+    act(() => void grid.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true })))
+    act(() => void grid.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true })))
+    tick("r2")
+    press(grid)
+    act(() => void grid.dispatchEvent(new KeyboardEvent("keydown", { key: "Delete", repeat: true, bubbles: true, cancelable: true })))
+    await settle()
+    expect(cellWrites()).toEqual([])
+  })
+
+  it("leaves the active cell alone", async () => {
+    mount()
+    const grid = host.querySelector<HTMLElement>('[role="grid"]')!
+    act(() => grid.focus())
+    act(() => void grid.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true })))
+    act(() => void grid.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true })))
+    tick("r2")
+    press(grid)
+    await settle()
+    expect(sent("/rows/trash")).toEqual([{ noteIds: ["r2"] }])
+    expect(cellWrites()).toEqual([])
   })
 })
 
@@ -299,6 +387,27 @@ describe("a typed property", () => {
     expect(batches()).toHaveLength(1)
     expect(batches()[0].writes.map((write) => write.noteId)).toEqual(["r1", "r2"])
     expect(batches()[0].writes[0].set?.due).toEqual({ t: "date", v: { start: day.dataset.day } })
+  })
+})
+
+describe("undo of a bulk edit", () => {
+  it("writes back the old value of each row", async () => {
+    mount()
+    tick("r1", "r2")
+    await edit("Note")
+    type("both")
+    await press(field(), "Enter")
+
+    await act(async () => {
+      host.querySelector('[role="grid"]')!.dispatchEvent(new KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true, cancelable: true }))
+    })
+    await settle()
+
+    const text = (v: string) => ({ t: "text", v })
+    expect(batches().at(-1)!.writes).toEqual([
+      { noteId: "r1", set: { note: text("one") }, expect: { note: text("both") } },
+      { noteId: "r2", set: { note: text("two") }, expect: { note: text("both") } },
+    ])
   })
 })
 

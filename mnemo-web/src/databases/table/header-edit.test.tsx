@@ -7,18 +7,18 @@ import { act, StrictMode } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import type { DatabaseDto, DatabaseRowDto } from "@/api/types"
+import type { DatabaseDto } from "@/api/types"
 import { DialogHost } from "@/components/shell/DialogHost"
 import { getTopLayer } from "@/components/shell/top-layer"
 import { useI18nStore } from "@/i18n/store"
 import { useDialogStore } from "@/stores/dialog"
+import { typeInto } from "@/test/type-into"
 
 import { databaseKey, databaseRowsKey, rowFromDto } from "../api"
 import { getSnapshot, resetHistoryForTests, undo } from "../history"
+import { key, pointer, rowDto, settle, STAMP } from "../layout/view-test-support"
 import { resetRowsCacheForTests } from "../rows-cache"
 import { DatabaseView } from "./DatabaseView"
-
-;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 const EN = {
   DatabaseUntitled: "Untitled database",
@@ -84,7 +84,6 @@ const EN = {
 }
 const COMMON = { Cancel: "Cancel", Close: "Close", Back: "Back" }
 
-const STAMP = "2026-12-05T08:00:00.0000000+00:00"
 const LATER = "2026-12-05T09:00:00.0000000+00:00"
 
 const properties = [
@@ -108,20 +107,6 @@ function databaseDto(views: unknown[], props: unknown[] = properties): DatabaseD
     views,
     createdAt: STAMP,
     updatedAt: STAMP,
-  }
-}
-
-function rowDto(index: number, values: Record<string, unknown> = {}): DatabaseRowDto {
-  return {
-    noteId: `r${String(index)}`,
-    title: `Row ${String(index)}`,
-    emoji: null,
-    createdAt: STAMP,
-    modifiedAt: null,
-    updatedAt: STAMP,
-    sortKey: String(index).padStart(6, "0"),
-    values,
-    held: false,
   }
 }
 
@@ -198,15 +183,6 @@ const writes = (): Call[] =>
       body: typeof init?.body === "string" ? JSON.parse(init.body) : undefined,
     }))
 
-const settle = async () => {
-  for (let round = 0; round < 3; round++) await act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)))
-}
-
-const pointer = (target: Element, type: string, init: PointerEventInit = {}) =>
-  act(() => {
-    target.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, button: 0, pointerId: 1, ...init }))
-  })
-
 const header = (id: string) => host.querySelector<HTMLElement>(`[role="columnheader"][data-column-id="${id}"]`)!
 const trigger = (id: string) => header(id).querySelector<HTMLButtonElement>("button")!
 
@@ -224,15 +200,9 @@ const nameField = () => document.querySelector<HTMLInputElement>('input[aria-lab
 
 function type(input: HTMLInputElement, value: string) {
   act(() => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value)
-    input.dispatchEvent(new Event("input", { bubbles: true }))
+    typeInto(input, value)
   })
 }
-const key = (target: Element, name: string, init: KeyboardEventInit = {}) =>
-  act(() => {
-    target.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true, ...init }))
-  })
-
 describe("column menu", () => {
   it("opens from a header and lists the groups for a property", () => {
     mount([tableView])
@@ -265,13 +235,14 @@ describe("column menu", () => {
     expect(labels).toEqual(["Filter", "Sort ascending", "Sort descending", "Calculate", "Insert right"])
   })
 
-  it("shows the name in the header as it is typed", () => {
+  it("shows the name in the header as it is typed", async () => {
     mount([tableView])
     openMenu("qty")
     type(nameField(), "Pages re")
     expect(header("qty").textContent).toBe("Pages re")
     expect(writes()).toHaveLength(0)
     key(nameField(), "Escape")
+    await settle()
     expect(header("qty").textContent).toBe("Pages")
   })
 
@@ -599,6 +570,7 @@ describe("add property", () => {
     mount([tableView])
     openMenu("qty")
     choose("Insert right")
+    await settle()
     type(document.querySelector<HTMLInputElement>('[role="dialog"] input')!, "Due")
     act(() => button("Date").click())
     await settle()
@@ -611,13 +583,14 @@ describe("add property", () => {
     mount([tableView])
     openMenu("qty")
     choose("Insert left")
+    await settle()
     act(() => button("Number").click())
     await settle()
 
     expect(writes()[0]).toMatchObject({ method: "POST", body: { name: "", type: "number", viewId: "v1", afterPropertyId: "title" } })
   })
 
-  it("leaves the place of the column to the host, in a view without its own list too", async () => {
+  it("leaves the column position to the host", async () => {
     const created = { id: "new1", name: "Due", type: "date" }
     mount([tableView], {
       answer: (call) =>
@@ -625,6 +598,7 @@ describe("add property", () => {
     })
     openMenu("qty")
     choose("Insert right")
+    await settle()
     act(() => button("Date").click())
     await settle()
 
@@ -876,7 +850,7 @@ describe("edit properties", () => {
     expect(writes()[0].url).toMatch(/\/properties\/old$/)
   })
 
-  it("deletes a property for good only after the dialog, which says it cannot be undone", async () => {
+  it("deletes a property only after the permanent delete dialog", async () => {
     mount([tableView])
     openProperties()
     act(() => byLabel("Delete Old shelf permanently").click())

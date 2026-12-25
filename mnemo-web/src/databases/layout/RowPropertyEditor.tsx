@@ -1,13 +1,14 @@
 /** Edits one value from a card or list row menu. It writes like a table cell and shows no toast. */
 
-import { useRef } from "react"
+import { useContext, useRef } from "react"
 
 import type { DatabaseRow } from "../api"
 import type { Property } from "../model/schema"
-import type { EditorClose, EditorCommit } from "../table/cell-editing"
+import { CellEditingContext, type EditorClose, type EditorCommit } from "../table/cell-editing"
 import { CellEditor } from "../table/CellEditor"
+import type { ItemView } from "./use-item-view"
 
-export function RowPropertyEditor({
+function RowPropertyEditor({
   gridId,
   anchorId,
   row,
@@ -35,4 +36,37 @@ export function RowPropertyEditor({
     onClose(how)
   }
   return <CellEditor gridId={gridId} cellDomId={anchorId} beside row={row} property={property} locale={locale} seed={null} commit={commit} onClose={close} />
+}
+
+export function ItemPropertyEditor({
+  items,
+  gridId,
+  anchorId,
+  rowOf,
+  properties,
+  locale,
+}: {
+  items: ItemView
+  gridId: string
+  anchorId: (gridId: string, item: string) => string
+  rowOf: ReadonlyMap<string, DatabaseRow>
+  properties: readonly Property[]
+  locale: string
+}) {
+  const cellEditing = useContext(CellEditingContext)
+  const { editing } = items
+  const row = editing ? rowOf.get(editing.rowId) : undefined
+  const property = editing ? properties.find((each) => each.id === editing.propertyId) : undefined
+  if (!cellEditing || !editing || !row || !property) return null
+  return (
+    <RowPropertyEditor
+      key={`${editing.rowId}:${editing.propertyId}`}
+      gridId={gridId}
+      anchorId={anchorId(gridId, editing.item)}
+      row={row}
+      property={property}
+      locale={locale}
+      onClose={(how) => items.finishEdit(how !== "outside-grid" && how !== "outside-cell")}
+    />
+  )
 }

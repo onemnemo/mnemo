@@ -1,5 +1,3 @@
-/** Which row the pointer is on, for the controls that show beside it. */
-
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react"
 
 export function useRowHover(scroller: () => HTMLElement | null) {

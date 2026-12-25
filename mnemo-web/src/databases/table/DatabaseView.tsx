@@ -1,9 +1,7 @@
-/** A database drawn in a note: its title, a tab for each view and the view's grid. */
-
 import { useQueryClient } from "@tanstack/react-query"
 import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react"
 
-import { ApiError } from "@/api/client"
+import { isMissing } from "@/api/client"
 import type { NoteSummaryDto } from "@/api/types"
 import { navigateTo } from "@/app/router"
 import { AppIcon } from "@/components/icon/AppIcon"
@@ -15,7 +13,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs } from "@/components/ui/tabs"
 import { intlLocale } from "@/i18n/intl-locale"
 import { useI18nStore } from "@/i18n/store"
-import { formatCount, tPlural } from "@/i18n/plural"
+import { tPlural } from "@/i18n/plural"
 import { dialog } from "@/stores/dialog"
 import { toast } from "@/stores/toast"
 import { useT } from "@/i18n/useT"
@@ -23,23 +21,22 @@ import { saveBeforeLeaving } from "@/lib/leaving"
 import { NoteEditableContext } from "@/lib/scroller-context"
 import { noteListKey } from "@/notes/api"
 import { DatabaseHeader } from "@/notes/editor/blocks/DatabaseBlock"
-import { isMac } from "@/keybinds/chord"
 import { openRowInPeek, usePeekStore } from "@/peek/store"
 
 import { invalidateDatabase, useDatabaseQuery, useRenameDatabase } from "../api"
 import { useDatabaseRows, useDatabaseSchema, useDatabaseView } from "../hooks"
 import { exportViewCsv } from "../export/export-csv"
-import { boardColumns, boardGroupProperty } from "../board/board-layout"
+import { boardColumns } from "../board/board-layout"
 import type { RowMove } from "./row-drag"
-import { groupPropertyOf } from "../view/engine"
+import { groupPropertyOf, type ViewGroupResult } from "../view/engine"
+import { END_VAR } from "../reach"
 import { BoardView } from "../board/BoardView"
-import { isDrawn, LAYOUTS, layoutInfo } from "../layout/layouts"
+import { isDrawn, LAYOUTS, layoutInfo, type Layout } from "../layout/layouts"
 import { ListView } from "../list/ListView"
-import { liveProperties, orderedViews, visiblePropertiesOf, type Property, type View } from "../model/schema"
+import { itemsOf, liveProperties, orderedViews, visiblePropertiesOf, type Property, type View } from "../model/schema"
 import { CellEditingContext, type CellEditing } from "./cell-editing"
 import { readCollapsed, writeCollapsed } from "./collapsed-groups"
 import { FilterBar, type OpenPill } from "./FilterBar"
-import { itemsOf } from "./filter-model"
 import { pruneSelection } from "./row-select"
 import type { RowOps } from "./row-menu"
 import { readOpenView, writeOpenView } from "./open-view"
@@ -54,7 +51,7 @@ import { useDatabaseHistory } from "../use-history"
 import { useRowOrders } from "../row/row-order"
 import { useRowTitle } from "../use-row-title"
 import { blurAround, useHistoryClaim } from "./history-claim"
-import { historyKey, isTextTarget, type HistoryKeyEvent } from "./history-keys"
+import { isPrimary, isTextTarget, runHistoryKey, type HistoryKeyEvent } from "./history-keys"
 import { writeClipboard } from "./clipboard"
 import { planClear, rangeCopy, type PlanInput } from "./range-plan"
 import { useCellWrites } from "./use-cell-writes"
@@ -68,20 +65,11 @@ import { ViewSettings } from "./ViewSettings"
 import { ViewTabs } from "./ViewTabs"
 import { ViewToolbar } from "./ViewToolbar"
 
-const TABLE_LAYOUT = "table"
-const LIST_LAYOUT = "list"
-const BOARD_LAYOUT = "board"
-const NO_KEYS: ReadonlySet<string> = new Set()
+const NO_IDS: ReadonlySet<string> = new Set()
 
 const OPEN_AS_PAGE = "page"
 
-const NO_ROWS: ReadonlySet<string> = new Set()
-
-/** The tool buttons show on hover, and stay while the search field or a panel of theirs is open. */
-const toolsClass = (searchOpen: boolean) =>
-  `flex items-center gap-0.5 transition-opacity duration-[var(--duration-fast)] focus-within:opacity-100 group-hover/database:opacity-100 has-[[data-state=open]]:opacity-100 ${searchOpen ? "opacity-100" : "opacity-0"}`
-
-const isMissing = (error: unknown) => error instanceof ApiError && error.status === 404
+const NO_GROUPS: readonly ViewGroupResult[] = []
 
 export function DatabaseView({ databaseId, editable: hostEditable }: { databaseId: string; editable: boolean }) {
   // A note reports read only through this context. Other hosts pass the prop.
@@ -93,14 +81,14 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
   const panelId = useId()
   const [chosenViewId, setChosenViewId] = useState<string | null>(() => readOpenView(databaseId))
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => readCollapsed(databaseId))
-  const [rowSelection, setRowSelection] = useState<ReadonlySet<string>>(NO_ROWS)
+  const [rowSelection, setRowSelection] = useState<ReadonlySet<string>>(NO_IDS)
   const [pendingEdit, setPendingEdit] = useState<string | null>(null)
   const [awaitingRow, setAwaitingRow] = useState(false)
   // Search is not saved with the view.
   const [search, setSearch] = useState("")
   const [searchOpen, setSearchOpen] = useState(false)
   const [openPill, setOpenPill] = useState<OpenPill | null>(null)
-  const [barHidden, setBarHidden] = useState(false)
+  const [barOpen, setBarOpen] = useState(false)
   // Focus the title of a new database for naming.
   const [focusTitle, setFocusTitle] = useState(() => isFresh(databaseId))
   const titleFocused = useCallback(() => {
@@ -115,19 +103,6 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
   const { rows } = useDatabaseRows(databaseId)
   useRowNotices(databaseId, rows)
   const history = useDatabaseHistory(databaseId)
-  // The history keys stop here with or without something to undo, so they never change the note around the table.
-  const runHistoryKey = useCallback(
-    (event: HistoryKeyEvent) => {
-      if (event.defaultPrevented) return
-      const direction = historyKey(event)
-      if (direction === null) return
-      event.preventDefault()
-      event.stopPropagation()
-      if (!editable) return
-      if (direction === "undo" ? history.canUndo : history.canRedo) void (direction === "undo" ? history.undo() : history.redo())
-    },
-    [editable, history],
-  )
   const viewRef = useRef<HTMLDivElement>(null)
   const onPress = () => {
     keys.claim()
@@ -142,8 +117,8 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
     () => (editable && rows ? { databaseId, writes, rows } : null),
     [editable, rows, databaseId, writes],
   )
-  const calcs = useMemo(() => (selected?.calcs), [selected])
-  const isBoard = selected?.layout === BOARD_LAYOUT
+  const calcs = selected?.calcs
+  const isBoard = selected?.layout === "board"
   // Boards show empty columns by default because cards can be dropped there.
   const state = useDatabaseView(databaseId, selected?.id, { search, calcs, hideEmptyDefault: !isBoard })
 
@@ -151,20 +126,18 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
   const viewActions = useViewActions(databaseId, schema, selected, editable)
   const tabActions = useTabActions(databaseId, schema, editable)
   const addView = useAddView(databaseId, schema, selected?.id)
-  const filterCount = itemsOf(selected?.filters).length
-  const sortCount = itemsOf(selected?.sorts).length
-  const hasBarContent = filterCount > 0 || sortCount > 0
+  const filters = itemsOf(selected?.filters)
+  const sorts = itemsOf(selected?.sorts)
+  const filterCount = filters.length
+  const hasBarContent = filterCount > 0 || sorts.length > 0
   const inactiveFilterIds = useMemo(() => new Set(state.result?.inactiveFilterIds), [state.result])
   const inactiveSortIds = useMemo(() => new Set(state.result?.inactiveSortIds), [state.result])
-  // The bar comes back with the next filter or sort once it was hidden, and when nothing is left to show.
-  const barCount = filterCount + sortCount
-  const lastBarCount = useRef(barCount)
+  // Close the bar when the last filter or sort is removed. It then stays closed for the next one.
   useEffect(() => {
-    if (barCount === 0 || barCount > lastBarCount.current) setBarHidden(false)
-    lastBarCount.current = barCount
-  }, [barCount])
+    if (!hasBarContent) setBarOpen(false)
+  }, [hasBarContent])
   const showPill = useCallback((pill: OpenPill | null) => {
-    if (pill) setBarHidden(false)
+    if (pill) setBarOpen(true)
     setOpenPill(pill)
   }, [])
   const filterColumn = useCallback(
@@ -190,15 +163,15 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
     saveBeforeLeaving()
     setChosenViewId(viewId)
     writeOpenView(databaseId, viewId)
-    setRowSelection(NO_ROWS)
+    setRowSelection(NO_IDS)
     setBulk(null)
     setOpenPill(null)
-    setBarHidden(false)
+    setBarOpen(false)
   }, [databaseId])
   const [settingsOpen, setSettingsOpen] = useState(false)
   const openSettings = (viewId: string) => {
     // The selection bar replaces the settings button. Clear the selection to show the button.
-    if (viewId === selected?.id) setRowSelection(NO_ROWS)
+    if (viewId === selected?.id) setRowSelection(NO_IDS)
     else switchView(viewId)
     setSettingsOpen(true)
   }
@@ -247,7 +220,7 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
   }, [databaseId, collapsed])
   // Collapsed groups are stored per view id. A board ignores groups collapsed while the view was a table.
   const collapsedHere = useMemo(() => {
-    if (isBoard) return NO_KEYS
+    if (isBoard) return NO_IDS
     const prefix = `${selected?.id ?? ""}:`
     const keys = new Set<string>()
     for (const key of collapsed) if (key.startsWith(prefix)) keys.add(key.slice(prefix.length))
@@ -379,8 +352,7 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
 
   // Ctrl+D duplicates the selected rows even if the focus is elsewhere in the view.
   const onDuplicateKey = (event: HistoryKeyEvent) => {
-    const primary = isMac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey
-    if (!primary || event.shiftKey || event.altKey || event.defaultPrevented || event.key.toLowerCase() !== "d") return
+    if (!isPrimary(event) || event.shiftKey || event.altKey || event.defaultPrevented || event.key.toLowerCase() !== "d") return
     if (!editable || !rowActions || openTicked.length === 0 || isTextTarget(event.target)) return
     event.preventDefault()
     event.stopPropagation()
@@ -400,7 +372,7 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
   const onViewKey = (event: HistoryKeyEvent) => {
     onDuplicateKey(event)
     onTrashKey(event)
-    runHistoryKey(event)
+    runHistoryKey(event, history, editable)
   }
   const keys = useHistoryClaim(onViewKey)
 
@@ -463,12 +435,12 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
   }, [schema, selected, known])
   // A list or board can edit any property, even hidden ones.
   const editableColumns = useMemo(
-    () => (!schema || !selected ? [] : selected.layout === TABLE_LAYOUT || !known ? columns : liveProperties(schema)),
+    () => (!schema || !selected ? [] : selected.layout === "table" || !known ? columns : liveProperties(schema)),
     [schema, selected, known, columns],
   )
 
   // Cards leave out the property the board is grouped by.
-  const boardProperty = schema && selected && isBoard ? boardGroupProperty(selected, schema) : undefined
+  const boardProperty = schema && selected && isBoard ? groupPropertyOf(selected, schema) : undefined
   const lineProperties = useMemo(() => columns.filter((property) => property.type !== "title"), [columns])
   const cardProperties = useMemo(() => columns.filter((property) => property.type !== "title" && property.id !== boardProperty?.id), [columns, boardProperty])
   // New adds to the first board column that accepts cards. This may not be the first group.
@@ -477,6 +449,8 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
     if (!isBoard) return result.groups[0]?.key ?? "all"
     return boardProperty ? (boardColumns(result.groups, boardProperty, new Set(selected?.group?.hidden)).find((column) => column.takesCards)?.key ?? null) : null
   }
+
+  const noPages = result?.total === 0 && !hasBarContent && !searchOpen
 
   // The row in the peek, only if it was opened from this view. The peek steps through the rows in this view's order.
   const peeked = usePeekStore((store) => (store.item?.kind === "note" && store.item.row?.source === panelId ? store.item.id : null))
@@ -531,7 +505,7 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
     if ((view.name ?? "").trim() !== "") return view.name ?? ""
     return t("NotesEditor", layoutInfo(view.layout)?.viewKey ?? "DatabaseViewUntitled")
   }
-  const layout = selected?.layout ?? ""
+  const layout: Layout = isDrawn(selected?.layout) ? selected.layout : "table"
   const selectedLabel = selected ? viewLabel(selected) : ""
   const title = database.data.placement === "page" ? null : database.data.title
   const exportCsv = () => {
@@ -542,7 +516,13 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
   }
   const selectionBar = (buttonId: string, announce: boolean) =>
     editable && actions && viewActions && rowSelection.size > 0 && ops ? (
-      <SelectionBar count={rowSelection.size} announce={announce} onDuplicate={openTicked.length > 0 ? duplicateTicked : null} onDelete={() => ops.trash([...rowSelection])} onClear={() => setRowSelection(NO_ROWS)}>
+      <SelectionBar
+        count={rowSelection.size}
+        announce={announce}
+        onDuplicate={openTicked.length > 0 ? duplicateTicked : null}
+        onDelete={() => ops.trash([...rowSelection])}
+        onClear={() => setRowSelection(NO_IDS)}
+      >
         <BulkEditMenu
           id={buttonId}
           properties={editableColumns.filter((property) => property.type !== "title")}
@@ -553,9 +533,18 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
     ) : null
 
   return (
-    <div data-database-state="ready" data-database-layout={layout} data-database-editable={editable ? "" : undefined} className="group/database" ref={viewRef} onKeyDown={onViewKey} onPointerDownCapture={onPress} onFocusCapture={keys.claim}>
+    <div
+      ref={viewRef}
+      data-database-state="ready"
+      data-database-layout={selected?.layout ?? ""}
+      data-database-editable={editable ? "" : undefined}
+      onKeyDown={onViewKey}
+      onPointerDownCapture={onPress}
+      onFocusCapture={keys.claim}
+      className="group/database"
+    >
       {title !== null || selected ? (
-        <div data-database-band className="@container">
+        <div data-database-band style={{ marginRight: `calc(-1 * var(${END_VAR}, 0px))` }} className="@container">
           <DatabaseHeader
             title={title}
             onRename={editable && title !== null ? (next) => renameDatabase({ databaseId, title: next }) : undefined}
@@ -567,23 +556,27 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
                   selectionBar(`${panelId}-bulk`, true)
                 ) : (
                   <>
-                    <span className={toolsClass(searchOpen)}>
-                      <ViewToolbar
-                        schema={schema}
-                        actions={editable ? viewActions : null}
-                        filterCount={filterCount}
-                        sortCount={sortCount}
-                        searchOpen={searchOpen}
-                        search={search}
-                        onToggleBar={() => setBarHidden((hidden) => !hidden)}
-                        onOpenPill={showPill}
-                        onSearchOpen={toggleSearch}
-                        onSearch={setSearch}
-                      />
+                    <span className="mr-1.5 flex items-center gap-0.5">
+                      {noPages ? null : (
+                        <ViewToolbar
+                          schema={schema}
+                          actions={editable ? viewActions : null}
+                          filters={filters}
+                          sorts={sorts}
+                          searchOpen={searchOpen}
+                          search={search}
+                          barOpen={barOpen}
+                          onToggleBar={() => setBarOpen((open) => !open)}
+                          onOpenPill={showPill}
+                          onSearchOpen={toggleSearch}
+                          onSearch={setSearch}
+                        />
+                      )}
                       {editable && actions && viewActions && tabActions ? (
                         <ViewSettings
                           schema={schema}
                           view={selected}
+                          groups={result?.groups ?? NO_GROUPS}
                           actions={actions}
                           viewActions={viewActions}
                           tabActions={tabActions}
@@ -596,13 +589,6 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
                         />
                       ) : null}
                     </span>
-                    {result ? (
-                      <span data-row-count className="mx-1.5 text-[12.5px] whitespace-nowrap text-ink-3 tabular-nums @max-[480px]:hidden">
-                        {result.shown === result.total
-                          ? tPlural(t, "NotesEditor", "DatabaseCount", result.total)
-                          : tPlural(t, "NotesEditor", "DatabaseCountOf", result.total, { shown: formatCount(result.shown, language) })}
-                      </span>
-                    ) : null}
                     {editable && actions && viewActions ? (
                       <Button
                         size="sm"
@@ -657,7 +643,7 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
                             key={info.id}
                             icon={info.icon}
                             onSelect={() => {
-                              void addView(info.id, t("NotesEditor", info.viewKey)).then((id) => {
+                              void addView(info.id).then((id) => {
                                 if (id !== null) switchView(id)
                               })
                             }}
@@ -674,7 +660,7 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
           />
         </div>
       ) : null}
-      {selected && hasBarContent && !barHidden ? (
+      {selected && hasBarContent && barOpen ? (
         <FilterBar
           schema={schema}
           view={selected}
@@ -687,7 +673,7 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
         />
       ) : null}
       <div {...(selected ? { role: "tabpanel", id: panelId, "aria-label": selectedLabel } : {})}>
-        {selected && result && layout === LIST_LAYOUT ? (
+        {selected && result && layout === "list" ? (
           <CellEditingContext value={cellEditing}>
             <ListView
               schema={schema}
@@ -714,7 +700,7 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
             />
           </CellEditingContext>
         ) : null}
-        {selected && result && layout === BOARD_LAYOUT ? (
+        {selected && result && layout === "board" ? (
           <CellEditingContext value={cellEditing}>
             <BoardView
               schema={schema}
@@ -740,7 +726,7 @@ export function DatabaseView({ databaseId, editable: hostEditable }: { databaseI
             />
           </CellEditingContext>
         ) : null}
-        {selected && result && layout !== LIST_LAYOUT && layout !== BOARD_LAYOUT ? (
+        {selected && result && layout === "table" ? (
           <CellEditingContext value={cellEditing}>
             <TableGrid
               databaseId={databaseId}

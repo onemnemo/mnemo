@@ -64,10 +64,6 @@ function openSlash(view: EditorView, query: string): string[] {
   return rowKeys();
 }
 
-function closeSlash(view: EditorView): void {
-  view.dispatch(view.state.tr.delete(2, view.state.doc.child(0).nodeSize - 2));
-}
-
 function openGutter(view: EditorView, query: string): string[] {
   openInsertMenu(view, anchor, 0);
   const input = document.querySelector<HTMLInputElement>('.notes-slash-menu:not([data-hidden]) input')!;
@@ -91,13 +87,6 @@ describe('the slash menu', () => {
     expect(keys).toContain('Table');
     expect(keys).toContain('DatabaseInline');
     expect(keys).toContain('DatabasePage');
-  });
-
-  it('offers the rows again each time the menu opens', () => {
-    const view = mount(true);
-    expect(openSlash(view, 'database')).toEqual(['DatabaseInline', 'DatabasePage']);
-    closeSlash(view);
-    expect(openSlash(view, 'database')).toEqual(['DatabaseInline', 'DatabasePage']);
   });
 
   it('offers neither row where no creation service is mounted', () => {

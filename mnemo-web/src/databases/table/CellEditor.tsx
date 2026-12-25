@@ -1,5 +1,3 @@
-/** The editor of one cell, by its type. The cell it writes to is fixed when it opens. */
-
 import { useContext, useLayoutEffect, useRef, useState } from "react"
 
 import { useT } from "@/i18n/useT"

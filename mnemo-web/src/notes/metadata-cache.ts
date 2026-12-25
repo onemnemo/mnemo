@@ -1,7 +1,8 @@
 import type { QueryClient } from "@tanstack/react-query"
 
 import { parseBlocks } from "@/notes/model/wire"
-import type { NoteDto, NoteSummaryDto, UpdateNoteMetadataDto } from "@/api/types"
+import type { NoteMetadataPatch } from "@/notes/note-metadata"
+import type { NoteDto, NoteSummaryDto } from "@/api/types"
 
 // The fields a metadata write can change. Ver, sid and the body are left out because a metadata write
 // keeps the version and autosave edits against the body it holds.
@@ -25,6 +26,11 @@ function metadataOf(summary: NoteSummaryDto): MetadataFields {
   }
 }
 
+/** One note's entry in the cached list. */
+export function cachedSummary(client: QueryClient, listKey: readonly unknown[], id: string): NoteSummaryDto | undefined {
+  return client.getQueryData<NoteSummaryDto[]>(listKey)?.find((note) => note.id === id)
+}
+
 /** Agrees with IsEmptyBody in Mnemo.Core/Models/NoteSummary.cs. */
 function isEmptyBody(blocks: unknown[]): boolean {
   if (blocks.length > 1) return false
@@ -37,7 +43,7 @@ function isEmptyBody(blocks: unknown[]): boolean {
 
 /** Saves do not refetch the list. Its page icon is corrected here. Returns whether it changed. */
 export function syncNoteEmptiness(client: QueryClient, listKey: readonly unknown[], id: string, blocks: unknown[]): boolean {
-  const cached = client.getQueryData<NoteSummaryDto[]>(listKey)?.find((note) => note.id === id)
+  const cached = cachedSummary(client, listKey, id)
   const isEmpty = isEmptyBody(blocks)
   if (!cached || cached.isEmpty === undefined || cached.isEmpty === isEmpty) return false
   client.setQueryData<NoteSummaryDto[]>(listKey, (list) => list?.map((note) => (note.id === id ? { ...note, isEmpty } : note)), {
@@ -57,12 +63,12 @@ export function databasesIn(blocks: readonly unknown[]): string {
 }
 
 /** Whether a metadata write moves the note. A move reshapes folders, order and breadcrumbs. */
-export function movesNote(cached: NoteSummaryDto | undefined, write: UpdateNoteMetadataDto): boolean {
+export function movesNote(cached: NoteSummaryDto | undefined, write: NoteMetadataPatch): boolean {
   if (!cached) return true
   return (
-    (write.folderId ?? null) !== cached.folderId ||
-    (write.parentNoteId ?? null) !== cached.parentNoteId ||
-    write.order !== cached.order
+    (write.folderId !== undefined && write.folderId !== cached.folderId) ||
+    (write.parentNoteId !== undefined && write.parentNoteId !== cached.parentNoteId) ||
+    (write.order !== undefined && write.order !== cached.order)
   )
 }
 
@@ -88,7 +94,7 @@ export function syncNoteMetadata(
   // A list nobody watches is only marked stale by the invalidation and still holds the old rows.
   const list = client.getQueryState(listKey)
   if (list?.status !== "success" || list.isInvalidated || list.fetchStatus === "fetching") return false
-  const summary = client.getQueryData<NoteSummaryDto[]>(listKey)?.find((note) => note.id === id)
+  const summary = cachedSummary(client, listKey, id)
   if (!summary) return false
   // Keeps the body's own read time so an old body does not look newly read.
   client.setQueryData<NoteDto>(bodyKey, (previous) => (previous ? { ...previous, ...metadataOf(summary) } : previous), {

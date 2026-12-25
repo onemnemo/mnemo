@@ -7,8 +7,6 @@ import { afterEach, expect, it, vi } from "vitest"
 import { NoteOverhangContext } from "@/lib/scroller-context"
 import { useContentReach } from "./reach"
 
-;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
-
 function Board() {
   const [el, setEl] = useState<HTMLDivElement | null>(null)
   return (

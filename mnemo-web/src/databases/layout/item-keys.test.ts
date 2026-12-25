@@ -32,25 +32,25 @@ describe("a list", () => {
   })
 
   it("opens on Return and Primary+Return, and renames on F2", () => {
-    expect(reduceItemKey({ active: "b" }, press("Enter"), list).effects).toEqual([{ kind: "open", rowId: "b" }])
-    expect(reduceItemKey({ active: "b" }, press("Enter", { primary: true }), list).effects).toEqual([{ kind: "open", rowId: "b" }])
-    expect(reduceItemKey({ active: "b" }, press("F2"), list).effects).toEqual([{ kind: "rename", rowId: "b" }])
+    expect(reduceItemKey({ active: "b" }, press("Enter"), list).effects).toEqual([{ kind: "open", item: "b" }])
+    expect(reduceItemKey({ active: "b" }, press("Enter", { primary: true }), list).effects).toEqual([{ kind: "open", item: "b" }])
+    expect(reduceItemKey({ active: "b" }, press("F2"), list).effects).toEqual([{ kind: "rename", item: "b" }])
   })
 
   it("ticks with Space and ticks a run with Shift and an arrow", () => {
-    expect(reduceItemKey({ active: "b" }, press(" "), list).effects).toEqual([{ kind: "tick", rowId: "b" }])
+    expect(reduceItemKey({ active: "b" }, press(" "), list).effects).toEqual([{ kind: "tick", item: "b" }])
     const run = reduceItemKey({ active: "a" }, press("ArrowDown", { shift: true }), list)
     expect(run.state.active).toBe("b")
     expect(run.effects).toEqual([{ kind: "tick-range", from: "a", to: "b" }])
   })
 
   it("trashes the active row when nothing is ticked and the ticked rows when some are", () => {
-    expect(reduceItemKey({ active: "b" }, press("Delete"), list).effects).toEqual([{ kind: "trash", rowId: "b" }])
-    expect(reduceItemKey({ active: "b" }, press("Backspace"), { ...list, ticked: true }).effects).toEqual([{ kind: "trash", rowId: null }])
+    expect(reduceItemKey({ active: "b" }, press("Delete"), list).effects).toEqual([{ kind: "trash", item: "b" }])
+    expect(reduceItemKey({ active: "b" }, press("Backspace"), { ...list, ticked: true }).effects).toEqual([{ kind: "trash", item: null }])
   })
 
-  it("duplicates the active row with Primary+D unless rows are ticked, which the view duplicates itself", () => {
-    expect(reduceItemKey({ active: "b" }, press("d", { primary: true }), list).effects).toEqual([{ kind: "duplicate", rowId: "b" }])
+  it("leaves Primary+D to the view when rows are ticked", () => {
+    expect(reduceItemKey({ active: "b" }, press("d", { primary: true }), list).effects).toEqual([{ kind: "duplicate", item: "b" }])
     expect(reduceItemKey({ active: "b" }, press("d", { primary: true }), { ...list, ticked: true }).handled).toBe(false)
   })
 
@@ -67,7 +67,7 @@ describe("a list", () => {
     expect(reduceItemKey({ active: "b" }, press("F2"), readOnly).handled).toBe(false)
     expect(reduceItemKey({ active: "b" }, press(" "), readOnly).handled).toBe(false)
     expect(reduceItemKey({ active: "b" }, press("ArrowDown"), readOnly).state.active).toBe("c")
-    expect(reduceItemKey({ active: "b" }, press("Enter"), readOnly).effects).toEqual([{ kind: "open", rowId: "b" }])
+    expect(reduceItemKey({ active: "b" }, press("Enter"), readOnly).effects).toEqual([{ kind: "open", item: "b" }])
   })
 
   it("treats an active row that left the view as none", () => {

@@ -8,7 +8,7 @@ import { childEndingAfter, childStart } from '../view/fragment-index';
 
 const identityKey = new PluginKey('notes-block-identity');
 
-export type TakenNames = Pick<ReadonlySet<string>, 'has'>;
+type TakenNames = Pick<ReadonlySet<string>, 'has'>;
 
 export interface BlockIdentityDeps {
   mintBlockSid(taken: TakenNames): string;

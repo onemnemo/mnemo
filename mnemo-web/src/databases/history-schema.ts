@@ -3,10 +3,10 @@
 import type { DatabaseDto, SchemaPreviousDto, SchemaRestoreChange } from "@/api/types"
 
 import { beginEntry, forgetEntry, hasUndoEntry, type Recorder, type SchemaStep, undo } from "./history"
+import { isRecord } from "./model/schema"
 
 type Json = Record<string, unknown>
 
-const isRecord = (value: unknown): value is Json => typeof value === "object" && value !== null && !Array.isArray(value)
 const idOf = (value: unknown): string | null => (isRecord(value) && typeof value.id === "string" ? value.id : null)
 const CONFIG_FIELDS = new Set(["format", "decimals", "currency", "unit", "hour12", "default"])
 

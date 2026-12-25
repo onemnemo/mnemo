@@ -25,7 +25,7 @@ import { cellKeyAction, editKindOf, keyInputOf } from "../table/cell-keys"
 import { CellEditor } from "../table/CellEditor"
 import { propertyLabel } from "../table/column-edits"
 import { useHistoryClaim } from "../table/history-claim"
-import { historyKey, type HistoryKeyEvent } from "../table/history-keys"
+import { runHistoryKey, type HistoryKeyEvent } from "../table/history-keys"
 import { lastViewId } from "../table/open-view"
 import { defaultStatusOptions } from "../table/status-options"
 import { useCellWrites } from "../table/use-cell-writes"
@@ -116,16 +116,7 @@ function PropertyList({ databaseId, row, schema, editable }: { databaseId: strin
     if (!moved) focusControl(controlOf(open.propertyId))
   }
 
-  // The history keys stop here with or without something to undo, so they never change the note below.
-  const onHistoryKey = (event: HistoryKeyEvent) => {
-    if (event.defaultPrevented) return
-    const direction = historyKey(event)
-    if (direction === null) return
-    event.preventDefault()
-    event.stopPropagation()
-    if (!editable) return
-    if (direction === "undo" ? history.canUndo : history.canRedo) void history[direction]()
-  }
+  const onHistoryKey = (event: HistoryKeyEvent) => runHistoryKey(event, history, editable)
   const keys = useHistoryClaim(onHistoryKey)
 
   const follow = (property: Property) => {
@@ -271,8 +262,12 @@ function AddProperty({ databaseId, schema, onAdded }: { databaseId: string; sche
   const t = useT()
   const [open, setOpen] = useState(false)
   const addProperty = useAddDatabaseProperty().mutateAsync
+  const trigger = useRef<HTMLButtonElement>(null)
+  // Focus moves to the new value, sometimes before the popover has faded out.
+  const adding = useRef(false)
 
   const create = (name: string, type: string) => {
+    adding.current = true
     setOpen(false)
     const before = new Set(liveProperties(schema).map((property) => property.id))
     addProperty({ databaseId, name, type, viewId: lastViewId(databaseId, schema), ...(type === "status" ? { options: defaultStatusOptions(t) } : {}) })
@@ -280,13 +275,14 @@ function AddProperty({ databaseId, schema, onAdded }: { databaseId: string; sche
         const made = liveProperties(decodeSchema(database)).find((property) => !before.has(property.id))
         if (made) onAdded(made.id)
       })
-      .catch(() => undefined)
+      .catch(() => trigger.current?.focus())
   }
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <button
+          ref={trigger}
           type="button"
           className={cn("flex h-[34px] items-center gap-2 rounded-md px-2 text-[14px] text-ink-3 transition-colors duration-[var(--duration-fast)] hover:bg-frame-hover hover:text-ink data-[state=open]:bg-frame-hover", FOCUS)}
         >
@@ -294,7 +290,15 @@ function AddProperty({ databaseId, schema, onAdded }: { databaseId: string; sche
           {t("NotesEditor", "DatabaseAddProperty")}
         </button>
       </PopoverTrigger>
-      <PopoverContent align="start" label={t("NotesEditor", "DatabaseAddProperty")} className="scroll-thin overflow-y-auto">
+      <PopoverContent
+        align="start"
+        label={t("NotesEditor", "DatabaseAddProperty")}
+        className="scroll-thin overflow-y-auto"
+        onCloseAutoFocus={(event) => {
+          if (adding.current) event.preventDefault()
+          adding.current = false
+        }}
+      >
         <AddPropertyPanel onCreate={create} />
       </PopoverContent>
     </Popover>

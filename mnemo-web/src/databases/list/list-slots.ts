@@ -5,6 +5,7 @@ import type { DateValue } from "../model/date"
 import { read, readInstant } from "../model/registry"
 import type { Property } from "../model/schema"
 import { dateFormatOf, formatDateCell, formatInstantCell, formatNumberCell } from "../table/format"
+import { linkText } from "../table/link-target"
 import { liveOptions } from "../table/option-list"
 import { hasValue } from "../layout/item-values"
 
@@ -14,7 +15,6 @@ export interface ListSlot {
 }
 
 const GAP = 16
-const ROW_PADDING = 16
 const TITLE_LEAST = 200
 /** On a phone the title gets less room so the first property still shows. */
 const NARROW = 480
@@ -94,7 +94,8 @@ function textSlotWidth(property: Property, rows: readonly DatabaseRow[]): number
   let longest = ""
   for (const row of rows) {
     const cell = read(row, property)
-    if (cell?.kind === "text" && cell.value.length > longest.length) longest = cell.value
+    const text = cell?.kind === "text" ? linkText(property.type, cell.value) : ""
+    if (text.length > longest.length) longest = text
   }
   return between(48, textWidth(longest, VALUE_FONT), 240)
 }
@@ -133,7 +134,7 @@ export function listSlots(properties: readonly Property[], rows: readonly Databa
 
 /** How many slots a row of this width has room for beside its title. */
 export function fittingSlots(slots: readonly ListSlot[], width: number): number {
-  let room = width - ROW_PADDING - (width < NARROW ? TITLE_LEAST_NARROW : TITLE_LEAST)
+  let room = width - (width < NARROW ? TITLE_LEAST_NARROW : TITLE_LEAST)
   const cut = slots.findIndex((slot) => {
     room -= slot.width + GAP
     return room < 0

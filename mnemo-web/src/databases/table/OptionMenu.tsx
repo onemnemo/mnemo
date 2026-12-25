@@ -10,7 +10,8 @@ import { cn } from "@/lib/utils"
 import { toast } from "@/stores/toast"
 
 import { useAddDatabaseOption, useEditDatabaseOption, useEditDatabaseProperty, useMoveDatabaseOption } from "../api"
-import { attachToast, newestEntryId, undo } from "../history"
+import { attachToast, beginEntry, hasUndoEntry, undo } from "../history"
+import { intoEntry } from "../history-schema"
 import { read } from "../model/registry"
 import { decodeSchema, propertyById, type Property, type SelectOption } from "../model/schema"
 import { EditorPanel } from "./EditorPanel"
@@ -32,6 +33,13 @@ import {
   statusGroupOf,
 } from "./option-list"
 import { STATUS_GLYPH } from "./status-glyph"
+import { ROW_HEIGHT } from "./use-window"
+
+/** The option list scrolls above this height. */
+const LIST_HEIGHT = 320
+const HINT_HEIGHT = 36
+const OPTION_HEIGHT = 30
+const HEADINGS_HEIGHT = 84
 
 const GROUP_LABEL: Readonly<Record<StatusGroup, string>> = {
   todo: "DatabaseStatusGroupTodo",
@@ -46,8 +54,7 @@ function chosenOf(row: CellEditorProps["row"], property: Property): string[] {
   return []
 }
 
-/** An option as the cell draws it: its pill, with the group glyph first for status. */
-export function OptionChip({ property, option }: { property: Property; option: SelectOption }) {
+function OptionChip({ property, option }: { property: Property; option: SelectOption }) {
   const glyph = property.type === "status" ? STATUS_GLYPH[statusGroupOf(option)] : undefined
   return <OptionPill name={option.name ?? ""} color={option.color} glyph={glyph} />
 }
@@ -168,6 +175,7 @@ export function OptionMenu({ gridId, cellDomId, row, property, seed, beside, onC
       onClose={onClose}
       cover={!beside}
       keepPlace={beside}
+      height={beside ? 0 : Math.min(LIST_HEIGHT, HINT_HEIGHT + (status ? HEADINGS_HEIGHT : 0) + live.length * OPTION_HEIGHT) + ROW_HEIGHT}
       label={property.name ?? t("NotesEditor", "DatabaseCellEdit")}
       className="w-[max(var(--radix-popper-anchor-width),280px)] max-w-[min(360px,calc(100vw-16px))] rounded-pop p-0 data-[state=open]:animate-none"
     >
@@ -189,7 +197,7 @@ export function OptionMenu({ gridId, cellDomId, row, property, seed, beside, onC
           onKeyDown={onKeyDown}
         />
       </div>
-      <div id={listId} role="listbox" aria-label={property.name ?? ""} aria-multiselectable={multi || undefined} className="max-h-[320px] overflow-y-auto p-1">
+      <div id={listId} role="listbox" aria-label={property.name ?? ""} aria-multiselectable={multi || undefined} className="overflow-y-auto p-1" style={{ maxHeight: LIST_HEIGHT }}>
         <div className="px-2 pb-1 pt-1.5 text-[12px] text-ink-3">
           {t("NotesEditor", status ? "DatabaseOptionHintStatus" : "DatabaseOptionHint")}
         </div>
@@ -394,23 +402,23 @@ function OptionSettings({
   const color = colorOf(option)
 
   const remove = () => {
-    // The menu closes as Delete is chosen, so the toast hangs on the promise.
-    const newestBefore = newestEntryId(databaseId)
+    // The menu closes right away. Show the toast from the promise.
+    const recorder = beginEntry(databaseId, "Option")
     editOption
-      .mutateAsync({ ...ids, set: { deleted: true } })
+      .mutateAsync(intoEntry({ ...ids, set: { deleted: true } }, recorder))
       .then(() => {
-        // An answer that recorded nothing leaves an unrelated entry on top, which the toast must not undo.
-        const newest = newestEntryId(databaseId)
-        const entryId = newest === newestBefore ? null : newest
+        recorder.finish()
+        // The entry is gone if the host had nothing to restore.
+        const recorded = hasUndoEntry(databaseId, recorder.entryId)
         const toastId = toast.action(t("NotesEditor", "DatabaseOptionDeleted"), {
           primary: {
             label: t("Common", "Undo"),
-            onClick: () => (entryId === null ? editOption.mutate({ ...ids, set: { deleted: false } }) : void undo(databaseId, entryId)),
+            onClick: () => (recorded ? void undo(databaseId, recorder.entryId) : editOption.mutate({ ...ids, set: { deleted: false } })),
           },
         })
-        if (entryId !== null) attachToast(databaseId, entryId, toastId)
+        if (recorded) attachToast(databaseId, recorder.entryId, toastId)
       })
-      .catch(() => undefined)
+      .catch(() => recorder.cancel())
   }
 
   return (

@@ -2,6 +2,8 @@
 
 export interface GridPosition {
   readonly rowId: string
+  /** A table grouped by multi-select shows a row once for each of its options. */
+  readonly groupKey?: string
   readonly columnId: string
 }
 
@@ -28,7 +30,7 @@ export function rangeOf(state: GridState, layout: GridLayout): GridRange | null 
   if (!position) return null
   if (state.all) return { rowFrom: 0, rowTo: layout.rowIds.length - 1, columnFrom: 0, columnTo: layout.columnIds.length - 1 }
   const other = state.anchor
-    ? { row: layout.rowIds.indexOf(state.anchor.rowId), column: layout.columnIds.indexOf(state.anchor.columnId) }
+    ? { row: rowIndexOf(layout, state.anchor), column: layout.columnIds.indexOf(state.anchor.columnId) }
     : null
   const corner = other && other.row !== -1 && other.column !== -1 ? other : position
   return {
@@ -50,16 +52,19 @@ export function isMultiCell(range: GridRange | null): boolean {
 /** Keeps the anchor to grow the range. A new anchor is the previously active cell. */
 function extend(state: GridState, layout: GridLayout, row: number, column: number): GridState {
   const anchor = state.anchor && layout.rowIds.includes(state.anchor.rowId) && layout.columnIds.includes(state.anchor.columnId) ? state.anchor : state.active
-  return { active: { rowId: layout.rowIds[row], columnId: layout.columnIds[column] }, anchor, editing: false }
+  return { active: positionAt(layout, row, column), anchor, editing: false }
 }
 
 export function rangeBetween(anchor: GridPosition, active: GridPosition): GridState {
-  return { active, anchor: anchor.rowId === active.rowId && anchor.columnId === active.columnId ? undefined : anchor, editing: false }
+  const one = anchor.rowId === active.rowId && anchor.groupKey === active.groupKey && anchor.columnId === active.columnId
+  return { active, anchor: one ? undefined : anchor, editing: false }
 }
 
 export interface GridLayout {
   /** Row ids in display order without group headers. */
   readonly rowIds: readonly string[]
+  /** The group of each row in `rowIds`. Omitted when every row appears once. */
+  readonly groupKeys?: readonly string[]
   readonly columnIds: readonly string[]
   /** The only column the grid edits itself. Null when the view has none. */
   readonly titleColumnId: string | null
@@ -84,7 +89,7 @@ export type GridEffect =
   | { readonly kind: "commit" }
   | { readonly kind: "cancel" }
   /** Shift+Space selects or unselects the active cell's row. */
-  | { readonly kind: "select"; readonly rowId: string }
+  | { readonly kind: "tick"; readonly rowId: string }
 
 export interface GridResult {
   readonly state: GridState
@@ -94,7 +99,7 @@ export interface GridResult {
 }
 
 /** The DOM id for `aria-activedescendant`. Ids cannot contain spaces and a text group key can. */
-export const cellId = (gridId: string, rowId: string, columnId: string) => `${gridId}-${rowId}-${columnId}`
+export const cellId = (gridId: string, groupKey: string, rowId: string, columnId: string) => `${gridId}-${groupKey.replace(/\s+/g, "_")}-${rowId}-${columnId}`
 
 export const IDLE: GridState = { active: null, anchor: undefined, editing: false }
 
@@ -112,13 +117,30 @@ function resultOf(state: GridState, handled = true, effects: readonly GridEffect
 }
 
 function at(layout: GridLayout, row: number, column: number): GridState {
-  return { active: { rowId: layout.rowIds[row], columnId: layout.columnIds[column] }, anchor: undefined, editing: false }
+  return { active: positionAt(layout, row, column), anchor: undefined, editing: false }
+}
+
+export function positionAt(layout: GridLayout, row: number, column: number): GridPosition {
+  return { rowId: layout.rowIds[row], groupKey: layout.groupKeys?.[row], columnId: layout.columnIds[column] }
+}
+
+/** Falls back to the row's first place when a changed value moved it out of that group. */
+export function rowIndexOf(layout: GridLayout, position: Omit<GridPosition, "columnId">): number {
+  const { groupKeys } = layout
+  const first = layout.rowIds.indexOf(position.rowId)
+  if (first === -1 || !groupKeys || position.groupKey === undefined) return first
+  for (let row = first; row !== -1; row = layout.rowIds.indexOf(position.rowId, row + 1)) if (groupKeys[row] === position.groupKey) return row
+  return first
+}
+
+export function sameCell(layout: GridLayout, a: GridPosition | null, b: GridPosition | null): boolean {
+  return a !== null && b !== null && a.rowId === b.rowId && a.columnId === b.columnId && rowIndexOf(layout, a) === rowIndexOf(layout, b)
 }
 
 /** Null when there is no active cell or it is no longer in the table. */
 export function indexOfActive(state: GridState, layout: GridLayout): { row: number; column: number } | null {
   if (!state.active) return null
-  const row = layout.rowIds.indexOf(state.active.rowId)
+  const row = rowIndexOf(layout, state.active)
   const column = layout.columnIds.indexOf(state.active.columnId)
   return row === -1 || column === -1 ? null : { row, column }
 }
@@ -153,10 +175,11 @@ export function reduceGridKey(state: GridState, input: GridKeyInput, layout: Gri
 
   if (key === "Escape") {
     if (position && rangeOf(state, layout) && isMultiCell(rangeOf(state, layout))) return resultOf(collapsed(state))
-    // With nothing to clear the key is not the grid's, so it reaches whatever sits behind it.
-    return state.active ? resultOf(IDLE, true, position ? [{ kind: "select", rowId: layout.rowIds[position.row] }] : []) : resultOf(state, false)
+    // With nothing to clear, leave the key for whatever is behind the grid.
+    return state.active ? resultOf(IDLE) : resultOf(state, false)
   }
   if (input.other) return resultOf(state, false)
+  if (key === " " && input.shift && !input.primary && position) return resultOf(state, true, [{ kind: "tick", rowId: layout.rowIds[position.row] }])
 
   const move = MOVES[key]
   if (position && key.toLowerCase() === "a" && input.primary && !input.shift) return resultOf({ active: state.active, all: true, editing: false })

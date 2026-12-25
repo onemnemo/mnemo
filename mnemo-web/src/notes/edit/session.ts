@@ -1,19 +1,6 @@
 /**
- * One editing session: the mounted view, the authority that owns its document,
- * and the autosave that writes it.
- *
- * These three have to be assembled together because they refer to each other in
- * a ring, the authority drives the view through its handle, and the view's
- * dispatch goes back through the authority, and because they have to be torn
- * down in one order: save what is unsaved, *then* destroy the thing holding it.
- * Left to callers, both would be got right most of the time.
- *
- * The ring is closed after construction rather than during it. `mountEditor`
- * builds the view, the view yields the handle, the handle completes the
- * authority, and only then is the view told to dispatch through it. Anything a
- * plugin dispatches while the view is still being constructed therefore applies
- * directly, which is correct: the document is still the one it was loaded with,
- * and there is no revision to count for a change it was born with.
+ * One editing session, with the view, the authority that owns the document and the autosave. Unsaved text is
+ * saved before the view is destroyed. The view dispatches through the authority only once both exist.
  */
 
 import type { EditorState } from 'prosemirror-state';
@@ -46,7 +33,9 @@ export interface NoteSessionOptions {
   readonly registry: BlockRegistry;
   readonly persist: Persist;
   readonly services?: Partial<EditorServices>;
-  /** Timing overrides; the defaults are the ones the scheduler documents. */
+  /** Whether the note takes the keyboard when it opens. On unless set to false. */
+  readonly focusOnOpen?: boolean;
+  /** Replaces the default timing of the autosave. */
   readonly autosave?: Omit<AutosaveOptions, 'authority' | 'persist'>;
 }
 
@@ -54,17 +43,11 @@ export interface NoteSession {
   readonly authority: NoteAuthority;
   readonly view: EditorView;
   subscribe(listener: (snapshot: NoteSnapshot) => void): () => void;
-  /**
-   * Saves now and waits for it, keeping the session open.
-   *
-   * For the exits that are not this session's own: the window closing, where
-   * the note stays on screen and may still be typed into if the close is
-   * abandoned. {@link close} is for the exits that are.
-   */
+  /** Saves now and waits for it. The session stays open because the user may still cancel the window close. */
   flush(): Promise<SaveResult>;
   /** Saves this text as the newest version over whatever another writer stored. */
   keepMine(): Promise<SaveResult>;
-  /** Saves now, waits for it, and releases everything. Idempotent. */
+  /** Saves now and releases everything. Later calls return the first result. */
   close(): Promise<SaveResult>;
 }
 
@@ -89,9 +72,8 @@ export function createNoteSession(options: NoteSessionOptions): NoteSession {
 
   mounted.view.setProps({
     dispatchTransaction: (tr) => {
-      // Synchronously, and deliberately outside the authority's queue, see
-      // `dispatchLocal`. A deferred `updateState` desynchronizes the view from
-      // the DOM the browser has already changed.
+      // Runs outside the authority's queue. The browser has already changed the DOM and the view must update at
+      // once.
       authority.dispatchLocal(tr);
     },
   });
@@ -122,14 +104,10 @@ export function createNoteSession(options: NoteSessionOptions): NoteSession {
 
   let closing: Promise<SaveResult> | null = null;
 
-  // Last, with the ring closed, so the caret arrives as an ordinary dispatch
-  // the plugins and the authority both see. Skipped while blocks are still
-  // streaming in: focus is one of the three events that finish that load in a
-  // single synchronous call, and a note big enough to chunk is exactly the one
-  // whose reader must not wait for it before seeing anything.
+  // Skipped while blocks are still loading in chunks. Focus would load the rest of them at once.
   let focusFrame = 0;
   let focusTimer: ReturnType<typeof setTimeout> | undefined;
-  if (!mounted.chunked) {
+  if (!mounted.chunked && options.focusOnOpen !== false) {
     const focusLater = () => {
       focusTimer = setTimeout(() => focusNoteOnOpen(mounted.view), 0);
     };
@@ -144,8 +122,7 @@ export function createNoteSession(options: NoteSessionOptions): NoteSession {
     subscribe: (listener) => authority.subscribe(listener),
 
     flush(): Promise<SaveResult> {
-      // A close already under way owns the last write; joining it reports what
-      // that one did rather than racing it with a second.
+      // A close in progress already makes the last write.
       return closing ?? autosave.flush();
     },
 
@@ -160,9 +137,7 @@ export function createNoteSession(options: NoteSessionOptions): NoteSession {
     },
 
     close(): Promise<SaveResult> {
-      // A second call joins the first rather than starting a save against an
-      // authority the first one is about to destroy. React's StrictMode makes
-      // that a real sequence, not a hypothetical one.
+      // A second call returns the first close. StrictMode causes one.
       closing ??= (() => {
         if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(focusFrame);
         clearTimeout(focusTimer);
@@ -171,14 +146,10 @@ export function createNoteSession(options: NoteSessionOptions): NoteSession {
         unsubscribeHeights?.();
         void heights?.flush();
         heights?.destroy();
-        // The editor leaves the DOM now, not when the network answers. Teardown
-        // that waits leaves a live view behind across a note switch, and
-        // StrictMode's remount turns that into two views on one mount point.
-        // The handle keeps the last document readable so the save in flight can
-        // still commit it.
+        // The editor leaves the DOM now and does not wait for the save. A second session can mount on the
+        // same element right after. The handle keeps the last document readable for the save in progress.
         mounted.destroy();
-        // Release after both success and failure so no timer or subscription remains attached to
-        // the closed note.
+        // Runs after success and failure so no timer or subscription is left.
         const release = (): void => {
           autosave.destroy();
           authority.destroy();

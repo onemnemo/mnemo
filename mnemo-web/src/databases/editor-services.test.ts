@@ -198,7 +198,7 @@ describe("deleting and copying with the block", () => {
     expect(await ask("a", "b")).toBe("Delete 2 databases?")
   })
 
-  it("does not ask about a database with nothing in it, one held by another note, or one that is gone", async () => {
+  it("does not ask about an empty, foreign or missing database", async () => {
     databases = {
       empty: databaseDto({ hostNoteId: "note-1", properties: [{ ...text, type: "title" }, { ...text, id: "q", deleted: true }] }),
       other: databaseDto({ hostNoteId: "note-2", properties: [text] }),
@@ -241,7 +241,7 @@ describe("deleting and copying with the block", () => {
     expect(toastTitles()).toEqual(["Moved 2 items to the trash"])
   })
 
-  it("undoes by putting the blocks back, not by restoring from Trash", async () => {
+  it("undoes by putting the blocks back", async () => {
     const putBack = vi.fn(() => true)
     await services.moveToTrash(["a"], blocks(putBack))
     calls.length = 0
@@ -282,7 +282,7 @@ describe("deleting and copying with the block", () => {
     await vi.waitFor(() => expect(calls).toEqual(["batch-a batches"]))
   })
 
-  it("says nothing when the host had nothing to take, and carries on past a database that is gone", async () => {
+  it("skips a missing database and says nothing when none was taken", async () => {
     trash = async (id) => {
       if (id === "gone") throw new ApiError("gone", 404, "unknown_database")
       return id === "empty" ? { batchId: "", entries: [], skippedCount: 0 } : taken(id)
@@ -326,7 +326,7 @@ describe("deleting and copying with the block", () => {
     expect(calls).toEqual([])
   })
 
-  it("saves the note that holds a database before it decides, since the block may just have been cut there", async () => {
+  it("saves the host note before checking for the block", async () => {
     databases = { a: databaseDto({ hostNoteId: "note-2" }) }
     const stopOther = registerOpenNote("note-2", async () => {
       databases = { a: databaseDto({ hostNoteId: "note-2", isLive: false }) }
@@ -335,7 +335,7 @@ describe("deleting and copying with the block", () => {
     stopOther()
   })
 
-  it("saves it also when its stored body has no block yet, since the block may just have been added", async () => {
+  it("saves the host even if its stored body has no block yet", async () => {
     databases = { a: databaseDto({ hostNoteId: "note-2", isLive: false }) }
     const stopOther = registerOpenNote("note-2", async () => {
       databases = { a: databaseDto({ hostNoteId: "note-2" }) }
@@ -344,7 +344,7 @@ describe("deleting and copying with the block", () => {
     stopOther()
   })
 
-  it("says so when it cannot tell whether a database is shown", async () => {
+  it("reports that the check failed", async () => {
     vi.mocked(apiFetch).mockRejectedValue(new ApiError("boom", 500, "database_failed"))
     await expect(services.shownElsewhere(["a"])).rejects.toBeInstanceOf(ApiError)
     expect(toastTitles()).toEqual(["That change could not be saved"])

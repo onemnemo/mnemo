@@ -18,17 +18,29 @@ export function reachStyle(reach: number, wide: boolean): CSSProperties | undefi
   return wide && reach > 0 ? { marginRight: -reach } : undefined
 }
 
+/** The toolbar reads this variable to end where the table or board ends. */
+export const END_VAR = "--db-end"
+
+/** Sets {@link END_VAR} without rendering the view around the toolbar again. */
+export function useContentEnd(el: HTMLElement | null, end: number) {
+  useLayoutEffect(() => {
+    const root = el?.closest<HTMLElement>("[data-database-state]")
+    root?.style.setProperty(END_VAR, `${String(end)}px`)
+    return () => void root?.style.removeProperty(END_VAR)
+  }, [el, end])
+}
+
 /** For a sideways scroller whose first child is its content, like the row of board columns. */
 export function useContentReach(scroller: HTMLElement | null): CSSProperties | undefined {
-  const [state, setState] = useState({ reach: 0, wide: false })
+  const [state, setState] = useState({ reach: 0, past: 0 })
   const overhang = useContext(NoteOverhangContext)
   useLayoutEffect(() => {
     if (!scroller) return undefined
     const measure = () => {
       const content = scroller.firstElementChild?.getBoundingClientRect().width ?? 0
       const reach = reachOf(scroller)
-      const wide = content > columnWidthOf(scroller) + 0.5
-      setState((current) => (current.reach === reach && current.wide === wide ? current : { reach, wide }))
+      const past = Math.max(0, Math.round(content - columnWidthOf(scroller)))
+      setState((current) => (current.reach === reach && current.past === past ? current : { reach, past }))
     }
     measure()
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure)
@@ -36,5 +48,6 @@ export function useContentReach(scroller: HTMLElement | null): CSSProperties | u
     if (scroller.firstElementChild) observer?.observe(scroller.firstElementChild)
     return () => observer?.disconnect()
   }, [scroller, overhang])
-  return reachStyle(state.reach, state.wide)
+  useContentEnd(scroller, Math.min(state.reach, state.past))
+  return reachStyle(state.reach, state.past > 0)
 }

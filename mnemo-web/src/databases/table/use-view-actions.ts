@@ -1,5 +1,3 @@
-/** The writes the filter bar, the sort popover and the settings list make, each one call to the host for the view it was drawn from. */
-
 import { useQueryClient } from "@tanstack/react-query"
 import { useMemo } from "react"
 
@@ -18,14 +16,14 @@ import {
   useEditViewSort,
   useMoveViewSort,
 } from "../api"
-import { boardFallbackGroup, boardGroupProperty } from "../board/board-layout"
 import type { Recorder } from "../history"
 import { inOneEntry, intoEntry } from "../history-schema"
-import type { Layout } from "../layout/layouts"
-import { decodeSchema, liveProperties, orderedViews, viewById, type DatabaseSchema, type Property, type View } from "../model/schema"
-import { itemsOf, newFilterOf } from "./filter-model"
+import { type Layout, LAYOUTS } from "../layout/layouts"
+import { decodeSchema, isRecord, itemsOf, liveProperties, orderedViews, viewById, type DatabaseSchema, type Property, type View, type ViewGroup } from "../model/schema"
+import { groupPropertyOf } from "../view/engine"
+import { newFilterOf } from "./filter-model"
 import { defaultStatusOptions } from "./status-options"
-import { isRecord, patchCachedView, type ViewFields, writeViewFields } from "./view-cache"
+import { patchCachedView, type ViewFields, writeViewFields } from "./view-cache"
 
 export interface FilterChange {
   condition?: string
@@ -69,7 +67,6 @@ export function useViewActions(
   const t = useT()
   const client = useQueryClient()
   const addProperty = useAddDatabaseProperty().mutateAsync
-  const editViewAsync = useEditDatabaseView(databaseId).mutateAsync
   const addFilter = useAddViewFilter(databaseId).mutateAsync
   const editFilter = useEditViewFilter(databaseId).mutate
   const deleteFilter = useDeleteViewFilter(databaseId).mutate
@@ -89,6 +86,12 @@ export function useViewActions(
         const current: unknown = json[key]
         return { ...json, [key]: apply(Array.isArray(current) ? current : []) }
       })
+    // The host replaces the whole group so every setting is sent. Hidden keys are values of one property and only fit that one.
+    const groupFor = (propertyId: string, change: Partial<Pick<ViewGroup, "hideEmpty" | "hidden">> = {}) => {
+      const hiddenBefore = view.group?.propertyId === propertyId ? view.group.hidden : undefined
+      const { hideEmpty, hidden } = { hideEmpty: view.group?.hideEmpty, hidden: hiddenBefore, ...change }
+      return { propertyId, ...(hideEmpty === undefined ? {} : { hideEmpty }), ...(hidden ? { hidden: [...hidden] } : {}) }
+    }
 
     return {
       addFilter: async (property) => {
@@ -169,54 +172,36 @@ export function useViewActions(
           editView({ databaseId, viewId, clear: ["group"] })
           return
         }
-        // Hidden columns are keys of the property's own values, so they stay only when the property does.
-        const hidden = view.group?.propertyId === propertyId ? view.group.hidden : undefined
-        const group = { propertyId, ...(view.group?.hideEmpty === undefined ? {} : { hideEmpty: view.group.hideEmpty }), ...(hidden ? { hidden: [...hidden] } : {}) }
-        write({ group })
+        write({ group: groupFor(propertyId) })
       },
       setHideEmpty: (on) => {
-        if (!view.group) return
-        const group = { propertyId: view.group.propertyId, hideEmpty: on, ...(view.group.hidden ? { hidden: [...view.group.hidden] } : {}) }
-        write({ group })
+        const property = groupPropertyOf(view, schema)
+        if (!property) return
+        write({ group: groupFor(property.id, { hideEmpty: on }) })
       },
       setColumnHidden: (groupKey, hidden) => {
-        if (!view.group) return
-        const before = view.group.hidden ?? []
+        const property = groupPropertyOf(view, schema)
+        if (!property) return
+        const stored = view.group?.propertyId === property.id ? view.group : undefined
+        const before = stored?.hidden ?? []
         if (before.includes(groupKey) === hidden) return
         const keys = hidden ? [...before, groupKey] : before.filter((key) => key !== groupKey)
-        // The group is written whole, so the fields it already has go with the new list.
-        const group = {
-          propertyId: view.group.propertyId,
-          ...(view.group.hideEmpty === undefined ? {} : { hideEmpty: view.group.hideEmpty }),
-          ...(keys.length > 0 ? { hidden: keys } : {}),
-        }
-        write({ group })
+        write({ group: groupFor(property.id, { hideEmpty: stored?.hideEmpty, hidden: keys.length > 0 ? keys : undefined }) })
       },
       setOpenIn: (openIn) => {
         write({ openIn })
       },
       setLayout: (layout) => {
         if (layout === view.layout) return
-        const fallback = layout === "board" && !boardGroupProperty(view, schema) ? boardFallbackGroup(schema) : undefined
-        const set = { layout, ...(fallback ? { group: { propertyId: fallback.id } } : {}) }
-        write(set)
+        // Old views were named after their layout. Clear that name or the tab is wrong after the switch.
+        const namedAfterLayout = LAYOUTS.some((info) => t("NotesEditor", info.viewKey) === view.name)
+        write({ layout, ...(namedAfterLayout ? { name: "" } : {}) })
       },
       addStatusGroup: async () => {
-        const before = new Set(liveProperties(schema).map((property) => property.id))
-        try {
-          await inOneEntry(databaseId, "Property", async (entry) => {
-            const answer = await addProperty(intoEntry({ databaseId, name: t("NotesEditor", "DatabasePropertyTypeStatus"), type: "status", options: defaultStatusOptions(t) }, entry))
-            const added = liveProperties(decodeSchema(answer)).find((property) => !before.has(property.id))
-            if (!added) throw new Error("The new property is not in the answer.")
-            await editViewAsync(intoEntry({ databaseId, viewId, set: { group: { propertyId: added.id } } }, entry))
-          })
-        } catch {
-          // The undo of what did get through may have crossed the read a failed write starts.
-          void invalidateDatabase(client, databaseId)
-        }
+        await addProperty({ databaseId, name: t("NotesEditor", "DatabasePropertyTypeStatus"), type: "status", options: defaultStatusOptions(t) }).catch(() => undefined)
       },
     }
-  }, [editable, t, client, databaseId, schema, view, addProperty, editViewAsync, addFilter, editFilter, deleteFilter, addSort, editSort, moveSort, deleteSort, editView])
+  }, [editable, t, client, databaseId, schema, view, addProperty, addFilter, editFilter, deleteFilter, addSort, editSort, moveSort, deleteSort, editView])
 }
 
 /**
@@ -229,8 +214,7 @@ function startOf(layout: Layout, schema: DatabaseSchema): Record<string, unknown
   const first = (type: string) => live.find((property) => property.type === type)
   const shown = layout === "board" ? [first("title")] : [first("title"), first("status") ?? first("select"), first("date")]
   const visible = shown.flatMap((property) => (property ? [property.id] : []))
-  const group = layout === "board" ? boardFallbackGroup(schema) : undefined
-  return { ...(visible.length > 0 ? { visible } : {}), ...(group ? { group: { propertyId: group.id, hideEmpty: false } } : {}) }
+  return { ...(visible.length > 0 ? { visible } : {}) }
 }
 
 /** Adds a view at the end with the row order of `orderFromViewId`. Returns its id, or null on failure. */
@@ -238,26 +222,26 @@ export function useAddView(
   databaseId: string,
   schema: DatabaseSchema | undefined,
   orderFromViewId: string | undefined,
-): ((layout: Layout, name: string) => Promise<string | null>) | null {
+): ((layout: Layout) => Promise<string | null>) | null {
   const client = useQueryClient()
   const add = useAddDatabaseView().mutateAsync
   const editView = useEditDatabaseView(databaseId).mutateAsync
   return useMemo(() => {
     if (!schema) return null
-    const addOne = async (layout: Layout, name: string, entry?: Recorder) => {
+    const addOne = async (layout: Layout, entry?: Recorder) => {
       const before = new Set(orderedViews(schema).map((view) => view.id))
-      const request = { databaseId, name, layout, ...(orderFromViewId === undefined ? {} : { orderFromViewId }) }
+      const request = { databaseId, name: "", layout, ...(orderFromViewId === undefined ? {} : { orderFromViewId }) }
       const database = await add(entry ? intoEntry(request, entry) : request)
       const id = orderedViews(decodeSchema(database)).find((view) => !before.has(view.id))?.id
       if (id === undefined) throw new Error("The new view is not in the answer.")
       return id
     }
-    return async (layout: Layout, name: string) => {
+    return async (layout: Layout) => {
       try {
         const set = startOf(layout, schema)
-        if (!set) return await addOne(layout, name)
+        if (!set) return await addOne(layout)
         return await inOneEntry(databaseId, "View", async (entry) => {
-          const id = await addOne(layout, name, entry)
+          const id = await addOne(layout, entry)
           await editView(intoEntry({ databaseId, viewId: id, set }, entry))
           return id
         })

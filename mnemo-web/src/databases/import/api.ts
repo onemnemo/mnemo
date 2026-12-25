@@ -1,4 +1,4 @@
-import { apiFetch, apiSend } from "@/api/client"
+import { apiFetch, apiSend, jsonBody } from "@/api/client"
 
 export interface CsvColumn {
   name: string
@@ -38,11 +38,7 @@ export function uploadCsv(file: File): Promise<CsvUpload> {
 }
 
 export function importCsv(body: { uploadId: string; folderId: string | null; title: string }): Promise<CsvImported> {
-  return apiFetch<CsvImported>("/databases/import/csv", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  })
+  return apiFetch<CsvImported>("/databases/import/csv", jsonBody(body))
 }
 
 /** Stops a running import or drops an unused upload. Failures are ignored because staged files are swept on a timer. */

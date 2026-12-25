@@ -1,5 +1,3 @@
-/** Takes the tool side of the tab bar while rows are ticked: the count, what can be done with the rows and a way out. */
-
 import type { ReactNode } from "react"
 
 import { AppIcon } from "@/components/icon/AppIcon"

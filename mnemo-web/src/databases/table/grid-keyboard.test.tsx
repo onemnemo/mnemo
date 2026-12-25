@@ -7,11 +7,13 @@ import { act, StrictMode } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import type { DatabaseDto, DatabaseRowDto } from "@/api/types"
+import type { DatabaseDto } from "@/api/types"
 import { useI18nStore } from "@/i18n/store"
 import { NoteScrollerContext } from "@/lib/scroller-context"
+import { typeInto } from "@/test/type-into"
 
 import { databaseKey, databaseRowsKey, rowFromDto } from "../api"
+import { rowDto, settle, STAMP } from "../layout/view-test-support"
 import { resetRowsCacheForTests } from "../rows-cache"
 import { DatabaseView } from "./DatabaseView"
 import { ROW_HEIGHT } from "./use-window"
@@ -19,8 +21,6 @@ import { ROW_HEIGHT } from "./use-window"
 const opened = vi.hoisted(() => ({ peek: vi.fn(), page: vi.fn() }))
 vi.mock("@/peek/store", async (original) => ({ ...(await original<typeof import("@/peek/store")>()), openRowInPeek: opened.peek }))
 vi.mock("@/app/router", async (original) => ({ ...(await original<typeof import("@/app/router")>()), navigateTo: opened.page }))
-
-;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 const EN = {
   DatabaseUntitled: "Untitled database",
@@ -34,10 +34,10 @@ const EN = {
   DatabaseGroupNone: "No value",
 }
 
-const STAMP = "2026-12-05T08:00:00.0000000+00:00"
 const properties = [
   { id: "title", name: "Name", type: "title" },
   { id: "qty", name: "Pages", type: "number" },
+  { id: "tags", name: "Tags", type: "multi", config: { options: [{ id: "a", name: "A" }, { id: "b", name: "B" }] } },
   { id: "st", name: "Status", type: "select", config: { options: [{ id: "o1", name: "Reading", color: "blue" }] } },
 ]
 
@@ -51,18 +51,6 @@ const databaseDto = (view: object): DatabaseDto => ({
   views: [view],
   createdAt: STAMP,
   updatedAt: STAMP,
-})
-
-const rowDto = (index: number, values: Record<string, unknown> = {}): DatabaseRowDto => ({
-  noteId: `r${String(index)}`,
-  title: `Row ${String(index)}`,
-  emoji: null,
-  createdAt: STAMP,
-  modifiedAt: null,
-  updatedAt: STAMP,
-  sortKey: String(index).padStart(6, "0"),
-  values,
-  held: false,
 })
 
 const tableView = { id: "v1", name: "All", layout: "table", order: "a" }
@@ -99,6 +87,7 @@ function mount(
     editable?: boolean
     view?: object
     rows?: number
+    values?: Record<number, Record<string, unknown>>
     scroller?: React.RefObject<HTMLElement | null>
     onParentKey?: (event: React.KeyboardEvent) => void
   } = {},
@@ -106,7 +95,7 @@ function mount(
   client.setQueryData(databaseKey("db"), databaseDto(options.view ?? tableView))
   client.setQueryData(
     databaseRowsKey("db"),
-    Array.from({ length: options.rows ?? 3 }, (_, i) => rowDto(i + 1)).map(rowFromDto),
+    Array.from({ length: options.rows ?? 3 }, (_, i) => rowDto(i + 1, options.values?.[i + 1])).map(rowFromDto),
   )
   root = createRoot(host)
   const body = (
@@ -147,16 +136,9 @@ function clickCell(rowId: string, columnId: string) {
 }
 
 function type(input: HTMLInputElement, value: string) {
-  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!
   act(() => {
-    setter.call(input, value)
-    input.dispatchEvent(new Event("input", { bubbles: true }))
+    typeInto(input, value)
   })
-}
-
-/** A mutation calls fetch, and the query cache tells the screen, a timer tick after it is started. */
-const settle = async () => {
-  for (let round = 0; round < 3; round++) await act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)))
 }
 
 const titleRequests = () => fetchMock.mock.calls.filter(([url]) => String(url).endsWith("/notes/r1/title"))
@@ -168,7 +150,7 @@ describe("the grid", () => {
     expect(host.querySelectorAll('[role="gridcell"]').length).toBeGreaterThan(0)
   })
 
-  it("makes a clicked cell active, draws the ring on it and names it as the active descendant", () => {
+  it("makes a clicked cell the active descendant with a ring", () => {
     mount()
     clickCell("r2", "qty")
     expect(activeAt()).toEqual(["r2/qty"])
@@ -209,29 +191,32 @@ describe("the grid", () => {
 
   it("leaves the grid with no active cell when focus did not come from the keyboard", () => {
     mount()
+    vi.spyOn(grid(), "matches").mockReturnValue(false)
     act(() => grid().focus())
     expect(activeAt()).toEqual([])
   })
 
-  it("clears the ring on Escape and ticks the row, then clears the tick, then lets go", () => {
+  it("ticks the row on Shift+Space, and Escape clears the tick, then the ring, then lets go", () => {
     mount()
     clickCell("r1", "qty")
-    const first = press("Escape")
-    expect(first.defaultPrevented).toBe(true)
-    expect(activeAt()).toEqual([])
+    expect(press(" ", { shiftKey: true }).defaultPrevented).toBe(true)
     expect(host.querySelector('[data-row-id="r1"]')?.getAttribute("aria-selected")).toBe("true")
-    expect(document.activeElement).toBe(grid())
     expect(press("Escape").defaultPrevented).toBe(true)
     expect(host.querySelector('[data-row-id="r1"]')?.getAttribute("aria-selected")).toBeNull()
+    expect(activeAt()).not.toEqual([])
+    expect(press("Escape").defaultPrevented).toBe(true)
+    expect(activeAt()).toEqual([])
+    expect(host.querySelector('[data-row-id="r1"]')?.getAttribute("aria-selected")).toBeNull()
+    expect(document.activeElement).toBe(grid())
     const third = press("Escape")
     expect(third.defaultPrevented).toBe(false)
     expect(document.activeElement).not.toBe(grid())
   })
 
-  it("does not tick a row on Escape in a read only table", () => {
+  it("does not tick a row on Shift+Space in a read only table", () => {
     mount({ editable: false })
     clickCell("r1", "qty")
-    press("Escape")
+    press(" ", { shiftKey: true })
     expect(host.querySelector('[aria-selected="true"][data-row-id]')).toBeNull()
   })
 
@@ -351,7 +336,7 @@ describe("editing a title", () => {
     expect(activeAt()).toEqual(["r2/title"])
   })
 
-  it("keeps the text on Escape, as Notion does, and the next Escape clears the cell", async () => {
+  it("keeps the text on Escape, and the next Escape clears the cell", async () => {
     mount()
     clickCell("r1", "title")
     press("Enter")
@@ -433,6 +418,56 @@ describe("editing a title", () => {
   })
 })
 
+describe("a row that shows in two groups", () => {
+  const tags = (...ids: string[]) => ({ tags: { t: "multi", v: ids } })
+  const copies = () => [...host.querySelectorAll<HTMLElement>('[data-row-id="r1"] [data-column-id="title"]')]
+  const click = (target: HTMLElement) =>
+    act(() => {
+      target.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }))
+      grid().focus()
+      window.dispatchEvent(new Event("pointerup"))
+      target.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }))
+    })
+  // Shown as r1, r2 under A and r1, r3 under B.
+  const mountGrouped = () =>
+    mount({ view: { ...tableView, group: { propertyId: "tags" } }, values: { 1: tags("a", "b"), 2: tags("a"), 3: tags("b") } })
+
+  it("is one active cell at a time, and the arrows go past it", () => {
+    mountGrouped()
+    clickCell("r2", "title")
+    press("ArrowDown")
+    expect(activeCells()).toEqual([copies()[1]])
+    expect(grid().getAttribute("aria-activedescendant")).toBe(copies()[1].id)
+    expect(copies()[0].id).not.toBe(copies()[1].id)
+    press("ArrowDown")
+    expect(activeAt()).toEqual(["r3/title"])
+  })
+
+  it("edits the title in the copy that was clicked", async () => {
+    mountGrouped()
+    for (const at of [0, 1]) {
+      click(copies()[at])
+      const field = copies()[at].querySelector("input")!
+      expect(host.querySelectorAll('input[aria-label="Row name"]')).toHaveLength(1)
+      expect(document.activeElement).toBe(field)
+      press("Escape")
+    }
+    press("F2")
+    type(copies()[1].querySelector("input")!, "Renamed")
+    press("Enter")
+    await settle()
+    expect(titleRequests()).toHaveLength(1)
+  })
+
+  it("opens one menu", () => {
+    mountGrouped()
+    clickCell("r2", "title")
+    press("ArrowDown")
+    press("F10", { shiftKey: true })
+    expect(document.querySelectorAll('[role="menu"]')).toHaveLength(1)
+  })
+})
+
 describe("opening a row", () => {
   it("activates the opened row and leaves the scroll where it was", () => {
     const scroller = document.createElement("div")
@@ -491,7 +526,7 @@ describe("read only", () => {
 })
 
 describe("a long list", () => {
-  it("keeps the row being edited mounted and writes it when the window has moved past", async () => {
+  it("keeps the edited row mounted when it scrolls out", async () => {
     const scroller = document.createElement("div")
     document.body.appendChild(scroller)
     Object.defineProperty(scroller, "clientHeight", { configurable: true, value: 340 })

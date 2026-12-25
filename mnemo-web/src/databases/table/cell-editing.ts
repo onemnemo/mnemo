@@ -1,5 +1,3 @@
-/** What a table's cell editors write with, given by the database view to its grid. */
-
 import { createContext } from "react"
 
 import type { DatabaseRow } from "../api"

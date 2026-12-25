@@ -15,20 +15,20 @@ describe("sharedWidths", () => {
     for (const room of [601, 777, 1033]) expect(total(sharedWidths(three, view(), room))).toBe(room)
   })
 
-  it("gives the room a full column does not take to the others, and leaves what is over empty", () => {
-    expect(sharedWidths(columns("title", "check", "text"), view(), 900)).toEqual([468, 120, 312])
-    expect(sharedWidths(columns("title", "check", "text"), view(), 2000)).toEqual([640, 120, 360])
+  it("shares the room a full column does not take", () => {
+    expect(sharedWidths(columns("title", "check", "text"), view(), 900)).toEqual([456, 140, 304])
+    expect(sharedWidths(columns("title", "check", "text"), view(), 2000)).toEqual([640, 140, 360])
   })
 
-  it("stops at the least widths, so the table scrolls sideways", () => {
-    expect(sharedWidths(columns("title", "status", "number", "check", "text"), view(), 300)).toEqual([260, 140, 100, 90, 160])
+  it("stops at the minimum widths", () => {
+    expect(sharedWidths(columns("title", "status", "number", "check", "text"), view(), 300)).toEqual([260, 140, 100, 120, 160])
   })
 
   it("shares the reach as well only when the least widths need more than the room", () => {
     const five = columns("title", "status", "number", "check", "text")
-    expect(total(sharedWidths(five, view(), 750, 300))).toBe(750)
+    expect(total(sharedWidths(five, view(), 780, 300))).toBe(780)
     expect(total(sharedWidths(five, view(), 700, 300))).toBe(1000)
-    expect(total(sharedWidths(five, view(), 700, 20))).toBe(750)
+    expect(total(sharedWidths(five, view(), 700, 20))).toBe(780)
   })
 
   it("does not share once a shown column has a width of its own", () => {

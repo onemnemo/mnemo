@@ -68,6 +68,8 @@ function surfaceOf(over: Partial<NoteSummaryDto>, blocks: Parameters<typeof buil
       onReload={() => undefined}
       onRefetch={() => Promise.resolve()}
       onRemount={remount}
+      gone={false}
+      onGone={() => undefined}
       note={{ ...note, ...over }}
       fill={fill}
     />

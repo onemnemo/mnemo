@@ -1,9 +1,14 @@
-/** Where a URL, email or phone cell's text leads when it is clicked. Pure. */
-
 import { isSafeUrl } from "@/notes/editor/schema/safe-url"
 
 const SCHEME = /^[a-z][a-z0-9+.-]*:/i
 const PHONE = /^[0-9 +\-().]+$/
+
+/** URL text is shown without `http://`, `https://` or a trailing slash. */
+export function linkText(type: string | undefined, text: string): string {
+  if (type !== "url") return text
+  const short = text.trim().replace(/^https?:\/\//i, "").replace(/^([^/?#]+)\/$/, "$1")
+  return short === "" ? text : short
+}
 
 /**
  * Null means the text stays plain. Only http, https, mailto and tel links are opened.

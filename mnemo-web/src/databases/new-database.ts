@@ -1,5 +1,3 @@
-/** Makes databases: a page of its own from the New menus, and what the slash rows of a note ask for. */
-
 import { ApiError } from "@/api/client"
 import { queryClient } from "@/app/query-client"
 import { navigate } from "@/app/router"

@@ -183,7 +183,7 @@ describe('emptyAfterConversion', () => {
     expect(emptyAfterConversion(rows, t, 'multi')).toBe(1);
   });
 
-  it('counts a date with an end or a time zone, which an option name cannot hold', () => {
+  it('counts a date with an end or a time zone as lost', () => {
     const dates = { ...p, type: 'date' };
     const rows = [
       rowOf('a', date('2026-12-05')),

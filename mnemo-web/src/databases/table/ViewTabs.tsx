@@ -8,6 +8,7 @@ import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/compo
 import { useOpenAfterMenu } from "@/components/ui/menu-focus"
 import { tabClass, useTabWheel } from "@/components/ui/tab-list"
 import { useT } from "@/i18n/useT"
+import { cn } from "@/lib/utils"
 import { rovingIndex } from "@/lib/roving"
 
 import { reorderTarget, slotLeft } from "./column-edits"
@@ -261,11 +262,24 @@ export function ViewTabs({
                     event.preventDefault()
                     list.current?.querySelectorAll<HTMLElement>("[role='tab']")[at]?.focus()
                   }}
-                  className={tabClass(on, "pill", drag?.id === view.id ? "z-10 opacity-80" : undefined)}
+                  className={tabClass(on, "pill", cn("group/tab", drag?.id === view.id && "z-10 opacity-80"))}
                 >
-                  {view.icon ? <AppIcon name={view.icon} size={14} /> : null}
+                  {/* The icon of the open tab turns into a chevron on hover or focus to show it has a menu. */}
+                  {view.icon ? (
+                    <AppIcon
+                      name={view.icon}
+                      size={14}
+                      className={on ? "group-hover/tab:hidden group-focus-visible/tab:hidden group-data-[state=open]/tab:hidden [@media(hover:none)]:hidden" : undefined}
+                    />
+                  ) : null}
+                  {on ? (
+                    <AppIcon
+                      name="common/chevron-down"
+                      size={14}
+                      className={view.icon ? "hidden group-hover/tab:block group-focus-visible/tab:block group-data-[state=open]/tab:block [@media(hover:none)]:block" : undefined}
+                    />
+                  ) : null}
                   <span className="max-w-[200px] truncate">{view.label}</span>
-                  {on ? <AppIcon name="common/chevron-down" size={12} className="-mr-0.5 text-ink-3" /> : null}
                 </button>
               </MenuTrigger>
               <MenuContent className="w-[220px]" opensDialog={afterMenu.opensDialog}>

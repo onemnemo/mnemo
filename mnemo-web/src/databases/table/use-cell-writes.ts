@@ -1,21 +1,18 @@
 /** Cell writes from a table. Each one is added to the database's undo history. */
 
+import { type QueryClient, useQueryClient } from "@tanstack/react-query"
 import { useCallback, useMemo, useRef } from "react"
 
-import { useT } from "@/i18n/useT"
-import { toast } from "@/stores/toast"
-
-import { tPlural } from "@/i18n/plural"
-
-import { type QueryClient, useQueryClient } from "@tanstack/react-query"
-
 import type { DatabaseDto, NoteSummaryDto } from "@/api/types"
+import { tPlural } from "@/i18n/plural"
+import { useT } from "@/i18n/useT"
 import { noteListKey } from "@/notes/api"
+import { toast } from "@/stores/toast"
 
 import { databaseKey, databaseRowsKey, type DatabaseRow, useApplyDatabaseBatch, useSetDatabaseCells, type WritableCell } from "../api"
 import { BatchLimitError, normalizeCell } from "../batch"
-import { warnPasteTooManyRows } from "../import/store"
 import { attachToast, beginEntry, type CellChange, type TitleChange, undo } from "../history"
+import { warnPasteTooManyRows } from "../import/store"
 import { type CellValue, stringifyCell } from "../model/cell"
 import { createdPart } from "../use-row-verbs"
 import type { Plan } from "./range-plan"
@@ -136,15 +133,19 @@ export function useCellWrites(databaseId: string, rows: readonly DatabaseRow[] |
       }
       const recorder = beginEntry(databaseId, ENTRY_LABEL[kind])
       try {
-        const outcome = await applyBatch({
-          databaseId,
-          request: { writes: plan.writes, ...(plan.newRows.length > 0 ? { newRows: { ...(plan.afterRowId === undefined ? {} : { afterRowId: plan.afterRowId }), ...(viewId === undefined ? {} : { viewId }), rows: plan.newRows } } : {}) },
-        })
+        const newRows = {
+          ...(plan.afterRowId === undefined ? {} : { afterRowId: plan.afterRowId }),
+          ...(viewId === undefined ? {} : { viewId }),
+          rows: plan.newRows,
+        }
+        const outcome = await applyBatch({ databaseId, request: { writes: plan.writes, ...(plan.newRows.length > 0 ? { newRows } : {}) } })
+        // Writes over 1,000 rows return no rows. The cache has been refetched by now unless that read failed.
+        const unread = outcome.refetch && client.getQueryState(databaseRowsKey(databaseId))?.status !== "success"
         const answered = outcome.refetch ? (client.getQueryData<DatabaseRow[]>(databaseRowsKey(databaseId)) ?? []) : outcome.rows
         const after = new Map(answered.map((row) => [row.noteId, row]))
         const cells: CellChange[] = []
         const titles: TitleChange[] = []
-        for (const entry of outcome.previous) {
+        for (const entry of unread ? [] : outcome.previous) {
           const row = after.get(entry.noteId)
           if (!row) continue
           if (entry.propertyId === "title") titles.push({ noteId: entry.noteId, before: entry.title ?? "", after: row.title })
@@ -155,7 +156,7 @@ export function useCellWrites(databaseId: string, rows: readonly DatabaseRow[] |
           recorder.add({ kind: "cells", cells, titles })
           recorded = true
         }
-        const rows = outcome.created.flatMap((id) => after.get(id) ?? [])
+        const rows = unread ? [] : outcome.created.flatMap((id) => after.get(id) ?? [])
         if (rows.length > 0) {
           recorder.add(createdPart(rows))
           recorded = true
@@ -166,7 +167,12 @@ export function useCellWrites(databaseId: string, rows: readonly DatabaseRow[] |
         if (counts.columnsDropped > 0) parts.push(tPlural(t, "NotesEditor", "DatabasePasteColumnsDropped", counts.columnsDropped))
         if (counts.readOnly > 0) parts.push(t("NotesEditor", "DatabasePasteReadOnly"))
         if (counts.collapsed) parts.push(tPlural(t, "NotesEditor", "DatabaseBulkCollapsed", counts.collapsed))
+        if (unread) parts.push(t("NotesEditor", "DatabaseUndoUnavailable"))
         const text = parts.join(". ")
+        if (unread) {
+          toast.warning(text)
+          return { created: outcome.created }
+        }
         if (!recorded) {
           toast.info(text)
           return { created: outcome.created }

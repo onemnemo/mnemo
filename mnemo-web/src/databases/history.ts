@@ -9,11 +9,11 @@
 import type { SchemaRestoreChange, SchemaRestoreResultDto, TrashDatabaseRowsResultDto } from "@/api/types"
 
 import type { BatchOutcome } from "./api"
-import { batchToWire, UNDO_CHUNK_BYTES, UNDO_CHUNK_ROWS, type BatchRequest, type BatchWrite } from "./batch"
+import { batchToWire, MAX_TRASH_ROWS, UNDO_CHUNK_BYTES, UNDO_CHUNK_ROWS, type BatchRequest, type BatchWrite } from "./batch"
 import type { CellValue } from "./model/cell"
 
 export const MAX_ENTRIES = 100
-export const MAX_CELL_CHANGES = 200_000
+const MAX_CELL_CHANGES = 200_000
 
 // ---- Parts -------------------------------------------------------------------------------------------
 
@@ -163,11 +163,6 @@ export function attachToast(databaseId: string, entryId: number, toastId: string
   else api?.dismiss(toastId)
 }
 
-/** The id of the newest entry on the undo stack, or null. */
-export function newestEntryId(databaseId: string): number | null {
-  return stacks(databaseId).undo.at(-1)?.id ?? null
-}
-
 export function hasUndoEntry(databaseId: string, entryId: number): boolean {
   return stacks(databaseId).undo.some((entry) => entry.id === entryId)
 }
@@ -251,15 +246,21 @@ export function beginEntry(databaseId: string, label: string, options?: { group?
   const merge = options?.group !== undefined ? found.undo.at(-1) : undefined
   const mergeable =
     merge !== undefined && merge.state === "done" && merge.group === options?.group && Date.now() - (merge.touched ?? 0) < GROUP_MS ? merge : undefined
+  const redoBefore = found.redo
+  const cleared: Entry[] = []
   found.undo.push(entry)
-  found.redo = []
+  found.redo = cleared
   publish(databaseId)
   let over = false
+  let merged = false
 
   const remove = () => {
     const at = found.undo.indexOf(entry)
     if (at >= 0) found.undo.splice(at, 1)
     closeToast(entry)
+    // Another edit, an undo or a cleared history has replaced or filled the redo list since.
+    const untouched = found.redo === cleared && cleared.length === 0
+    if (untouched && !merged && entry.parts.length === 0) found.redo = redoBefore
   }
 
   return {
@@ -268,10 +269,11 @@ export function beginEntry(databaseId: string, label: string, options?: { group?
       if (over) return
       if (mergeable && mergeable.parts.length === 1) {
         const last = mergeable.parts[0]
-        const merged = last.kind === "schema" && part.kind === "schema" ? mergeSteps(last, part) : null
-        if (merged) {
-          mergeable.parts = [merged]
+        const steps = last.kind === "schema" && part.kind === "schema" ? mergeSteps(last, part) : null
+        if (steps) {
+          mergeable.parts = [steps]
           mergeable.touched = Date.now()
+          merged = true
           return
         }
       }
@@ -315,7 +317,7 @@ interface PartRun {
 }
 
 /** A 5xx, a network error or any other failure that is not a 4xx. */
-export class TransientHistoryError extends Error {
+class TransientHistoryError extends Error {
   readonly run: PartRun
   constructor(run: PartRun, cause: unknown) {
     super("The history could not finish a change.", { cause })
@@ -324,6 +326,10 @@ export class TransientHistoryError extends Error {
   }
 }
 
+/**
+ * The host refused the request. The caller then drops the step for good. The host also refuses a request over
+ * one of its limits. A large step must be split before it is sent.
+ */
 function isClientError(error: unknown): boolean {
   const status = (error as { status?: unknown } | null)?.status
   return typeof status === "number" && status >= 400 && status < 500
@@ -450,17 +456,24 @@ async function restoreBatches(part: Extract<Part, { kind: "rows-trashed" | "rows
 
 async function runRowsTrashed(databaseId: string, part: Extract<Part, { kind: "rows-trashed" }>, direction: Direction): Promise<PartRun> {
   if (direction === "undo") return restoreBatches(part)
-  try {
-    const answer = await client().trash(databaseId, part.noteIds)
-    const taken = new Set(answer.action.entries.map((entry) => entry.itemId))
-    const noteIds = part.noteIds.filter((id) => taken.has(id))
-    const kept = noteIds.length !== part.noteIds.length
-    if (noteIds.length === 0) return { applied: null, remaining: null, kept }
-    return { applied: { kind: "rows-trashed", noteIds, batchIds: [answer.action.batchId] }, remaining: null, kept }
-  } catch (error) {
-    if (isClientError(error)) return { applied: null, remaining: null, kept: true }
-    throw new TransientHistoryError({ applied: null, remaining: part, kept: false }, error)
+  const noteIds: string[] = []
+  const batchIds: string[] = []
+  const applied = (): Part | null => (batchIds.length > 0 ? { kind: "rows-trashed", noteIds, batchIds } : null)
+  for (let at = 0; at < part.noteIds.length; at += MAX_TRASH_ROWS) {
+    const chunk = part.noteIds.slice(at, at + MAX_TRASH_ROWS)
+    try {
+      const { action } = await client().trash(databaseId, chunk)
+      if (action.entries.length === 0) continue
+      const taken = new Set(action.entries.map((entry) => entry.itemId))
+      noteIds.push(...chunk.filter((id) => taken.has(id)))
+      batchIds.push(action.batchId)
+    } catch (error) {
+      if (isClientError(error)) continue
+      const remaining: Part = { ...part, noteIds: part.noteIds.slice(at) }
+      throw new TransientHistoryError({ applied: applied(), remaining, kept: noteIds.length < at }, error)
+    }
   }
+  return { applied: applied(), remaining: null, kept: noteIds.length !== part.noteIds.length }
 }
 
 async function runRowsCreated(databaseId: string, part: Extract<Part, { kind: "rows-created" }>, direction: Direction): Promise<PartRun> {
@@ -526,6 +539,11 @@ function enqueue<T>(databaseId: string, task: () => Promise<T>): Promise<T> {
   const next = previous.then(task, task)
   queues.set(databaseId, next.catch(() => undefined))
   return next
+}
+
+/** Resolves when every undo and redo asked for so far is done. */
+export async function historyIdle(): Promise<void> {
+  await Promise.all(queues.values())
 }
 
 function entryOf(databaseId: string, entryId: number | undefined, from: "undo" | "redo"): Entry | undefined {
@@ -596,7 +614,10 @@ async function run(databaseId: string, direction: Direction, entryId?: number): 
     // Temporary failure. The parts that did not run stay on the same stack.
     entry.parts = direction === "undo" ? [...rest].reverse() : rest
     list.splice(at, 0, entry)
-    if (applied.length > 0) found[to].push({ ...entry, toastId: undefined, id: nextEntryId++, parts: direction === "undo" ? [...applied].reverse() : applied, state: "done", settled: Promise.resolve() })
+    if (applied.length > 0) {
+      const parts = direction === "undo" ? [...applied].reverse() : applied
+      found[to].push({ ...entry, toastId: undefined, id: nextEntryId++, parts, state: "done", settled: Promise.resolve() })
+    }
     publish(databaseId)
     client().say("failed", entry.label)
     return applied.length > 0

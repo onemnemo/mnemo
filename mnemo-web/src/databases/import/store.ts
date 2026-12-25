@@ -20,7 +20,7 @@ export const useCsvImport = create<CsvImportState>((set) => ({
   close: () => set({ target: null }),
 }))
 
-export function openCsvImport(folderId: string | null = null): void {
+function openCsvImport(folderId: string | null = null): void {
   useCsvImport.getState().open({ folderId })
 }
 

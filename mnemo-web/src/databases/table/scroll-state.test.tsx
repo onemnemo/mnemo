@@ -10,8 +10,6 @@ import { RowMenuBody } from "./row-menu-body"
 import { useRowHover } from "./use-row-hover"
 import { windowRange, WINDOW_STEP } from "./use-window"
 
-;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
-
 let host: HTMLElement
 let root: Root | null = null
 

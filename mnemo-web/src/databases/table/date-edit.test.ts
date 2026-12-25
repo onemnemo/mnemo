@@ -44,6 +44,19 @@ describe("parseTypedTime", () => {
   })
 })
 
+describe("dates with dots", () => {
+  it.each(["en", "nb-NO", "de", "ja"])("are day first in %s", (locale) => {
+    expect(parseTypedDate("03.04.2026", locale)).toEqual({ day: "2026-04-03", time: null })
+    expect(parseTypedDate("24. 12. 2026", locale)).toEqual({ day: "2026-12-24", time: null })
+    expect(parseTypedDate("24.12.26 15:00", locale)).toEqual({ day: "2026-12-24", time: "15:00" })
+  })
+
+  it("do not change the order of other dates", () => {
+    expect(parseTypedDate("3/4/2026", "en")).toEqual({ day: "2026-03-04", time: null })
+    expect(parseTypedDate("2026.04.03", "en")).toEqual({ day: "2026-04-03", time: null })
+  })
+})
+
 describe("parseTypedDate", () => {
   it("reads ISO dates in any locale", () => {
     expect(parseTypedDate("2026-12-05", "de-DE")).toEqual({ day: "2026-12-05", time: null })

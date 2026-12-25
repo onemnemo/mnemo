@@ -1,7 +1,7 @@
 import type { Property, View } from "../model/schema"
 
-export const DEFAULT_WIDTH = 200
-export const TITLE_WIDTH = 280
+const DEFAULT_WIDTH = 200
+const TITLE_WIDTH = 280
 export const MIN_WIDTH = 60
 
 function storedWidth(view: View, propertyId: string): number | null {
@@ -17,12 +17,14 @@ function columnWidth(view: View, propertyId: string, type: string | undefined): 
 /** Minimum, starting and maximum width per type when columns share the space. */
 const SHARES: Readonly<Record<string, readonly [least: number, start: number, most: number]>> = {
   title: [260, 300, 640],
-  check: [90, 90, 120],
+  check: [120, 120, 140],
   number: [100, 120, 200],
   date: [140, 150, 240],
   status: [140, 150, 240],
   select: [140, 150, 240],
 }
+/** Max width of the Name column when it is alone and the table has no rows. */
+export const EMPTY_TITLE_WIDTH = 300
 const OTHER_SHARE = [160, 200, 360] as const
 const shareOf = ({ type }: Property) => SHARES[type ?? ""] ?? OTHER_SHARE
 const sum = (widths: readonly number[]) => widths.reduce((total, width) => total + width, 0)

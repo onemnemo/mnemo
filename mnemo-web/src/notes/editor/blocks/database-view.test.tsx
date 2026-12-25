@@ -279,16 +279,8 @@ describe('the database block view contract', () => {
     expect(blockDom().querySelector('[data-testid="view"]')?.textContent).toBe('drawn');
     expect(seen.length).toBeGreaterThan(0);
     expect(seen.every((call) => call.databaseId === 'db-1' && !call.editable)).toBe(true);
-  });
 
-  it('passes editable true from an editable view', async () => {
-    const seen: boolean[] = [];
-    const View = ({ editable }: { databaseId: string; editable: boolean }) => {
-      seen.push(editable);
-      return null;
-    };
     await mount({ editable: true, databases: { View } });
-    expect(seen.length).toBeGreaterThan(0);
-    expect(seen.every(Boolean)).toBe(true);
+    expect(seen.at(-1)?.editable).toBe(true);
   });
 });

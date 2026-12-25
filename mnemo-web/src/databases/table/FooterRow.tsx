@@ -1,5 +1,3 @@
-/** The calculations under the columns: the chosen one per column, and Calculate on hover in an empty cell. */
-
 import { memo } from "react"
 
 import { AppIcon } from "@/components/icon/AppIcon"
@@ -19,6 +17,7 @@ interface FooterRowProps {
   /** Computed values for the rows above this footer, by property id. */
   values: Readonly<Record<string, number | null>>
   locale: string
+  rowIndex: number
   /** Null in a read-only view. Chosen calculations are still shown but have no menu. */
   onCalculate: ((propertyId: string, calcId: string | null) => void) | null
 }
@@ -36,10 +35,10 @@ function Chosen({ property, calcId, value, locale }: { property: Property; calcI
 
 const CELL = "flex h-full w-full items-center gap-1.5 overflow-hidden px-2.5 text-[13px]"
 
-export const FooterRow = memo(function FooterRow({ columns, view, values, locale, onCalculate }: FooterRowProps) {
+export const FooterRow = memo(function FooterRow({ columns, view, values, locale, rowIndex, onCalculate }: FooterRowProps) {
   const t = useT()
   return (
-    <div role="row" data-footer className="group/foot flex h-full">
+    <div role="row" aria-rowindex={rowIndex} data-footer className="group/foot flex h-full">
       {columns.map((property, index) => {
         const stored = view.calcs?.[property.id]
         const offered = calculationsFor(property)

@@ -1,5 +1,3 @@
-/** The name of a group as plain text. Pure. */
-
 import type { TranslateFn } from "@/i18n/types"
 
 import type { Property } from "../model/schema"

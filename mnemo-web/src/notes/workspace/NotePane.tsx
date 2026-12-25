@@ -1,68 +1,35 @@
-import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect } from 'react';
 
+import { navigate } from '@/app/router';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Skeleton } from '@/components/ui/skeleton';
 import { RowProperties } from '@/databases/row/RowProperties';
 import { useT } from '@/i18n/useT';
 
-import { noteKey, useNoteQuery, useNoteSaving } from '../api';
-import { createNoteAssetServices } from '../assets/services';
-import { parseBlocks } from '../model/wire';
-import { buildNoteEditState } from '../edit/build-edit-state';
-import { dropBuilt, readBuilt, writeBuilt } from '../edit/built-note-cache';
+import { holdNote } from '../edit/note-places';
+import { useOpenNote } from '../edit/useOpenNote';
 import { NoteColumn } from './NoteColumn';
 import { NoteSurface } from './NoteSurface';
 import { usePageFill } from './page-fill';
 
+function leaveNote(): void {
+  navigate('notes', { replace: true });
+}
+
 export function NotePane({ noteId }: { noteId: string }) {
   const t = useT();
   const nt = (key: string, params?: Record<string, string | number>) => t('Notes', key, params);
-  const query = useNoteQuery(noteId);
-  const note = query.data;
+  // Held before the editor is up so a side peek with this note open releases it.
+  useEffect(() => holdNote('page', noteId), [noteId]);
+  const { query, note, behind, loaded, openKey, gone, remount, reload, readAgain } = useOpenNote(noteId, 'page');
+  // An open editor is kept because it can hold text that is not saved yet.
+  const missing = gone && !loaded?.edit?.ok;
+  useEffect(() => {
+    if (missing) leaveNote();
+  }, [missing]);
   const fill = usePageFill(noteId, note);
   const filled = fill?.filled === true;
-
-  const [reloadNonce, setReloadNonce] = useState(0);
-
-  const latest = useRef(note);
-  latest.current = note;
-
-  const client = useQueryClient();
-  const saving = useNoteSaving(noteId);
-  const openKey = `${noteId}:${String(reloadNonce)}`;
-  const builtFor = useRef<string | null>(null);
-  // Only before the document is built: the cached text may be older than a save on its way or a stale mark.
-  // A note already on screen keeps its document through its own autosaves.
-  const unbuilt = builtFor.current !== openKey;
-  const invalidated = client.getQueryState(noteKey(noteId))?.isInvalidated === true;
-  const behind = unbuilt && (saving || (invalidated && !query.isError));
-  const refetch = query.refetch;
-  const needsRead = unbuilt && invalidated && !saving && !query.isFetching && !query.isError;
-  useEffect(() => {
-    if (needsRead) void refetch();
-  }, [needsRead, refetch]);
-  // A failed read keeps the old text in the cache. Opening from it would save that text over the host's.
-  const failed = query.isError;
-
-  // Current bytes come through a ref so a refetch after autosave does not rebuild the document under the caret.
-  const loaded = useMemo(() => {
-    const current = latest.current;
-    if (!current || behind || failed) return null;
-    builtFor.current = openKey;
-    const cached = readBuilt(current.id, current.blocks, current.ver);
-    if (cached) return { services: cached.services, legacyOnly: false, edit: cached.edit };
-    const blocks = parseBlocks(current.blocks ?? []);
-    const services = createNoteAssetServices(current.id);
-    const legacyOnly = blocks.length === 0 && current.content.trim().length > 0;
-    const edit = legacyOnly ? null : buildNoteEditState(blocks, services);
-    if (edit?.ok && Array.isArray(current.blocks) && blocks.length > 0) {
-      writeBuilt(current.id, { ver: current.ver, blocks: current.blocks, edit, services, weight: blocks.length });
-    }
-    return { services, legacyOnly, edit };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [note?.id, reloadNonce, behind, failed]);
 
   if (query.isPending || behind) {
     return (
@@ -77,7 +44,9 @@ export function NotePane({ noteId }: { noteId: string }) {
     );
   }
 
-  if (query.isError || !note) {
+  if (missing) return null;
+
+  if (!note || !loaded || (query.isError && !loaded.edit?.ok)) {
     return (
       <div className="flex h-full min-h-0 flex-col">
         <EmptyState
@@ -104,7 +73,7 @@ export function NotePane({ noteId }: { noteId: string }) {
   ) : null;
 
   // Read-only so autosave cannot write over legacy content.
-  if (!loaded || loaded.legacyOnly) {
+  if (loaded.legacyOnly) {
     return (
       <div className="flex h-full min-h-0 flex-col">
         <NoteColumn filled={filled} className="pt-9">
@@ -134,18 +103,10 @@ export function NotePane({ noteId }: { noteId: string }) {
     );
   }
 
-  const reload = () => {
-    void query.refetch().then(() => {
-      // A reload rebuilds from the stored text, even when the read returns the same blocks.
-      dropBuilt(note.id);
-      setReloadNonce((previous) => previous + 1);
-    });
-  };
-
   return loaded.edit?.ok ? (
     <NoteSurface
       // The nonce in the key makes a reload a full remount because the session owns its document.
-      key={`${note.id}:${String(reloadNonce)}`}
+      key={openKey}
       noteId={note.id}
       sid={note.sid}
       ver={note.ver}
@@ -154,8 +115,10 @@ export function NotePane({ noteId }: { noteId: string }) {
       mapper={loaded.edit.mapper}
       services={loaded.services}
       onReload={reload}
-      onRefetch={() => query.refetch()}
-      onRemount={() => setReloadNonce((n) => n + 1)}
+      onRefetch={readAgain}
+      onRemount={remount}
+      gone={gone}
+      onGone={leaveNote}
       note={note}
       fill={fill}
     />

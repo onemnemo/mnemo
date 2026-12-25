@@ -12,11 +12,11 @@ import {
   useEditDatabaseView,
   useEditViewSort,
 } from "../api"
-import { type DatabaseSchema, type View } from "../model/schema"
+import { isRecord, type DatabaseSchema, type View } from "../model/schema"
 import { clampWidth, moveAfter, moveId, sortOn, visibleIdsOf, type InsertPlace } from "./column-edits"
 import { defaultStatusOptions } from "./status-options"
 import { usePropertyActions, type PropertyActions } from "./use-property-actions"
-import { isRecord, patchCachedView, writeViewFields } from "./view-cache"
+import { patchCachedView, writeViewFields } from "./view-cache"
 
 export interface ColumnActions extends PropertyActions {
   sort: (propertyId: string, direction: "asc" | "desc") => void

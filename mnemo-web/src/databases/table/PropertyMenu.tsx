@@ -1,5 +1,3 @@
-/** A menu of properties to pick from, opened by the element it wraps. It starts with a search field. */
-
 import { useEffect, useRef, useState, type ReactNode } from "react"
 
 import { AppIcon } from "@/components/icon/AppIcon"

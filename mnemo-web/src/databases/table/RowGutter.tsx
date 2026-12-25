@@ -1,5 +1,3 @@
-/** The controls left of a row: add below, the drag handle with its menu, and the checkbox. */
-
 import { memo, useRef, type PointerEvent as ReactPointerEvent, type ReactNode } from "react"
 
 import { Checkbox } from "@/components/ui/checkbox"
@@ -12,7 +10,7 @@ import { RowMenuItems } from "./RowMenu"
 import type { RowOps } from "./row-menu"
 
 /** Fits the three controls. The grid places it just outside the table's left edge. */
-export const GUTTER_WIDTH = 72
+export const GUTTER_WIDTH = 74
 
 export interface RowGutterProps {
   rowId: string
@@ -34,7 +32,7 @@ export interface RowGutterProps {
   onHover: (rowId: string) => void
   onLeave: (rowId: string) => void
   onSelect: (rowId: string, shift: boolean) => void
-  onMenu: (rowId: string | null) => void
+  onMenu: (rowId: string | null, groupKey: string) => void
   onMenuClosed?: (event: Event) => void
   onDragStart: (rowId: string, groupKey: string, event: ReactPointerEvent) => void
 }
@@ -71,9 +69,9 @@ export const RowGutter = memo(function RowGutter({
       style={{ top, height }}
       onPointerEnter={() => onHover(rowId)}
       onPointerLeave={() => onLeave(rowId)}
-      className={cn("absolute inset-x-0 flex items-center justify-end gap-0.5 pr-1.5", inRange && "bg-accent/10")}
+      className={cn("absolute inset-x-0 flex items-center justify-end pr-1", inRange && "bg-accent/10")}
     >
-      <span className={cn("flex items-center", reveal, active ? "opacity-100" : "opacity-0 focus-within:opacity-100")}>
+      <span className={cn("flex shrink-0 items-center", reveal, active ? "opacity-100" : "opacity-0 focus-within:opacity-100")}>
         {narrow ? null : (
           <IconButton
             icon="plus"
@@ -87,7 +85,7 @@ export const RowGutter = memo(function RowGutter({
         <span className="relative">
           {/* The anchor is inert. The menu opens on click after the pointer is released. Opening on pointer down would conflict with dragging. */}
           {menuOpen ? (
-            <Menu open onOpenChange={(open) => (open ? undefined : onMenu(null))}>
+            <Menu open onOpenChange={(open) => (open ? undefined : onMenu(null, groupKey))}>
               <MenuTrigger asChild>
                 <span aria-hidden className="pointer-events-none absolute inset-0" />
               </MenuTrigger>
@@ -112,11 +110,11 @@ export const RowGutter = memo(function RowGutter({
             onPointerDown={(event) => onDragStart(rowId, groupKey, event)}
             // A keyboard activation is a click with `detail` 0. The drag code handles pointer clicks.
             onClick={(event) => {
-              if (event.detail === 0) onMenu(rowId)
+              if (event.detail === 0) onMenu(rowId, groupKey)
             }}
             onContextMenu={(event) => {
               event.preventDefault()
-              onMenu(rowId)
+              onMenu(rowId, groupKey)
             }}
           />
         </span>
@@ -125,7 +123,7 @@ export const RowGutter = memo(function RowGutter({
         onClickCapture={(event) => {
           shift.current = event.shiftKey
         }}
-        className={cn("grid size-6 place-items-center", reveal, active || selected || anySelected ? "opacity-100" : "opacity-0 focus-within:opacity-100")}
+        className={cn("grid size-6 shrink-0 place-items-center", reveal, active || selected || anySelected ? "opacity-100" : "opacity-0 focus-within:opacity-100")}
       >
         <Checkbox tabIndex={-1} checked={selected} label={t("NotesEditor", "DatabaseRowSelect")} onToggle={() => onSelect(rowId, shift.current)} />
       </span>

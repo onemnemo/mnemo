@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 
-
 import { QueryClient } from "@tanstack/react-query"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
@@ -100,7 +99,7 @@ describe("keys", () => {
 })
 
 describe("a failed read", () => {
-  it("is tried three more times, and not at all when the database is gone", () => {
+  it("retries three times but not for a missing database", () => {
     const retry = databaseQueryOptions("db").retry as (count: number, error: ApiError) => boolean
     expect(retry(2, new ApiError("x", 500))).toBe(true)
     expect(retry(3, new ApiError("x", 500))).toBe(false)
@@ -654,7 +653,7 @@ describe("the database list and batch row trash", () => {
     expect(list).toEqual([item])
   })
 
-  it("posts the row ids to the database's trash route and returns the action and skipped rows", async () => {
+  it("posts row ids to the trash route and returns the skipped rows", async () => {
     const result = { action: { batchId: "b1", entries: [], skippedCount: 0 }, skipped: ["n2"] }
     respondWith(200, result)
 
@@ -667,7 +666,7 @@ describe("the database list and batch row trash", () => {
     expect(answer).toEqual(result)
   })
 
-  it("sends the expected updated time and title and returns the rows it left alone", async () => {
+  it("sends the expected time and title and returns the skipped rows", async () => {
     const result = { action: { batchId: "b1", entries: [], skippedCount: 0, failedCount: 2 }, skipped: [], changed: ["n2"] }
     respondWith(200, result)
 
@@ -684,7 +683,7 @@ describe("the database list and batch row trash", () => {
     await expect(trashDatabaseRows("d1", ["x"])).rejects.toMatchObject({ status: 500 })
   })
 
-  it("posts schema restore changes and returns what applied and what was skipped", async () => {
+  it("posts schema restore changes and returns applied and skipped", async () => {
     const result = { database: { id: "d1" }, applied: [0], skipped: [{ index: 1, reason: "changed" }] }
     respondWith(200, result)
 

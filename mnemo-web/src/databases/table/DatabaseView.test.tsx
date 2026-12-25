@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 
-
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { act, StrictMode, createRef } from "react"
 import { createRoot, type Root } from "react-dom/client"
@@ -11,13 +10,13 @@ import { notifySubscribers, resetSubscribersForTests } from "@/events/subscriber
 import { EventType } from "@/events/types"
 import { useI18nStore } from "@/i18n/store"
 import { NoteEditableContext, NoteScrollerContext } from "@/lib/scroller-context"
+import { typeInto } from "@/test/type-into"
 
 import { databaseKey, databaseRowsKey, rowFromDto } from "../api"
+import { rowDto, STAMP } from "../layout/view-test-support"
 import { resetRowsCacheForTests } from "../rows-cache"
 import { DatabaseView } from "./DatabaseView"
 import { ROW_HEIGHT, windowRange } from "./use-window"
-
-;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 const EN = {
   DatabaseUntitled: "Untitled database",
@@ -39,8 +38,6 @@ const EN = {
   DatabaseChecked: "Checked",
   DatabaseUnchecked: "Not checked",
 }
-
-const STAMP = "2026-12-05T08:00:00.0000000+00:00"
 
 const properties = [
   { id: "title", name: "Name", type: "title" },
@@ -73,20 +70,6 @@ function databaseDto(views: unknown[], extra: Partial<DatabaseDto> = {}): Databa
     createdAt: STAMP,
     updatedAt: STAMP,
     ...extra,
-  }
-}
-
-function rowDto(index: number, values: Record<string, unknown> = {}): DatabaseRowDto {
-  return {
-    noteId: `r${String(index)}`,
-    title: `Row ${String(index)}`,
-    emoji: null,
-    createdAt: STAMP,
-    modifiedAt: null,
-    updatedAt: STAMP,
-    sortKey: String(index).padStart(6, "0"),
-    values,
-    held: false,
   }
 }
 
@@ -175,13 +158,22 @@ describe("DatabaseView", () => {
     expect(cells[1]).toBe("12.0")
     expect(cells[2]).toBe("Reading")
     expect(cells[3]).toBe(new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" }).format(new Date(Date.UTC(2026, 2, 4))))
-    expect(cells[5]).toBe("https://example.com")
+    expect(cells[5]).toBe("example.com")
     expect(first.querySelector('[role="checkbox"]')?.getAttribute("data-state")).toBe("checked")
     expect(first.querySelector('[role="checkbox"]')?.hasAttribute("data-disabled")).toBe(false)
 
     const second = host.querySelector('[data-row-id="r2"]')!
     expect(second.textContent).toContain("📚")
     expect(second.textContent).toContain("Untitled")
+  })
+
+  it("shows the row's emoji, or a page icon when it has none", () => {
+    seed(databaseDto([tableView]), [rowDto(1), { ...rowDto(2), emoji: "📚" }])
+    mount()
+    const title = (rowId: string) => host.querySelector(`[data-row-id="${rowId}"] [data-column-id="title"]`)!
+    expect(title("r2").textContent).toContain("📚")
+    expect(title("r2").firstElementChild?.tagName).toBe("SPAN")
+    expect(title("r1").firstElementChild?.tagName.toLowerCase()).toBe("svg")
   })
 
   it("keeps the fallback line for a layout it does not draw", () => {
@@ -339,8 +331,8 @@ describe("DatabaseView", () => {
       const headers = [...host.querySelectorAll<HTMLElement>("[data-group-key]")]
       expect(headers.map((header) => header.dataset.groupKey)).toEqual(["none", "opt:o1", "opt:o2"])
       const reading = host.querySelector('[data-group-key="opt:o1"]')!
-      expect(reading.textContent).toBe("Reading2")
-      expect(host.querySelector('[data-group-key="none"]')?.textContent).toBe("No Status1")
+      expect(reading.textContent).toBe("Reading")
+      expect(host.querySelector('[data-group-key="none"]')?.textContent).toBe("No Status")
       expect(rowIds()).toHaveLength(4)
 
       act(() => host.querySelector<HTMLButtonElement>('[data-group-key="opt:o1"] button')!.click())
@@ -405,8 +397,7 @@ describe("DatabaseView", () => {
     const field = host.querySelector<HTMLInputElement>('input[aria-label="Database name"]')!
     act(() => field.focus())
     act(() => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, "Shelf")
-      field.dispatchEvent(new Event("input", { bubbles: true }))
+      typeInto(field, "Shelf")
     })
     act(() => field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })))
     act(() => field.blur())
@@ -425,8 +416,7 @@ describe("DatabaseView", () => {
     const field = host.querySelector<HTMLInputElement>('input[aria-label="Database name"]')!
     act(() => field.focus())
     act(() => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, "Typed")
-      field.dispatchEvent(new Event("input", { bubbles: true }))
+      typeInto(field, "Typed")
     })
     act(() => field.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })))
     await act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)))

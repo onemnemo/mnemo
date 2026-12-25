@@ -1,10 +1,8 @@
 // @vitest-environment jsdom
 
-/** The batch write: its wire form, its limits, the overlay entry, the one-pass cache write and the notice burst. */
-
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { act, StrictMode } from "react"
-import { createRoot, type Root } from "react-dom/client"
+import { QueryClient } from "@tanstack/react-query"
+import { act } from "react"
+import type { Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { DatabaseBatchResultDto, DatabaseRowDto } from "@/api/types"
@@ -21,6 +19,7 @@ import {
   normalizeCell,
   type BatchRequest,
 } from "./batch"
+import { type HookResult, mountHook, tick, until } from "./hook-test-support"
 import { useDatabaseRows } from "./hooks"
 import { fetchRowsMerged, resetRowsCacheForTests, rowsCacheEntriesForTests, writeRowsToCaches } from "./rows-cache"
 import { applyPending, addPendingBatch, getPending, pendingEntriesForTests, resetPendingForTests, settlePending } from "./rows-overlay"
@@ -38,7 +37,7 @@ function row(noteId: string, sortKey: string, values: DatabaseRow["values"] = {}
 }
 
 describe("batchToWire", () => {
-  it("writes the cells without what a newer build kept and names options by name", () => {
+  it("drops unknown keys from cells and sends new options by name", () => {
     const wire = batchToWire({
       writes: [
         {
@@ -240,7 +239,7 @@ describe("writeRowsToCaches", () => {
     expect(client.getQueryData<DatabaseRow>(keys.row("c"))?.held).toBe(true)
   })
 
-  it("notes every row so a list fetch that began earlier does not put an older copy back", async () => {
+  it("keeps new rows against a list fetch that began earlier", async () => {
     client.setQueryData(keys.rows, [row("a", "a1", { p1: text("old") })])
     let answer: (rows: DatabaseRow[]) => void = () => undefined
     const fetched = fetchRowsMerged(client, "d1", keys.rows, () => new Promise<DatabaseRow[]>((resolve) => (answer = resolve)))
@@ -268,8 +267,6 @@ let rowsOnHost: DatabaseRowDto[] = []
 let batchAnswer: () => DatabaseBatchResultDto
 let holdBatch: Promise<void> | null = null
 let holdRows: Promise<void> | null = null
-
-;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 function installHost() {
   calls.length = 0
@@ -301,33 +298,10 @@ function installHost() {
   )
 }
 
-function Probe<T>({ use, out }: { use: () => T; out: { current: T | undefined } }) {
-  out.current = use()
-  return null
-}
-
-function mount<T>(use: () => T): { current: T | undefined } {
-  const out: { current: T | undefined } = { current: undefined }
-  root = createRoot(document.createElement("div"))
-  act(() =>
-    root!.render(
-      <StrictMode>
-        <QueryClientProvider client={client}>
-          <Probe use={use} out={out} />
-        </QueryClientProvider>
-      </StrictMode>,
-    ),
-  )
-  return out
-}
-
-const tick = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)))
-async function until(check: () => boolean): Promise<void> {
-  for (let attempt = 0; attempt < 80; attempt++) {
-    if (check()) return
-    await tick()
-  }
-  throw new Error("The condition never held.")
+function mount<T>(use: () => T): HookResult<T> {
+  const mounted = mountHook(client, use)
+  root = mounted.root
+  return mounted.result
 }
 
 beforeEach(() => {
@@ -386,7 +360,7 @@ describe("useApplyDatabaseBatch", () => {
     expect(listReads).toBe(1)
   })
 
-  it("keeps the overlay entry until the rows list has been read when the answer asks for a refetch", async () => {
+  it("keeps the overlay entry until a requested refetch is done", async () => {
     const screen = mount(useScreen)
     await until(() => screen.current?.view.rows !== undefined)
     batchAnswer = () => ({ rows: [], created: [], previous: [], skipped: [], refetch: true })

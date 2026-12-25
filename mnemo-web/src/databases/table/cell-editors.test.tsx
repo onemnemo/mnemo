@@ -14,13 +14,12 @@ import { useToastStore } from "@/stores/toast"
 
 import { databaseKey, databaseRowsKey, rowFromDto } from "../api"
 import { resetHistoryForTests } from "../history"
+import { settle, STAMP } from "../layout/view-test-support"
 import { resetRowsCacheForTests } from "../rows-cache"
 import { DatabaseView } from "./DatabaseView"
 
 const external = vi.hoisted(() => ({ open: vi.fn() }))
 vi.mock("@/lib/external", () => ({ openExternally: external.open }))
-
-;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 const EN = {
   DatabaseRowUntitled: "Untitled",
@@ -32,7 +31,6 @@ const EN = {
   DatabaseCellCleared: "Cell cleared",
 }
 
-const STAMP = "2026-12-05T08:00:00.0000000+00:00"
 const properties = [
   { id: "title", name: "Name", type: "title" },
   { id: "qty", name: "Pages", type: "number" },
@@ -176,10 +174,6 @@ function type(input: HTMLTextAreaElement | HTMLInputElement, value: string) {
   })
 }
 
-const settle = async () => {
-  for (let round = 0; round < 3; round++) await act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)))
-}
-
 const batchWrites = () =>
   (fetchMock.mock.calls as [string, RequestInit | undefined][])
     .filter(([url, init]) => init?.method === "POST" && String(url).endsWith("/cells/batch"))
@@ -251,7 +245,7 @@ describe("field editors", () => {
     expect(cellWrites()).toEqual([])
   })
 
-  it("shows a number without the digits arithmetic adds, and leaves the stored one when it is only looked at", async () => {
+  it("rounds float noise for display and keeps the stored number", async () => {
     mount()
     const [first, second] = rowDtos()
     act(() => client.setQueryData(databaseRowsKey("db"), [{ ...first, values: { qty: { t: "number", v: -31.80000000000001 } } }, second].map(rowFromDto)))
@@ -265,7 +259,7 @@ describe("field editors", () => {
     expect(cellWrites()).toEqual([])
   })
 
-  it("goes to the cell below on Return, so a column can be filled in, and stays on the last row", async () => {
+  it("moves down on Return and stays on the last row", async () => {
     mount()
     activate("r1", "qty")
     press("5")
@@ -337,7 +331,7 @@ describe("field editors", () => {
     expect(parent).not.toHaveBeenCalled()
   })
 
-  it("only makes a text or number cell active on a click, as Notion does", () => {
+  it("only makes a text or number cell active on a click", () => {
     mount()
     click(cell("r1", "qty"))
     expect(activeAt()).toEqual(["r1/qty"])
@@ -432,7 +426,7 @@ describe("keys on an active cell", () => {
     await settle()
   })
 
-  it("opens a field with its value selected when an input method starts, so the text replaces it", async () => {
+  it("selects the value when an input method starts", async () => {
     mount()
     activate("r1", "qty")
     press("Process", { keyCode: 229 } as KeyboardEventInit)
@@ -472,6 +466,16 @@ describe("keys on an active cell", () => {
     ])
     expect(batchWrites()).toMatchObject([{ noteId: "r1", clear: ["done"] }])
     expect(activeAt()).toEqual(["r1/done"])
+  })
+
+  it("toggles a checkbox once while the key is held", async () => {
+    mount()
+    activate("r2", "done")
+    press(" ")
+    await settle()
+    expect(press(" ", { repeat: true }).defaultPrevented).toBe(true)
+    await settle()
+    expect(cellWrites()).toEqual([{ row: "r2", body: { set: { done: { t: "check", v: true } } } }])
   })
 
   it("closes the clear toast when Ctrl+Z undoes the clear", async () => {

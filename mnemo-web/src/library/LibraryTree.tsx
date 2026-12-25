@@ -9,7 +9,7 @@ import { useT } from "@/i18n/useT"
 import { TreeDragLayer } from "@/library/tree/TreeDragLayer"
 import { TreeNav } from "@/library/tree/TreeNav"
 import { FileDragLayer } from "@/library/tree/FileDragLayer"
-import { subtreeBox, type TreeDragHandle, type TreeDropTarget } from "@/library/tree/geometry"
+import { ROW_INDENT, ROW_INSET, subtreeBox, type TreeDragHandle, type TreeDropTarget } from "@/library/tree/geometry"
 import { RenamingContext } from "@/library/tree/renaming"
 import { modelMeasuredRows, rowPositions } from "@/library/tree/row-model"
 import { ROW_STRIDE, useRowWindow } from "@/library/tree/useRowWindow"
@@ -47,10 +47,6 @@ import type { LibraryFilter } from "./types"
 import { useLibraryDrag, type TreeDrag } from "./useLibraryDrag"
 import { usePicks } from "./usePicks"
 import { useTreeFileDrop } from "./useTreeFileDrop"
-
-// Match the padding and indent in Row.
-const LINE_INSET = 8
-const ROW_INDENT = 14
 
 type DropPlan = { move: LibraryMovePlan } | { trash: readonly TreeDragHandle[] }
 
@@ -187,7 +183,7 @@ export function LibraryTree({
   const indentLine = useCallback(
     (target: TreeDropTarget): TreeDropTarget => {
       if (!target.line) return target
-      const inset = LINE_INSET + (rows.find((row) => row.id === target.refId)?.depth ?? 0) * ROW_INDENT
+      const inset = ROW_INSET + (rows.find((row) => row.id === target.refId)?.depth ?? 0) * ROW_INDENT
       return { ...target, line: { ...target.line, left: target.line.left + inset, width: target.line.width - inset } }
     },
     [rows],

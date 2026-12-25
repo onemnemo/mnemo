@@ -6,11 +6,10 @@ import { AppIcon } from "@/components/icon/AppIcon"
 import type { IconName } from "@/components/icon/icon-registry"
 import { IconButton } from "@/components/ui/icon-button"
 import { HINT_CLASS, ICON_CLASS, SEPARATOR_CLASS, itemClass } from "@/components/ui/menu-styles"
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { Popover, PopoverContent, PopoverGroupLabel, PopoverTrigger } from "@/components/ui/popover"
 import { Switch } from "@/components/ui/switch"
 import { tPlural } from "@/i18n/plural"
 import { useT } from "@/i18n/useT"
-import { isComposingKey } from "@/lib/composing"
 import { dialog } from "@/stores/dialog"
 
 import { specOf } from "../model/registry"
@@ -18,9 +17,12 @@ import type { DatabaseSchema, Property, View } from "../model/schema"
 import { propertyLabel, visibleIdsOf } from "./column-edits"
 import { EditProperties } from "./EditProperties"
 import { pickableProperties } from "./filter-model"
-import { groupPropertyOf } from "../view/engine"
+import { MenuTextField } from "./MenuTextField"
+import { canGroupBoard, groupPropertyOf, type ViewGroupResult } from "../view/engine"
+import { GroupLabel } from "../layout/GroupHeader"
+import { groupLabelText } from "../layout/group-name"
 import { LAYOUTS, layoutInfo } from "../layout/layouts"
-import { canGroupBoard } from "../board/board-layout"
+import { boardColumns } from "../board/board-layout"
 import type { ColumnActions } from "./use-column-actions"
 import type { TabActions } from "./use-tab-actions"
 import type { ViewActions } from "./use-view-actions"
@@ -86,11 +88,12 @@ function ChoiceRow({
   )
 }
 
-function GroupPanel({ schema, view, viewActions }: { schema: DatabaseSchema; view: View; viewActions: ViewActions }) {
+function GroupPanel({ schema, view, groups, viewActions }: { schema: DatabaseSchema; view: View; groups: readonly ViewGroupResult[]; viewActions: ViewActions }) {
   const t = useT()
   const grouped = groupPropertyOf(view, schema)
   // A board must be grouped by a property that can make columns.
   const board = view.layout === "board"
+  const columns = board && grouped ? boardColumns(groups, grouped) : []
   const pickable = pickableProperties(schema, true).filter((property) => !board || canGroupBoard(property))
   return (
     <div role="group" aria-label={t("NotesEditor", "DatabaseSettingsGroup")}>
@@ -107,11 +110,30 @@ function GroupPanel({ schema, view, viewActions }: { schema: DatabaseSchema; vie
         <span className="flex-1 truncate">{t("NotesEditor", "DatabaseHideEmptyGroups")}</span>
         <Switch
           checked={view.group?.hideEmpty ?? !board}
-          disabled={view.group === undefined}
+          disabled={grouped === undefined}
           onChange={viewActions.setHideEmpty}
           label={t("NotesEditor", "DatabaseHideEmptyGroups")}
         />
       </label>
+      {columns.length > 0 ? (
+        <>
+          <PopoverGroupLabel>{t("NotesEditor", "DatabaseBoardColumns")}</PopoverGroupLabel>
+          <ul className="m-0 list-none p-0">
+            {columns.map(({ key, group }) => (
+              <li key={key} data-board-column={key} className="flex min-h-[30px] items-center gap-2.5 px-2">
+                <span className="flex min-w-0 flex-1">
+                  <GroupLabel group={group} property={grouped} />
+                </span>
+                <Switch
+                  checked={!view.group?.hidden?.includes(key)}
+                  label={t("NotesEditor", "DatabaseShowProperty", { name: groupLabelText(group, grouped, t) })}
+                  onChange={(on) => viewActions.setColumnHidden(key, !on)}
+                />
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
       {view.group && !board ? (
         <button type="button" onClick={() => viewActions.setGroup(null)} className={`${itemClass()} ${HOVER} w-full`}>
           <AppIcon name="x" size={15} className={ICON_CLASS} />
@@ -122,33 +144,10 @@ function GroupPanel({ schema, view, viewActions }: { schema: DatabaseSchema; vie
   )
 }
 
-/** The view's name, written when the field loses focus or on Return. */
-function NameField({ name, placeholder, onRename }: { name: string; placeholder: string; onRename: (name: string) => void }) {
-  const t = useT()
-  const [value, setValue] = useState(name)
-  return (
-    <label className="mx-0.5 mb-1 flex h-8 items-center rounded-md border border-line px-2 focus-within:border-accent">
-      <input
-        value={value}
-        aria-label={t("NotesEditor", "DatabaseViewName")}
-        placeholder={placeholder}
-        onChange={(event) => setValue(event.target.value)}
-        onBlur={() => onRename(value)}
-        onKeyDown={(event) => {
-          if (event.key === "Enter" && !isComposingKey(event)) {
-            event.preventDefault()
-            onRename(value)
-          }
-        }}
-        className="min-w-0 flex-1 bg-transparent text-[13.5px] text-ink outline-none placeholder:text-ink-3"
-      />
-    </label>
-  )
-}
-
 export function ViewSettings({
   schema,
   view,
+  groups,
   actions,
   viewActions,
   tabActions,
@@ -161,6 +160,8 @@ export function ViewSettings({
 }: {
   schema: DatabaseSchema
   view: View
+  /** The Group panel shows and hides board columns for these groups. */
+  groups: readonly ViewGroupResult[]
   actions: ColumnActions
   viewActions: ViewActions
   tabActions: TabActions
@@ -237,109 +238,110 @@ export function ViewSettings({
   ]
 
   return (
-    <>
-      <Popover
-        open={open}
-        onOpenChange={onOpenChange}
-      >
-        <PopoverTrigger asChild>
-          <IconButton icon="settings-2" iconSize={16} label={t("NotesEditor", "DatabaseViewSettings")} />
-        </PopoverTrigger>
-        <PopoverContent align="end" label={t("NotesEditor", "DatabaseViewSettings")} className="w-[264px]">
-          {panel === "root" ? (
-            <div>
-              <NameField key={view.id} name={view.name ?? ""} placeholder={t("NotesEditor", layout?.viewKey ?? "DatabaseViewUntitled")} onRename={(name) => tabActions.rename(view.id, name)} />
-              {rows.map((row) =>
-                row.toggle ? (
-                  <label key={row.id} className={itemClass()}>
-                    <RowLabel row={row} />
-                    <Switch checked={row.toggle.checked} onChange={row.toggle.onChange} label={row.label} />
-                  </label>
-                ) : (
-                  <button key={row.id} type="button" onClick={() => row.panel && setPanel(row.panel)} className={`${itemClass()} ${HOVER} w-full`}>
-                    <RowLabel row={row} />
-                    {row.hint ? <span className={HINT_CLASS}>{row.hint}</span> : null}
-                    <AppIcon name="chevron-right" size={12} className={ICON_CLASS} />
-                  </button>
-                ),
-              )}
-              {view.layout === "table" && Object.keys(view.widths ?? {}).length > 0 ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onOpenChange(false)
-                    actions.resetWidths()
-                  }}
-                  className={`${itemClass()} ${HOVER} w-full`}
-                >
-                  <AppIcon name="notes/width" size={15} className={ICON_CLASS} />
-                  <span className="flex-1 truncate text-left">{t("NotesEditor", "DatabaseResetWidths")}</span>
+    <Popover open={open} onOpenChange={onOpenChange}>
+      <PopoverTrigger asChild>
+        <IconButton icon="settings-2" iconSize={16} label={t("NotesEditor", "DatabaseViewSettings")} />
+      </PopoverTrigger>
+      <PopoverContent align="end" label={t("NotesEditor", "DatabaseViewSettings")} className="scroll-thin w-[264px] overflow-y-auto">
+        {panel === "root" ? (
+          <div>
+            <MenuTextField
+              key={view.id}
+              initial={view.name ?? ""}
+              label={t("NotesEditor", "DatabaseViewName")}
+              placeholder={t("NotesEditor", layout?.viewKey ?? "DatabaseViewUntitled")}
+              onCommit={(name) => tabActions.rename(view.id, name)}
+            />
+            {rows.map((row) =>
+              row.toggle ? (
+                <label key={row.id} className={itemClass()}>
+                  <RowLabel row={row} />
+                  <Switch checked={row.toggle.checked} onChange={row.toggle.onChange} label={row.label} />
+                </label>
+              ) : (
+                <button key={row.id} type="button" onClick={() => row.panel && setPanel(row.panel)} className={`${itemClass()} ${HOVER} w-full`}>
+                  <RowLabel row={row} />
+                  {row.hint ? <span className={HINT_CLASS}>{row.hint}</span> : null}
+                  <AppIcon name="chevron-right" size={12} className={ICON_CLASS} />
                 </button>
-              ) : null}
-              <div role="separator" className={SEPARATOR_CLASS} />
+              ),
+            )}
+            {view.layout === "table" && Object.keys(view.widths ?? {}).length > 0 ? (
               <button
                 type="button"
                 onClick={() => {
                   onOpenChange(false)
-                  void tabActions.duplicate(view.id).then((id) => {
-                    if (id !== null) onSwitchView(id)
-                  })
+                  actions.resetWidths()
                 }}
                 className={`${itemClass()} ${HOVER} w-full`}
               >
-                <AppIcon name="copy" size={15} className={ICON_CLASS} />
-                <span className="flex-1 truncate text-left">{t("NotesEditor", "DatabaseDuplicateView")}</span>
+                <AppIcon name="notes/width" size={15} className={ICON_CLASS} />
+                <span className="flex-1 truncate text-left">{t("NotesEditor", "DatabaseResetWidths")}</span>
               </button>
-              <button
-                type="button"
-                onClick={() => {
-                  onOpenChange(false)
-                  onExportCsv()
-                }}
-                className={`${itemClass()} ${HOVER} w-full`}
-              >
-                <AppIcon name="download" size={15} className={ICON_CLASS} />
-                <span className="flex-1 truncate text-left">{t("NotesEditor", "DatabaseExportCsv")}</span>
-              </button>
-              <button type="button" disabled={viewCount <= 1} onClick={() => {
+            ) : null}
+            <div role="separator" className={SEPARATOR_CLASS} />
+            <button
+              type="button"
+              onClick={() => {
                 onOpenChange(false)
-                onDelete(view.id)
-              }} className={`${itemClass(true)} w-full hover:bg-danger-wash disabled:pointer-events-none disabled:opacity-45`}>
-                <AppIcon name="trash-2" size={15} />
-                <span className="flex-1 truncate text-left">{t("NotesEditor", "DatabaseDeleteView")}</span>
-              </button>
+                void tabActions.duplicate(view.id).then((id) => {
+                  if (id !== null) onSwitchView(id)
+                })
+              }}
+              className={`${itemClass()} ${HOVER} w-full`}
+            >
+              <AppIcon name="copy" size={15} className={ICON_CLASS} />
+              <span className="flex-1 truncate text-left">{t("NotesEditor", "DatabaseDuplicateView")}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                onOpenChange(false)
+                onExportCsv()
+              }}
+              className={`${itemClass()} ${HOVER} w-full`}
+            >
+              <AppIcon name="download" size={15} className={ICON_CLASS} />
+              <span className="flex-1 truncate text-left">{t("NotesEditor", "DatabaseExportCsv")}</span>
+            </button>
+            <button type="button" disabled={viewCount <= 1} onClick={() => {
+              onOpenChange(false)
+              onDelete(view.id)
+            }} className={`${itemClass(true)} w-full hover:bg-danger-wash disabled:pointer-events-none disabled:opacity-45`}>
+              <AppIcon name="trash-2" size={15} />
+              <span className="flex-1 truncate text-left">{t("NotesEditor", "DatabaseDeleteView")}</span>
+            </button>
+          </div>
+        ) : (
+          <div>
+            <div className="flex items-center gap-1 pb-1">
+              <IconButton icon="chevron-left" iconSize={14} label={t("Common", "Back")} onClick={() => setPanel("root")} />
+              <h3 className="text-[13.5px] font-medium text-ink">{t("NotesEditor", PANEL_TITLE[panel])}</h3>
             </div>
-          ) : (
-            <div>
-              <div className="flex items-center gap-1 pb-1">
-                <IconButton icon="chevron-left" iconSize={14} label={t("Common", "Back")} onClick={() => setPanel("root")} />
-                <h3 className="text-[13.5px] font-medium text-ink">{t("NotesEditor", PANEL_TITLE[panel])}</h3>
+            {panel === "properties" ? <EditProperties schema={schema} view={view} actions={actions} onDeleteForGood={deleteForGood} /> : null}
+            {panel === "group" ? <GroupPanel schema={schema} view={view} groups={groups} viewActions={viewActions} /> : null}
+            {panel === "layout" ? (
+              <div role="group" aria-label={t("NotesEditor", "DatabaseSettingsLayout")}>
+                {LAYOUTS.map((info) => (
+                  <ChoiceRow
+                    key={info.id}
+                    icon={info.icon}
+                    label={t("NotesEditor", info.layoutKey)}
+                    checked={view.layout === info.id}
+                    onSelect={() => viewActions.setLayout(info.id)}
+                  />
+                ))}
               </div>
-              {panel === "properties" ? <EditProperties schema={schema} view={view} actions={actions} onDeleteForGood={deleteForGood} /> : null}
-              {panel === "group" ? <GroupPanel schema={schema} view={view} viewActions={viewActions} /> : null}
-              {panel === "layout" ? (
-                <div role="group" aria-label={t("NotesEditor", "DatabaseSettingsLayout")}>
-                  {LAYOUTS.map((info) => (
-                    <ChoiceRow
-                      key={info.id}
-                      icon={info.icon}
-                      label={t("NotesEditor", info.layoutKey)}
-                      checked={view.layout === info.id}
-                      onSelect={() => viewActions.setLayout(info.id)}
-                    />
-                  ))}
-                </div>
-              ) : null}
-              {panel === "openIn" ? (
-                <div role="group" aria-label={t("NotesEditor", "DatabaseOpenIn")}>
-                  <ChoiceRow icon="panel-right" label={t("NotesEditor", "DatabaseOpenInPeek")} checked={!openInPage} onSelect={() => viewActions.setOpenIn("peek")} />
-                  <ChoiceRow icon="file-text" label={t("NotesEditor", "DatabaseOpenInPage")} checked={openInPage} onSelect={() => viewActions.setOpenIn("page")} />
-                </div>
-              ) : null}
-            </div>
-          )}
-        </PopoverContent>
-      </Popover>
-    </>
+            ) : null}
+            {panel === "openIn" ? (
+              <div role="group" aria-label={t("NotesEditor", "DatabaseOpenIn")}>
+                <ChoiceRow icon="panel-right" label={t("NotesEditor", "DatabaseOpenInPeek")} checked={!openInPage} onSelect={() => viewActions.setOpenIn("peek")} />
+                <ChoiceRow icon="file-text" label={t("NotesEditor", "DatabaseOpenInPage")} checked={openInPage} onSelect={() => viewActions.setOpenIn("page")} />
+              </div>
+            ) : null}
+          </div>
+        )}
+      </PopoverContent>
+    </Popover>
   )
 }

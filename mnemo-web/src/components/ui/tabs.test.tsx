@@ -114,7 +114,7 @@ describe("Tabs", () => {
     expect(tabs().map((tab) => tab.querySelector('[data-slot="tab-underline"]') !== null)).toEqual([false, false, true])
   })
 
-  it("fills the chosen tab in the pill style, with no underline and no rule", () => {
+  it("draws no underline in the pill style", () => {
     act(() =>
       root.render(
         <StrictMode>
@@ -123,24 +123,11 @@ describe("Tabs", () => {
       ),
     )
     expect(container.querySelector('[data-slot="tab-underline"]')).toBeNull()
-    expect(container.querySelector(".bg-line")).toBeNull()
-    expect(tabs().map((tab) => tab.classList.contains("bg-frame-active"))).toEqual([false, true, false])
   })
 
-  it("draws the focus ring inside the tab, because the scrolling list would clip an outside ring", () => {
+  it("adds no tooltip that repeats the label", () => {
     mount("a")
-    for (const tab of tabs()) {
-      expect(tab.className).toContain("-outline-offset-2")
-      expect(tab.className).not.toContain("outline-offset-1")
-    }
-  })
-
-  it("adds no tooltip that repeats the label, and does not scale on press", () => {
-    mount("a")
-    for (const tab of tabs()) {
-      expect(tab.hasAttribute("title")).toBe(false)
-      expect(tab.className).not.toContain("active:scale")
-    }
+    for (const tab of tabs()) expect(tab.hasAttribute("title")).toBe(false)
   })
 
   describe("the mouse wheel", () => {

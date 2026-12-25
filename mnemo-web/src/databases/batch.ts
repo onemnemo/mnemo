@@ -13,6 +13,8 @@ export const UNDO_CHUNK_BYTES = 8 * 1024 * 1024
 export const UNDO_CHUNK_ROWS = 5000
 export const MAX_BATCH_ROWS = 5000
 export const MAX_NEW_ROWS = 1000
+/** Max rows the host trashes in one call. */
+export const MAX_TRASH_ROWS = 1000
 export const MAX_BATCH_CELLS = 100_000
 export const MAX_TEXT_CELL = 10_000
 export const MAX_NEW_OPTIONS = 1000
@@ -141,13 +143,11 @@ export function batchToWire(request: BatchRequest): DatabaseBatchDto {
 
 const encoder = new TextEncoder()
 
-/** The UTF-8 size of a request body. */
-export function bodyBytes(json: string): number {
+function bodyBytes(json: string): number {
   return encoder.encode(json).byteLength
 }
 
-/** How many cells a request writes, counting each set and each cleared property. */
-export function countCells(request: BatchRequest): number {
+function countCells(request: BatchRequest): number {
   let cells = 0
   for (const write of request.writes) cells += Object.keys(write.set ?? {}).length + (write.clear?.length ?? 0)
   for (const row of request.newRows?.rows ?? []) cells += Object.keys(row.set ?? {}).length

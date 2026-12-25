@@ -1,6 +1,6 @@
 /** Currencies and units for the number format menu. */
 
-import { NOT_A_UNIT_START, numberFormatter } from "./format"
+import { NOT_A_UNIT_START, numberFormatter, perLocale } from "./format"
 
 /** The host's limit. */
 export const MAX_UNIT = 12
@@ -11,16 +11,11 @@ export const CURRENCIES: readonly string[] = [
   "INR", "KRW", "SGD", "HKD", "PLN", "CZK", "HUF", "TRY", "BRL", "MXN", "ZAR",
 ]
 
-const currencyNames = new Map<string, Intl.DisplayNames>()
+const namesOf = perLocale((locale) => new Intl.DisplayNames(locale, { type: "currency" }))
 
 /** Capitalized like other menu items. */
 export function currencyName(code: string, locale: string): string {
-  let names = currencyNames.get(locale)
-  if (!names) {
-    names = new Intl.DisplayNames(locale, { type: "currency" })
-    currencyNames.set(locale, names)
-  }
-  const name = names.of(code) ?? code
+  const name = namesOf(locale).of(code) ?? code
   return name.charAt(0).toLocaleUpperCase(locale) + name.slice(1)
 }
 

@@ -20,6 +20,7 @@ import {
   availableCommands,
   commandSections,
   COMMANDS,
+  createMatches,
   rankChoices,
   SUGGESTED,
   type Command,
@@ -29,7 +30,7 @@ import {
 } from "@/search/commands"
 import { backspaceStep, escapeStep, leadsIntoCommands, leaveStep, type LeaveStep, type PaletteView } from "@/search/flow"
 import { fetchCardView, warmSearch } from "@/search/host"
-import { activeIndex, NO_COUNTS, NO_FILTERS, searchView, settledActive, taggedPages, tagList, tagView, tokensOf, type Filters } from "@/search/model"
+import { activeIndex, hasFilters, NO_COUNTS, NO_FILTERS, searchView, settledActive, taggedPages, tagList, tagView, tokensOf, type Filters } from "@/search/model"
 import { readRecent, resolveRecent } from "@/search/recent"
 import { scopeFor } from "@/search/score"
 import { canOpenInTab, canPeek, type GroupKey, type Hit, type Scope } from "@/search/types"
@@ -199,8 +200,11 @@ function PaletteBody() {
         ...(suggested.length > 0 ? [{ key: "suggested", label: t("GlobalSearch", "GroupSuggested"), rows: commandRows(suggested) }] : []),
       ]
     }
-    return (results?.groups ?? []).map((group) => ({ key: group.key, label: t("GlobalSearch", GROUP_LABEL[group.key]), rows: hitRows(group.hits) }))
-  }, [view, scope, tagFilter, searching, query, trimmed, pool.hits, pool.hasDecks, recentRefs, results, runner, byAction, t])
+    const found = (results?.groups ?? []).map((group) => ({ key: group.key, label: t("GlobalSearch", GROUP_LABEL[group.key]), rows: hitRows(group.hits) }))
+    // No create row while the host search is pending. Return could create a page just before a result appears.
+    const create = host.pending || filters.chip || hasFilters(filters) ? [] : createMatches(entries, trimmed)
+    return create.length > 0 ? [...found, { key: "create", label: t("GlobalSearch", "GroupCreate"), rows: commandRows(create) }] : found
+  }, [view, scope, tagFilter, searching, query, trimmed, pool.hits, pool.hasDecks, recentRefs, results, host.pending, filters, runner, byAction, t])
 
   const flat = useMemo(() => sections.flatMap((section) => section.rows), [sections])
   const keys = useMemo(() => flat.map((row) => row.key), [flat])
@@ -208,10 +212,16 @@ function PaletteBody() {
   const active = at >= 0 ? flat[at] : undefined
   const autoActive = Boolean(trimmed) || Boolean(scope) || Boolean(tagFilter)
 
+  // A create row is highlighted only while there are no results. The highlight moves to a result that arrives.
+  // Return would otherwise create something.
+  const settledOn = useRef<string | null>(null)
   useEffect(() => {
-    const next = settledActive(keys, activeKey, autoActive)
-    if (next !== activeKey) setActiveKey(next)
-  }, [keys, activeKey, autoActive])
+    const givesWay = searching && activeKey !== null && activeKey === settledOn.current && activeKey.startsWith("command:")
+    const next = settledActive(keys, givesWay ? null : activeKey, autoActive)
+    if (next === activeKey) return
+    settledOn.current = next
+    setActiveKey(next)
+  }, [keys, activeKey, autoActive, searching])
 
   useEffect(() => {
     if (at >= 0) listRef.current?.querySelector<HTMLElement>(`[data-index="${at}"]`)?.scrollIntoView({ block: "nearest" })
@@ -320,6 +330,7 @@ function PaletteBody() {
       if (flat.length === 0) return
       const down = event.key === "ArrowDown"
       const next = at < 0 ? (down ? 0 : flat.length - 1) : (at + (down ? 1 : -1) + flat.length) % flat.length
+      settledOn.current = null
       setActiveKey(flat[next].key)
     } else if (event.key === "Enter") {
       if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return
@@ -391,7 +402,10 @@ function PaletteBody() {
       id: `${listId}-${index}`,
       index,
       active: index === at,
-      onHover: (i: number) => setActiveKey(flat[i].key),
+      onHover: (i: number) => {
+        settledOn.current = null
+        setActiveKey(flat[i].key)
+      },
       onPick: (i: number, how: OpenHow) => runRow(flat[i], how),
       key: row.key,
     }

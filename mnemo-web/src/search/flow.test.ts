@@ -41,6 +41,7 @@ describe("leadsIntoCommands", () => {
   it("turns a leading > into the token", () => {
     expect(leadsIntoCommands(SEARCH, null, "", ">")).toBe(true)
     expect(leadsIntoCommands(SEARCH, null, "", ">new")).toBe(true)
+    expect(leadsIntoCommands(SEARCH, null, "typed before", ">")).toBe(true)
   })
 
   it("leaves a > typed later, or inside a mode, as text", () => {

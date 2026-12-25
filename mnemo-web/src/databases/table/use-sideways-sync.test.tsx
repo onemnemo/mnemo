@@ -6,8 +6,6 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 import { useSidewaysSync } from "./use-sideways-sync"
 
-;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
-
 let host: HTMLElement
 let root: Root | null = null
 let sync: ReturnType<typeof useSidewaysSync>
@@ -57,7 +55,7 @@ describe("useSidewaysSync", () => {
     expect(strip("head").scrollLeft).toBe(120)
   })
 
-  it("does not pull the body back when the header reports a position the body has already left", () => {
+  it("ignores a header position the body has left", () => {
     mount()
     const head = strip("head")
     const body = strip("body")

@@ -7,14 +7,18 @@ import { SearchField } from "@/components/ui/search-field"
 import { useT } from "@/i18n/useT"
 import { isComposingKey } from "@/lib/composing"
 
-import type { DatabaseSchema } from "../model/schema"
+import { usablePropertyOf } from "../model/registry"
+import type { DatabaseSchema, ViewFilter, ViewSort } from "../model/schema"
 import type { OpenPill } from "./FilterBar"
+import { propertyLabel } from "./column-edits"
 import { pickableProperties } from "./filter-model"
 import { PropertyMenu } from "./PropertyMenu"
 import type { ViewActions } from "./use-view-actions"
 
 /** Debounce in ms. */
 const SEARCH_DELAY = 150
+
+const ACTIVE_CLASS = "text-accent-ink hover:text-accent-ink data-[state=open]:text-accent-ink"
 
 /** The search text is not saved. */
 function ToolbarSearch({ initial, onSearch, onClose }: { initial: string; onSearch: (text: string) => void; onClose: () => void }) {
@@ -48,10 +52,11 @@ function ToolbarSearch({ initial, onSearch, onClose }: { initial: string; onSear
 export function ViewToolbar({
   schema,
   actions,
-  filterCount,
-  sortCount,
+  filters,
+  sorts,
   searchOpen,
   search,
+  barOpen,
   onToggleBar,
   onOpenPill,
   onSearchOpen,
@@ -60,10 +65,11 @@ export function ViewToolbar({
   schema: DatabaseSchema
   /** Null if the table cannot be edited. Filter and Sort then show only if the view has any. */
   actions: ViewActions | null
-  filterCount: number
-  sortCount: number
+  filters: readonly ViewFilter[]
+  sorts: readonly ViewSort[]
   searchOpen: boolean
   search: string
+  barOpen: boolean
   onToggleBar: () => void
   onOpenPill: (pill: OpenPill) => void
   /** Closing the field also clears the search. */
@@ -71,41 +77,62 @@ export function ViewToolbar({
   onSearch: (text: string) => void
 }) {
   const t = useT()
+  // Only the color shows that a button is active. Its description names the properties.
+  const namesOf = (items: readonly { readonly propertyId?: string }[]) =>
+    items.flatMap((item) => {
+      const property = usablePropertyOf(schema, item.propertyId)
+      return property ? [propertyLabel(property, t)] : []
+    }).join(", ")
   return (
     <>
-      {actions ? (
-        <>
-          {filterCount === 0 ? (
-            <PropertyMenu
-              properties={pickableProperties(schema)}
-              align="end"
-              onPick={(property) =>
-                void actions.addFilter(property).then((id) => {
-                  if (id !== null) onOpenPill({ kind: "filter", id })
-                })
-              }
-            >
-              <IconButton icon="list-filter" iconSize={16} label={t("NotesEditor", "DatabaseFilterButton")} />
-            </PropertyMenu>
-          ) : (
-            <IconButton icon="list-filter" iconSize={16} label={t("NotesEditor", "DatabaseFilterButton")} onClick={onToggleBar} />
-          )}
-          {sortCount === 0 ? (
-            <PropertyMenu
-              properties={pickableProperties(schema)}
-              align="end"
-              onPick={(property) =>
-                void actions.addSort(property.id).then((ok) => {
-                  if (ok) onOpenPill({ kind: "sort" })
-                })
-              }
-            >
-              <IconButton icon="arrow-up-down" iconSize={16} label={t("NotesEditor", "DatabaseSortButton")} />
-            </PropertyMenu>
-          ) : (
-            <IconButton icon="arrow-up-down" iconSize={16} label={t("NotesEditor", "DatabaseSortButton")} onClick={() => onOpenPill({ kind: "sort" })} />
-          )}
-        </>
+      {filters.length > 0 ? (
+        <IconButton
+          icon="list-filter"
+          iconSize={16}
+          label={t("NotesEditor", "DatabaseFilterButton")}
+          aria-description={namesOf(filters)}
+          aria-expanded={barOpen}
+          data-active=""
+          className={ACTIVE_CLASS}
+          onClick={onToggleBar}
+        />
+      ) : actions ? (
+        <PropertyMenu
+          properties={pickableProperties(schema)}
+          align="end"
+          onPick={(property) =>
+            void actions.addFilter(property).then((id) => {
+              if (id !== null) onOpenPill({ kind: "filter", id })
+            })
+          }
+        >
+          <IconButton icon="list-filter" iconSize={16} label={t("NotesEditor", "DatabaseFilterButton")} />
+        </PropertyMenu>
+      ) : null}
+      {sorts.length > 0 ? (
+        <IconButton
+          icon="arrow-up-down"
+          iconSize={16}
+          label={t("NotesEditor", "DatabaseSortButton")}
+          aria-description={namesOf(sorts)}
+          aria-expanded={barOpen}
+          data-active=""
+          className={ACTIVE_CLASS}
+          // If the bar is already open for filters this opens the sorts. It does not close the bar.
+          onClick={() => (barOpen && filters.length > 0 && actions ? onOpenPill({ kind: "sort" }) : onToggleBar())}
+        />
+      ) : actions ? (
+        <PropertyMenu
+          properties={pickableProperties(schema)}
+          align="end"
+          onPick={(property) =>
+            void actions.addSort(property.id).then((ok) => {
+              if (ok) onOpenPill({ kind: "sort" })
+            })
+          }
+        >
+          <IconButton icon="arrow-up-down" iconSize={16} label={t("NotesEditor", "DatabaseSortButton")} />
+        </PropertyMenu>
       ) : null}
       {searchOpen ? (
         <ToolbarSearch initial={search} onSearch={onSearch} onClose={() => onSearchOpen(false)} />

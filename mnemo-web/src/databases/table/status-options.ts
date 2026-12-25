@@ -1,5 +1,3 @@
-/** The options a status column starts with. Pure. */
-
 import type { NewDatabaseOptionDto } from "@/api/types"
 
 import type { Property } from "../model/schema"

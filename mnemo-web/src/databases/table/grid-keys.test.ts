@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { IDLE, indexOfActive, isMultiCell, rangeBetween, rangeOf, reduceGridKey, scrollToReveal, type GridKeyInput, type GridLayout, type GridState } from "./grid-keys"
+import { IDLE, indexOfActive, isMultiCell, rangeBetween, rangeOf, reduceGridKey, sameCell, scrollToReveal, type GridKeyInput, type GridLayout, type GridState } from "./grid-keys"
 
 const layout: GridLayout = { rowIds: ["a", "b", "c"], columnIds: ["title", "qty", "st"], titleColumnId: "title", editable: true }
 const key = (name: string, extra: Partial<GridKeyInput> = {}): GridKeyInput => ({ key: name, shift: false, primary: false, other: false, ...extra })
@@ -53,6 +53,32 @@ describe("moving", () => {
   })
 })
 
+describe("a row shown in several groups", () => {
+  // Grouped by a multi-select. "b" has both options.
+  const grouped: GridLayout = { ...layout, rowIds: ["a", "b", "b", "c"], groupKeys: ["x", "x", "y", "y"] }
+  const inGroup = (rowId: string, groupKey: string) => ({ rowId, groupKey, columnId: "qty" })
+
+  it("steps through each copy and past the last", () => {
+    let state: GridState = { active: inGroup("a", "x"), editing: false }
+    const seen = [1, 2, 3].map(() => {
+      state = reduceGridKey(state, key("ArrowDown"), grouped).state
+      return state.active
+    })
+    expect(seen).toEqual([inGroup("b", "x"), inGroup("b", "y"), inGroup("c", "y")])
+  })
+
+  it("ranges from one copy to the other", () => {
+    const state = rangeBetween(inGroup("b", "x"), inGroup("b", "y"))
+    expect(rangeOf(state, grouped)).toEqual({ rowFrom: 1, rowTo: 2, columnFrom: 1, columnTo: 1 })
+  })
+
+  it("follows a row whose value moved it to another group", () => {
+    expect(indexOfActive({ active: inGroup("c", "x"), editing: false }, grouped)).toEqual({ row: 3, column: 1 })
+    expect(sameCell(grouped, inGroup("c", "x"), inGroup("c", "y"))).toBe(true)
+    expect(sameCell(grouped, inGroup("b", "x"), inGroup("b", "y"))).toBe(false)
+  })
+})
+
 describe("Return", () => {
   it("starts editing the title cell", () => {
     const result = reduceGridKey(at("b", "title"), key("Enter"), layout)
@@ -87,14 +113,20 @@ describe("Return", () => {
 })
 
 describe("Escape", () => {
-  it("cancels an edit, then clears the active cell and selects its row", () => {
+  it("cancels an edit, then clears the active cell", () => {
     const cancelled = reduceGridKey(at("b", "title", true), key("Escape"), layout)
     expect(cancelled.state).toEqual(at("b", "title"))
     expect(cancelled.effects).toEqual([{ kind: "cancel" }])
     const cleared = reduceGridKey(cancelled.state, key("Escape"), layout)
     expect(cleared.state).toEqual(IDLE)
     expect(cleared.handled).toBe(true)
-    expect(cleared.effects).toEqual([{ kind: "select", rowId: "b" }])
+    expect(cleared.effects).toEqual([])
+  })
+
+  it("leaves ticking a row to Shift+Space, which keeps the cell", () => {
+    const ticked = reduceGridKey(at("b", "qty"), key(" ", { shift: true }), layout)
+    expect(ticked.state).toEqual(at("b", "qty"))
+    expect(ticked.effects).toEqual([{ kind: "tick", rowId: "b" }])
   })
 
   it("is not the grid's when nothing is active", () => {
@@ -193,7 +225,7 @@ describe("ranges", () => {
     expect(collapsed.state.active).toEqual(pos("b", "qty"))
     expect(collapsed.state.anchor).toBeUndefined()
     expect(collapsed.effects).toEqual([])
-    expect(reduceGridKey(collapsed.state, key("Escape"), big).effects).toEqual([{ kind: "select", rowId: "b" }])
+    expect(reduceGridKey(collapsed.state, key("Escape"), big).state).toEqual(IDLE)
   })
 
   it("collapses to the active cell when the anchor leaves the layout", () => {
@@ -222,12 +254,12 @@ describe("ranges", () => {
     expect(result.state.anchor).toBeUndefined()
   })
 
-  it("leaves a stale anchor alone on Escape so the first Escape still leaves the cell", () => {
+  it("ignores a stale anchor on Escape", () => {
     const stale: GridState = { active: pos("b", "qty"), anchor: pos("zz", "qty"), editing: false }
-    expect(reduceGridKey(stale, key("Escape"), big).effects).toEqual([{ kind: "select", rowId: "b" }])
+    expect(reduceGridKey(stale, key("Escape"), big).state).toEqual(IDLE)
   })
 
-  it("ranges over the rows and columns the layout holds, so rows and columns left out are never in it", () => {
+  it("ranges only over rows and columns in the layout", () => {
     const filtered: GridLayout = { rowIds: ["a", "c"], columnIds: ["title", "st"], titleColumnId: "title", editable: true }
     const state: GridState = { active: pos("c", "st"), anchor: pos("a", "title"), editing: false }
     expect(rangeOf(state, filtered)).toEqual({ rowFrom: 0, rowTo: 1, columnFrom: 0, columnTo: 1 })

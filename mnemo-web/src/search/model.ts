@@ -19,7 +19,7 @@ export interface Filters {
 
 export const NO_FILTERS: Filters = { chip: null, titleOnly: false, edited: null }
 
-function hasFilters(filters: Filters): boolean {
+export function hasFilters(filters: Filters): boolean {
   return filters.titleOnly || filters.edited !== null
 }
 

@@ -1,5 +1,3 @@
-/** The content of the Add property popover: a name field over the types in two columns. Choosing a type adds the property. */
-
 import { useEffect, useRef, useState } from "react"
 
 import { AppIcon } from "@/components/icon/AppIcon"

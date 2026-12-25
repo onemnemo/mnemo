@@ -11,12 +11,10 @@ import type { DatabaseDto, DatabaseRowDto } from "@/api/types"
 import { useI18nStore } from "@/i18n/store"
 
 import { databaseKey, databaseRowsKey, rowFromDto } from "../api"
+import { STAMP } from "../layout/view-test-support"
 import { resetRowsCacheForTests } from "../rows-cache"
 import { DatabaseView } from "./DatabaseView"
 
-;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
-
-const STAMP = "2026-12-05T08:00:00.0000000+00:00"
 const databaseDto: DatabaseDto = {
   id: "db",
   title: "Reading list",

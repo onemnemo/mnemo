@@ -1,5 +1,3 @@
-/** The Edit properties panel: show or hide each column of this view, restore deleted properties or delete them for good. */
-
 import { AppIcon } from "@/components/icon/AppIcon"
 import { IconButton } from "@/components/ui/icon-button"
 import { PopoverGroupLabel } from "@/components/ui/popover"

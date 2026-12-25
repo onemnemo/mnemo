@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest"
 
 import { decodeSchema, type Property, type View } from "../model/schema"
 import {
-  calcLabelKey,
   calculationsFor,
   clampWidth,
   copyName,
@@ -12,7 +11,6 @@ import {
   reorderTarget,
   slotLeft,
   sortOn,
-  TYPE_CHOICES,
   visibleIdsOf,
 } from "./column-edits"
 
@@ -72,16 +70,6 @@ describe("column drag", () => {
 })
 
 describe("labels and types", () => {
-  it("offers the 12 types other than title", () => {
-    expect(TYPE_CHOICES).toHaveLength(12)
-    expect(TYPE_CHOICES).not.toContain("title")
-  })
-
-  it("names a calculation key from its id", () => {
-    expect(calcLabelKey("count_not_empty")).toBe("DatabaseCalcCountNotEmpty")
-    expect(calcLabelKey("sum")).toBe("DatabaseCalcSum")
-  })
-
   it("reads the calculations of a type", () => {
     const number: Property = { id: "n", type: "number" }
     const check: Property = { id: "c", type: "check" }

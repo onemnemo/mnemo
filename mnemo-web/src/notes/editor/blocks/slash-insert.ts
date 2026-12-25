@@ -29,26 +29,9 @@ function isTableScenery(block: PMNode): boolean {
 }
 
 /**
- * A card stores only an id so the note must exist before the card is written.
- * Table cells are refused before create runs so no note is left unreferenced.
+ * These blocks store only an id. What they point at must exist before the block is written. Table cells are
+ * refused before create runs so nothing is left unreferenced.
  */
-export const insertPageBlock: SlashContribution['insert'] = async (state, dispatch, context) => {
-  const create = context?.services.notes?.createChild;
-  if (!create || !context) return;
-  const ctx = blockContext(state);
-  if (!ctx || isTableScenery(ctx.block)) return;
-
-  let referenceNoteId: string;
-  try {
-    referenceNoteId = await create();
-  } catch {
-    // With no note there is nothing to point at so nothing is inserted.
-    return;
-  }
-
-  insertAtomicBlock('page', { referenceNoteId })(context.currentState(), dispatch);
-};
-
 function insertAfterCreate(
   creator: (services: EditorServices) => (() => Promise<string>) | undefined,
   nodeName: string,
@@ -68,12 +51,11 @@ function insertAfterCreate(
       return;
     }
 
-    const live = context.currentState();
-    const liveCtx = blockContext(live);
-    if (!liveCtx || isTableScenery(liveCtx.block)) return;
-    insertAtomicBlock(nodeName, { [attrName]: id })(live, dispatch);
+    insertAtomicBlock(nodeName, { [attrName]: id })(context.currentState(), dispatch);
   };
 }
+
+export const insertPageBlock = insertAfterCreate((services) => services.notes?.createChild, 'page', 'referenceNoteId');
 
 /** Inserts a database held by this note. */
 export const insertDatabaseInline = insertAfterCreate(

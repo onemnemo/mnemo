@@ -15,13 +15,13 @@ import { read, readInstant, specOf } from "../model/registry"
 import type { Property } from "../model/schema"
 import { dateFormatOf, formatDateCell, formatInstantCell, formatNumberCell } from "./format"
 import { CellEditingContext } from "./cell-editing"
-import { linkTarget } from "./link-target"
+import { linkTarget, linkText } from "./link-target"
 import { statusGroupOf } from "./option-list"
 import { hueOf, optionOf } from "./option-tint"
 import { STATUS_GLYPH } from "./status-glyph"
 
 const MUTED = "truncate text-ink-3"
-const LINK = "truncate cursor-pointer text-accent-ink hover:underline"
+export const LINK = "truncate cursor-pointer text-accent-ink hover:underline"
 
 /** A status is a round pill with a group icon to set it apart from a select. A colour with no hue is drawn neutral. */
 export function OptionPill({ name, color, glyph }: { name: string; color: string | undefined; glyph?: IconName }) {
@@ -47,6 +47,17 @@ export function Pill({ property, optionId }: { property: Property; optionId: str
   const option = optionOf(property, optionId)
   if (option === undefined || option.deleted === true || option.name === undefined || option.name === "") return null
   return <OptionPill name={option.name} color={option.color} glyph={property.type === "status" ? STATUS_GLYPH[statusGroupOf(option)] : undefined} />
+}
+
+/** Laid out as inline text. A pill that does not fit is replaced by an ellipsis. */
+export function PillLine({ property, optionIds }: { property: Property; optionIds: readonly string[] }) {
+  return (
+    <span className="block min-w-0 truncate text-[13px] leading-5 text-ink-3 [&>*]:align-top [&>*+*]:ml-1">
+      {optionIds.map((id) => (
+        <Pill key={id} property={property} optionId={id} />
+      ))}
+    </span>
+  )
 }
 
 function describeRaw(value: unknown): string {
@@ -103,7 +114,7 @@ function Typed({ cell, rowId, property, locale }: { cell: CellValue; rowId: stri
           <span className="truncate">{cell.value}</span>
         ) : (
           <span data-cell-link className={LINK}>
-            {cell.value}
+            {linkText(property.type, cell.value)}
           </span>
         )
       }
@@ -113,13 +124,7 @@ function Typed({ cell, rowId, property, locale }: { cell: CellValue; rowId: stri
     case "option":
       return cell.optionId === "" ? null : <Pill property={property} optionId={cell.optionId} />
     case "multi":
-      return (
-        <span className="flex min-w-0 items-center gap-1 overflow-hidden">
-          {cell.optionIds.map((id) => (
-            <Pill key={id} property={property} optionId={id} />
-          ))}
-        </span>
-      )
+      return <PillLine property={property} optionIds={cell.optionIds} />
     case "date":
       return <span className="truncate">{formatDateCell(cell.value, locale, property.config?.hour12, dateFormatOf(property.config))}</span>
     case "check":

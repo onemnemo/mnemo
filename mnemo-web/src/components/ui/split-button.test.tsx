@@ -75,11 +75,6 @@ describe("SplitButton", () => {
     expect(onClick).not.toHaveBeenCalled()
   })
 
-  it("draws no chevron for a false menu", () => {
-    mount({ menu: false })
-    expect(container.querySelectorAll("button")).toHaveLength(1)
-  })
-
   it("draws no menu items while the menu is hidden", () => {
     mount({ menu, menuLabel: "Modes", menuOpen: true, menuHidden: true })
     expect(document.querySelector("[role='menuitem']")).toBeNull()

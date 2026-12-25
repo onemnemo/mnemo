@@ -117,7 +117,7 @@ export interface DatabaseCreateServices {
 }
 
 /** The blocks a delete took out of a note, for as long as the delete can be undone. */
-export interface DeletedDatabaseBlocks {
+interface DeletedDatabaseBlocks {
   /** Returns the blocks to the note. False when the note is closed. */
   putBack(): boolean;
   /** Whether the block of this database is in the note again, by an undo or a paste. */

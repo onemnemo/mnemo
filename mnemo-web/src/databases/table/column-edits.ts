@@ -1,5 +1,3 @@
-/** Pure helpers for the column edits a table header offers: orders, drag targets, labels. */
-
 import type { TranslateFn } from "@/i18n/types"
 
 import { PROPERTY_TYPE_NAMES, specOf } from "../model/registry"

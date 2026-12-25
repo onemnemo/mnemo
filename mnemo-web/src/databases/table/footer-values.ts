@@ -1,5 +1,3 @@
-/** How a footer calculation is written. Pure: the locale is an input. */
-
 import type { Property } from "../model/schema"
 import { decimalsOf, formatNumberCell } from "./format"
 

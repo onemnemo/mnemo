@@ -64,12 +64,12 @@ describe("fittingSlots", () => {
 
   it("drops whole properties from the end as the row gets narrower", () => {
     // 200 for the title and 16 before each slot. The width does not include the row padding.
-    expect(fittingSlots(slots, 574)).toBe(3)
-    expect(fittingSlots(slots, 573)).toBe(2)
+    expect(fittingSlots(slots, 558)).toBe(3)
+    expect(fittingSlots(slots, 557)).toBe(2)
     expect(fittingSlots(slots, 480)).toBe(2)
   })
 
-  it("lets the title give way on a phone, so the first property still shows", () => {
+  it("shrinks the title on a phone to keep the first property", () => {
     expect(fittingSlots(slots, 340)).toBe(2)
     expect(fittingSlots(slots, 262)).toBe(1)
     expect(fittingSlots(slots, 200)).toBe(0)
