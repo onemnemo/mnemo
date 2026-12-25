@@ -16,6 +16,8 @@ release takes in the sections of its own betas and release candidates.
 
 ## Unreleased
 
+## 0.10.0-rc.2
+
 ### Changed
 
 - **Databases.** Web links open from lists and boards, and show without `https://`.
