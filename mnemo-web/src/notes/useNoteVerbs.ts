@@ -3,11 +3,11 @@ import type { NoteSummaryDto } from '@/api/types';
 import type { IconName } from '@/components/icon/icon-registry';
 import { useRowVerbs } from '@/databases/use-row-verbs';
 import { useT } from '@/i18n/useT';
+import { toast } from '@/stores/toast';
 import { useUndoDelete } from '@/trash/undo';
 
-import { readCachedNoteDatabase, readNoteSummary, useDeleteNote, useDuplicateNote, useUpdateNoteMetadata } from './api';
+import { readCachedNoteDatabase, useDeleteNote, useDuplicateNote, useUpdateNoteMetadata } from './api';
 import { saveOpenNote } from './save/open-note';
-import { metadataUpdateOf } from './note-metadata';
 import { useNoteTransfer } from './transfer/store';
 
 export interface NoteVerb {
@@ -42,18 +42,22 @@ export function useNoteVerbs({ id, title, favourite, note, beforeDelete, deleteF
   const rowVerbs = useRowVerbs();
   const openTransfer = useNoteTransfer((state) => state.open);
 
-  const toggleFavourite = async () => {
-    const summary = note ?? (await readNoteSummary(id));
-    if (summary) await updateNote.mutateAsync(metadataUpdateOf(summary, { isFavorite: !favourite }));
-  };
+  const toggleFavourite = () => void updateNote.mutateAsync({ id, isFavorite: !favourite });
 
   // A database row is copied and deleted through its database. The database's undo restores it.
   const rowDatabase = () => (note ? note.databaseId : readCachedNoteDatabase(id));
 
+  // The host reads the stored note. Text that could not be saved would be missing from a copy and lost with a deleted page.
+  const savedFirst = async (): Promise<boolean> => {
+    if (await saveOpenNote(id)) return true;
+    toast.warning(nt('SaveLostTitle', { 0: title }));
+    return false;
+  };
+
   const duplicate = async () => {
+    if (!(await savedFirst())) return;
     const databaseId = rowDatabase();
     if (databaseId) {
-      await saveOpenNote(id);
       const row = await rowVerbs.duplicate(databaseId, id);
       if (row) navigate('notes', row.noteId);
       return;
@@ -63,6 +67,7 @@ export function useNoteVerbs({ id, title, favourite, note, beforeDelete, deleteF
   };
 
   const remove = async () => {
+    if (!(await savedFirst())) return;
     const databaseId = rowDatabase();
     beforeDelete?.();
     if (databaseId) {
@@ -84,7 +89,7 @@ export function useNoteVerbs({ id, title, favourite, note, beforeDelete, deleteF
     favourite: {
       label: favourite ? nt('Unfavourite') : nt('Favourite'),
       icon: favourite ? 'common/star-filled' : 'common/star',
-      run: () => void toggleFavourite(),
+      run: toggleFavourite,
     },
     duplicate: { label: nt('Duplicate'), icon: 'common/copy', run: () => void duplicate() },
     export: {

@@ -10,12 +10,15 @@ import type { NoteSummaryDto } from '@/api/types';
 import { navigate } from '@/app/router';
 import { modelOf } from '@/app/tabs/model';
 import { useTabs } from '@/app/tabs/store';
+import { toast } from '@/stores/toast';
 
+import { registerOpenNote } from '../save/open-note';
 import { PaneActions } from './PaneActions';
 
 vi.mock('@/i18n/useT', () => ({ useT: () => (_ns: string, key: string) => (key.endsWith('_other') ? `${key}!` : key) }));
 vi.mock('@/app/router', () => ({ navigate: vi.fn() }));
-vi.mock('@/api/client', () => ({
+vi.mock('@/api/client', async (original) => ({
+  ...(await original<object>()),
   apiFetch: () => Promise.reject(new Error('no requests from this test')),
   apiSend: () => Promise.reject(new Error('no requests from this test')),
 }));
@@ -34,12 +37,14 @@ vi.mock('@/settings/store', () => ({
 }));
 vi.mock('@/trash/undo', () => ({ useUndoDelete: () => () => {} }));
 const deleteNote = vi.hoisted(() => vi.fn());
+const duplicateNote = vi.hoisted(() => vi.fn());
 const rowVerbs = vi.hoisted(() => ({ trash: vi.fn(), duplicate: vi.fn() }));
 vi.mock('@/databases/use-row-verbs', () => ({ useRowVerbs: () => rowVerbs }));
 vi.mock('../api', () => ({
   useDeleteNote: () => ({ mutateAsync: deleteNote }),
-  useDuplicateNote: () => ({ mutateAsync: vi.fn() }),
+  useDuplicateNote: () => ({ mutateAsync: duplicateNote }),
   useUpdateNoteMetadata: () => ({ mutateAsync: vi.fn() }),
+  useRenameNote: () => ({ mutateAsync: vi.fn() }),
 }));
 vi.mock('../pdf/store', () => ({
   useNotePdf: (select: (state: { open: unknown }) => unknown) => select({ open: () => {} }),
@@ -65,6 +70,7 @@ let root: Root;
 
 beforeEach(() => {
   deleteNote.mockReset();
+  duplicateNote.mockReset();
   container = document.createElement('div');
   document.body.appendChild(container);
   root = createRoot(container);
@@ -213,3 +219,22 @@ it('switches the page of a database between the two widths, and hides the width 
   expect(widthRow()).toBe(true);
   expect(button()!.title).toBe('FullWidth');
 });
+
+it.each([['DeleteNote', deleteNote], ['Duplicate', duplicateNote]])(
+  'stops %s and says so when the newest text could not be saved',
+  async (label, request) => {
+    const warning = vi.spyOn(toast, 'warning').mockReturnValue('');
+    const unregister = registerOpenNote(NOTE.id, async () => ({ status: 'conflict', ver: 2 }));
+    try {
+      const rows = openMenu();
+      const row = rows.find((_, index) => labelAt(rows, index) === label) as HTMLElement;
+      await act(async () => row.click());
+
+      expect(request).not.toHaveBeenCalled();
+      expect(warning).toHaveBeenCalledWith('SaveLostTitle');
+    } finally {
+      unregister();
+      warning.mockRestore();
+    }
+  },
+);
