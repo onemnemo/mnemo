@@ -23,7 +23,7 @@ internal static class DatabaseHolder
         Title = title,
         FolderId = folderId,
         Order = order,
-        Blocks = [new Block { Type = BlockType.Database, Payload = new DatabasePayload(databaseId), Spans = [InlineSpan.Plain(string.Empty)] }],
+        Blocks = [Block.ForDatabase(databaseId)],
     };
 
     /// <summary>Whether the body is the database's block and nothing else, blank lines aside.</summary>

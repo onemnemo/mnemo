@@ -13,7 +13,7 @@ internal sealed class NoteSidMigrationHarness : IAsyncDisposable
 {
     private readonly string _directory;
 
-    private NoteSidMigrationHarness(bool blockRows)
+    private NoteSidMigrationHarness(bool blockRows, Mnemo.Core.Identity.SidGenerator? sids = null)
     {
         _directory = Path.Combine(Path.GetTempPath(), "mnemo-sid-tests", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(_directory);
@@ -21,7 +21,7 @@ internal sealed class NoteSidMigrationHarness : IAsyncDisposable
 
         Logger = new RecordingLogger();
         Storage = new SqliteStorageProvider(Logger, DatabasePath);
-        Store = new NoteCommitStore(Logger, DatabasePath, blockRows: blockRows);
+        Store = new NoteCommitStore(Logger, DatabasePath, sids, blockRows: blockRows);
         Notes = new NoteService(Storage, Store, Store, Store);
         LibraryStore = new LibraryStore(Logger, DatabasePath);
         Folders = new NoteFolderService(LibraryStore);
@@ -29,9 +29,9 @@ internal sealed class NoteSidMigrationHarness : IAsyncDisposable
     }
 
     /// <summary>Builds the harness with a database participant like the host does.</summary>
-    public static async Task<NoteSidMigrationHarness> CreateAsync(bool blockRows = false)
+    public static async Task<NoteSidMigrationHarness> CreateAsync(bool blockRows = false, Mnemo.Core.Identity.SidGenerator? sids = null)
     {
-        var harness = new NoteSidMigrationHarness(blockRows);
+        var harness = new NoteSidMigrationHarness(blockRows, sids);
         await new DatabaseStore(harness.Store, harness.Logger).InitializeAsync();
         return harness;
     }

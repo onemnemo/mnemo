@@ -188,6 +188,9 @@ public sealed class NotesMnemoFormatAdapterProofingTests
         public Task<IReadOnlyList<NoteSummary>> GetAllNoteSummariesAsync()
             => Task.FromResult<IReadOnlyList<NoteSummary>>([.. _notes.Values.Select(NoteSummary.FromNote)]);
 
+        public Task<int> GetNextNoteOrderAsync(string? folderId, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
         public Task<Note?> GetNoteAsync(string noteId)
             => Task.FromResult(_notes.TryGetValue(noteId, out var note) ? note : null);
 

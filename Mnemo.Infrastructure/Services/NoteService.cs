@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Mnemo.Core.Models;
 using Mnemo.Core.Services;
@@ -72,6 +73,9 @@ public class NoteService : INoteService
         // Sorted here because timestamp text sorts by how each row was stamped. The sort is stable.
         return [.. summaries.OrderByDescending(n => n.ModifiedAt)];
     }
+
+    public Task<int> GetNextNoteOrderAsync(string? folderId, CancellationToken cancellationToken = default) =>
+        _summaries.NextOrderAsync(folderId, cancellationToken);
 
     public async Task<Note?> GetNoteAsync(string noteId)
     {

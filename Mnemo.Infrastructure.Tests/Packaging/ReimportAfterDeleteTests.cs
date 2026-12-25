@@ -196,6 +196,9 @@ public sealed class ReimportAfterDeleteTests
         public Task<IReadOnlyList<NoteSummary>> GetAllNoteSummariesAsync() =>
             Task.FromResult<IReadOnlyList<NoteSummary>>(Array.Empty<NoteSummary>());
 
+        public Task<int> GetNextNoteOrderAsync(string? folderId, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
         public Task<Note?> GetNoteAsync(string noteId) => Task.FromResult<Note?>(null);
 
         public Task<Result> SaveNoteAsync(Note note)

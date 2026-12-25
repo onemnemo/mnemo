@@ -29,16 +29,13 @@ namespace Mnemo.Host.Databases;
 /// </summary>
 public static class DatabaseEndpoints
 {
-    public static void MapDatabases(this IEndpointRouteBuilder endpoints)
+    public static void MapDatabases(this IEndpointRouteBuilder app)
     {
-        endpoints.MapPost("/api/databases", CreateAsync)
-            .RequireNotesMigrated()
-            .RequireLibraryReady()
-            .RequireDatabaseCreation();
+        var endpoints = app.MapGroup(string.Empty).RequireNotesMigrated().RequireLibraryReady();
 
-        endpoints.MapGet("/api/databases", ListAsync)
-            .RequireNotesMigrated()
-            .RequireLibraryReady();
+        endpoints.MapPost("/api/databases", CreateAsync).RequireDatabaseCreation();
+
+        endpoints.MapGet("/api/databases", ListAsync);
 
         endpoints.MapGet("/api/databases/{id}", async (
             string id,
@@ -51,7 +48,7 @@ public static class DatabaseEndpoints
                 return UnknownDatabase(id);
 
             return Results.Ok(await ToDtoAsync(record, databases, notes, cancellationToken).ConfigureAwait(false));
-        }).RequireNotesMigrated().RequireLibraryReady();
+        });
 
         endpoints.MapPut("/api/databases/{id}/title", async (
             string id,
@@ -84,7 +81,7 @@ public static class DatabaseEndpoints
             return Results.Ok(before is not null && SchemaPrevious.Describe(before, updated) is { } previous
                 ? dto with { Previous = System.Text.Json.JsonSerializer.SerializeToElement(previous) }
                 : dto);
-        }).RequireNotesMigrated().RequireLibraryReady();
+        });
 
         endpoints.MapGet("/api/databases/{id}/rows", async (
             string id,
@@ -92,11 +89,15 @@ public static class DatabaseEndpoints
             IDatabaseStore databases,
             CancellationToken cancellationToken) =>
         {
-            var limit = int.MaxValue;
-            if (http.Request.Query.TryGetValue("limit", out var raw)
-                && (!int.TryParse(raw.ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out limit) || limit is < 1 or > MaxRowLimit))
+            if (http.Request.Query.TryGetValue("limit", out var raw))
             {
-                return Results.BadRequest(new ErrorDto("invalid_limit", $"The limit must be a whole number from 1 to {MaxRowLimit}."));
+                if (!int.TryParse(raw.ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out var limit) || limit is < 1 or > MaxRowLimit)
+                    return Results.BadRequest(new ErrorDto("invalid_limit", $"The limit must be a whole number from 1 to {MaxRowLimit}."));
+                if (await databases.ListFirstRowsAsync(id, limit, cancellationToken).ConfigureAwait(false) is not { } first)
+                    return UnknownDatabase(id);
+
+                http.Response.Headers[TotalCountHeader] = first.Total.ToString(CultureInfo.InvariantCulture);
+                return Results.Ok(first.Rows.Select(row => DatabaseRowDto.FromModel(row, held: false)).ToList());
             }
 
             if (await databases.GetAsync(id, cancellationToken).ConfigureAwait(false) is not { } record)
@@ -104,8 +105,8 @@ public static class DatabaseEndpoints
 
             var rows = DatabaseTables.InFirstViewOrder(record, await databases.ListRowsAsync(id, cancellationToken).ConfigureAwait(false));
             http.Response.Headers[TotalCountHeader] = rows.Count.ToString(CultureInfo.InvariantCulture);
-            return Results.Ok(rows.Take(limit).Select(row => DatabaseRowDto.FromModel(row, held: false)).ToList());
-        }).RequireNotesMigrated().RequireLibraryReady();
+            return Results.Ok(rows.Select(row => DatabaseRowDto.FromModel(row, held: false)).ToList());
+        });
 
         endpoints.MapGet("/api/databases/{id}/rows/{noteId}", async (
             string id,
@@ -121,7 +122,7 @@ public static class DatabaseEndpoints
             return row is null || row.DatabaseId != id
                 ? UnknownRow(noteId)
                 : Results.Ok(await ToDtoAsync(row, trash, cancellationToken).ConfigureAwait(false));
-        }).RequireNotesMigrated().RequireLibraryReady();
+        });
 
         endpoints.MapPost("/api/databases/{id}/rows", async (
             string id,
@@ -156,10 +157,9 @@ public static class DatabaseEndpoints
             return result.IsSuccess
                 ? Results.Ok(DatabaseRowDto.FromModel(result.Value![0], held: false))
                 : Refuse(result.Failure!, id);
-        }).RequireNotesMigrated().RequireLibraryReady();
+        });
 
-        endpoints.MapPost("/api/databases/{id}/rows/{noteId}/duplicate", DuplicateRowAsync)
-            .RequireNotesMigrated().RequireLibraryReady();
+        endpoints.MapPost("/api/databases/{id}/rows/{noteId}/duplicate", DuplicateRowAsync);
 
         endpoints.MapPut("/api/databases/{id}/rows/{noteId}/cells", async (
             string id,
@@ -228,7 +228,7 @@ public static class DatabaseEndpoints
             return updated is null
                 ? UnknownRow(noteId)
                 : Results.Ok((await ToDtoAsync(updated, trash, cancellationToken).ConfigureAwait(false)) with { Previous = previous });
-        }).RequireNotesMigrated().RequireLibraryReady();
+        });
 
         endpoints.MapPut("/api/databases/{id}/rows/{noteId}/position", async (
             string id,
@@ -252,7 +252,7 @@ public static class DatabaseEndpoints
                 .PlaceRowAsync(noteId, viewId, Blank(body.AfterRowId), Blank(body.BeforeRowId), cancellationToken)
                 .ConfigureAwait(false);
             return await AnswerPlacedAsync(placed, id, trash, cancellationToken).ConfigureAwait(false);
-        }).RequireNotesMigrated().RequireLibraryReady();
+        });
 
         endpoints.MapPut("/api/databases/{id}/rows/{noteId}/position/restore", async (
             string id,
@@ -273,27 +273,20 @@ public static class DatabaseEndpoints
 
             var placed = await databases.RestoreRowPlaceAsync(noteId, viewId, body.Expect, body.Set, cancellationToken).ConfigureAwait(false);
             return await AnswerPlacedAsync(placed, id, trash, cancellationToken).ConfigureAwait(false);
-        }).RequireNotesMigrated().RequireLibraryReady();
+        });
 
-        endpoints.MapPost("/api/databases/{id}/duplicate", DuplicateAsync)
-            .RequireNotesMigrated()
-            .RequireLibraryReady()
-            .RequireDatabaseCreation();
+        endpoints.MapPost("/api/databases/{id}/duplicate", DuplicateAsync).RequireDatabaseCreation();
 
-        endpoints.MapPost("/api/databases/{id}/trash", TrashAsync)
-            .RequireNotesMigrated()
-            .RequireLibraryReady()
-            .RequireTrash();
+        endpoints.MapPost("/api/databases/{id}/trash", TrashAsync).RequireTrash();
 
-        endpoints.MapPost("/api/databases/{id}/rows/trash", TrashRowsAsync)
-            .RequireNotesMigrated()
-            .RequireLibraryReady()
-            .RequireTrash();
+        endpoints.MapPost("/api/databases/{id}/rows/trash", TrashRowsAsync).RequireTrash();
 
         endpoints.MapDatabaseBatch();
         endpoints.MapDatabaseSchemaRestore();
         endpoints.MapDatabaseCsvImport();
         endpoints.MapDatabaseSchema();
+        // Not gated, so a cancel always gets through.
+        app.MapDatabaseCsvCancel();
     }
 
     /// <summary>The most rows one request moves to the trash. Each row takes about four commits.</summary>
@@ -508,22 +501,13 @@ public static class DatabaseEndpoints
                     return Results.BadRequest(new ErrorDto("unknown_folder", $"No note folder '{folderId}'."));
             }
 
-            var existing = await notes.GetAllNoteSummariesAsync().ConfigureAwait(false);
             newHost = new Note
             {
                 Title = Blank(body.Title) ?? string.Empty,
                 FolderId = folderId,
                 ParentNoteId = parentNoteId,
-                Order = NoteTree.NextNoteOrder(existing, folderId),
-                Blocks =
-                [
-                    new Block
-                    {
-                        Type = BlockType.Database,
-                        Payload = new DatabasePayload(databaseId),
-                        Spans = [InlineSpan.Plain(string.Empty)],
-                    },
-                ],
+                Order = await notes.GetNextNoteOrderAsync(folderId, cancellationToken).ConfigureAwait(false),
+                Blocks = [Block.ForDatabase(databaseId)],
             };
             hostNoteId = newHost.NoteId;
         }
