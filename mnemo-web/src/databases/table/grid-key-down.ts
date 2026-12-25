@@ -66,7 +66,7 @@ function runCellAction(action: CellKeyAction, cell: GridPosition, context: GridK
 export function onGridKeyDown(event: KeyboardEvent<HTMLElement>, context: GridKeyContext): void {
   const { gridRef, live, stateRef, setGrid, finishEdit, onEditStart, propertyOf, planInput, typedWhileWaiting, ops, openActiveMenu, onSelectionChange } = context
   // Buffer keys typed before the new row's title field exists.
-  if (live.current.awaitingRow && event.target === event.currentTarget && !isComposingKey(event)) {
+  if (live.current.buffering && event.target === event.currentTarget && !isComposingKey(event)) {
     const plain = !event.ctrlKey && !event.metaKey && !event.altKey
     if (plain && event.key.length === 1) {
       event.preventDefault()
@@ -108,7 +108,7 @@ export function onGridKeyDown(event: KeyboardEvent<HTMLElement>, context: GridKe
     return
   }
   const idle = stateRef.current
-  if (event.target === event.currentTarget && !idle.editing && idle.active && !live.current.awaitingRow) {
+  if (event.target === event.currentTarget && !idle.editing && idle.active && !live.current.buffering) {
     const property = propertyOf(idle.active.columnId)
     // An input method starts composing on this key. Open the field now to receive the text.
     if (isComposingKey(event)) {

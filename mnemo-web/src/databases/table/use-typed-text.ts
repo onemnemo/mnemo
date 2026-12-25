@@ -11,7 +11,7 @@ export function useTypedText({
   gridRef,
   live,
   stateRef,
-  awaitingRow,
+  buffering,
   pendingEdit,
   entryIndexOf,
   propertyOf,
@@ -21,7 +21,7 @@ export function useTypedText({
   gridRef: RefObject<HTMLElement | null>
   live: RefObject<LiveGrid>
   stateRef: RefObject<GridState>
-  awaitingRow: boolean
+  buffering: boolean
   pendingEdit: string | null
   entryIndexOf: ReadonlyMap<string, number>
   propertyOf: (columnId: string) => Property | undefined
@@ -30,12 +30,13 @@ export function useTypedText({
 }) {
   const typedWhileWaiting = useRef("")
   useLayoutEffect(() => {
-    if (!awaitingRow) return
+    if (!buffering) return
     typedWhileWaiting.current = ""
     gridRef.current?.focus({ preventScroll: true })
-  }, [gridRef, awaitingRow])
+  }, [gridRef, buffering])
 
-  useEffect(() => {
+  // A layout effect opens the field in the same frame. A key pressed in between would be lost.
+  useLayoutEffect(() => {
     if (pendingEdit === null || !entryIndexOf.has(pendingEdit)) return
     const { titleColumnId } = live.current.layout
     if (titleColumnId !== null) onEditStart({ rowId: pendingEdit, columnId: titleColumnId }, typedWhileWaiting.current)
@@ -53,7 +54,7 @@ export function useTypedText({
       event.preventDefault()
       event.stopPropagation()
       const text = event.data ?? ""
-      if (live.current.awaitingRow) {
+      if (live.current.buffering) {
         typedWhileWaiting.current += text
         return
       }

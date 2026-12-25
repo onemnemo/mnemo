@@ -174,6 +174,8 @@ export function TableGrid({
   })
   const { start, end } = useWindowedRows(entries.length, bodyRef)
 
+  // Typing is buffered until the title field of the new row is open.
+  const buffering = awaitingRow || pendingEdit !== null
   const latest: LiveGrid = {
     layout,
     entries,
@@ -186,7 +188,7 @@ export function TableGrid({
     onSelectionChange,
     cellEditing,
     canEdit,
-    awaitingRow,
+    buffering,
   }
   const live = useRef(latest)
   live.current = latest
@@ -237,7 +239,7 @@ export function TableGrid({
     locale,
   })
   const { onCopy, onPaste } = useRangeClipboard({ gridRef, live, stateRef, quiet, layout, view, schema, planInput, finishEdit, setRange })
-  const typedWhileWaiting = useTypedText({ gridRef, live, stateRef, awaitingRow, pendingEdit, entryIndexOf, propertyOf, onEditStart, onEditStarted })
+  const typedWhileWaiting = useTypedText({ gridRef, live, stateRef, buffering, pendingEdit, entryIndexOf, propertyOf, onEditStart, onEditStarted })
 
   // Selecting rows ends the range.
   useEffect(() => {

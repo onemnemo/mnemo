@@ -886,6 +886,23 @@ describe("groups and new rows", () => {
     expect(titleInput()?.value).toBe("Snow")
   })
 
+  it("keeps the letters typed until the title field opens", async () => {
+    mount(tableView)
+    act(() => button("New").click())
+    const grid = host.querySelector<HTMLElement>('[role="grid"]')!
+    let typed = ""
+    // Real key presses can land between a render and its effects. `act` would run both together.
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", false)
+    for (let turn = 0; turn < 200 && !titleInput(); turn++) {
+      const letter = String.fromCharCode(97 + (turn % 26))
+      key(grid, letter)
+      typed += letter
+      await new Promise((resolve) => setImmediate(resolve))
+    }
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true)
+    expect(titleInput()?.value).toBe(typed)
+  })
+
   it("throws away what was typed for a row that was not made", async () => {
     mount(tableView)
     fetchMock.mockImplementation(() => Promise.resolve(new Response("{}", { status: 500 })))

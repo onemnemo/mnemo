@@ -20,8 +20,8 @@ export interface LiveGrid {
   readonly onSelectionChange: (next: ReadonlySet<string>) => void
   readonly cellEditing: CellEditing | null
   readonly canEdit: boolean
-  /** A new row was requested but has not arrived. */
-  readonly awaitingRow: boolean
+  /** A new row was requested and its title field is not open yet. */
+  readonly buffering: boolean
 }
 
 export const layoutFromScreen = ({ layout, startRow }: LiveGrid): GridLayout => ({ ...layout, startRow })
