@@ -11,7 +11,8 @@ import { PaneActions } from './PaneActions';
 
 vi.mock('@/i18n/useT', () => ({ useT: () => (_ns: string, key: string) => key }));
 vi.mock('@/app/router', () => ({ navigate: vi.fn() }));
-vi.mock('@/api/client', () => ({
+vi.mock('@/api/client', async (original) => ({
+  ...(await original<object>()),
   apiFetch: () => Promise.reject(new Error('no requests from this test')),
   apiSend: () => Promise.reject(new Error('no requests from this test')),
 }));
@@ -36,6 +37,7 @@ vi.mock('../api', () => ({
   useDeleteNote: () => ({ mutateAsync: deleteNote }),
   useDuplicateNote: () => ({ mutateAsync: vi.fn() }),
   useUpdateNoteMetadata: () => ({ mutateAsync: vi.fn() }),
+  useRenameNote: () => ({ mutateAsync: vi.fn() }),
 }));
 vi.mock('../pdf/store', () => ({
   useNotePdf: (select: (state: { open: unknown }) => unknown) => select({ open: () => {} }),

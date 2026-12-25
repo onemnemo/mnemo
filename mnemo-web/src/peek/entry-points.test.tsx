@@ -33,6 +33,7 @@ vi.mock("@/notes/api", () => ({
   readNoteSummary: vi.fn(),
   useCreateNote: () => ({ mutateAsync: mocks.mutate }),
   useUpdateNoteMetadata: () => ({ mutateAsync: mocks.mutate }),
+  useRenameNote: () => ({ mutateAsync: mocks.mutate }),
   useDeleteNote: () => ({ mutateAsync: mocks.mutate }),
   useDuplicateNote: () => ({ mutateAsync: mocks.mutate }),
 }))

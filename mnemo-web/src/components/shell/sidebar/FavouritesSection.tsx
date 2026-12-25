@@ -16,7 +16,6 @@ import { useDatabasePlaces, type DatabasePlaces } from "@/databases/places"
 import { useMindmapListQuery, useSetMapFavourite } from "@/mindmap/api"
 import type { MindmapDocumentSummary } from "@/mindmap/model/document"
 import { useNotesQuery, useUpdateNoteMetadata } from "@/notes/api"
-import { metadataUpdateOf } from "@/notes/note-metadata"
 import type { NoteSummaryDto } from "@/api/types"
 
 const SHOWN = 4
@@ -82,7 +81,7 @@ export function FavouritesSection({ kinds }: { kinds: readonly LibraryKind[] }) 
 
   const places = useDatabasePlaces(notes.data, notes.data?.some((note) => note.isFavorite && note.databaseId))
   const favourites = favouriteEntries(notes.data ?? [], maps.data ?? [], kinds, places, {
-    note: (note) => void updateNote.mutateAsync(metadataUpdateOf(note, { isFavorite: false })),
+    note: (note) => void updateNote.mutateAsync({ id: note.id, isFavorite: false }),
     map: (id) => setMapFavourite.mutate({ id, isFavorite: false }),
   })
   if (favourites.length === 0) return null

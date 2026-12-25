@@ -5,8 +5,7 @@ import { navigate } from "@/app/router"
 import { ContextMenuItem } from "@/components/ui/context-menu"
 import { useInlineEditor } from "@/components/ui/useInlineEditor"
 import { useT } from "@/i18n/useT"
-import { createChildNote, readNoteSummary, useUpdateNoteMetadata } from "@/notes/api"
-import { metadataUpdateOf } from "@/notes/note-metadata"
+import { createChildNote, useRenameNote } from "@/notes/api"
 import { openNoteInPeek } from "@/peek/store"
 import { toast } from "@/stores/toast"
 import { ChildToggle } from "@/library/tree/ChildToggle"
@@ -41,7 +40,7 @@ export function NoteRow({
   const t = useT()
   const nt = (key: string, params?: Record<string, string | number>) => t("Notes", key, params)
   const rename = useInlineEditor()
-  const updateNote = useUpdateNoteMetadata()
+  const renameNote = useRenameNote()
   const { item } = row
   const favourite = useContext(FavouriteIdsContext).has(item.id)
 
@@ -68,8 +67,7 @@ export function NoteRow({
     rename.close()
     const trimmed = value.trim()
     if (trimmed === item.title.trim()) return
-    const note = await readNoteSummary(item.id)
-    if (note) await updateNote.mutateAsync(metadataUpdateOf(note, { title: trimmed }))
+    await renameNote.mutateAsync({ id: item.id, title: trimmed })
   }
 
   return (

@@ -23,8 +23,8 @@ import { dialog } from '@/stores/dialog';
 import { useSettingsStore } from '@/settings/store';
 import type { NoteSummaryDto } from '@/api/types';
 
-import { useUpdateNoteMetadata } from '../api';
-import { metadataUpdateOf } from '../note-metadata';
+import { useRenameNote, useUpdateNoteMetadata } from '../api';
+import type { NoteMetadataPatch } from '../note-metadata';
 import { useNoteVerbs } from '../useNoteVerbs';
 import { requestTagPicker } from '../tags/tag-picker-request';
 import { useNotePdf } from '../pdf/store';
@@ -53,6 +53,7 @@ export function PaneActions({
   const t = useT();
   const nt = (key: string, params?: Record<string, string | number>) => t('Notes', key, params);
   const updateNote = useUpdateNoteMetadata();
+  const renameNote = useRenameNote();
   const renameRow = useRowTitle(note.databaseId ?? '');
   const openPdf = useNotePdf((state) => state.open);
   const formatDateTime = useDateTimeFormat();
@@ -61,8 +62,8 @@ export function PaneActions({
   const widthOptions = useEditorWidthOptions();
   const { value: width } = useEditorMeasure();
 
-  // Radix dismisses a popover opened while its menu tears down so a picker opens after the menu closes.
-  // The intent is state so StrictMode's first effect pass cannot spend it.
+  // Radix closes a popover that opens while its menu is closing. The picker opens after the menu has closed. It is
+  // kept in state because StrictMode runs the first effect twice.
   const [menuOpen, setMenuOpen] = useState(false);
   const [picker, setPicker] = useState<'icon' | 'cover' | null>(null);
   const [pending, setPending] = useState<'icon' | 'cover' | 'ignores' | 'tag' | null>(null);
@@ -85,8 +86,8 @@ export function PaneActions({
   const title = note.title.trim() || nt('Untitled');
   const editedAt = formatDateTime(note.modifiedAt);
   const overCover = hasCover(note.cover);
-  const patch = (next: Partial<Pick<NoteSummaryDto, 'emoji' | 'cover' | 'coverCrop'>>) =>
-    void updateNote.mutateAsync(metadataUpdateOf(note, next));
+  const patch = (next: Pick<NoteMetadataPatch, 'emoji' | 'cover' | 'coverCrop'>) =>
+    void updateNote.mutateAsync({ id: note.id, ...next });
 
   const rename = async () => {
     const next = await dialog.prompt({
@@ -102,7 +103,7 @@ export function PaneActions({
       return;
     }
     if (!trimmed || trimmed === note.title.trim()) return;
-    await updateNote.mutateAsync(metadataUpdateOf(note, { title: trimmed }));
+    await renameNote.mutateAsync({ id: note.id, title: trimmed });
   };
 
   const verbs = useNoteVerbs({

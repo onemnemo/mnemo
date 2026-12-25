@@ -51,6 +51,7 @@ vi.mock("@/notes/api", () => ({
   useDeleteNote: () => ({ mutateAsync: mocks.deleteNote }),
   useDuplicateNote: () => ({ mutateAsync: vi.fn() }),
   useUpdateNoteMetadata: () => ({ mutateAsync: vi.fn() }),
+  useRenameNote: () => ({ mutateAsync: vi.fn() }),
 }))
 vi.mock("@/notes/transfer/store", () => ({ useNoteTransfer: (select: (s: { open: unknown }) => unknown) => select({ open: vi.fn() }) }))
 vi.mock("@/mindmap/transfer/store", () => ({ useMindmapTransfer: (select: (s: { open: unknown }) => unknown) => select({ open: vi.fn() }) }))
