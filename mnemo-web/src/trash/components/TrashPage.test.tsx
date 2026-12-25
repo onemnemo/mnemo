@@ -16,7 +16,8 @@ import { TrashPage } from "./TrashPage"
 
 const api = vi.hoisted(() => ({ fetch: vi.fn(), expecting: vi.fn() }))
 
-vi.mock("@/api/client", () => ({
+vi.mock("@/api/client", async (original) => ({
+  ...(await original<object>()),
   apiFetch: api.fetch,
   apiFetchExpecting: api.expecting,
 }))
@@ -51,6 +52,22 @@ function page(entries: TrashEntryDto[], nextCursor: string | null = null): Trash
 let root: Root
 let host: HTMLDivElement
 let listResponse: () => Promise<TrashPageDto>
+const answered = new WeakSet<Promise<unknown>>()
+const watched = new WeakSet<Promise<unknown>>()
+
+/** True once every request the page made has answered. */
+function requestsAnswered(): boolean {
+  const requests = api.fetch.mock.results.map((result) => result.value).filter((value) => value instanceof Promise)
+  for (const request of requests) {
+    if (watched.has(request)) continue
+    watched.add(request)
+    request.then(
+      () => answered.add(request),
+      () => answered.add(request),
+    )
+  }
+  return requests.length > 0 && requests.every((request) => answered.has(request))
+}
 
 async function flush() {
   await act(async () => {
@@ -72,6 +89,12 @@ async function mount() {
       </StrictMode>,
     ),
   )
+  // Waits for the page's requests instead of a fixed time. A busy machine then does not test the loading state.
+  // A request that never answers stops the wait after a few rounds.
+  for (let round = 0; round < 20; round++) {
+    await flush()
+    if (requestsAnswered()) break
+  }
   await flush()
 }
 
@@ -102,18 +125,20 @@ async function type(value: string) {
 beforeEach(() => {
   api.fetch.mockReset()
   api.expecting.mockReset()
-  api.fetch.mockImplementation((path: string) => {
-    if (path.startsWith("/trash/restore")) {
-      return Promise.resolve({
-        results: [{ entryId: "e1", kind: "note", itemId: "n1", title: "Cell biology", outcome: "restored", destinationId: null, destinationName: null }],
-        restoredCount: 1,
-        pendingCount: 0,
-      })
-    }
-    return listResponse()
-  })
+  api.fetch.mockImplementation(answer)
   listResponse = () => Promise.resolve(page([entry()]))
 })
+
+function answer(path: string): Promise<unknown> {
+  if (path.startsWith("/trash/restore")) {
+    return Promise.resolve({
+      results: [{ entryId: "e1", kind: "note", itemId: "n1", title: "Cell biology", outcome: "restored", destinationId: null, destinationName: null }],
+      restoredCount: 1,
+      pendingCount: 0,
+    })
+  }
+  return listResponse()
+}
 
 afterEach(() => {
   act(() => root.unmount())
@@ -134,6 +159,20 @@ describe("TrashPage", () => {
     expect(host.querySelector('[role="img"]')?.getAttribute("aria-label")).toBe("KindNote")
   })
 
+  it("turns Today into Yesterday on a page left open past midnight", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"], now: new Date(2026, 5, 10, 23, 59, 30) })
+    try {
+      listResponse = () => Promise.resolve(page([entry({ deletedAt: new Date(2026, 5, 10, 20, 0).toISOString() })]))
+      await mount()
+      const deleted = () => host.querySelectorAll('[role="row"]')[1]?.querySelectorAll('[role="cell"]')[3]?.textContent
+      expect(deleted()).toMatch(/^Today \d/)
+      act(() => void vi.advanceTimersByTime(60_000))
+      expect(deleted()).toBe("Yesterday")
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it("writes Today with the time for something deleted today and Yesterday for the day before", async () => {
     const hour = 3600_000
     listResponse = () =>
@@ -149,6 +188,36 @@ describe("TrashPage", () => {
     const deleted = rows.map((row) => row.querySelectorAll('[role="cell"]')[3]?.textContent ?? "")
     expect(deleted[0]).toMatch(/^Today \d/)
     expect(deleted[1]).toMatch(/^Yesterday$|^[A-Z][a-z]{2} \d{1,2}$/)
+  })
+
+  it("writes Today for something deleted in the last minute before midnight", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] })
+    try {
+      vi.setSystemTime(new Date(2026, 11, 15, 23, 59, 30))
+      listResponse = () => Promise.resolve(page([entry({ id: "e1", deletedAt: new Date(Date.now() - 10_000).toISOString() })]))
+      await mount()
+
+      const row = [...host.querySelectorAll('[role="row"]')][1]
+      expect(row?.querySelectorAll('[role="cell"]')[3]?.textContent).toMatch(/^Today \d/)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("gives a row deleted a moment ago its full retention", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] })
+    try {
+      vi.setSystemTime(new Date(2026, 11, 15, 12, 0, 30))
+      const deletedAt = Date.now() - 5_000
+      listResponse = () =>
+        Promise.resolve(page([entry({ id: "e1", deletedAt: new Date(deletedAt).toISOString(), expiresAt: new Date(deletedAt + 30 * DAY).toISOString() })]))
+      await mount()
+
+      const row = [...host.querySelectorAll('[role="row"]')][1]
+      expect(row?.querySelectorAll('[role="cell"]')[4]?.textContent).toBe("ExpiresDays 30")
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it("draws the time left in red from three days down and quietly above", async () => {
@@ -201,8 +270,7 @@ describe("TrashPage", () => {
 
     await act(async () => mark.focus())
 
-    expect(document.body.textContent).toContain("TipTitle_other 30")
-    expect(document.body.textContent).toContain("TipBody")
+    expect(document.body.textContent).toContain("TipBody_other 30")
     expect(document.body.textContent).not.toContain("Storage")
   })
 
@@ -213,9 +281,9 @@ describe("TrashPage", () => {
     await click(mark)
     await click(mark)
 
-    expect(document.body.textContent).toContain("TipBody")
+    expect(document.body.textContent).toContain("TipBody_other")
     expect(document.querySelector('[role="dialog"]')).not.toBeNull()
-    expect(document.getElementById(mark.getAttribute("aria-describedby") ?? "")?.textContent).toContain("TipBody")
+    expect(document.getElementById(mark.getAttribute("aria-describedby") ?? "")?.textContent).toContain("TipBody_other")
   })
 
   it("falls back to thirty days in the tip when there is no entry to read it from", async () => {
@@ -224,7 +292,7 @@ describe("TrashPage", () => {
 
     await act(async () => button("TipLabel").focus())
 
-    expect(document.body.textContent).toContain("TipTitle_other 30")
+    expect(document.body.textContent).toContain("TipBody_other 30")
   })
 
   it("leaves Empty trash, the chips and the table out when the trash holds nothing", async () => {

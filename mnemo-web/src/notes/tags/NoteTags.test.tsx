@@ -15,7 +15,7 @@ import { getTagColours, nextTagHue, pickedHue, setTagColour } from './tag-colour
 const mocks = vi.hoisted(() => ({
   notes: [] as unknown[] | undefined,
   notesState: {} as { isPending?: boolean; isError?: boolean },
-  rename: vi.fn(async () => undefined),
+  rename: vi.fn(async () => false),
   remove: vi.fn(async () => [{ noteId: 'n1', index: 0, tag: 'math' }]),
   restore: vi.fn(async () => undefined),
   toast: vi.fn(),
@@ -210,9 +210,9 @@ describe('the tag editor', () => {
     pill('math').focus();
     const input = await openEditor('math');
     key(input, 'Escape');
-    await flush();
+    // The popover hands focus back in a timer after it closes.
+    await act(() => vi.waitFor(() => expect(document.activeElement).toBe(pill('math'))));
     expect(document.body.querySelector('input[aria-label="TagName"]')).toBeNull();
-    expect(document.activeElement).toBe(pill('math'));
   });
 
   it('keeps the name on Escape and ignores an unchanged or empty name', async () => {
@@ -304,6 +304,34 @@ describe('the picker', () => {
     await openPicker();
     const list = document.body.querySelector('[role="listbox"]')!;
     expect(list.textContent).toBe(message);
+  });
+
+  it('lists a renamed tag once and a deleted tag not at all', async () => {
+    mocks.notes = [{ id: 'n1', tags: ['math', 'art'] }];
+    show(['math', 'art']);
+    await openPicker();
+    const names = () => options().map((el) => el.querySelector('.truncate')?.textContent);
+    const edit = async (tag: string) => {
+      act(() => document.body.querySelector<HTMLElement>(`[data-tag-edit="${tag}"]`)!.click());
+      await flush();
+    };
+
+    await edit('math');
+    mocks.rename.mockResolvedValueOnce(true);
+    const input = document.body.querySelector<HTMLInputElement>('input[aria-label="TagName"]')!;
+    type(input, 'maths');
+    mocks.notes = [{ id: 'n1', tags: ['maths', 'art'] }];
+    key(input, 'Enter');
+    await flush();
+    show(['maths', 'art']);
+    expect(names()).toEqual(['maths', 'art']);
+
+    await edit('art');
+    mocks.notes = [{ id: 'n1', tags: ['maths'] }];
+    act(() => button('TagDeleteEverywhere').click());
+    await flush();
+    show(['maths']);
+    expect(names()).toEqual(['maths']);
   });
 
   it('clears the typed text after a tag is added', async () => {

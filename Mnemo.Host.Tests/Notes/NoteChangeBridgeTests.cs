@@ -17,6 +17,9 @@ public sealed class NoteChangeBridgeTests : IAsyncLifetime
     private static readonly TimeSpan Window = TimeSpan.FromMilliseconds(100);
     private static readonly TimeSpan Quiet = TimeSpan.FromMilliseconds(400);
 
+    /// <summary>Long enough that a slow machine still makes all writes of a burst inside it.</summary>
+    private static readonly TimeSpan BurstWindow = TimeSpan.FromMilliseconds(1500);
+
     private readonly string _directory = Path.Combine(Path.GetTempPath(), "mnemo-host-note-events", Guid.NewGuid().ToString("N"));
     private readonly ChangeOriginAccessor _origin = new();
     private readonly AppEventHub _hub = new();
@@ -195,6 +198,8 @@ public sealed class NoteChangeBridgeTests : IAsyncLifetime
     public async Task ABurstOfWritesIsOneLibraryNoticeNamingEveryWindow()
     {
         var id = await SeedAsync();
+        _bridge.Dispose();
+        _bridge = new NoteChangeBridge(_store, _hub, new NoteContentHttpHarness.RecordingLogger(), BurstWindow);
 
         // Both writes fall in one window of the notifier and become one notice.
         using (_origin.Use("window-a"))
@@ -209,7 +214,7 @@ public sealed class NoteChangeBridgeTests : IAsyncLifetime
         var library = events.Single(e => e.Type == LibraryChangeNotifier.EventName);
         Assert.Equal(2, library.Data.GetProperty("origins").GetArrayLength());
         Assert.Equal(2, events.Count(e => e.Type == NoteChangeBridge.EventName));
-        Assert.True(await _probe.StaysQuietAsync(Quiet));
+        Assert.True(await _probe.StaysQuietAsync(BurstWindow + Quiet));
     }
 
     [Fact]

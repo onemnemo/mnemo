@@ -74,6 +74,10 @@ public sealed class SyncInstanceTests
     [Fact]
     public async Task An_unfinished_restore_reset_is_finished_before_sync_starts_and_blocks_it_while_it_cannot_be()
     {
+        // Only Windows refuses to delete a file that is open.
+        if (!OperatingSystem.IsWindows())
+            return;
+
         var remote = new FakeSyncStore();
         await using var first = new SyncRig(remote);
         first.Rows.Put("r1", """{"v":1}""");
@@ -99,6 +103,24 @@ public sealed class SyncInstanceTests
         Assert.False(File.Exists(first.StatePath));
         Assert.False(finished.Config.Enabled);
         Assert.Equal(SyncWire.NeedsLibrary, finished.Coordinator.GetStatus().State);
+    }
+
+    [Fact]
+    public async Task Sync_stays_off_while_a_restore_is_unfinished()
+    {
+        var remote = new FakeSyncStore();
+        await using var first = new SyncRig(remote);
+        first.Rows.Put("r1", """{"v":1}""");
+        await first.CreateAsync();
+        await first.Coordinator.StopAsync(default);
+        await first.Coordinator.DisposeAsync();
+
+        await using var restored = new SyncRig(remote, directory: first.Directory, restoreUnfinished: () => true);
+        await restored.StartAsync();
+
+        Assert.Equal(SyncWire.Unsupported, restored.Coordinator.GetStatus().Availability);
+        Assert.Throws<SyncRefusedException>(() => restored.Coordinator.SyncNow());
+        Assert.True(File.Exists(first.StatePath));
     }
 
     [Fact]

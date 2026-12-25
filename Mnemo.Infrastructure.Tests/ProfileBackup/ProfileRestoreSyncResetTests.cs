@@ -59,6 +59,10 @@ public sealed class ProfileRestoreSyncResetTests
     [Fact]
     public async Task A_state_file_that_cannot_be_deleted_still_leaves_sync_off_and_marks_the_reset_unfinished()
     {
+        // Only Windows refuses to delete a file that is open.
+        if (!OperatingSystem.IsWindows())
+            return;
+
         using var target = await TestProfile.CreateAsync("target");
         var sync = await SeedSyncAsync(target.Root);
         var held = new FileStream(SyncFiles.StatePath(sync), FileMode.Open, FileAccess.Read, FileShare.None);
@@ -78,6 +82,57 @@ public sealed class ProfileRestoreSyncResetTests
 
         await SyncRestoreReset.ApplyAsync(sync, SyncFiles.CreateSecretStore(sync));
         Assert.False(SyncRestoreReset.IsPending(sync));
+        await AssertResetAsync(sync);
+    }
+
+    [Fact]
+    public async Task A_config_that_cannot_be_replaced_leaves_the_marker()
+    {
+        // Only Windows refuses to replace a file that is open.
+        if (!OperatingSystem.IsWindows())
+            return;
+
+        using var target = await TestProfile.CreateAsync("target");
+        var sync = await SeedSyncAsync(target.Root);
+        foreach (var share in new[] { FileShare.Read, FileShare.None })
+        {
+            using (new FileStream(Path.Combine(sync, SyncFiles.ConfigFileName), FileMode.Open, FileAccess.Read, share))
+            {
+                var error = await Record.ExceptionAsync(() => SyncRestoreReset.ApplyAsync(sync, null));
+                Assert.True(error is IOException or UnauthorizedAccessException, error?.ToString());
+            }
+
+            Assert.True(SyncRestoreReset.IsPending(sync));
+            Assert.True(File.Exists(SyncFiles.StatePath(sync)));
+        }
+
+        await SyncRestoreReset.ApplyAsync(sync, SyncFiles.CreateSecretStore(sync));
+        await AssertResetAsync(sync);
+    }
+
+    [Fact]
+    public async Task A_restore_that_cannot_write_the_marker_stays_unfinished_until_a_later_start_can()
+    {
+        using var source = await TestProfile.CreateAsync("source");
+        var archive = Path.Combine(source.Parent, "source.mnemo-backup");
+        await source.Service().CreateAsync(archive, "0.8.0-beta");
+        using var target = await TestProfile.CreateAsync("target");
+        var sync = await SeedSyncAsync(target.Root);
+        // A folder with the name of the marker makes the write fail on every platform.
+        var marker = Directory.CreateDirectory(Path.Combine(sync, SyncRestoreReset.PendingMarkerName));
+
+        await target.Service().StageRestoreAsync(archive, "0.8.0-beta");
+        var first = await ProfileRestoreStartup.ApplyPendingAsync(target.Root, "0.8.0-beta");
+        Assert.True(first?.Success);
+        Assert.True(ProfileRestoreStartup.IsUnfinished(target.Root));
+
+        var second = await ProfileRestoreStartup.ApplyPendingAsync(target.Root, "0.8.0-beta");
+        Assert.True(second?.Success);
+        Assert.True(ProfileRestoreStartup.IsUnfinished(target.Root));
+
+        marker.Delete();
+        await ProfileRestoreStartup.ApplyPendingAsync(target.Root, "0.8.0-beta");
+        Assert.False(ProfileRestoreStartup.IsUnfinished(target.Root));
         await AssertResetAsync(sync);
     }
 

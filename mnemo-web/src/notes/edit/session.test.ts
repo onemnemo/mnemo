@@ -22,7 +22,11 @@ function noteBlocks(text: string): Block[] {
   ];
 }
 
-afterEach(() => {
+const opened: NoteSession[] = [];
+
+afterEach(async () => {
+  // An open session still has a timer that focuses the note.
+  await Promise.all(opened.splice(0).map((session) => session.close()));
   document.body.replaceChildren();
 });
 
@@ -49,6 +53,7 @@ function harness(overrides: { commits?: NoteSnapshot[]; hold?: Promise<void> } =
     autosave: { debounceMs: 60_000, maxWaitMs: 60_000 },
   });
 
+  opened.push(session);
   return { mount, session, commits, type: (text: string) => typeInto(session, text) };
 }
 
