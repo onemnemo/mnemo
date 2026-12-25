@@ -1,6 +1,6 @@
 import { queryOptions, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query"
 
-import { apiFetch, apiFetchExpecting, apiSend } from "@/api/client"
+import { apiFetch, apiFetchExpecting, apiSend, jsonBody, retryUnlessMissing } from "@/api/client"
 import { invalidateLibrary } from "@/library/keys"
 import type { TrashActionDto } from "@/trash/types"
 
@@ -90,11 +90,7 @@ export function saveMindmapTemplate(
   mapId: string,
   body: { rootId: string; name: string; levels: number },
 ): Promise<StyleTemplate> {
-  return apiFetch<StyleTemplate>(`/mindmaps/${encodeURIComponent(mapId)}/style-capture`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  })
+  return apiFetch<StyleTemplate>(`/mindmaps/${encodeURIComponent(mapId)}/style-capture`, jsonBody(body))
 }
 
 export function deleteMindmapTemplate(id: string): Promise<void> {
@@ -110,11 +106,7 @@ export async function applyMindmapOps(
   const { status, data } = await apiFetchExpecting<MindmapOpsResult | MindmapEditError>(
     `/mindmaps/${encodeURIComponent(id)}/ops`,
     [400, 404, 409],
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ expectedRevision, ops }),
-    },
+    jsonBody({ expectedRevision, ops }),
   )
 
   if (status === 200) {
@@ -136,11 +128,7 @@ export async function arrangeMindmap(
   const { status, data } = await apiFetchExpecting<MindmapOpsResult | MindmapEditError>(
     `/mindmaps/${encodeURIComponent(id)}/arrange`,
     [400, 404, 409],
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ expectedRevision, algorithm, sizes }),
-    },
+    jsonBody({ expectedRevision, algorithm, sizes }),
   )
 
   if (status === 200) {
@@ -167,12 +155,7 @@ export async function countArrange(
   const { status, data } = await apiFetchExpecting<ArrangeCount | MindmapEditError>(
     `/mindmaps/${encodeURIComponent(id)}/arrange`,
     [400, 404, 409],
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ expectedRevision, sizes, dryRun: true }),
-      signal,
-    },
+    { ...jsonBody({ expectedRevision, sizes, dryRun: true }), signal },
   )
   if (status !== 200) return null
   const count = data as Partial<ArrangeCount>
@@ -192,11 +175,7 @@ export async function restoreMindmap(
   const { status, data } = await apiFetchExpecting<MindmapRestoreResult | MindmapEditError>(
     `/mindmaps/${encodeURIComponent(id)}/restore`,
     [400, 404, 409],
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ expectedRevision, delta }),
-    },
+    jsonBody({ expectedRevision, delta }),
   )
 
   if (status === 200) {
@@ -211,28 +190,16 @@ export function createMindmap(body: {
   templateId?: string
   folderId?: string | null
 }): Promise<MindmapDocument> {
-  return apiFetch<MindmapDocument>("/mindmaps", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  })
+  return apiFetch<MindmapDocument>("/mindmaps", jsonBody(body))
 }
 
-/** Answers like an edit batch. The same cache fold applies. */
+/** Returns the same shape as an edit batch. The cache is updated the same way. */
 export function renameMindmap(id: string, title: string): Promise<MindmapOpsResult> {
-  return apiFetch<MindmapOpsResult>(`/mindmaps/${encodeURIComponent(id)}/title`, {
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ title }),
-  })
+  return apiFetch<MindmapOpsResult>(`/mindmaps/${encodeURIComponent(id)}/title`, jsonBody({ title }, "PUT"))
 }
 
 export function duplicateMindmap(id: string, title?: string): Promise<MindmapDocument> {
-  return apiFetch<MindmapDocument>(`/mindmaps/${encodeURIComponent(id)}/duplicate`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ title }),
-  })
+  return apiFetch<MindmapDocument>(`/mindmaps/${encodeURIComponent(id)}/duplicate`, jsonBody({ title }))
 }
 
 /** Moves the map to the trash rather than deleting it outright. */
@@ -281,7 +248,10 @@ function foldInto(
     return false
   }
 
-  client.setQueryData<MindmapDocument>(mapKey(id), applyDelta(current, delta, revision, order ?? undefined))
+  client.setQueryData<MindmapDocument>(mapKey(id), {
+    ...applyDelta(current, delta, revision, order ?? undefined),
+    modifiedAt: new Date().toISOString(),
+  })
   return true
 }
 
@@ -350,7 +320,7 @@ export function mindmapQueryOptions(id: string | null) {
     enabled: id != null,
     // Edits fold into this cache or invalidate it, so a remount within this time can skip the read.
     staleTime: MAP_STALE_MS,
-    retry: (_count: number, error: Error) => !("status" in error && error.status === 404),
+    retry: retryUnlessMissing,
   })
 }
 
@@ -402,12 +372,8 @@ export function useDuplicateMindmap({ silentError = false }: { silentError?: boo
   })
 }
 
-export function setMindmapFavourite(id: string, isFavorite: boolean): Promise<void> {
-  return apiSend(`/mindmaps/${encodeURIComponent(id)}/favorite`, {
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ isFavorite }),
-  })
+function setMindmapFavourite(id: string, isFavorite: boolean): Promise<void> {
+  return apiSend(`/mindmaps/${encodeURIComponent(id)}/favorite`, jsonBody({ isFavorite }, "PUT"))
 }
 
 // Patches the list first. The star then changes at once.

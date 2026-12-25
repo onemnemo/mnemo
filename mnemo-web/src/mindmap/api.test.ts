@@ -56,6 +56,12 @@ describe("folding an accepted edit", () => {
     expect(cached()!.elements!.map((e) => e.id)).toEqual(["a", "b"])
   })
 
+  it("dates the map to the edit, so the bar does not keep the time it was opened with", () => {
+    client.setQueryData(mapKey(ID), { ...document(4), modifiedAt: "2020-01-01T00:00:00Z" })
+    foldEditIntoCache(client, ID, opsResult())
+    expect(Date.now() - Date.parse(cached()!.modifiedAt!)).toBeLessThan(60_000)
+  })
+
   it("refuses a batch the server rebased onto a revision we never saw", () => {
     client.setQueryData(mapKey(ID), document(2))
 

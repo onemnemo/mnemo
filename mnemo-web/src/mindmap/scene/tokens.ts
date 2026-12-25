@@ -54,6 +54,35 @@ export function mixColor(color: string, percent: number): string {
   return `color-mix(in oklab, ${color} ${percent}%, transparent)`
 }
 
+/** The label colour that stands out most on a fill. The branch colours and the solid inks swap with the theme together. */
+export function inkOn(fill: string): string {
+  if (fill === "accent") {
+    return "onAccent"
+  }
+  if (fill === "solid" || paletteSlotOf(cssColor(fill)) !== null) {
+    return "onSolid"
+  }
+  const luminance = luminanceOfHex(fill)
+  if (luminance === null) {
+    return "textPrimary"
+  }
+  // Black and white contrast equally at this luminance.
+  return luminance > 0.179 ? "var(--paper-ink)" : "var(--paper-fg)"
+}
+
+function luminanceOfHex(color: string): number | null {
+  const found = /^#(?:([0-9a-f]{3})|([0-9a-f]{6}))$/i.exec(color)
+  if (!found) {
+    return null
+  }
+  const digits = found[2] ?? [...found[1]].map((digit) => digit + digit).join("")
+  const [red, green, blue] = [0, 2, 4].map((at) => {
+    const channel = Number.parseInt(digits.slice(at, at + 2), 16) / 255
+    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4
+  })
+  return 0.2126 * red + 0.7152 * green + 0.0722 * blue
+}
+
 // An invalid value would drop the whole style attribute.
 export function cssColor(token: string | null | undefined): string | undefined {
   if (!token) {

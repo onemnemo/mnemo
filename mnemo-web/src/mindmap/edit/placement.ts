@@ -22,20 +22,32 @@ export function placeChild(
   grandparent: PlacedBox | null,
   siblings: readonly PlacedBox[],
   size: Size,
+  nodes: readonly PlacedBox[] = [],
 ): Point {
   const direction = growthDirection(parent, grandparent)
-  const x =
+  const beside =
     direction > 0 ? parent.x + parent.width + GAP_X : parent.x - GAP_X - size.width
 
   if (siblings.length === 0) {
-    return { x, y: Math.round(parent.y + parent.height / 2 - size.height / 2) }
+    return { x: beside, y: Math.round(parent.y + parent.height / 2 - size.height / 2) }
   }
 
-  let lowest = -Infinity
-  for (const sibling of siblings) {
-    lowest = Math.max(lowest, sibling.y + sibling.height)
+  const sameSide = siblings.filter((sibling) =>
+    direction > 0 ? sibling.x >= parent.x + parent.width : sibling.x + sibling.width <= parent.x,
+  )
+  const column = sameSide.length > 0 ? sameSide : siblings
+  const last = column.reduce((low, sibling) => (sibling.y + sibling.height > low.y + low.height ? sibling : low))
+  // Tidy up spaces columns wider than a first child. The gap to the parent is read from the siblings.
+  const aligned = direction > 0 ? last.x : last.x + last.width - size.width
+  const below = { x: Math.round(sameSide.length > 0 ? aligned : beside), y: Math.round(last.y + last.height + GAP_Y) }
+
+  // The next branch often has nodes in the same column just below these.
+  const down = stepDownClear([{ ...below, ...size }], nodes)
+  if (down === 0) {
+    return below
   }
-  return { x, y: Math.round(lowest + GAP_Y) }
+  const above = { x: below.x, y: Math.round(Math.min(...column.map((sibling) => sibling.y)) - GAP_Y - size.height) }
+  return stepDownClear([{ ...above, ...size }], nodes) === 0 ? above : { x: below.x, y: below.y + down }
 }
 
 function growthDirection(parent: PlacedBox, grandparent: PlacedBox | null): number {
