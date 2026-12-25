@@ -9,6 +9,7 @@ import { useCallback, useEffect, useRef } from "react"
 type Holder = object
 
 let holder: Holder | null = null
+let pressedOutside = false
 
 /**
  * Menus, popovers, toasts and a confirm dialog are drawn outside the view's DOM and say nothing about
@@ -16,9 +17,16 @@ let holder: Holder | null = null
  */
 const OVERLAY = '[data-radix-popper-content-wrapper], [role="menu"], [data-app-dialog], [data-toast-region]'
 
+const TAKES_KEYS = 'a, button, input, select, textarea, [tabindex], [role="dialog"], [contenteditable="true"]'
+
 function onOutside(event: Event): void {
   const target = event.target
   if (!holder || (target instanceof Element && target.closest(OVERLAY))) return
+  // Clicking empty space moves focus to the body. Undo should still work there.
+  if (event.type === "pointerdown" && target instanceof Element && !target.closest(TAKES_KEYS)) {
+    pressedOutside = true
+    return
+  }
   holder = null
 }
 
@@ -28,7 +36,7 @@ function onOutside(event: Event): void {
  */
 function onBrowserHistory(event: Event): void {
   const { inputType } = event as InputEvent
-  if (!holder || (inputType !== "historyUndo" && inputType !== "historyRedo") || event.target === document.activeElement) return
+  if (!holder || pressedOutside || (inputType !== "historyUndo" && inputType !== "historyRedo") || event.target === document.activeElement) return
   event.preventDefault()
   event.stopPropagation()
 }
@@ -46,7 +54,8 @@ export function blurAround(view: Element): void {
 
 /**
  * `claim` goes on the view's capture handlers: they run after the document's, so a press inside takes
- * the claim back at once. `onKey` gets the keys pressed while focus is on the body.
+ * the claim back at once. `onKey` gets the keys pressed while focus is on the body. `held` is false after
+ * any click outside the view.
  */
 export function useHistoryClaim(onKey: (event: KeyboardEvent) => void): { claim: () => void; held: () => boolean } {
   const self = useRef<Holder>({})
@@ -78,7 +87,8 @@ export function useHistoryClaim(onKey: (event: KeyboardEvent) => void): { claim:
 
   const claim = useCallback(() => {
     holder = self.current
+    pressedOutside = false
   }, [])
-  const held = useCallback(() => holder === self.current, [])
+  const held = useCallback(() => holder === self.current && !pressedOutside, [])
   return { claim, held }
 }

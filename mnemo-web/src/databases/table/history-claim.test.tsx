@@ -149,6 +149,14 @@ describe("Ctrl+Z with focus on the body", () => {
     expect(undoCalls()).toBe(0)
   })
 
+  it("undoes after a click on the empty page", async () => {
+    await tickTheBox()
+    press(document.body.appendChild(document.createElement("div")))
+    expect(key(document.body, "z").defaultPrevented).toBe(true)
+    await settle()
+    expect(undoCalls()).toBe(1)
+  })
+
   it("lets go for a dialog that is not a confirm of its own", async () => {
     await tickTheBox()
     const settings = document.body.appendChild(document.createElement("div"))

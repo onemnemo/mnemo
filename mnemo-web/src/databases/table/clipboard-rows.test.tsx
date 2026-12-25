@@ -214,10 +214,10 @@ describe("ticked rows", () => {
     window.getSelection()!.removeAllRanges()
   })
 
-  it("are left alone once something outside the view was pressed", () => {
+  it.each(["button", "p"])("are not copied after a click on a %s outside the view", (tag) => {
     mount()
     tick("r2")
-    const other = document.body.appendChild(document.createElement("button"))
+    const other = document.body.appendChild(document.createElement(tag))
     act(() => {
       other.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, cancelable: true }))
     })
