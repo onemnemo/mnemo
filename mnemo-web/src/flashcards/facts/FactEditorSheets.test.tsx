@@ -4,6 +4,8 @@ import { act, StrictMode, type ReactNode } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 
+import { toast } from "@/stores/toast"
+
 import { useCardEditor } from "../editor/store"
 import { FactEditorOverlay } from "./FactEditorOverlay"
 
@@ -14,6 +16,7 @@ beforeAll(async () => {
 const mocks = vi.hoisted(() => ({
   saveFact: vi.fn(async () => ({})),
   refresh: vi.fn(),
+  factError: false,
 }))
 
 const vocabularyType = {
@@ -44,7 +47,7 @@ vi.mock("../api", () => ({
 
 vi.mock("./api", () => ({
   useCardTypesQuery: () => ({ data: [{ type: vocabularyType, factCount: 0 }] }),
-  useFactForCardQuery: () => ({ data: undefined, isError: false }),
+  useFactForCardQuery: () => ({ data: undefined, isError: mocks.factError }),
   useRefreshAfterFactWrite: () => mocks.refresh,
   saveFact: mocks.saveFact,
 }))
@@ -67,6 +70,7 @@ beforeEach(() => {
   document.body.appendChild(container)
   root = createRoot(container)
   useCardEditor.setState({ target: null })
+  mocks.factError = false
 })
 
 afterEach(() => {
@@ -227,5 +231,17 @@ describe("opening", () => {
     openAdd()
     await settle()
     expect(document.activeElement).toBe(fields()[0])
+  })
+})
+
+describe("a card that cannot be loaded", () => {
+  it("says so and closes instead of closing without a word", async () => {
+    mocks.factError = true
+    act(() => useCardEditor.getState().openEdit("d1", "c1"))
+    mount(<FactEditorOverlay />)
+    await settle()
+    expect(toast.warning).toHaveBeenCalledTimes(1)
+    expect(toast.warning).toHaveBeenCalledWith("CardEditorLoadErrorMessage")
+    expect(useCardEditor.getState().target).toBeNull()
   })
 })

@@ -16,7 +16,7 @@ import { usePeekStore } from "@/peek/store"
 
 import { StateTag, cardStateKind } from "../../bits"
 import { backCell, dueLabel, frontPreview, typeMarker } from "../../deck/cards"
-import { ACTIONS_CELL, BACK_CELL, DECK_CELL, ROW_GRID } from "./rowLayout"
+import { ACTIONS_CELL, BACK_CELL, DECK_CELL, LAPSES_CELL, ROW_GRID } from "./rowLayout"
 import { SelectStrip, STRIP_HOVER } from "@/components/ui/select-strip"
 
 export interface BrowseRowActions {
@@ -125,7 +125,8 @@ export function BrowseRow({
 
           <span
             className={cn(
-              "text-right text-[12.5px] tabular-nums",
+              LAPSES_CELL,
+              "text-[12.5px] tabular-nums",
               leech ? "font-medium text-state-learn" : "text-ink-3",
             )}
             title={leech ? fc("LeechHint") : undefined}

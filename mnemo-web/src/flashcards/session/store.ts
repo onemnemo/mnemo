@@ -1,6 +1,6 @@
 import { create } from "zustand"
 
-import { ApiError } from "@/api/client"
+import { isMissing } from "@/api/client"
 import { describeError } from "@/api/error-copy"
 import type { CardDto, ReviewGrade, SessionMode, SessionScope, StudySessionDto } from "@/api/types"
 import { useI18nStore } from "@/i18n/store"
@@ -36,6 +36,8 @@ export interface SessionState {
 export interface GradeLogEntry {
   cardId: string
   grade: ReviewGrade
+  /** The undo was refused. The review still counts and a later undo moves on to the one before it. */
+  kept?: boolean
 }
 
 const MAX_CARD_MS = 60_000
@@ -104,14 +106,15 @@ export const useSession = create<SessionState>((set, get) => ({
         session: next,
         busy: false,
         revealed: false,
-        log: [...state.log, { cardId: current.id, grade }],
+        // A card that is gone by now is not graded and has no review to undo.
+        log: next.graded > session.graded ? [...state.log, { cardId: current.id, grade }] : state.log,
         activeMs: state.activeMs + since,
         mark: now,
       })
     } catch (error) {
       // The server may save the grade before an error. The card stays revealed.
       set({ busy: false })
-      if (isLost(error)) await restart(session.sessionId, "StudyRestartedGradeMessage")
+      if (isMissing(error)) await restart(session.sessionId, "StudyRestartedGradeMessage")
       else failed(error, "StudyGradeErrorTitle", () => void get().grade(grade))
     }
   },
@@ -123,10 +126,18 @@ export const useSession = create<SessionState>((set, get) => ({
     set({ busy: true })
     try {
       const next = await undoGrade(session.sessionId)
-      set({ session: next, busy: false, revealed: false, log: get().log.slice(0, -1), mark: Date.now() })
+      const { log } = get()
+      const at = log.findLastIndex((entry) => !entry.kept)
+      if (next.graded >= session.graded) {
+        set({ session: next, busy: false, log: log.map((entry, i) => (i === at ? { ...entry, kept: true } : entry)) })
+        const t = createTranslate(useI18nStore.getState().bundle)
+        toast.warning(t("Flashcards", "StudyUndoErrorTitle"), { description: t("Flashcards", "StudyUndoRefusedMessage") })
+        return
+      }
+      set({ session: next, busy: false, revealed: false, log: log.filter((_, i) => i !== at), mark: Date.now() })
     } catch (error) {
       set({ busy: false })
-      if (isLost(error)) await restart(session.sessionId, "StudyRestartedUndoMessage")
+      if (isMissing(error)) await restart(session.sessionId, "StudyRestartedUndoMessage")
       else failed(error, "StudyUndoErrorTitle", () => void get().undo())
     }
   },
@@ -170,10 +181,6 @@ export function shownCard(state: Pick<SessionState, "overlays" | "session">): Ca
   const current = state.session?.current
   if (!current) return null
   return state.overlays[current.id] ?? current
-}
-
-function isLost(error: unknown): boolean {
-  return error instanceof ApiError && error.status === 404
 }
 
 /** The host drops a session left idle for an hour. A fresh one is started in its place and the reader is told. */

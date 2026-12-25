@@ -29,7 +29,7 @@ import { useSessionKeys } from "./useSessionKeys"
 
 const AUTO_REVEAL_SECONDS: Record<string, number> = { "five-seconds": 5, "ten-seconds": 10 }
 
-/** Every grade and undo changes the grade count. That holds for the same card too. */
+/** Every grade and every undo that goes through changes the grade count. That holds for the same card too. */
 function cardViewKey(state: Pick<SessionState, "overlays" | "session">): string | null {
   const card = shownCard(state)
   return card ? `${card.id}:${state.session?.graded ?? 0}` : null

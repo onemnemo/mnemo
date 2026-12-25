@@ -21,6 +21,7 @@ const mocks = vi.hoisted(() => ({
   refresh: vi.fn(),
   /** The stored fact the editor loads. Undefined means add mode. */
   fact: undefined as FactDto | undefined,
+  factFailed: false,
 }))
 
 const basicType = {
@@ -83,7 +84,7 @@ vi.mock("./api", () => ({
       { type: vocabularyType, factCount: 3 },
     ],
   }),
-  useFactForCardQuery: () => ({ data: mocks.fact, isError: false }),
+  useFactForCardQuery: () => ({ data: mocks.fact, isError: mocks.factFailed }),
   useRefreshAfterFactWrite: () => mocks.refresh,
   saveFact: mocks.saveFact,
 }))
@@ -113,6 +114,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   mocks.confirm.mockResolvedValue(false)
   mocks.fact = undefined
+  mocks.factFailed = false
   container = document.createElement("div")
   document.body.appendChild(container)
   root = createRoot(container)
@@ -272,6 +274,31 @@ function fields(): HTMLTextAreaElement[] {
 function saveButton(): HTMLButtonElement | undefined {
   return [...document.querySelectorAll("button")].find((el) => el.textContent?.startsWith("AddCard"))
 }
+
+describe("a card that can no longer be read", () => {
+  it("closes when it never loaded", async () => {
+    mocks.factFailed = true
+    act(() => useCardEditor.getState().openEdit("d1", "c1"))
+    mount(<FactEditorOverlay />)
+    await settle()
+
+    expect(useCardEditor.getState().target).toBeNull()
+  })
+
+  it("keeps the typed text when a later read fails", async () => {
+    openEditEditor()
+    await settle()
+    typeInto(firstField(), "Haustür")
+
+    mocks.factFailed = true
+    mount(<FactEditorOverlay />)
+    act(() => useCardEditor.setState({ target: { ...useCardEditor.getState().target! } }))
+    await settle()
+
+    expect(useCardEditor.getState().target).not.toBeNull()
+    expect(firstField().value).toBe("Haustür")
+  })
+})
 
 describe("FactEditorOverlay save rule", () => {
   it("renders the fields of the chosen card type", async () => {

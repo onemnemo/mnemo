@@ -240,6 +240,7 @@ public sealed class StudySessionFlushTests
         public FlashcardSessionProgress Progress => FlashcardSessionProgress.Empty;
         public string DescribeInterval(FlashcardReviewGrade grade) => "";
         public Task<bool> GradeAsync(FlashcardReviewGrade grade, CancellationToken cancellationToken = default) => Task.FromResult(true);
+        public bool CanUndo => false;
         public Task<bool> UndoAsync(CancellationToken cancellationToken = default) => Task.FromResult(false);
     }
 }

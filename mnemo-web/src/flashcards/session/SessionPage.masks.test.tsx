@@ -216,9 +216,8 @@ describe("the M key in a study session", () => {
     await open(occlusionCard("c1", "hideAll"))
     pressM()
     const undone = session(occlusionCard("c1", "hideAll"))
-    undone.graded = 1
     mocks.undoGrade.mockResolvedValue(undone)
-    useSession.setState({ session: { ...useSession.getState().session!, canUndo: true } })
+    useSession.setState({ session: { ...useSession.getState().session!, canUndo: true, graded: 1 } })
     await act(async () => {
       await useSession.getState().undo()
     })

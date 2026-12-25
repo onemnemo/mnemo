@@ -8,6 +8,9 @@ import { DeckRow } from "./DeckRow"
 import { FolderRow } from "./FolderRow"
 import { RETENTION_CELL } from "./rowLayout"
 
+// Right-aligned over a 28px count. A longer word overflows to the left.
+const COUNT_HEADING = "flex w-7 justify-end whitespace-nowrap"
+
 export function LibraryTree({
   rows,
   onOpenDeck,
@@ -35,9 +38,9 @@ export function LibraryTree({
       <div className="flex h-7 items-center gap-3 pr-2 pl-2.5 text-[11.5px] text-ink-3">
         <span className="flex-1" />
         <span className="flex items-center gap-4">
-          <span className="w-7 text-right">{fc("ColNew")}</span>
-          <span className="w-7 text-right">{fc("ColLearn")}</span>
-          <span className="w-7 text-right">{fc("ColDue")}</span>
+          <span className={COUNT_HEADING}>{fc("ColNew")}</span>
+          <span className={COUNT_HEADING}>{fc("ColLearn")}</span>
+          <span className={COUNT_HEADING}>{fc("ColDue")}</span>
         </span>
         <span className={RETENTION_CELL}>{fc("ColRetention")}</span>
         <span className="size-7 shrink-0" />

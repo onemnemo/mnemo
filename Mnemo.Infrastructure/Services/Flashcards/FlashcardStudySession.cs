@@ -191,6 +191,8 @@ internal sealed class FlashcardStudySession : IFlashcardSession
         return _queue.Count;
     }
 
+    public bool CanUndo => _undo.Count > 0;
+
     public async Task<bool> UndoAsync(CancellationToken cancellationToken = default)
     {
         if (_undo.Count == 0)

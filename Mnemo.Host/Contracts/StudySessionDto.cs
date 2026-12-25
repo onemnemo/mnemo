@@ -71,7 +71,7 @@ public sealed record StudySessionDto(
             FlashcardWire.AutoReveal(entry.AutoReveal),
             entry.StartedEmpty,
             session.IsFinished,
-            entry.Graded > 0,
+            session.CanUndo,
             entry.Graded,
             current is null ? null : CardDto.FromModel(current.Card),
             StudyProgressDto.FromModel(session.Progress),
