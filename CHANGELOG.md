@@ -31,8 +31,13 @@ release takes in the sections of its own betas and release candidates.
 - **Databases.** A table is no longer grouped after it has been shown as a board.
 - **Databases.** The list of options opens upwards near the bottom of the window.
 - **Databases.** The select all box and the names of number columns line up with the rows below.
+- **Databases.** Rows from a spreadsheet can be pasted while a name is being edited.
+- **Databases.** Dates with dots are always read as day first.
+- **Databases.** Insert left and Insert right no longer close right away.
+- **Databases.** Ctrl+Z works after clicking the empty page.
 - **Notes.** Sub-pages follow their page when it is moved to another folder or to Trash, and come back with it when it is restored.
 - **Notes.** Text typed just before a page or its folder is deleted is saved first.
+- **Notes.** Pasted tables with 5 to 10 columns fit the page width.
 - **Mindmaps.** Escape closes a dialog that is open over a map.
 
 ## 0.10.0-rc.1
