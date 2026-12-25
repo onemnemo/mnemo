@@ -11,6 +11,7 @@ using Mnemo.Host.HeadlessShell;
 using Mnemo.Host.I18n;
 using Mnemo.Host.Lifecycle;
 using Mnemo.Host.Trash;
+using Mnemo.Infrastructure.Common;
 using Mnemo.Infrastructure.History;
 using Mnemo.Infrastructure.Modules.Core;
 using Mnemo.Infrastructure.Services;
@@ -373,6 +374,10 @@ public static class HostComposition
         var localization = services.GetRequiredService<ILocalizationService>();
         var savedLanguage = await Settings.AppLanguage.ResolveAsync(settings, localization).ConfigureAwait(false);
         await localization.SetLanguageAsync(savedLanguage).ConfigureAwait(false);
+
+        // Has to run before any store upgrades. After that an older version refuses the database.
+        if (await UpgradeCopy.MakeBeforeUpgradeAsync(MnemoAppPaths.GetLocalUserDataFile("mnemo.db"), logger).ConfigureAwait(false) is not null)
+            services.GetService<NoteCommitStore>()?.UseCopyMadeAtStartup();
 
         try
         {
