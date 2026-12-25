@@ -24,6 +24,7 @@ import { rovingIndex } from "@/lib/roving"
 import { cn } from "@/lib/utils"
 import { noteQueryOptions } from "@/notes/api"
 import { useEquationAlign } from "@/notes/page/useEquationAlign"
+import { saveOpenNote } from "@/notes/save/open-note"
 import { SelectControl } from "@/settings/components/controls/SelectControl"
 import { toast } from "@/stores/toast"
 
@@ -96,8 +97,13 @@ export function NotePdfExport({ target, onClose }: { target: NotePdfTarget; onCl
   const [databaseViews, setDatabaseViews] = useState<Record<string, PdfDatabaseView> | null>(null)
   useEffect(() => {
     let live = true
-    void client
-      .fetchQuery(noteQueryOptions(target.noteId))
+    // The host prints the note as stored. An open note is saved first and the first preview and Save wait for
+    // that.
+    void saveOpenNote(target.noteId)
+      .then((stored) => {
+        if (live && !stored) toast.warning(t("Common", "ExportUnsaved"))
+        return client.fetchQuery(noteQueryOptions(target.noteId))
+      })
       .then((note) => {
         const ids = databaseIdsOf(note.blocks)
         return ids.length === 0 ? {} : pdfDatabaseViews(client, ids, language)

@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query"
 
-import { apiFetch, apiSend, ApiError } from "@/api/client"
+import { apiFetch, apiSend, ApiError, jsonBody } from "@/api/client"
 import { exportRequest, saveServerExport, type ExportOutcome, type ExportRequest } from "@/api/export-file"
 import type {
   NoteTransferExportDto,
@@ -9,6 +9,7 @@ import type {
   NoteTransferUploadDto,
   TransferFormatDto,
 } from "@/api/types"
+import { saveOpenNotes } from "@/notes/save/open-note"
 
 const formatsKey = ["notes", "transfer", "formats"] as const
 
@@ -41,19 +42,17 @@ export function discardNoteUpload(uploadId: string): Promise<void> {
 }
 
 export function runNoteImport(body: NoteTransferImportDto): Promise<NoteTransferImportResultDto> {
-  return apiFetch<NoteTransferImportResultDto>("/notes/transfer/import", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  })
+  return apiFetch<NoteTransferImportResultDto>("/notes/transfer/import", jsonBody(body))
 }
 
-export function runNoteExport(body: NoteTransferExportDto, save: ExportRequest): Promise<ExportOutcome> {
+/** The host exports the notes as stored. Open notes are saved first. */
+export async function runNoteExport(
+  body: NoteTransferExportDto,
+  save: ExportRequest,
+  onUnsaved: () => void,
+): Promise<ExportOutcome> {
+  if (!(await saveOpenNotes())) onUnsaved()
   return saveServerExport(save, (grant) =>
-    exportRequest("/notes/transfer/export", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...body, grant }),
-    }),
+    exportRequest("/notes/transfer/export", jsonBody({ ...body, grant })),
   )
 }

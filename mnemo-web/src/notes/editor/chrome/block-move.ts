@@ -1,5 +1,4 @@
-// The moved node is kept verbatim so its sid survives the move.
-// moveTo and childIndex are destination indexes after the block is removed.
+// The moved node is not changed and keeps its sid. moveTo and childIndex are indexes after the block is removed.
 
 import { Fragment, type Node as PMNode } from 'prosemirror-model';
 import { Selection, type EditorState, type Transaction } from 'prosemirror-state';
@@ -7,6 +6,7 @@ import { Selection, type EditorState, type Transaction } from 'prosemirror-state
 import { nestUnderTransaction } from '../commands/list-nesting';
 import { blockChildrenOf, containerBlockNames, createTwoColumn, lineOf } from '../blocks/shared';
 import { canBeSplitSource, holdsTwoColumn, insideTable, type SplitSide } from '../pipeline/resolve-block-split';
+import { childStart } from '../view/fragment-index';
 
 /** Dispatched through the view so the invariant and autosave path runs as for a typed edit. */
 export function moveBlockTransaction(
@@ -21,17 +21,14 @@ export function moveBlockTransaction(
   if (moveTo < 0 || moveTo > count - 1) return null;
   if (moveTo === sourceIndex) return null;
 
-  let from = 0;
-  for (let i = 0; i < sourceIndex; i++) from += doc.child(i).nodeSize;
+  const from = childStart(doc.content, sourceIndex);
   const node = doc.child(sourceIndex);
   const to = from + node.nodeSize;
 
   const tr = state.tr.delete(from, to);
 
   // Read from the post-deletion document. moveTo then matches the resolver.
-  let insertPos = 0;
-  for (let i = 0; i < moveTo; i++) insertPos += tr.doc.child(i).nodeSize;
-  tr.insert(insertPos, node);
+  tr.insert(childStart(tr.doc.content, moveTo), node);
 
   return tr;
 }
@@ -47,16 +44,12 @@ export function moveBlockRunTransaction(
   if (first < 0 || last >= doc.childCount || length < 1) return null;
   if (moveTo < 0 || moveTo > doc.childCount - length || moveTo === first) return null;
 
-  let from = 0;
-  for (let i = 0; i < first; i++) from += doc.child(i).nodeSize;
-  let to = from;
-  for (let i = first; i <= last; i++) to += doc.child(i).nodeSize;
+  const from = childStart(doc.content, first);
+  const to = childStart(doc.content, last + 1);
   const run = doc.content.cut(from, to);
 
   const tr = state.tr.delete(from, to);
-  let insertPos = 0;
-  for (let i = 0; i < moveTo; i++) insertPos += tr.doc.child(i).nodeSize;
-  tr.insert(insertPos, run);
+  tr.insert(childStart(tr.doc.content, moveTo), run);
   return tr;
 }
 
@@ -93,9 +86,7 @@ export function extractBlockTransaction(
   if (insertIndex < 0 || insertIndex > doc.childCount) return null;
 
   const tr = state.tr.delete(pos, pos + node.nodeSize);
-  let insertPos = 0;
-  for (let i = 0; i < insertIndex; i++) insertPos += tr.doc.child(i).nodeSize;
-  tr.insert(insertPos, node);
+  tr.insert(childStart(tr.doc.content, insertIndex), node);
 
   return tr;
 }

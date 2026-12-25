@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { registerOpenNote, saveOpenNote } from './open-note';
+import { registerOpenNote, saveOpenNote, saveOpenNotes } from './open-note';
 
 describe('saving an open note from outside its editor', () => {
   it('saves every place the note is open in, and settles when one fails', async () => {
-    const first = vi.fn(() => Promise.reject(new Error('offline')));
+    const first = vi.fn((): Promise<void> => Promise.reject(new Error('offline')));
     const second = vi.fn(() => Promise.resolve());
     const stop = [registerOpenNote('n', first), registerOpenNote('n', second)];
     await saveOpenNote('n');
@@ -17,5 +17,14 @@ describe('saving an open note from outside its editor', () => {
     stop[1]();
     await saveOpenNote('n');
     expect(second).toHaveBeenCalledTimes(2);
+  });
+
+  it('says when an edit could not be stored', async () => {
+    const saved = registerOpenNote('a', async () => ({ status: 'saved', ver: 2, stillDirty: false }));
+    expect(await saveOpenNotes()).toBe(true);
+    const conflict = registerOpenNote('b', async () => ({ status: 'conflict', ver: 3 }));
+    expect([await saveOpenNote('a'), await saveOpenNote('b'), await saveOpenNotes()]).toEqual([true, false, false]);
+    saved();
+    conflict();
   });
 });

@@ -1,5 +1,6 @@
 /**
- * A save fires after a quiet period or once the oldest unsaved change has waited a set time. Failed saves retry with backoff. A conflict stops autosave until reload.
+ * Saves after a quiet period, or when the oldest unsaved change has waited a set time. Failed saves retry
+ * with backoff. A conflict stops autosave until the user reloads or keeps their text.
  */
 
 import type { NoteAuthority, Persist, SaveResult } from '../authority/authority';
@@ -56,7 +57,7 @@ export function startAutosave(options: AutosaveOptions): Autosave {
 
   let cancelTimer: (() => void) | null = null;
   let dirtySince: number | null = null;
-  /** The save in flight so flush can wait for it rather than race it. */
+  /** The save in flight. flush waits for it. */
   let current: Promise<SaveResult> | null = null;
   let failures = 0;
   /** The revision retries gave up on. A changed document resumes autosave. */
@@ -110,7 +111,7 @@ export function startAutosave(options: AutosaveOptions): Autosave {
     }
 
     dirtySince ??= clock.now();
-    // Reset on every edit so the quiet period runs from the last one but never past the ceiling set by the first.
+    // Reset on every edit but never past the limit set by the first unsaved one.
     schedule(Math.min(debounceMs, dirtySince + maxWaitMs - clock.now()));
   }
 

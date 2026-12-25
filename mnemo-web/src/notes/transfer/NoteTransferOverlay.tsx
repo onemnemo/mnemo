@@ -1,8 +1,6 @@
 import { useMemo, useRef, useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 
-import { describeError } from "@/api/error-copy"
-import { announceExport, exportFileName, exportSaveOptions } from "@/api/export-file"
 import { navigate } from "@/app/router"
 import { importingLabel, replaceLabel, replaceWarning, REPLACE_BUTTON_CLASS } from "@/components/transfer/import-queue"
 import { ConflictRow } from "@/components/transfer/ImportStatus"
@@ -13,6 +11,7 @@ import { useImportPicker } from "@/components/transfer/useImportPicker"
 import { useDroppedFiles } from "@/components/transfer/useDroppedFiles"
 import { dropRoots, pickedFolder, walkDrop } from "@/components/transfer/folder-walk"
 import type { PickedFile } from "@/components/transfer/import-queue"
+import { useExportRun } from "@/components/transfer/useExportRun"
 import { useConflictChoice, useExportFormat, useFormatsErrorToast, useItemPhrase, useResetConflict } from "@/components/transfer/useTransferDialog"
 import { tPlural } from "@/i18n/plural"
 import { useT } from "@/i18n/useT"
@@ -158,33 +157,19 @@ function NoteTransfer({ target, onClose }: { target: NoteTransferTarget; onClose
     if (open) navigate("notes", open)
   }
 
+  const runExport = useExportRun(setBusy, onClose)
   const selectedExtension = available.find((format) => format.formatId === exportFormat)?.extensions[0] ?? ""
   const named = scope ? (hasFolders ? folderIds.length === 1 : scope.noteIds.length === 1) : false
 
   const doExport = async () => {
     if (!exportFormat || !scope || scope.noteIds.length === 0 || busy) return
 
-    setBusy(true)
-    try {
-      const outcome = await runNoteExport({ formatId: exportFormat, noteIds: scope.noteIds, folderIds }, {
-        ...exportSaveOptions(common),
-        fileName: exportFileName(named ? (scope.fileName ?? scope.label) : null, "notes", selectedExtension),
-      })
-      const told = announceExport(outcome, {
-        title: common("ExportCompleteTitle"),
-        downloaded: common("TransferExportFinished"),
-      })
-      // A dismissed chooser must leave the dialog open or it would read as done for a missing file.
-      if (!told) return
-
-      onClose()
-    } catch (error) {
-      toast.warning(common("ExportFailedTitle"), {
-        description: describeError(t, error) ?? common("TransferExportFailed"),
-      })
-    } finally {
-      setBusy(false)
-    }
+    const name = named ? (scope.fileName ?? scope.label) : null
+    await runExport({ name, fallback: "notes", extension: selectedExtension }, (request) =>
+      runNoteExport({ formatId: exportFormat, noteIds: scope.noteIds, folderIds }, request, () =>
+        toast.warning(common("ExportUnsaved")),
+      ),
+    )
   }
 
   const importing = direction === "import"

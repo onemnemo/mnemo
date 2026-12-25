@@ -12,6 +12,8 @@ import { isFolded } from '../windowing/row-rects';
 import { measureColumnRows } from '../pipeline/measure-column-rows';
 import { DROP_LINE_HEIGHT, resolveBlockReorder, type BlockRow } from '../pipeline/resolve-block-reorder';
 import { isListItem } from '../blocks/shared';
+import { childStart } from '../view/fragment-index';
+import { scrollParentOf } from '../windowing/scroll-parent';
 import { resolveListNest, type ListRow } from '../pipeline/resolve-list-nest';
 import { holdsTwoColumn, insideTable, resolveBlockSplit, splitRowOf, type SplitRow, type SplitSide } from '../pipeline/resolve-block-split';
 import {
@@ -50,16 +52,6 @@ type DropPlan =
   | { kind: 'split'; pos: number; sid: string; targetPos: number; targetSid: string; side: SplitSide };
 
 const VIEWPORT_MARGIN = 200;
-
-function findScrollParent(el: HTMLElement): HTMLElement | Window {
-  let node = el.parentElement;
-  while (node) {
-    const style = getComputedStyle(node);
-    if (/(auto|scroll|overlay)/.test(style.overflowY) && node.scrollHeight > node.clientHeight) return node;
-    node = node.parentElement;
-  }
-  return window;
-}
 
 interface Measurement {
   rows: BlockRow[];
@@ -118,7 +110,7 @@ export function measure(view: EditorView, pointerY: number): Measurement {
   if (!first) return { rows: [], splitRows: [], listRows: [], left: 0, width: 0 };
 
   const rows = collected.map((row) => ({ index: row.index, top: row.top, bottom: row.bottom }));
-  let pos = posOfChild(view, first.index);
+  let pos = childStart(doc.content, first.index);
   const listRows: ListRow[] = [];
   const splitRows = collected.map((row) => {
     const node = doc.child(row.index);
@@ -138,13 +130,6 @@ export function measure(view: EditorView, pointerY: number): Measurement {
   // The line is as wide as the text. A database that fills the page is wider than the text.
   const text = root.getBoundingClientRect();
   return { rows, splitRows, listRows, left: text.left, width: text.width };
-}
-
-function posOfChild(view: EditorView, index: number): number {
-  const doc = view.state.doc;
-  let pos = 0;
-  for (let i = 0; i < index; i++) pos += doc.child(i).nodeSize;
-  return pos;
 }
 
 function dragSource(doc: PMNode, handle: BlockDragHandle): DragSource {
@@ -237,7 +222,7 @@ export function resolveBlockDrop(
 
   // Realize an off-screen boundary block so the drop line reads its real top.
   if (target.insertIndex < doc.childCount && !rows.some((row) => row.index === target.insertIndex)) {
-    const realized = ensureRealized(view, posOfChild(view, target.insertIndex));
+    const realized = ensureRealized(view, childStart(view.state.doc.content, target.insertIndex));
     if (realized) {
       return { kind: 'gap', ...target, line: { ...target.line, top: realized.rect.top - DROP_LINE_HEIGHT / 2 } };
     }
@@ -290,7 +275,7 @@ export function useBlockDrag(view: EditorView | null): PointerDrag<BlockDragHand
     getKey: (handle) => handle.sid,
     cursor: 'grabbing',
     ghost: { offset: () => ({ x: -16, y: -18 }) },
-    autoScroll: view ? { container: () => findScrollParent(view.dom), zone: 40, minStep: 9, maxStep: 18 } : undefined,
+    autoScroll: view ? { container: () => scrollParentOf(view.dom) ?? window, zone: 40, minStep: 9, maxStep: 18 } : undefined,
     // Compares the line's Y as well as the slot. The indicator then follows a scroll.
     sameTarget: sameBlockDropTarget,
     resolve,

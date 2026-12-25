@@ -577,7 +577,8 @@ internal static class NoteTypstDocumentComposer
         var widths = payload?.ColumnWidths ?? [];
         var total = 0d;
         for (var i = 0; i < columns; i++)
-            total += i < widths.Count && widths[i] > 0 ? widths[i] : 1;
+            total += WidthOf(i);
+        double WidthOf(int column) => column < widths.Count && widths[column] > 0 ? widths[column] : 1;
 
         var tints = new StringBuilder();
         var tinted = false;
@@ -594,16 +595,18 @@ internal static class NoteTypstDocumentComposer
 
         if (tinted)
             sb.Append("#let tints = (").Append(tints).Append(")\n");
+        var crowded = columns > RoomyTableColumns;
+        if (crowded)
+            sb.Append("#[\n#set text(size: ").Append(Num(Math.Max(0.6, (double)RoomyTableColumns / columns))).Append("em)\n");
         sb.Append("#table(\n  columns: (");
         for (var i = 0; i < columns; i++)
         {
-            var width = i < widths.Count && widths[i] > 0 ? widths[i] : 1;
             if (i > 0)
                 sb.Append(", ");
-            sb.Append(Num(width / total * 100)).Append('%');
+            sb.Append(Num(WidthOf(i) / total * 100)).Append('%');
         }
 
-        sb.Append("),\n  inset: 6pt,\n  stroke: 0.5pt + rgb(\"#d4d4d4\"),\n");
+        sb.Append("),\n  inset: ").Append(crowded ? "4pt" : "6pt").Append(",\n  stroke: 0.5pt + rgb(\"#d4d4d4\"),\n");
         // Any row or column can be a header. The shade is looked up per row and per column.
         var headerShade = TypstBoolArray(payload?.HeaderRows, rows.Count) + ".at(row) or "
             + TypstBoolArray(payload?.HeaderColumns, columns) + ".at(column)";
@@ -622,17 +625,59 @@ internal static class NoteTypstDocumentComposer
             {
                 var header = headerRow || (headerColumns is not null && i < headerColumns.Count && headerColumns[i]);
                 sb.Append("  [");
+                var mayOverflow = i < cells.Count && LongestWord(cells[i].Spans) > (crowded ? SmallWordChars : WordChars) * WidthOf(i) / total;
+                if (mayOverflow)
+                    sb.Append(BreakWideWords);
                 if (header)
                     sb.Append("#text(weight: 600)[");
                 if (i < cells.Count)
                     EmitInline(sb, cells[i].Spans, options);
                 if (header)
                     sb.Append(']');
+                if (mayOverflow)
+                    sb.Append("])");
                 sb.Append("],\n");
             }
         }
 
-        sb.Append(")\n\n");
+        sb.Append(crowded ? ")\n]\n\n" : ")\n\n");
+    }
+
+    /// <summary>The most columns a table prints in the size of the text around it. More columns print smaller.</summary>
+    private const int RoomyTableColumns = 6;
+
+    /// <summary>
+    /// A word with more characters than the share of its column in this number is measured because it may be wider
+    /// than its cell. The number is lower than what fits a page. Measuring is only slow in long tables with many
+    /// columns.
+    /// </summary>
+    private const double WordChars = 40;
+
+    /// <summary>The same in the smaller text of a table with many columns.</summary>
+    private const double SmallWordChars = 60;
+
+    /// <summary>
+    /// Lets a word wider than its cell break anywhere. Typst would otherwise print it over the next cell. A word ends
+    /// where Typst can break a line by itself. That is at a space, at a hyphen or slash with no digit after it and in
+    /// Chinese and Japanese text.
+    /// </summary>
+    private const string BreakWideWords =
+        "#layout(cell => [#show regex(\"([^\\\\s\\\\-/'\\\"\\\\p{Han}\\\\p{Hiragana}\\\\p{Katakana}、-〿！-｠]|[-/][0-9])+\"): word => context if measure(word).width > cell.width { word.text.clusters().join(sym.zws) } else { word }\n";
+
+    private static int LongestWord(IReadOnlyList<InlineSpan> spans)
+    {
+        var longest = 0;
+        var length = 0;
+        foreach (var span in spans)
+        {
+            foreach (var character in (span as TextSpan)?.Text ?? " ")
+            {
+                length = char.IsWhiteSpace(character) ? 0 : length + 1;
+                longest = Math.Max(longest, length);
+            }
+        }
+
+        return longest;
     }
 
     private static readonly Dictionary<string, string> CellTints = new(StringComparer.OrdinalIgnoreCase)

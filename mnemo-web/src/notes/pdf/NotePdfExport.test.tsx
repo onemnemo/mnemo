@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { pdfDatabaseViews } from "@/databases/export/pdf-views"
 import { noteKey } from "@/notes/api"
+import { registerOpenNote } from "@/notes/save/open-note"
 
 import { NotePdfExport } from "./NotePdfExport"
 import * as api from "./api"
@@ -229,6 +230,30 @@ describe("remembering the header", () => {
     await mount()
     await click(button("PdfExportPickerTitle"))
     expect(api.saveNotePdfHeader).not.toHaveBeenCalled()
+  })
+})
+
+describe("a note that is open with unsaved text", () => {
+  it("is saved before the first preview and before Save can be pressed", async () => {
+    let stored: () => void = () => undefined
+    const pending = new Promise<void>((resolve) => (stored = resolve))
+    const unregister = registerOpenNote("n1", () => pending)
+    const wait = (ms: number) => act(() => new Promise<void>((resolve) => setTimeout(resolve, ms)))
+
+    try {
+      await mount()
+      await wait(400)
+      expect(api.fetchNotePdfPreview).not.toHaveBeenCalled()
+      expect(button("PdfExportPickerTitle").hasAttribute("disabled")).toBe(true)
+
+      stored()
+      await wait(0)
+      await wait(400)
+      expect(api.fetchNotePdfPreview).toHaveBeenCalled()
+      expect(button("PdfExportPickerTitle").hasAttribute("disabled")).toBe(false)
+    } finally {
+      unregister()
+    }
   })
 })
 
