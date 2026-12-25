@@ -672,6 +672,8 @@ describe("sort key ownership", () => {
     slowGet.release()
     await until(() => host.count("GET rows") === 3)
     await until(() => client.getQueryState(databaseRowsKey("d1"))?.fetchStatus === "idle")
+    // The screen updates one timer after the cache.
+    await until(() => ids(screen)?.[0] === "n2")
     expect(ids(screen)).toEqual(["n2", "n1"])
   })
 })
