@@ -599,6 +599,7 @@ describe("add property", () => {
     mount([tableView])
     openMenu("qty")
     choose("Insert right")
+    await settle()
     type(document.querySelector<HTMLInputElement>('[role="dialog"] input')!, "Due")
     act(() => button("Date").click())
     await settle()
@@ -611,6 +612,7 @@ describe("add property", () => {
     mount([tableView])
     openMenu("qty")
     choose("Insert left")
+    await settle()
     act(() => button("Number").click())
     await settle()
 
@@ -625,6 +627,7 @@ describe("add property", () => {
     })
     openMenu("qty")
     choose("Insert right")
+    await settle()
     act(() => button("Date").click())
     await settle()
 

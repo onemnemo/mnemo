@@ -4,6 +4,7 @@ import { useEffect, useRef, type RefObject } from "react"
 
 import { AppIcon } from "@/components/icon/AppIcon"
 import { MenuCheckItem, MenuContent, MenuItem, MenuSeparator, MenuSubMenu } from "@/components/ui/menu"
+import { useOpenAfterMenu } from "@/components/ui/menu-focus"
 import type { EditDatabasePropertyDto } from "@/api/types"
 import { useT } from "@/i18n/useT"
 import { isComposingKey } from "@/lib/composing"
@@ -151,7 +152,7 @@ export function ColumnMenuContent({
   /** Adds a filter on this property and opens it; absent when the view cannot take one. */
   onFilter?: () => void
   onGroup?: (propertyId: string | null) => void
-  /** Read as the menu closes: the chosen item opens a panel or a dialog that takes focus itself. */
+  /** Set when the chosen item opens a dialog. */
   opensField: RefObject<boolean>
 }) {
   const t = useT()
@@ -160,15 +161,17 @@ export function ColumnMenuContent({
   const spec = specOf(property.type)
   const chosenCalc = view.calcs?.[property.id]
   const grouped = view.group?.propertyId === property.id
+  const panel = useRef<() => void>(() => undefined)
+  const { choose, opensDialog } = useOpenAfterMenu(() => panel.current())
   const opens = (run: () => void) => () => {
-    opensField.current = true
-    run()
+    panel.current = run
+    choose()
   }
 
   return (
     <MenuContent
       className="w-[244px]"
-      opensDialog={() => opensField.current}
+      opensDialog={() => opensDialog() || opensField.current}
       onEscapeKeyDown={() => {
         draft.current = null
       }}
