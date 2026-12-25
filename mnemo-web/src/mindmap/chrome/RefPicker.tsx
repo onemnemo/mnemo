@@ -6,6 +6,7 @@ import { DIALOG_WIDTH_CLASS } from "@/components/ui/dialog-size"
 import { useDatabasePlaces } from "@/databases/places"
 import { useDecksQuery } from "@/flashcards/api"
 import { useT } from "@/i18n/useT"
+import { useFocusReturn } from "@/lib/return-focus"
 import { useNotesQuery } from "@/notes/api"
 
 export type RefTarget = "note" | "flashcard"
@@ -24,6 +25,7 @@ interface Row {
 
 export function RefPicker({ target, onPick, onClose }: RefPickerProps) {
   const t = useT()
+  const focusReturn = useFocusReturn()
   const mm = (key: string) => t("Mindmap", key)
   const [query, setQuery] = useState("")
 
@@ -63,8 +65,8 @@ export function RefPicker({ target, onPick, onClose }: RefPickerProps) {
   return (
     <Dialog.Root open={target != null} onOpenChange={(next) => !next && onClose()}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[1px]" />
-        <Dialog.Content className={`fixed left-1/2 top-1/2 z-50 flex max-h-[70vh] ${DIALOG_WIDTH_CLASS.sm} -translate-x-1/2 -translate-y-1/2 flex-col rounded-dialog border bg-[var(--overlay-background)] p-5 shadow-elevation-4 focus:outline-none`}>
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-scrim" />
+        <Dialog.Content {...focusReturn} className={`fixed left-1/2 top-1/2 z-50 flex max-h-[70vh] ${DIALOG_WIDTH_CLASS.sm} -translate-x-1/2 -translate-y-1/2 flex-col rounded-dialog bg-surface-float p-5 shadow-pop focus:outline-none`}>
           <Dialog.Title className="text-heading-6 font-semibold text-foreground">
             {mm(target === "flashcard" ? "PickDeckTitle" : "PickNoteTitle")}
           </Dialog.Title>

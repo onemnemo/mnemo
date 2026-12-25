@@ -105,7 +105,7 @@ describe("the lazy overlay shells", () => {
     try {
       act(() => useCardEditor.getState().openAdd("deck-1"))
       act(() => root.render(<FactEditorOverlay />))
-      expect(document.body.querySelector("[class~='bg-black/50']"), "no scrim during the delay").not.toBeNull()
+      expect(document.body.querySelector("[class~='bg-scrim']"), "no scrim during the delay").not.toBeNull()
       expect(document.body.querySelector('[data-slot="skeleton"]')).toBeNull()
       act(() => {
         vi.advanceTimersByTime(200)

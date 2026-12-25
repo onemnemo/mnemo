@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { DIALOG_WIDTH_CLASS } from "@/components/ui/dialog-size"
 import { IconButton } from "@/components/ui/icon-button"
 import { useT } from "@/i18n/useT"
+import { useFocusReturn } from "@/lib/return-focus"
 
 import { StateTag, cardStateKind } from "../../bits"
 import { dueLabel } from "../../deck/cards"
@@ -23,6 +24,7 @@ export function CardPeek({
   onEdit: () => void
 }) {
   const t = useT()
+  const focusReturn = useFocusReturn()
   const fc = (key: string, params?: Record<string, string | number>) => t("Flashcards", key, params)
 
   const { card, schedule } = view
@@ -31,8 +33,9 @@ export function CardPeek({
   return (
     <Dialog.Root open onOpenChange={(next) => { if (!next) onClose() }}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50" />
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-scrim" />
         <Dialog.Content
+          {...focusReturn}
           aria-describedby={undefined}
           className={`fixed left-1/2 top-1/2 z-50 flex max-h-[80vh] ${DIALOG_WIDTH_CLASS.md} -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-dialog border border-line-soft bg-canvas shadow-pop focus:outline-none`}
         >

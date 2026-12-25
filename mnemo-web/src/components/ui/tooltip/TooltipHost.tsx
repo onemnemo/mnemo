@@ -120,6 +120,11 @@ export function TooltipHost() {
       }
       cancel()
       latch(next)
+      // The hint would lie over the menu or popover the button has open.
+      if (/^(menu|dialog)$/.test(next.anchor.getAttribute("aria-haspopup") ?? "") && next.anchor.getAttribute("aria-expanded") === "true") {
+        hide()
+        return
+      }
       if (immediate || Date.now() - lastHide < WARM_WINDOW) {
         show(next)
         return
@@ -128,7 +133,7 @@ export function TooltipHost() {
     }
 
     function onOver(event: PointerEvent): void {
-      // Touch has no hover and a tooltip on tap would swallow the tap.
+      // Touch has no hover. A tooltip shown on tap would block the tap.
       if (event.pointerType === "touch" || pressed) return
       request(event.target, false)
     }
@@ -152,7 +157,7 @@ export function TooltipHost() {
     }
 
     function onBlur(): void {
-      // A menu moves focus to the row under the pointer so the hint must survive this blur.
+      // A menu moves focus to the row under the pointer. This blur must not hide the hint.
       if (latched && latched.anchor.matches(":hover")) return
       hide()
       if (latched && !latched.anchor.matches(":hover")) release()

@@ -35,7 +35,7 @@ function DelayedShell() {
 
 function FactEditorShell({ showFrame }: { showFrame: boolean }) {
   return createPortal(
-    <div className="fixed inset-0 z-50 bg-black/50">
+    <div className="fixed inset-0 z-50 bg-scrim">
       {showFrame && <div className={`fixed left-1/2 top-1/2 z-50 flex h-[min(560px,86vh)] ${DIALOG_WIDTH_CLASS.lg} -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-dialog border border-line-soft bg-canvas shadow-pop`}>
         <div className="flex items-center gap-1.5 py-3 pr-3 pl-5">
           <Skeleton className="h-4 w-20" />

@@ -8,6 +8,7 @@ import { historyKey } from "@/databases/table/history-keys"
 import { useT } from "@/i18n/useT"
 import { isMac } from "@/keybinds/chord"
 import { startEdgeResize, widthFromArrowKey } from "@/lib/edge-resize"
+import { holdFocusReturn, isInMenu } from "@/lib/return-focus"
 import { cn } from "@/lib/utils"
 import { Z_LAYERS } from "@/lib/z-layers"
 
@@ -39,7 +40,7 @@ export function SidePeek({ barInset = 0 }: { barInset?: number }) {
   const steps = useRowSteps(item)
   const panel = useRef<HTMLElement | null>(null)
   const endDrag = useRef<(() => void) | null>(null)
-  const returnFocus = useRef<HTMLElement | null>(null)
+  const returnFocus = useRef<(() => void) | null>(null)
   const holdsFocus = useRef(false)
   const lastTop = useRef(0)
   const [dragging, setDragging] = useState(false)
@@ -68,22 +69,22 @@ export function SidePeek({ barInset = 0 }: { barInset?: number }) {
   useEffect(() => {
     if (!open) return
     const node = panel.current
-    const active = document.activeElement
-    returnFocus.current = active instanceof HTMLElement ? active : null
+    returnFocus.current = holdFocusReturn(node)
     node?.focus({ preventScroll: true })
     holdsFocus.current = true
-    const onFocusIn = () => {
+    const onFocusIn = (event: FocusEvent) => {
+      if (isInMenu(event.target)) return
       holdsFocus.current = Boolean(node?.contains(document.activeElement))
     }
     document.addEventListener("focusin", onFocusIn)
 
     return () => {
       document.removeEventListener("focusin", onFocusIn)
-      const target = returnFocus.current
+      const giveBack = returnFocus.current
       const held = holdsFocus.current
       returnFocus.current = null
       holdsFocus.current = false
-      if (held && target?.isConnected) target.focus({ preventScroll: true })
+      if (held) giveBack?.()
     }
   }, [open])
 
@@ -106,7 +107,7 @@ export function SidePeek({ barInset = 0 }: { barInset?: number }) {
     const { item: shown } = usePeekStore.getState()
     const active = document.activeElement
     if (shown?.kind !== "note" || !shown.row || shown.stepped || panel.current?.contains(active)) return
-    if (active instanceof HTMLElement && active !== document.body) returnFocus.current = active
+    if (active instanceof HTMLElement && active !== document.body) returnFocus.current = holdFocusReturn(panel.current)
     panel.current?.focus({ preventScroll: true })
   }, [nonce])
 
@@ -154,7 +155,7 @@ export function SidePeek({ barInset = 0 }: { barInset?: number }) {
     }
   }, [inset, open])
 
-  // The folded document is display none so its scroll offset is restored by hand.
+  // A folded document has display none and loses its scroll offset. The offset is restored here.
   useLayoutEffect(() => {
     if (collapsed || !open) return
     const scroller = panel.current?.querySelector<HTMLElement>("[data-peek-scroll]")
@@ -208,16 +209,20 @@ export function SidePeek({ barInset = 0 }: { barInset?: number }) {
         data-peek={placement}
         tabIndex={-1}
         style={style}
-        onKeyDown={(event) => {
+        onKeyDownCapture={(event) => {
           // Handled in the capture phase because the page's editor starts a new line with the same keys.
           if (!(event.target instanceof Node) || !event.currentTarget.contains(event.target)) return
+          if (!subject.openFull || event.key !== "Enter" || event.altKey || event.shiftKey || !(isMac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey)) return
+          event.preventDefault()
+          event.stopPropagation()
+          subject.openFull()
+        }}
+        onKeyDown={(event) => {
+          // Keys from a menu or panel opened here bubble through this handler and are left to them.
+          if (!(event.target instanceof Node) || !event.currentTarget.contains(event.target)) return
+          // The page's editor has handled it.
+          if (event.defaultPrevented) return
           const typing = isEditableElement(event.target instanceof Element ? event.target : null)
-          if (subject.openFull && event.key === "Enter" && !event.altKey && !event.shiftKey && (isMac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey)) {
-            event.preventDefault()
-            event.stopPropagation()
-            subject.openFull()
-            return
-          }
           const direction = subject.databaseId ? historyKey(event) : null
           if (subject.databaseId && direction !== null) {
             event.preventDefault()

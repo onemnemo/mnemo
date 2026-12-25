@@ -36,6 +36,42 @@ describe("TooltipHost", () => {
     act(() => root.unmount())
   })
 
+  it("shows no hint on a button whose popover is open, and keeps the browser's own away", () => {
+    vi.useFakeTimers()
+    const container = document.createElement("div")
+    document.body.appendChild(container)
+    const root = createRoot(container)
+    act(() => root.render(<TooltipHost />))
+    const button = document.createElement("button")
+    button.title = "Add property"
+    button.setAttribute("aria-haspopup", "dialog")
+    button.setAttribute("aria-expanded", "true")
+    document.body.append(button)
+    const hover = () =>
+      act(() => {
+        button.dispatchEvent(new PointerEvent("pointerover", { bubbles: true, pointerType: "mouse" }))
+        vi.advanceTimersByTime(500)
+      })
+
+    hover()
+    expect(document.body.querySelector('[role="presentation"]')).toBeNull()
+    expect(button.hasAttribute("title")).toBe(false)
+
+    const shown = () => document.body.querySelector('[role="presentation"]')?.textContent
+    act(() => void document.dispatchEvent(new PointerEvent("pointerleave")))
+    button.setAttribute("aria-expanded", "false")
+    hover()
+    expect(shown()).toContain("Add property")
+
+    // The mind map's tools open their options beside the button. A hint covers nothing there.
+    act(() => void document.dispatchEvent(new PointerEvent("pointerleave")))
+    button.setAttribute("aria-haspopup", "true")
+    button.setAttribute("aria-expanded", "true")
+    hover()
+    expect(shown()).toContain("Add property")
+    act(() => root.unmount())
+  })
+
   it("keeps a hovered row's hint when a menu moves focus onto it", () => {
     vi.useFakeTimers()
     const container = document.createElement("div")

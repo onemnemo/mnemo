@@ -9,6 +9,7 @@ import { NESTED_MODAL_CLASS } from "@/components/ui/nested-modal"
 import { useT } from "@/i18n/useT"
 import { cn } from "@/lib/utils"
 import { DIALOG_XL_STYLE } from "@/components/ui/dialog-size"
+import { useFocusReturn } from "@/lib/return-focus"
 import { dialog } from "@/stores/dialog"
 import { toast } from "@/stores/toast"
 
@@ -47,6 +48,7 @@ export function ReviewSettings({
   onClose: () => void
 }) {
   const t = useT()
+  const focusReturn = useFocusReturn()
   const fc = (key: string, params?: Record<string, string | number>) => t("Flashcards", key, params)
 
   const presets = usePresetsQuery(true)
@@ -264,8 +266,9 @@ export function ReviewSettings({
   return (
     <Dialog.Root open onOpenChange={(next) => { if (!next) void requestClose() }}>
       <Dialog.Portal>
-        <Dialog.Overlay className={cn("fixed inset-0 bg-black/50", NESTED_MODAL_CLASS)} />
+        <Dialog.Overlay className={cn("fixed inset-0 bg-scrim", NESTED_MODAL_CLASS)} />
         <Dialog.Content
+          {...focusReturn}
           aria-describedby={undefined}
           onEscapeKeyDown={(event) => {
             // Radix hears Escape on the document. The dialog declines it while renaming.

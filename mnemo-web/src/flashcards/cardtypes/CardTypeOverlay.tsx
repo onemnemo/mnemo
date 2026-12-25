@@ -21,7 +21,7 @@ export function CardTypeOverlay() {
 // The body needs a definite height.
 function CardTypeManagerShell() {
   return createPortal(
-    <div className="fixed inset-0 z-50 bg-black/50">
+    <div className="fixed inset-0 z-50 bg-scrim">
       <div className={`fixed left-1/2 top-1/2 z-50 flex ${DIALOG_WIDTH_CLASS.xl} ${DIALOG_XL_HEIGHT_CLASS} -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-dialog border border-line-soft bg-canvas shadow-pop`}>
         <div className="flex items-center gap-3.5 border-b border-line-soft px-5 py-3.5">
           <Skeleton className="h-4 w-44" />

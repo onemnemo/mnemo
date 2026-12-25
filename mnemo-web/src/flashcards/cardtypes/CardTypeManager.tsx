@@ -10,6 +10,7 @@ import { IconButton } from "@/components/ui/icon-button"
 import { InfoTip } from "@/components/ui/info-tip"
 import { tPlural } from "@/i18n/plural"
 import { useT } from "@/i18n/useT"
+import { useFocusReturn } from "@/lib/return-focus"
 import { dialog } from "@/stores/dialog"
 import { toast } from "@/stores/toast"
 
@@ -51,6 +52,7 @@ export function CardTypeManager({
   onClose: () => void
 }) {
   const t = useT()
+  const focusReturn = useFocusReturn()
   const fc = (key: string, params?: Record<string, string | number>) => t("Flashcards", key, params)
 
   const types = useCardTypesQuery()
@@ -256,11 +258,13 @@ export function CardTypeManager({
   return (
     <Dialog.Root open onOpenChange={(next) => { if (!next) void requestClose() }}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50" />
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-scrim" />
         <Dialog.Content
           ref={content}
           aria-describedby={undefined}
+          onCloseAutoFocus={focusReturn.onCloseAutoFocus}
           onOpenAutoFocus={(event) => {
+            focusReturn.onOpenAutoFocus(event)
             event.preventDefault()
             content.current?.focus()
           }}

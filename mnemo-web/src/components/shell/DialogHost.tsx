@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button"
 import { DIALOG_WIDTH_CLASS } from "@/components/ui/dialog-size"
 import { TextField } from "@/components/ui/text-field"
 import { useModalOpen } from "@/lib/modal-open"
+import { useFocusReturn } from "@/lib/return-focus"
 import { useDialogStore } from "@/stores/dialog"
 
 import { getTopLayer } from "./top-layer"
@@ -20,6 +21,7 @@ export function DialogHost() {
 
   const open = request != null
   useModalOpen(open)
+  const focusReturn = useFocusReturn()
 
   function cancel() {
     if (request) settle(request.id, request.kind === "confirm" ? false : null)
@@ -40,6 +42,7 @@ export function DialogHost() {
       <Dialog.Portal container={getTopLayer()}>
         <Dialog.Overlay className="animate-scrim-in fixed inset-0 z-50 bg-scrim" />
         <Dialog.Content
+          {...focusReturn}
           data-app-dialog=""
           {...(request?.message ? {} : { "aria-describedby": undefined })}
           className={`animate-dialog-in fixed left-1/2 top-1/2 z-50 ${DIALOG_WIDTH_CLASS.sm} -translate-x-1/2 -translate-y-1/2 rounded-dialog bg-surface-float p-5 shadow-pop focus:outline-none`}

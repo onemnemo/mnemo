@@ -19,10 +19,10 @@ export function ReviewSettingsOverlay() {
   return <ReviewSettings key={target.deckId ?? "no-deck"} target={target} onClose={close} />
 }
 
-// Portalled by hand. No Radix dialog mounts until the content arrives.
+// Uses its own portal. No Radix dialog mounts until the content arrives.
 function ReviewSettingsShell() {
   return createPortal(
-    <div className={cn("fixed inset-0 bg-black/50", NESTED_MODAL_CLASS)}>
+    <div className={cn("fixed inset-0 bg-scrim", NESTED_MODAL_CLASS)}>
       <div
         style={DIALOG_XL_STYLE}
         className="fixed left-1/2 top-1/2 flex max-w-[calc(100vw-32px)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-dialog border border-line-soft bg-canvas shadow-pop"
