@@ -4,10 +4,7 @@ import { AppIcon } from "@/components/icon/AppIcon"
 import { useT } from "@/i18n/useT"
 import { cn } from "@/lib/utils"
 
-import { ArtFrame } from "./ArtFrame"
 import type { HighlightMedia } from "./highlights"
-
-const DRAWN_SECONDS = 12
 
 function clock(seconds: number): string {
   const whole = Math.max(0, Math.floor(seconds))
@@ -17,10 +14,9 @@ function clock(seconds: number): string {
 export function HighlightClip({ media, active }: { media: HighlightMedia; active: boolean }) {
   const t = useT()
   const video = useRef<HTMLVideoElement>(null)
-  const drawn = media.art !== undefined
   const [playing, setPlaying] = useState(false)
   const [time, setTime] = useState(0)
-  const [duration, setDuration] = useState(drawn ? DRAWN_SECONDS : 0)
+  const [duration, setDuration] = useState(0)
 
   useEffect(() => {
     const el = video.current
@@ -30,24 +26,7 @@ export function HighlightClip({ media, active }: { media: HighlightMedia; active
     setTime(0)
   }, [active])
 
-  // A drawn clip has no file so a timer stands in for playback.
-  useEffect(() => {
-    if (!drawn || !playing) return
-    const id = window.setInterval(() => {
-      setTime((v) => {
-        if (v + 0.1 < DRAWN_SECONDS) return v + 0.1
-        setPlaying(false)
-        return 0
-      })
-    }, 100)
-    return () => window.clearInterval(id)
-  }, [drawn, playing])
-
   function toggle() {
-    if (drawn) {
-      setPlaying((p) => !p)
-      return
-    }
     const el = video.current
     if (!el) return
     if (el.paused) void el.play()?.catch(() => setPlaying(false))
@@ -64,25 +43,21 @@ export function HighlightClip({ media, active }: { media: HighlightMedia; active
         toggle()
       }}
     >
-      {media.art ? (
-        <ArtFrame media={media} playing={playing} />
-      ) : (
-        <video
-          ref={video}
-          src={media.src}
-          poster={media.poster}
-          aria-label={media.alt}
-          playsInline
-          muted
-          loop
-          preload="metadata"
-          className="size-full object-cover"
-          onPlay={() => setPlaying(true)}
-          onPause={() => setPlaying(false)}
-          onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}
-          onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)}
-        />
-      )}
+      <video
+        ref={video}
+        src={media.src}
+        poster={media.poster}
+        aria-label={media.alt}
+        playsInline
+        muted
+        loop
+        preload="metadata"
+        className="size-full object-cover"
+        onPlay={() => setPlaying(true)}
+        onPause={() => setPlaying(false)}
+        onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}
+        onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)}
+      />
       <button
         type="button"
         aria-label={t("App", playing ? "WhatsNewPause" : "WhatsNewPlay")}

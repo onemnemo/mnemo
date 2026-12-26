@@ -80,7 +80,6 @@ export type ActionRowAction =
   | "open-log-folder"
   | "open-data-folder"
   | "open-release-notes"
-  | "preview-whats-new"
   | "open-review-presets"
 
 export interface ActionRow extends RowBase {

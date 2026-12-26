@@ -21,9 +21,10 @@ describe("Settings rows for what's new", () => {
     expect(row).not.toHaveProperty("href")
   })
 
-  it("keeps the preview behind developer mode", () => {
+  it("keeps the sample preview out of developer settings", () => {
     const category = SETTINGS_SCHEMA.find((c) => c.id === "Developer")!
     expect(category.visible?.({ developerGateUnlocked: true, developerMode: false, syncAvailable: false })).toBe(false)
-    expect(rows("Developer").some((r) => "action" in r && r.action === "preview-whats-new")).toBe(true)
+    expect(category.visible?.({ developerGateUnlocked: true, developerMode: true, syncAvailable: false })).toBe(true)
+    expect(rows("Developer").some((r) => "id" in r && r.id === "preview-whats-new")).toBe(false)
   })
 })

@@ -1,5 +1,3 @@
-import type { ReactNode } from "react"
-
 import { baseVersion } from "./changelog"
 
 export interface HighlightMedia {
@@ -8,7 +6,6 @@ export interface HighlightMedia {
   src: string
   poster?: string
   alt: string
-  art?: (playing: boolean) => ReactNode
 }
 
 export interface Highlight {

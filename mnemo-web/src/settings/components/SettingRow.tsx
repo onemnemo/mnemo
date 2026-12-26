@@ -181,9 +181,6 @@ function actionPress(row: ActionRow, t: TranslateFn): { run: () => void; icon: R
 
     case "open-review-presets":
       return { run: () => useReviewSettings.getState().open(), icon: undefined }
-
-    case "preview-whats-new":
-      return { run: () => void import("@/whats-new/preview").then((m) => m.previewWhatsNew()), icon: undefined }
   }
 
   // The never annotation makes an unhandled name a build failure.

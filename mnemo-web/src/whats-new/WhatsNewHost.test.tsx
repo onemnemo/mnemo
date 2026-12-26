@@ -234,15 +234,4 @@ describe("the release notes dialog", () => {
     expect(dialog()).toBeNull()
     expect(mocks.putSettingValue).not.toHaveBeenCalled()
   })
-
-  it("does not record a preview as seen", async () => {
-    settings({ [WHATS_NEW_SEEN_VERSION_KEY]: "0.9.0" })
-    await render()
-    await act(async () =>
-      useWhatsNewStore.getState().open({ kind: "update", version: "0.9.0", highlights: mocks.highlights, notes: null, record: false }),
-    )
-    expect(dialog()).not.toBeNull()
-    await press("Escape")
-    expect(mocks.putSettingValue).not.toHaveBeenCalled()
-  })
 })

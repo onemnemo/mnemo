@@ -55,7 +55,6 @@ export function WhatsNewHost() {
         version: status.version,
         highlights,
         notes: releaseNotesFor(status.version),
-        record: true,
       })
     } else if (decision === "record") {
       markSeen(status.version)
@@ -73,7 +72,7 @@ export function WhatsNewHost() {
         notes={surface.notes}
         suspended={dialogPending}
         onClose={() => {
-          if (surface.record) markSeen(surface.version)
+          markSeen(surface.version)
           close()
         }}
       />

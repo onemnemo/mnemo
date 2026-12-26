@@ -9,8 +9,6 @@ export type WhatsNewSurface =
       version: string
       highlights: readonly Highlight[]
       notes: ChangelogRelease | null
-      // The preview must leave no trace of having been seen.
-      record: boolean
     }
   | { kind: "notes" }
 
