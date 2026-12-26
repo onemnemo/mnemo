@@ -15,6 +15,96 @@ namespace Mnemo.Infrastructure.Tests.Flashcards;
 
 public sealed class FlashcardTrashPackagingTests
 {
+    private static async Task SeedHistoryAsync(FlashcardStoreHarness h)
+    {
+        await h.SeedDeckAsync();
+        await AddCardAsync(h, "c1");
+        await ScheduleAsync(h, "c1", reps: 4, stability: 10, dueInDays: 3);
+        await h.Store.WriteAsync(async (conn, tx, ct) =>
+        {
+            await h.Reviews.AppendAsync(conn, tx, new FlashcardReviewLog(
+                FlashcardReviewLog.Unassigned, "c1", "deck-1", "s", FlashcardReviewGrade.Good,
+                h.Time.GetUtcNow(), 1, 4, 10, 5, FlashcardFsrsState.Review, FlashcardFsrsState.Review), ct);
+        });
+        var reschedule = new FlashcardRescheduleService(h.Store, h.Cards, h.Schedules, h.Decks, h.Presets, h.Reviews, new FsrsScheduler(h.Clock), h.Clock);
+        await reschedule.SetDueAsync(["c1"], 2, matchInterval: true);
+    }
+
+    private static async Task<(string? Review, string? Event)> HistoryAsync(FlashcardStoreHarness h, string deck = "deck-1")
+    {
+        var reviews = await h.Store.ReadAsync((conn, ct) => h.Reviews.ListAllForDeckAsync(conn, deck, ct));
+        var events = await FlashcardReviewEventTests.EventsAsync(h, deck);
+        Assert.Equal("c1", Assert.Single(reviews).CardId);
+        Assert.Equal("c1", Assert.Single(events).CardId);
+        return (reviews[0].Uid, events[0].Uid);
+    }
+
+    private static async Task MoveAsync(FlashcardStoreHarness h)
+    {
+        await h.SeedDeckAsync("deck-2");
+        var cards = new FlashcardCardService(h.Store, h.Cards, h.Schedules, h.Facts, h.Clock);
+        await cards.MoveCardsAsync(["c1"], "deck-2");
+    }
+
+    [Fact]
+    public async Task A_backup_with_both_decks_keeps_the_review_in_the_original_deck_only()
+    {
+        await using var source = new FlashcardStoreHarness();
+        await SeedHistoryAsync(source);
+        var history = await HistoryAsync(source);
+        await MoveAsync(source);
+        var exported = await Handler(source).ExportAsync(ExportContext());
+        await using var target = new FlashcardStoreHarness();
+        await target.Store.InitializeAsync();
+        await Handler(target).ImportAsync(ImportContext(exported));
+        Assert.Equal(history, await HistoryAsync(target));
+        Assert.Empty(await target.Store.ReadAsync((conn, ct) => target.Reviews.ListAllForDeckAsync(conn, "deck-2", ct)));
+        Assert.Empty(await FlashcardReviewEventTests.EventsAsync(target, "deck-2"));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Replacing_a_deck_keeps_history_of_cards_now_held_or_moved(bool held)
+    {
+        await using var h = new FlashcardStoreHarness();
+        await SeedHistoryAsync(h);
+        var history = await HistoryAsync(h);
+        if (held)
+            await new FlashcardCardTrashSource(h.Store).CaptureAsync("c1", "e1");
+        else
+            await MoveAsync(h);
+        var context = FlashcardPackageFixture.ExportContext(MnemoPackageKinds.Export);
+        context.Options.PayloadOptions[MnemoPayloadOptionKeys.DeckIds] = new[] { "deck-1" };
+        var exported = await Handler(h).ExportAsync(context);
+        Assert.Equal(1, exported.ItemCount);
+        var result = await Handler(h).ImportAsync(FlashcardPackageFixture.ImportContext(exported, ImportConflictPolicy.Replace));
+        Assert.Equal(1, result.ImportedCount);
+        Assert.Equal(history, await HistoryAsync(h));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_backup_keeps_the_original_history_of_a_moved_card_when_its_old_deck_is_gone(bool purged)
+    {
+        await using var source = new FlashcardStoreHarness();
+        await SeedHistoryAsync(source);
+        var history = await HistoryAsync(source);
+        await MoveAsync(source);
+        var trash = new FlashcardDeckTrashSource(source.Store);
+        await trash.CaptureAsync("deck-1", "e1");
+        if (purged)
+            Assert.True((await trash.PurgeAsync("e1")).Completed);
+        var exported = await Handler(source).ExportAsync(ExportContext());
+        await using var target = new FlashcardStoreHarness();
+        await target.Store.InitializeAsync();
+        await Handler(target).ImportAsync(ImportContext(exported));
+        Assert.Equal("deck-2", Assert.Single(await ListDeckIdsAsync(target)));
+        Assert.Equal("c1", Assert.Single(await ListLiveCardsAsync(target, "deck-2")).Id);
+        Assert.Equal(history, await HistoryAsync(target, "deck-2"));
+    }
+
     [Fact]
     public async Task A_deck_in_the_trash_is_not_in_a_package()
     {

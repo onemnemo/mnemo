@@ -58,7 +58,7 @@ public interface IReviewRepository
     /// <summary>Returns every row on purpose because the table has no trash column.</summary>
     Task<IReadOnlyList<FlashcardReviewLog>> ListAllForDeckAsync(SqliteConnection conn, string deckId, CancellationToken cancellationToken);
 
-    /// <summary>Removes every review and event of a deck. Used before its history is written again.</summary>
+    /// <summary>Clears deck history except for cards now in another deck or the trash.</summary>
     Task DeleteForDeckAsync(SqliteConnection conn, SqliteTransaction tx, string deckId, CancellationToken cancellationToken);
 
     Task<int> CountForDeckAsync(SqliteConnection conn, string deckId, CancellationToken cancellationToken);
@@ -235,8 +235,12 @@ public sealed partial class ReviewRepository : IReviewRepository
         await using var cmd = conn.CreateCommand();
         cmd.Transaction = tx;
         cmd.CommandText = """
-            DELETE FROM FlashcardReviews WHERE DeckId = $deck;
-            DELETE FROM FlashcardReviewEvents WHERE DeckId = $deck;
+            DELETE FROM FlashcardReviews WHERE DeckId = $deck AND NOT EXISTS (
+                SELECT 1 FROM FlashcardCards c WHERE c.Id = FlashcardReviews.CardId
+                  AND (c.TrashId IS NOT NULL OR c.DeckId <> $deck));
+            DELETE FROM FlashcardReviewEvents WHERE DeckId = $deck AND NOT EXISTS (
+                SELECT 1 FROM FlashcardCards c WHERE c.Id = FlashcardReviewEvents.CardId
+                  AND (c.TrashId IS NOT NULL OR c.DeckId <> $deck));
             """;
         cmd.Parameters.AddWithValue("$deck", deckId);
         await cmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);

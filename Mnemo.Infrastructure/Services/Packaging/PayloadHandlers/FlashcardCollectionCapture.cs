@@ -249,22 +249,39 @@ internal sealed class FlashcardCollectionCapture
         await _store.ReadAsync(async (conn, ct) =>
         {
             var settingsIds = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var deckId in deckIds)
+            var current = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var deck in snapshot.Decks)
             {
+                foreach (var card in deck.Cards ?? [])
+                    current[card.Id] = deck.Id;
+            }
+
+            // A review remembers where the card was studied. A restore only accepts decks in the package.
+            var included = deckIds.ToHashSet(StringComparer.Ordinal);
+            var missing = await FlashcardHistoryDecks.MissingAsync(conn, included, current.Keys, ct).ConfigureAwait(false);
+            foreach (var deckId in deckIds.Concat(missing))
+            {
+                var original = included.Contains(deckId);
                 foreach (var review in await _reviews.ListAllForDeckAsync(conn, deckId, ct).ConfigureAwait(false))
                 {
-                    snapshot.Reviews.Add(ToReview(review));
+                    if (!original && !current.ContainsKey(review.CardId))
+                        continue;
+                    snapshot.Reviews.Add(ToReview(original ? review : review with { DeckId = current[review.CardId] }));
                     if (review.ParamsId is { } paramsId)
                         settingsIds.Add(paramsId);
                 }
 
                 foreach (var reviewEvent in await _reviews.ListEventsForDeckAsync(conn, deckId, ct).ConfigureAwait(false))
                 {
-                    snapshot.ReviewEvents.Add(ToReviewEvent(reviewEvent));
+                    if (!original && !current.ContainsKey(reviewEvent.CardId))
+                        continue;
+                    snapshot.ReviewEvents.Add(ToReviewEvent(original ? reviewEvent : reviewEvent with { DeckId = current[reviewEvent.CardId] }));
                     if (reviewEvent.ParamsId is { } paramsId)
                         settingsIds.Add(paramsId);
                 }
 
+                if (!original)
+                    continue;
                 foreach (var stat in await _dailyStats.ListAllForDeckAsync(conn, deckId, ct).ConfigureAwait(false))
                 {
                     snapshot.DailyStats.Add(new DailyStatSnapshotDto

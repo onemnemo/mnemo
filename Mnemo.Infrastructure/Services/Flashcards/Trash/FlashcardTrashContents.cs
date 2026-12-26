@@ -106,10 +106,43 @@ internal static class FlashcardTrashContents
 
         await ForgetMovesAsync(writer, tx, entryId, cancellationToken).ConfigureAwait(false);
 
+        await ReclaimFactsAsync(writer, tx, entryId, cancellationToken).ConfigureAwait(false);
         var entries = new[] { entryId };
         await TrashSql.ClearMarksAsync(writer, tx, "FlashcardCards", entries, cancellationToken).ConfigureAwait(false);
         await TrashSql.ClearMarksAsync(writer, tx, "FlashcardFacts", entries, cancellationToken).ConfigureAwait(false);
         await TrashSql.ClearMarksAsync(writer, tx, "FlashcardDecks", entries, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// The last deck put in the trash took the shared fact. Restoring a sibling from another entry makes
+    /// that fact live again. Purge also checks for siblings that were restored by an earlier version.
+    /// </summary>
+    public static async Task ReclaimFactsAsync(
+        SqliteConnection writer, SqliteTransaction tx, string entryId, CancellationToken cancellationToken, bool purging = false)
+    {
+        var facts = purging
+            ? "f.TrashId = $entry"
+            : "f.TrashId IS NOT NULL AND f.TrashId <> $entry AND f.Id IN (SELECT FactId FROM FlashcardCards WHERE TrashId = $entry)";
+        var cards = purging ? "c.TrashId IS NULL" : "c.TrashId = $entry";
+        var held = purging ? "d.TrashId IS NOT NULL" : "d.TrashId IS NOT NULL AND d.TrashId <> $entry";
+
+        await TrashSql.ExecuteForEntryAsync(writer, tx, $"""
+            INSERT INTO FlashcardTrashFactHomes (TrashId, FactId, OriginalDeckId, ReplacementDeckId)
+            SELECT d.TrashId, f.Id, d.Id,
+                   (SELECT c.DeckId FROM FlashcardCards c WHERE c.FactId = f.Id AND {cards}
+                    ORDER BY c.CreatedAt, c.Id LIMIT 1)
+            FROM FlashcardFacts f JOIN FlashcardDecks d ON d.Id = f.DeckId
+            WHERE {facts} AND {held}
+              AND EXISTS (SELECT 1 FROM FlashcardCards c WHERE c.FactId = f.Id AND {cards})
+            ON CONFLICT(TrashId, FactId) DO UPDATE SET ReplacementDeckId = excluded.ReplacementDeckId;
+
+            UPDATE FlashcardFacts AS f SET TrashId = NULL, DeckId = COALESCE((
+                SELECT h.ReplacementDeckId FROM FlashcardTrashFactHomes h
+                JOIN FlashcardDecks d ON d.TrashId = h.TrashId AND d.Id = h.OriginalDeckId
+                WHERE h.FactId = f.Id AND d.Id = f.DeckId AND {held}), f.DeckId)
+            WHERE {facts}
+              AND EXISTS (SELECT 1 FROM FlashcardCards c WHERE c.FactId = f.Id AND {cards});
+            """, entryId, cancellationToken).ConfigureAwait(false);
     }
 
     public static async Task<List<string>> BlockingEntryIdsAsync(
@@ -138,6 +171,7 @@ internal static class FlashcardTrashContents
         ILoggerService? logger,
         CancellationToken cancellationToken)
     {
+        await ReclaimFactsAsync(writer, tx, entryId, cancellationToken, purging: true).ConfigureAwait(false);
         var paths = await CollectPathsAsync(writer, tx, entryId, logger, cancellationToken).ConfigureAwait(false);
 
         await TrashSql.ExecuteForEntryAsync(

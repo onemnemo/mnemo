@@ -197,6 +197,7 @@ public sealed class FlashcardCardTrashSource : ITrashSource
                 await move.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
 
+            await FlashcardTrashContents.ReclaimFactsAsync(writer, tx, entryId, ct).ConfigureAwait(false);
             await TrashSql
                 .ClearMarksAsync(writer, tx, "FlashcardCards", [entryId], ct)
                 .ConfigureAwait(false);

@@ -169,6 +169,70 @@ public sealed class FlashcardTrashTests
         Assert.Null(await h.FactService.GetFactAsync(saved.Fact.Id));
     }
 
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task Purging_one_container_keeps_the_restored_sibling_and_its_schedule(bool folder, bool reverse)
+    {
+        await using var h = await OpenAsync();
+        await h.SeedDeckAsync("deck-2");
+        if (folder)
+        {
+            await SeedFolderAsync(h, "f1", null);
+            await SeedFolderAsync(h, "f2", null);
+            await MoveDeckAsync(h, "deck-1", "f1");
+            await MoveDeckAsync(h, "deck-2", "f2");
+        }
+
+        var saved = await SaveMaterialAsync(h, "{{c1::one}} and {{c2::two}}", null, typeId: FlashcardCardType.ClozeId);
+        var moved = saved.Cards[0].Id;
+        await Cards(h).MoveCardsAsync([moved], "deck-2");
+        var schedule = await ScheduleOfAsync(h, moved);
+        Assert.NotNull(schedule);
+        var sources = Sources(h);
+        Mnemo.Core.Services.ITrashSource trash = folder ? sources.Folders : sources.Decks;
+        var a = folder ? "f1" : "deck-1";
+        var b = folder ? "f2" : "deck-2";
+        if (reverse)
+            await trash.CaptureAsync(a, "a");
+        await trash.CaptureAsync(b, "b");
+        if (!reverse)
+            await trash.CaptureAsync(a, "a");
+
+        Assert.Equal(TrashRestoreOutcome.Restored, (await trash.RestoreAsync("b")).Outcome);
+        Assert.True((await trash.PurgeAsync("a")).Completed);
+
+        Assert.Equal(schedule, await ScheduleOfAsync(h, moved));
+        var fact = await h.FactService.GetFactForCardAsync(moved);
+        Assert.Equal(saved.Fact.Id, fact?.Id);
+        Assert.Equal("deck-2", fact?.DeckId);
+        Assert.Null(await ScheduleOfAsync(h, saved.Cards[1].Id));
+    }
+
+    [Fact]
+    public async Task Purging_an_old_entry_keeps_a_fact_already_shared_with_a_live_card()
+    {
+        await using var h = await OpenAsync();
+        await h.SeedDeckAsync("deck-2");
+        var saved = await SaveMaterialAsync(h, "{{c1::one}} and {{c2::two}}", null, typeId: FlashcardCardType.ClozeId);
+        var moved = saved.Cards[0].Id;
+        await Cards(h).MoveCardsAsync([moved], "deck-2");
+        var trash = Sources(h).Decks;
+        await trash.CaptureAsync("deck-2", "b");
+        await trash.CaptureAsync("deck-1", "a");
+        await Sql(h, """
+            UPDATE FlashcardCards SET TrashId = NULL WHERE TrashId = 'b';
+            UPDATE FlashcardDecks SET TrashId = NULL WHERE TrashId = 'b';
+            """);
+
+        Assert.True((await trash.PurgeAsync("a")).Completed);
+
+        Assert.NotNull(await ScheduleOfAsync(h, moved));
+        Assert.Equal("deck-2", (await h.FactService.GetFactForCardAsync(moved))?.DeckId);
+    }
+
     [Fact]
     public async Task A_held_deck_takes_only_material_with_no_live_card_left_elsewhere()
     {
