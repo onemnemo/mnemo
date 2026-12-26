@@ -68,6 +68,31 @@ public sealed class UpgradeCopyStartupTests
     }
 
     [Fact]
+    public async Task A_blocked_backup_folder_stops_startup_before_the_first_store_upgrade()
+    {
+        using var root = new TemporaryDataRoot();
+        var database = Path.Combine(root.Path, "mnemo.db");
+        await using (var conn = new SqliteConnection($"Data Source={database};Pooling=False"))
+        {
+            await conn.OpenAsync();
+            await ExecAsync(conn, """
+                CREATE TABLE FlashcardSchemaVersion (Version INTEGER PRIMARY KEY, AppliedAt TEXT NOT NULL);
+                INSERT INTO FlashcardSchemaVersion VALUES (14, '2026-12-01');
+                CREATE TABLE MindmapSchemaVersion (Version INTEGER PRIMARY KEY, AppliedAt TEXT NOT NULL);
+                INSERT INTO MindmapSchemaVersion VALUES (6, '2026-12-01');
+                """);
+        }
+
+        await File.WriteAllTextAsync(Path.Combine(root.Path, "backups"), "occupied");
+
+        var failure = await Record.ExceptionAsync(() => StartAsync());
+
+        Assert.Equal(FlashcardsAt096, await MaxVersionAsync(database, "FlashcardSchemaVersion"));
+        Assert.Equal(MindmapsAt096, await MaxVersionAsync(database, "MindmapSchemaVersion"));
+        Assert.IsAssignableFrom<IOException>(failure);
+    }
+
+    [Fact]
     public async Task A_new_profile_gets_no_copy()
     {
         using var root = new TemporaryDataRoot();

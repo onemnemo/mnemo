@@ -119,23 +119,6 @@ public static class ProfileRestoreStartup
 
             journal = journal with { Phase = RestorePhase.Committed };
             await WriteJournalAsync(journalPath, journal, cancellationToken).ConfigureAwait(false);
-            var syncSettled = await ResetSyncAsync(root, logger, cancellationToken).ConfigureAwait(false);
-            ProfileBackupService.TryDeleteFile(pendingPath, logger);
-            ProfileBackupService.TryDeleteFile(archivePath, logger);
-            ProfileBackupService.TryDeleteDirectory(extraction, logger);
-            var status = new RestoreStatus(
-                true,
-                "restore_complete",
-                recoveryName,
-                null,
-                manifest.CreatedAtUtc,
-                manifest.CreatedByAppVersion);
-            await WriteStatusAsync(staging, status, cancellationToken).ConfigureAwait(false);
-            if (syncSettled)
-                ProfileBackupService.TryDeleteFile(journalPath, logger);
-            PruneRecoveries(root, recoveryName, logger);
-            logger.Info(LogCategory, $"Restored the profile and retained recovery copy {recoveryName}.");
-            return status;
         }
         catch (Exception ex)
         {
@@ -162,6 +145,9 @@ public static class ProfileRestoreStartup
                     staging, recoveryName, "restore_failed", ex, logger, cancellationToken)
                 .ConfigureAwait(false);
         }
+
+        // Sync reset cannot be undone. After the commit a cleanup failure must leave the new profile installed.
+        return await FinishRestoreAsync(root, staging, journalPath, journal, logger, cancellationToken).ConfigureAwait(false);
     }
 
     public static RestoreStatus? ReadStatus(string dataRoot)
@@ -223,6 +209,17 @@ public static class ProfileRestoreStartup
                 .ConfigureAwait(false);
         }
 
+        return await FinishRestoreAsync(root, staging, journalPath, journal, logger, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static async Task<RestoreStatus> FinishRestoreAsync(
+        string root,
+        string staging,
+        string journalPath,
+        RestoreJournal journal,
+        ILoggerService logger,
+        CancellationToken cancellationToken)
+    {
         RestoreStatus status;
         var syncSettled = true;
         if (journal.Phase == RestorePhase.Committed)
@@ -235,7 +232,6 @@ public static class ProfileRestoreStartup
                 journal.BackupCreatedAtUtc,
                 journal.BackupAppVersion);
             syncSettled = await ResetSyncAsync(root, logger, cancellationToken).ConfigureAwait(false);
-            logger.Info(LogCategory, $"Completed cleanup for committed restore {journal.OperationId}.");
         }
         else
         {
@@ -267,7 +263,10 @@ public static class ProfileRestoreStartup
         if (syncSettled)
             ProfileBackupService.TryDeleteFile(journalPath, logger);
         if (status.Success)
+        {
             PruneRecoveries(root, journal.RecoveryDirectoryName, logger);
+            logger.Info(LogCategory, $"Restored the profile and retained recovery copy {journal.RecoveryDirectoryName}.");
+        }
         return status;
     }
 

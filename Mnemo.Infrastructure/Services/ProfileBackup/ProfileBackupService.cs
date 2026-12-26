@@ -285,8 +285,11 @@ public sealed class ProfileBackupService : IProfileBackupService
             }
         }
 
+        List<string> assets;
         try
         {
+            // Asset names are immutable. Capture the list before releasing writers, then copy without blocking saves.
+            assets = ListManagedAssets(cancellationToken);
             await using var source = new SqliteConnection($"Data Source={databasePath};Mode=ReadOnly;Pooling=False");
             await source.OpenAsync(cancellationToken).ConfigureAwait(false);
             await using (var destination = new SqliteConnection($"Data Source={snapshotPath};Pooling=False"))
@@ -302,51 +305,65 @@ public sealed class ProfileBackupService : IProfileBackupService
             await rollback.ExecuteNonQueryAsync(CancellationToken.None).ConfigureAwait(false);
         }
 
-        foreach (var directoryName in ManagedDirectoryNames)
+        _checkpoint?.Invoke(BackupCheckpoint.DatabaseCaptured);
+        const string prefix = "profile-asset:";
+        var picture = await ProfileBackupDatabase.ReadJsonStringAsync(snapshotPath, "User.ProfilePicture", cancellationToken).ConfigureAwait(false);
+        if (picture is not null && picture.StartsWith(prefix, StringComparison.Ordinal) &&
+            !assets.Contains(Path.Combine("avatar", picture[prefix.Length..]), StringComparer.Ordinal))
+            throw new ProfileBackupException("backup_failed", "The saved profile picture is missing.");
+
+        foreach (var relative in assets)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            await CopyManagedDirectoryAsync(
-                Path.Combine(_dataRoot, directoryName),
-                Path.Combine(assetsPath, directoryName),
-                cancellationToken).ConfigureAwait(false);
+            var source = Path.Combine(_dataRoot, relative);
+            try
+            {
+                RejectLink(Path.GetDirectoryName(source)!);
+                RejectLink(source);
+                await CopyFileAsync(source, Path.Combine(assetsPath, relative), cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+            {
+                throw new ProfileBackupException("backup_failed", "A managed file disappeared during backup.", ex);
+            }
         }
     }
 
-    private async Task CopyManagedDirectoryAsync(
-        string sourceDirectory,
-        string destinationDirectory,
-        CancellationToken cancellationToken)
+    private List<string> ListManagedAssets(CancellationToken cancellationToken)
     {
-        if (!Directory.Exists(sourceDirectory))
-            return;
-        if ((File.GetAttributes(sourceDirectory) & FileAttributes.ReparsePoint) != 0)
-            throw new ProfileBackupException("backup_link_rejected", "A managed asset directory is a link.");
-
-        Directory.CreateDirectory(destinationDirectory);
-        foreach (var path in Directory.EnumerateFileSystemEntries(sourceDirectory))
+        var assets = new List<string>();
+        foreach (var directoryName in ManagedDirectoryNames)
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            try
+            var directory = Path.Combine(_dataRoot, directoryName);
+            if (!Directory.Exists(directory))
+                continue;
+            RejectLink(directory);
+            foreach (var path in Directory.EnumerateFileSystemEntries(directory))
             {
-                var attributes = File.GetAttributes(path);
-                if ((attributes & FileAttributes.ReparsePoint) != 0)
-                    throw new ProfileBackupException("backup_link_rejected", "A managed asset is a link.");
+                cancellationToken.ThrowIfCancellationRequested();
+                RejectLink(path);
                 if (Directory.Exists(path))
                 {
                     _logger.Warning(LogCategory, $"Skipped unexpected directory in managed assets: {path}");
                     continue;
                 }
-                if (Path.GetFileName(path) == MnemoAppPaths.ImagesFoldedMarkerName)
+                var name = Path.GetFileName(path);
+                if (name == MnemoAppPaths.ImagesFoldedMarkerName || name.EndsWith(SharedImageStore.PendingSuffix, StringComparison.OrdinalIgnoreCase))
                     continue;
 
-                await CopyFileAsync(path, Path.Combine(destinationDirectory, Path.GetFileName(path)), cancellationToken)
-                    .ConfigureAwait(false);
-            }
-            catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
-            {
-                _logger.Warning(LogCategory, $"Skipped managed asset that disappeared during capture: {path}");
+                // The manifest and the database occupy two archive entries.
+                if (assets.Count >= _limits.MaxEntryCount - 2)
+                    throw new ProfileBackupException("backup_too_many_files", "The profile contains too many managed files to back up safely.");
+                assets.Add(Path.Combine(directoryName, name));
             }
         }
+        return assets;
+    }
+
+    private static void RejectLink(string path)
+    {
+        if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
+            throw new ProfileBackupException("backup_link_rejected", "A managed asset or directory is a link.");
     }
 
     private static async Task CopyFileAsync(string source, string destination, CancellationToken cancellationToken)
@@ -451,6 +468,7 @@ public sealed class ProfileBackupService : IProfileBackupService
 
     internal enum BackupCheckpoint
     {
+        DatabaseCaptured,
         ArchiveReady,
     }
 

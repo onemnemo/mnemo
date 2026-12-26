@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Data.Sqlite;
 using Mnemo.Core.Models.Flashcards;
+using Mnemo.Infrastructure.Storage;
 using Mnemo.Core.Services;
 
 namespace Mnemo.Infrastructure.Services.Flashcards.Persistence;
@@ -24,7 +25,6 @@ public sealed class FlashcardStoreMigrator : IFlashcardStoreMigrator
     private const int LegacyFsrsAlgorithm = 1;
 
     private readonly IFlashcardStore _store;
-    private readonly IStorageProvider _storage;
     private readonly IPresetRepository _presets;
     private readonly IFolderRepository _folders;
     private readonly IDeckRepository _decks;
@@ -36,7 +36,6 @@ public sealed class FlashcardStoreMigrator : IFlashcardStoreMigrator
 
     public FlashcardStoreMigrator(
         IFlashcardStore store,
-        IStorageProvider storage,
         IPresetRepository presets,
         IFolderRepository folders,
         IDeckRepository decks,
@@ -47,7 +46,6 @@ public sealed class FlashcardStoreMigrator : IFlashcardStoreMigrator
         TimeProvider? time = null)
     {
         _store = store;
-        _storage = storage;
         _presets = presets;
         _folders = folders;
         _decks = decks;
@@ -63,133 +61,135 @@ public sealed class FlashcardStoreMigrator : IFlashcardStoreMigrator
     {
         await _store.InitializeAsync(cancellationToken).ConfigureAwait(false);
 
-        var backup = await _storage.LoadAsync<LegacyState>(BackupKey).ConfigureAwait(false);
-        if (backup.IsSuccess && backup.Value is not null)
+        if (!await _store.ReadAsync((conn, ct) => NeedsMigrationAsync(conn, ct), cancellationToken).ConfigureAwait(false))
             return;
 
-        var load = await _storage.LoadAsync<LegacyState>(LegacyKey).ConfigureAwait(false);
-        if (!load.IsSuccess || load.Value is null)
-            return;
-
-        var legacy = load.Value;
-
-        // A restored backup can hold the blob without the marker. Importing again would clear the reviews of decks already held.
-        // The blob goes under its own key because the marker would tell the card repair that an import ran.
-        var holdsDecks = await _store.ReadAsync(HoldsAnyDeckAsync, cancellationToken).ConfigureAwait(false);
-        if (holdsDecks)
+        await _store.WriteAsync(async (conn, tx, ct) =>
         {
-            await _storage.SaveAsync(SkippedKey, legacy).ConfigureAwait(false);
-            await _storage.DeleteAsync(LegacyKey).ConfigureAwait(false);
-            _logger.Info("Flashcards", "Skipped the legacy flashcard import because the relational store already holds decks.");
-            return;
-        }
+            if (!await NeedsMigrationAsync(conn, ct, tx).ConfigureAwait(false))
+                return;
 
-        var now = _time.GetUtcNow();
-
-        try
-        {
-            await _store.WriteAsync(async (conn, tx, ct) =>
+            // Trashed decks count too. Replaying a restored blob would clear their reviews.
+            var occupied = await SqliteCommands.ScalarAsync(conn, tx, "SELECT EXISTS (SELECT 1 FROM FlashcardDecks);", ct).ConfigureAwait(false);
+            var skip = Convert.ToInt64(occupied) != 0;
+            if (!skip)
             {
-                if (await _presets.GetAsync(conn, FlashcardPreset.StandardPresetId, ct).ConfigureAwait(false) is null)
-                    await _presets.UpsertAsync(conn, tx, FlashcardPreset.CreateStandard(now), ct).ConfigureAwait(false);
+                var (_, legacy) = await StorageJson.ReadAsync<LegacyState>(conn, tx, LegacyKey, ct).ConfigureAwait(false);
+                if (legacy is null)
+                    throw new InvalidOperationException("The legacy flashcard collection is empty.");
+                await ImportAsync(conn, tx, legacy, ct).ConfigureAwait(false);
+            }
 
-                foreach (var folder in legacy.Folders ?? new List<LegacyFolder>())
-                    await _folders.UpsertAsync(conn, tx,
-                        new FlashcardFolder(folder.Id, folder.Name, folder.ParentId, folder.Order), now, ct).ConfigureAwait(false);
-
-                var decks = legacy.Decks ?? new List<LegacyDeck>();
-                var deckIds = decks.Select(d => d.Id).ToList();
-                if (deckIds.Count > 0)
-                    await ClearReviewsAsync(conn, tx, deckIds, ct).ConfigureAwait(false);
-
-                for (var i = 0; i < decks.Count; i++)
-                {
-                    var deck = decks[i];
-                    await _decks.UpsertAsync(conn, tx, new FlashcardDeckHeader(
-                        Id: deck.Id,
-                        FolderId: deck.FolderId,
-                        PresetId: FlashcardPreset.StandardPresetId,
-                        Name: deck.Name,
-                        Description: deck.Description,
-                        Tags: deck.Tags ?? Array.Empty<string>(),
-                        SortOrder: i,
-                        LastStudied: deck.LastStudied,
-                        CreatedAt: now,
-                        UpdatedAt: now), ct).ConfigureAwait(false);
-
-                    var isFsrs = deck.SchedulingAlgorithm == LegacyFsrsAlgorithm;
-                    foreach (var card in deck.Cards ?? new List<LegacyCard>())
-                    {
-                        FlashcardSourceInfo? source = card.SourceInfo is { } s && s.SourceType is not null && s.SourceId is not null
-                            ? new FlashcardSourceInfo(s.SourceType, s.SourceId, s.DisplayLabel)
-                            : null;
-
-                        // Tokens become attachments so no renderer has to parse card text.
-                        var conversion = FlashcardImageTokenConverter.Convert(card.Id, card.Front, card.Back);
-                        foreach (var warning in conversion.Warnings)
-                            _logger.Warning("Flashcards", warning.Message);
-
-                        await _cards.UpsertAsync(conn, tx, new Flashcard(
-                            Id: card.Id,
-                            DeckId: deck.Id,
-                            Type: (FlashcardType)card.Type,
-                            Front: conversion.CleanFront,
-                            Back: conversion.CleanBack,
-                            Tags: card.Tags ?? Array.Empty<string>(),
-                            State: FlashcardCardState.Active,
-                            IsFlagged: false,
-                            Attachments: conversion.Attachments,
-                            SourceInfo: source,
-                            FrontBlocks: null,
-                            BackBlocks: null,
-                            CreatedAt: now,
-                            UpdatedAt: now), ct).ConfigureAwait(false);
-
-                        var schedule = isFsrs
-                            ? new FlashcardSchedule(card.Id, card.DueDate, card.Stability, card.Difficulty,
-                                card.ReviewCount ?? 0, card.LapseCount ?? 0,
-                                (FlashcardFsrsState)(card.FsrsState ?? 0), 0, card.LastReviewedAt)
-                            : FlashcardSchedule.NewFor(card.Id, now); // SM2, Leitner and Baseline reset to New
-                        await _schedules.UpsertAsync(conn, tx, schedule, ct).ConfigureAwait(false);
-                    }
-                }
-
-                // Imported cards arrive without material because the fact upgrade ran before they were written. Without this backfill burying does nothing.
-                await FlashcardFactBackfill
-                    .ApplyAsync(new FlashcardMigrationContext(conn, tx, _time, ct))
-                    .ConfigureAwait(false);
-
-                foreach (var session in legacy.SessionHistory ?? new List<LegacySession>())
-                {
-                    if (session.SessionConfig?.SessionType != 0) // Only Review, type 0, fed the schedule
-                        continue;
-                    var sessionId = Guid.NewGuid().ToString("N");
-                    // The blob kept no per-review stability or starting state so those stay null.
-                    foreach (var result in session.CardResults ?? new List<LegacyCardResult>())
-                        await _reviews.AppendAsync(conn, tx, new FlashcardReviewLog(
-                            FlashcardReviewLog.Unassigned, result.CardId, session.DeckId, sessionId,
-                            (FlashcardReviewGrade)result.Grade, result.ReviewedAt, 0, 0, null, null,
-                            null, FlashcardFsrsState.Review), ct).ConfigureAwait(false);
-                }
-            }, cancellationToken).ConfigureAwait(false);
-
-            await _storage.SaveAsync(BackupKey, legacy).ConfigureAwait(false);
-            await _storage.DeleteAsync(LegacyKey).ConfigureAwait(false);
-            _logger.Info("Flashcards", $"Imported {legacy.Decks?.Count ?? 0} legacy deck(s) into the relational store.");
-        }
-        catch (Exception ex)
-        {
-            _logger.Error("Flashcards", "Flashcard import failed; legacy blob left intact for retry.", ex);
-            throw;
-        }
+            // Preserve the original bytes, including fields this version does not read.
+            await using var command = conn.CreateCommand();
+            command.Transaction = tx;
+            command.CommandText = "INSERT INTO Storage (Key, Value) SELECT $archive, Value FROM Storage WHERE Key = $legacy;";
+            command.Parameters.AddWithValue("$archive", skip ? SkippedKey : BackupKey);
+            command.Parameters.AddWithValue("$legacy", LegacyKey);
+            if (await command.ExecuteNonQueryAsync(ct).ConfigureAwait(false) != 1)
+                throw new InvalidOperationException("Could not archive the legacy flashcard collection.");
+            command.CommandText = "DELETE FROM Storage WHERE Key = $legacy;";
+            if (await command.ExecuteNonQueryAsync(ct).ConfigureAwait(false) != 1)
+                throw new InvalidOperationException("Could not retire the legacy flashcard collection.");
+        }, cancellationToken).ConfigureAwait(false);
     }
 
-    // Trashed decks count because the import would clear their reviews too.
-    private static async Task<bool> HoldsAnyDeckAsync(SqliteConnection conn, CancellationToken cancellationToken)
+    private static async Task<bool> NeedsMigrationAsync(SqliteConnection conn, CancellationToken ct, SqliteTransaction? tx = null)
     {
-        await using var cmd = conn.CreateCommand();
-        cmd.CommandText = "SELECT EXISTS (SELECT 1 FROM FlashcardDecks);";
-        return Convert.ToInt64(await cmd.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false)) != 0;
+        if (!await SqliteCommands.TableExistsAsync(conn, tx, "Storage", ct).ConfigureAwait(false))
+            return false;
+        await using var command = conn.CreateCommand();
+        command.Transaction = tx;
+        command.CommandText = "SELECT 1 FROM Storage WHERE Key = $legacy AND NOT EXISTS (SELECT 1 FROM Storage WHERE Key = $backup);";
+        command.Parameters.AddWithValue("$legacy", LegacyKey);
+        command.Parameters.AddWithValue("$backup", BackupKey);
+        return await command.ExecuteScalarAsync(ct).ConfigureAwait(false) is not null;
+    }
+
+    private async Task ImportAsync(SqliteConnection conn, SqliteTransaction tx, LegacyState legacy, CancellationToken ct)
+    {
+        var now = _time.GetUtcNow();
+        if (await _presets.GetAsync(conn, FlashcardPreset.StandardPresetId, ct).ConfigureAwait(false) is null)
+            await _presets.UpsertAsync(conn, tx, FlashcardPreset.CreateStandard(now), ct).ConfigureAwait(false);
+
+        foreach (var folder in legacy.Folders ?? new List<LegacyFolder>())
+            await _folders.UpsertAsync(conn, tx,
+                new FlashcardFolder(folder.Id, folder.Name, folder.ParentId, folder.Order), now, ct).ConfigureAwait(false);
+
+        var decks = legacy.Decks ?? new List<LegacyDeck>();
+        var deckIds = decks.Select(d => d.Id).ToList();
+        if (deckIds.Count > 0)
+            await ClearReviewsAsync(conn, tx, deckIds, ct).ConfigureAwait(false);
+
+        for (var i = 0; i < decks.Count; i++)
+        {
+            var deck = decks[i];
+            await _decks.UpsertAsync(conn, tx, new FlashcardDeckHeader(
+                Id: deck.Id,
+                FolderId: deck.FolderId,
+                PresetId: FlashcardPreset.StandardPresetId,
+                Name: deck.Name,
+                Description: deck.Description,
+                Tags: deck.Tags ?? Array.Empty<string>(),
+                SortOrder: i,
+                LastStudied: deck.LastStudied,
+                CreatedAt: now,
+                UpdatedAt: now), ct).ConfigureAwait(false);
+
+            var isFsrs = deck.SchedulingAlgorithm == LegacyFsrsAlgorithm;
+            foreach (var card in deck.Cards ?? new List<LegacyCard>())
+            {
+                FlashcardSourceInfo? source = card.SourceInfo is { } s && s.SourceType is not null && s.SourceId is not null
+                    ? new FlashcardSourceInfo(s.SourceType, s.SourceId, s.DisplayLabel)
+                    : null;
+
+                // Tokens become attachments so no renderer has to parse card text.
+                var conversion = FlashcardImageTokenConverter.Convert(card.Id, card.Front, card.Back);
+                foreach (var warning in conversion.Warnings)
+                    _logger.Warning("Flashcards", warning.Message);
+
+                await _cards.UpsertAsync(conn, tx, new Flashcard(
+                    Id: card.Id,
+                    DeckId: deck.Id,
+                    Type: (FlashcardType)card.Type,
+                    Front: conversion.CleanFront,
+                    Back: conversion.CleanBack,
+                    Tags: card.Tags ?? Array.Empty<string>(),
+                    State: FlashcardCardState.Active,
+                    IsFlagged: false,
+                    Attachments: conversion.Attachments,
+                    SourceInfo: source,
+                    FrontBlocks: null,
+                    BackBlocks: null,
+                    CreatedAt: now,
+                    UpdatedAt: now), ct).ConfigureAwait(false);
+
+                var schedule = isFsrs
+                    ? new FlashcardSchedule(card.Id, card.DueDate, card.Stability, card.Difficulty,
+                        card.ReviewCount ?? 0, card.LapseCount ?? 0,
+                        (FlashcardFsrsState)(card.FsrsState ?? 0), 0, card.LastReviewedAt)
+                    : FlashcardSchedule.NewFor(card.Id, now); // SM2, Leitner and Baseline reset to New
+                await _schedules.UpsertAsync(conn, tx, schedule, ct).ConfigureAwait(false);
+            }
+        }
+
+        // Imported cards arrive without material because the fact upgrade ran before they were written. Without this backfill burying does nothing.
+        await FlashcardFactBackfill
+            .ApplyAsync(new FlashcardMigrationContext(conn, tx, _time, ct))
+            .ConfigureAwait(false);
+
+        foreach (var session in legacy.SessionHistory ?? new List<LegacySession>())
+        {
+            if (session.SessionConfig?.SessionType != 0) // Only Review, type 0, fed the schedule
+                continue;
+            var sessionId = Guid.NewGuid().ToString("N");
+            // The blob kept no per-review stability or starting state so those stay null.
+            foreach (var result in session.CardResults ?? new List<LegacyCardResult>())
+                await _reviews.AppendAsync(conn, tx, new FlashcardReviewLog(
+                    FlashcardReviewLog.Unassigned, result.CardId, session.DeckId, sessionId,
+                    (FlashcardReviewGrade)result.Grade, result.ReviewedAt, 0, 0, null, null,
+                    null, FlashcardFsrsState.Review), ct).ConfigureAwait(false);
+        }
     }
 
     private static async Task ClearReviewsAsync(SqliteConnection conn, SqliteTransaction tx, IReadOnlyList<string> deckIds, CancellationToken cancellationToken)

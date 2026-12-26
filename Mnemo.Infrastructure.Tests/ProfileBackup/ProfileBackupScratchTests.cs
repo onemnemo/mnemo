@@ -57,8 +57,10 @@ public sealed class ProfileBackupScratchTests
         string? liveBuild = null;
 
         ProfileBackupService? service = null;
-        service = profile.Service(checkpoint: _ =>
+        service = profile.Service(checkpoint: stage =>
         {
+            if (stage != ProfileBackupService.BackupCheckpoint.ArchiveReady)
+                return;
             service!.LastSweep.GetAwaiter().GetResult();
             Assert.False(Directory.Exists(leftoverScratch));
             Assert.False(File.Exists(leftoverBuild));

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Data.Sqlite;
@@ -25,8 +26,7 @@ public static class UpgradeCopy
 
     private const string Category = "Storage";
 
-    /// <summary>A start whose upgrade failed makes no further copy in this time.</summary>
-    private static readonly TimeSpan NextCopyAfter = TimeSpan.FromDays(1);
+    private static readonly TimeSpan RetryWindow = TimeSpan.FromDays(1);
 
     /// <summary>Every store that refuses a database with a newer version than it knows.</summary>
     internal static readonly (string VersionTable, int Target)[] Stores =
@@ -42,8 +42,7 @@ public static class UpgradeCopy
         MakeBeforeUpgradeAsync(databasePath, Stores, logger, time, cancellationToken);
 
     /// <summary>
-    /// Makes a copy when a stored version is older than <paramref name="targets"/>. It makes at most one a day for
-    /// the same versions. A failed copy is logged and does not stop the upgrade.
+    /// A failed copy must stop startup before any store can advance its schema.
     /// </summary>
     internal static async Task<string?> MakeBeforeUpgradeAsync(
         string databasePath,
@@ -62,7 +61,8 @@ public static class UpgradeCopy
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            logger.Log(LogLevel.Warning, Category, "Copying the database before the upgrade failed, so it was upgraded without a copy.", ex);
+            logger.Log(LogLevel.Error, Category, "The database could not be copied. The upgrade was stopped.", ex);
+            throw;
         }
 
         DatabaseCopy.DeleteOld(directory, Prefix, now, logger);
@@ -87,15 +87,44 @@ public static class UpgradeCopy
 
         // A profile that went back to an older version and is upgraded again has the same versions with newer content.
         var versions = string.Join("-", targets.Select(t => stored.TryGetValue(t.VersionTable, out var v) ? v.ToString(CultureInfo.InvariantCulture) : "0"));
-        if (Directory.Exists(directory) &&
-            Directory.GetFiles(directory, $"{Prefix}*-v{versions}.db").Any(copy =>
-                DatabaseCopy.MadeAt(copy, Prefix) is { } made && (now.UtcDateTime - made).Duration() < NextCopyAfter))
-            return null;
+        var previous = Directory.Exists(directory)
+            ? Directory.EnumerateFiles(directory, $"{Prefix}*-v{versions}.db")
+                .Where(copy => DatabaseCopy.MadeAt(copy, Prefix) is { } made && (now.UtcDateTime - made).Duration() < RetryWindow)
+                .MaxBy(copy => DatabaseCopy.MadeAt(copy, Prefix))
+            : null;
 
         var path = await DatabaseCopy.MakeAsync(
             connection, directory, Prefix, $"-v{versions}", now, copy => CheckVersionsAsync(copy, targets, stored, ct), ct).ConfigureAwait(false);
+        if (previous is not null)
+        {
+            try
+            {
+                if (await SameContentsAsync(previous, path, ct).ConfigureAwait(false))
+                {
+                    File.Delete(path);
+                    return null;
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                logger.Log(LogLevel.Warning, Category, "Could not remove a duplicate upgrade copy. Both copies were kept.", ex);
+            }
+        }
+
         logger.Log(LogLevel.Info, Category, $"Copied the database to {path} before upgrading it.");
         return path;
+    }
+
+    private static async Task<bool> SameContentsAsync(string previous, string current, CancellationToken ct)
+    {
+        await using var a = File.OpenRead(previous);
+        await using var b = File.OpenRead(current);
+        if (a.Length != b.Length)
+            return false;
+
+        var first = await SHA256.HashDataAsync(a, ct).ConfigureAwait(false);
+        var second = await SHA256.HashDataAsync(b, ct).ConfigureAwait(false);
+        return first.AsSpan().SequenceEqual(second);
     }
 
     private static async Task<Dictionary<string, int>> ReadVersionsAsync(

@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Mnemo.Core.Enums;
 using Mnemo.Core.Models.Flashcards;
 using Mnemo.Core.Services;
+using Mnemo.Infrastructure.Services;
 using Mnemo.Infrastructure.Services.Flashcards.Persistence;
 using Mnemo.Infrastructure.Tests.Widgets;
 using Xunit;
@@ -22,11 +23,11 @@ public sealed class FlashcardStoreMigratorTests
     public async Task Migrate_MovesFoldersDecksCards_AndPreservesFsrsState()
     {
         await using var h = new FlashcardStoreHarness();
-        var storage = new InMemoryStorageProvider();
+        var storage = new SqliteStorageProvider(new TestLogger(), h.DatabasePath);
         var now = DateTimeOffset.UtcNow;
         await storage.SaveAsync(LegacyKey, BuildLegacyBlob(now));
 
-        var migrator = CreateMigrator(h, storage);
+        var migrator = CreateMigrator(h);
         await migrator.MigrateAsync();
 
         var preset = await h.Store.ReadAsync((c, ct) => h.Presets.GetAsync(c, FlashcardPreset.StandardPresetId, ct));
@@ -52,36 +53,67 @@ public sealed class FlashcardStoreMigratorTests
     public async Task Migrate_ReplaysOnlyReviewSessions_IntoReviewLog()
     {
         await using var h = new FlashcardStoreHarness();
-        var storage = new InMemoryStorageProvider();
+        var storage = new SqliteStorageProvider(new TestLogger(), h.DatabasePath);
         await storage.SaveAsync(LegacyKey, BuildLegacyBlob(DateTimeOffset.UtcNow));
 
-        await CreateMigrator(h, storage).MigrateAsync();
+        await CreateMigrator(h).MigrateAsync();
 
         var reviewCount = await h.Store.ReadAsync((c, ct) => h.Reviews.CountForDeckAsync(c, "d1", ct));
         Assert.Equal(1, reviewCount);
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task A_failed_archive_or_retirement_keeps_the_legacy_source(bool existingDeck, bool failDelete)
+    {
+        await using var h = new FlashcardStoreHarness();
+        var storage = new SqliteStorageProvider(new TestLogger(), h.DatabasePath);
+        Assert.True((await storage.SaveAsync(LegacyKey, BuildLegacyBlob(h.Time.GetUtcNow()))).IsSuccess);
+        if (existingDeck)
+            await h.SeedDeckAsync("local");
+
+        await h.Store.WriteAsync(async (connection, transaction, ct) =>
+        {
+            await using var command = connection.CreateCommand();
+            command.Transaction = transaction;
+            command.CommandText = failDelete
+                ? "CREATE TRIGGER FailRetire BEFORE DELETE ON Storage BEGIN SELECT RAISE(ABORT, 'retire refused'); END;"
+                : "CREATE TRIGGER FailArchive BEFORE INSERT ON Storage BEGIN SELECT RAISE(ABORT, 'archive refused'); END;";
+            await command.ExecuteNonQueryAsync(ct);
+        });
+
+        var failure = await Assert.ThrowsAnyAsync<Exception>(() => CreateMigrator(h).MigrateAsync());
+        Assert.Contains(failDelete ? "retire refused" : "archive refused", failure.ToString());
+        Assert.True((await storage.LoadAsync<object>(LegacyKey)).IsSuccess);
+        Assert.False((await storage.LoadAsync<object>(existingDeck ? SkippedKey : BackupKey)).IsSuccess);
+        var decks = await h.Store.ReadAsync((c, ct) => h.Decks.ListHeadersAsync(c, ct));
+        Assert.Equal(existingDeck ? 1 : 0, decks.Count);
     }
 
     [Fact]
     public async Task Migrate_LeavesBackup_AndRetiresOriginalKey()
     {
         await using var h = new FlashcardStoreHarness();
-        var storage = new InMemoryStorageProvider();
+        var storage = new SqliteStorageProvider(new TestLogger(), h.DatabasePath);
         await storage.SaveAsync(LegacyKey, BuildLegacyBlob(DateTimeOffset.UtcNow));
 
-        await CreateMigrator(h, storage).MigrateAsync();
+        await CreateMigrator(h).MigrateAsync();
 
-        Assert.False(storage.Raw.ContainsKey(LegacyKey));
-        Assert.True(storage.Raw.ContainsKey(BackupKey));
+        Assert.False((await storage.LoadAsync<object>(LegacyKey)).IsSuccess);
+        Assert.True((await storage.LoadAsync<object>(BackupKey)).IsSuccess);
     }
 
     [Fact]
     public async Task Migrate_IsIdempotent_WhenRunTwice()
     {
         await using var h = new FlashcardStoreHarness();
-        var storage = new InMemoryStorageProvider();
+        var storage = new SqliteStorageProvider(new TestLogger(), h.DatabasePath);
         await storage.SaveAsync(LegacyKey, BuildLegacyBlob(DateTimeOffset.UtcNow));
 
-        var migrator = CreateMigrator(h, storage);
+        var migrator = CreateMigrator(h);
         await migrator.MigrateAsync();
         await migrator.MigrateAsync();
 
@@ -95,10 +127,10 @@ public sealed class FlashcardStoreMigratorTests
     public async Task Migrate_GivesEveryImportedCard_TheMaterialItCameFrom()
     {
         await using var h = new FlashcardStoreHarness();
-        var storage = new InMemoryStorageProvider();
+        var storage = new SqliteStorageProvider(new TestLogger(), h.DatabasePath);
         await storage.SaveAsync(LegacyKey, BuildLegacyBlob(DateTimeOffset.UtcNow));
 
-        await CreateMigrator(h, storage).MigrateAsync();
+        await CreateMigrator(h).MigrateAsync();
 
         foreach (var cardId in new[] { "c1", "c2", "c3" })
         {
@@ -120,10 +152,10 @@ public sealed class FlashcardStoreMigratorTests
     public async Task Migrate_SplitsAnImportedClozeCard_IntoOneCardPerDeletion()
     {
         await using var h = new FlashcardStoreHarness();
-        var storage = new InMemoryStorageProvider();
+        var storage = new SqliteStorageProvider(new TestLogger(), h.DatabasePath);
         await storage.SaveAsync(LegacyKey, BuildLegacyClozeBlob(DateTimeOffset.UtcNow));
 
-        await CreateMigrator(h, storage).MigrateAsync();
+        await CreateMigrator(h).MigrateAsync();
 
         var cards = await h.Store.ReadAsync((c, ct) => h.Cards.ListByDeckAsync(c, "d1", ct));
         Assert.Equal(2, cards.Count);
@@ -145,10 +177,10 @@ public sealed class FlashcardStoreMigratorTests
     public async Task Migrate_RunTwice_LeavesTheImportedMaterialExactlyAsItWas()
     {
         await using var h = new FlashcardStoreHarness();
-        var storage = new InMemoryStorageProvider();
+        var storage = new SqliteStorageProvider(new TestLogger(), h.DatabasePath);
         await storage.SaveAsync(LegacyKey, BuildLegacyClozeBlob(DateTimeOffset.UtcNow));
 
-        var migrator = CreateMigrator(h, storage);
+        var migrator = CreateMigrator(h);
         await migrator.MigrateAsync();
         var first = await MaterialShapeAsync(h);
 
@@ -161,10 +193,10 @@ public sealed class FlashcardStoreMigratorTests
     public async Task Applying_the_material_step_again_after_an_import_adds_nothing()
     {
         await using var h = new FlashcardStoreHarness();
-        var storage = new InMemoryStorageProvider();
+        var storage = new SqliteStorageProvider(new TestLogger(), h.DatabasePath);
         await storage.SaveAsync(LegacyKey, BuildLegacyClozeBlob(DateTimeOffset.UtcNow));
 
-        await CreateMigrator(h, storage).MigrateAsync();
+        await CreateMigrator(h).MigrateAsync();
         var before = await MaterialShapeAsync(h);
 
         await h.Store.WriteAsync((conn, tx, ct) =>
@@ -183,10 +215,10 @@ public sealed class FlashcardStoreMigratorTests
     public async Task Migrate_SkipsTheBlob_WhenARestoredBackupBringsItWithoutTheMarker()
     {
         await using var h = new FlashcardStoreHarness();
-        var storage = new InMemoryStorageProvider();
+        var storage = new SqliteStorageProvider(new TestLogger(), h.DatabasePath);
         var blob = BuildLegacyBlob(DateTimeOffset.UtcNow);
         await storage.SaveAsync(LegacyKey, blob);
-        await CreateMigrator(h, storage).MigrateAsync();
+        await CreateMigrator(h).MigrateAsync();
 
         var tuned = (await h.Store.ReadAsync((c, ct) => h.Presets.GetAsync(c, FlashcardPreset.StandardPresetId, ct)))!
             with { NewPerDay = 7, BuryRelated = !FlashcardPreset.CreateStandard(DateTimeOffset.UtcNow).BuryRelated };
@@ -202,7 +234,7 @@ public sealed class FlashcardStoreMigratorTests
         await storage.DeleteAsync(BackupKey);
         await storage.SaveAsync(LegacyKey, blob);
 
-        await CreateMigrator(h, storage).MigrateAsync();
+        await CreateMigrator(h).MigrateAsync();
 
         var preset = await h.Store.ReadAsync((c, ct) => h.Presets.GetAsync(c, FlashcardPreset.StandardPresetId, ct));
         Assert.Equal(7, preset!.NewPerDay);
@@ -210,16 +242,16 @@ public sealed class FlashcardStoreMigratorTests
         var card = await h.Store.ReadAsync((c, ct) => h.Cards.GetAsync(c, "c1", ct));
         Assert.Equal("Edited front", card!.Front);
         Assert.Equal(2, await h.Store.ReadAsync((c, ct) => h.Reviews.CountForDeckAsync(c, "d1", ct)));
-        Assert.False(storage.Raw.ContainsKey(LegacyKey));
-        Assert.False(storage.Raw.ContainsKey(BackupKey));
-        Assert.True(storage.Raw.ContainsKey(SkippedKey));
+        Assert.False((await storage.LoadAsync<object>(LegacyKey)).IsSuccess);
+        Assert.False((await storage.LoadAsync<object>(BackupKey)).IsSuccess);
+        Assert.True((await storage.LoadAsync<object>(SkippedKey)).IsSuccess);
     }
 
     [Fact]
     public async Task Migrate_SkipsTheBlob_WhenEveryDeckIsInTheTrash()
     {
         await using var h = new FlashcardStoreHarness();
-        var storage = new InMemoryStorageProvider();
+        var storage = new SqliteStorageProvider(new TestLogger(), h.DatabasePath);
         await h.SeedDeckAsync("d1");
         await h.AddCardAsync(FlashcardStoreHarness.Card("c1", "d1", "F", "B"), FlashcardSchedule.NewFor("c1", DateTimeOffset.UtcNow));
         await h.Store.WriteAsync(async (c, tx, ct) =>
@@ -235,22 +267,22 @@ public sealed class FlashcardStoreMigratorTests
         });
         await storage.SaveAsync(LegacyKey, BuildLegacyBlob(DateTimeOffset.UtcNow));
 
-        await CreateMigrator(h, storage).MigrateAsync();
+        await CreateMigrator(h).MigrateAsync();
 
         Assert.Equal(2, await h.Store.ReadAsync((c, ct) => h.Reviews.CountForDeckAsync(c, "d1", ct)));
-        Assert.True(storage.Raw.ContainsKey(SkippedKey));
+        Assert.True((await storage.LoadAsync<object>(SkippedKey)).IsSuccess);
     }
 
     [Fact]
     public async Task Migrate_Skip_DoesNotMakeTheCardRepairGiveMaterialToAFactlessCard()
     {
         await using var h = new FlashcardStoreHarness();
-        var storage = new InMemoryStorageProvider();
+        var storage = new SqliteStorageProvider(new TestLogger(), h.DatabasePath);
         await h.SeedDeckAsync("d1");
         await h.AddCardAsync(FlashcardStoreHarness.Card("c1", "d1", "F", "B"), FlashcardSchedule.NewFor("c1", DateTimeOffset.UtcNow));
         await storage.SaveAsync(LegacyKey, BuildLegacyBlob(DateTimeOffset.UtcNow));
 
-        await CreateMigrator(h, storage).MigrateAsync();
+        await CreateMigrator(h).MigrateAsync();
         await new FlashcardFactlessCardRepair(h.Store, storage, new TestLogger(), h.Time).RepairAsync();
 
         var card = await h.Store.ReadAsync((c, ct) => h.Cards.GetAsync(c, "c1", ct));
@@ -261,14 +293,14 @@ public sealed class FlashcardStoreMigratorTests
     public async Task Migrate_KeepsAnExistingStandardPreset_WhenImportingIntoAnEmptyStore()
     {
         await using var h = new FlashcardStoreHarness();
-        var storage = new InMemoryStorageProvider();
+        var storage = new SqliteStorageProvider(new TestLogger(), h.DatabasePath);
         var tuned = (await h.Store.ReadAsync((c, ct) => h.Presets.GetAsync(c, FlashcardPreset.StandardPresetId, ct)))
             ?? FlashcardPreset.CreateStandard(DateTimeOffset.UtcNow);
         tuned = tuned with { NewPerDay = 9 };
         await h.Store.WriteAsync((c, tx, ct) => h.Presets.UpsertAsync(c, tx, tuned, ct));
         await storage.SaveAsync(LegacyKey, BuildLegacyBlob(DateTimeOffset.UtcNow));
 
-        await CreateMigrator(h, storage).MigrateAsync();
+        await CreateMigrator(h).MigrateAsync();
 
         var preset = await h.Store.ReadAsync((c, ct) => h.Presets.GetAsync(c, FlashcardPreset.StandardPresetId, ct));
         Assert.Equal(9, preset!.NewPerDay);
@@ -278,9 +310,9 @@ public sealed class FlashcardStoreMigratorTests
     public async Task Migrate_NoOp_WhenNoLegacyBlob()
     {
         await using var h = new FlashcardStoreHarness();
-        var storage = new InMemoryStorageProvider();
+        var storage = new SqliteStorageProvider(new TestLogger(), h.DatabasePath);
 
-        await CreateMigrator(h, storage).MigrateAsync();
+        await CreateMigrator(h).MigrateAsync();
 
         var decks = await h.Store.ReadAsync((c, ct) => h.Decks.ListHeadersAsync(c, ct));
         Assert.Empty(decks);
@@ -298,13 +330,13 @@ public sealed class FlashcardStoreMigratorTests
             var missingPath = Path.Combine(tempDir, "missing.png");
 
             await using var h = new FlashcardStoreHarness();
-            var storage = new InMemoryStorageProvider();
+            var storage = new SqliteStorageProvider(new TestLogger(), h.DatabasePath);
             var now = DateTimeOffset.UtcNow;
             var blob = BuildLegacyBlobWithImageTokens(now, imagePath, missingPath);
             await storage.SaveAsync(LegacyKey, blob);
 
             var logger = new CapturingLogger();
-            var migrator = new FlashcardStoreMigrator(h.Store, storage, h.Presets, h.Folders, h.Decks, h.Cards, h.Schedules, h.Reviews, logger);
+            var migrator = new FlashcardStoreMigrator(h.Store, h.Presets, h.Folders, h.Decks, h.Cards, h.Schedules, h.Reviews, logger);
             await migrator.MigrateAsync();
 
             var card = await h.Store.ReadAsync((c, ct) => h.Cards.GetAsync(c, "c1", ct));
@@ -387,8 +419,8 @@ public sealed class FlashcardStoreMigratorTests
         }
     }
 
-    private static FlashcardStoreMigrator CreateMigrator(FlashcardStoreHarness h, InMemoryStorageProvider storage) =>
-        new(h.Store, storage, h.Presets, h.Folders, h.Decks, h.Cards, h.Schedules, h.Reviews, new TestLogger());
+    private static FlashcardStoreMigrator CreateMigrator(FlashcardStoreHarness h) =>
+        new(h.Store, h.Presets, h.Folders, h.Decks, h.Cards, h.Schedules, h.Reviews, new TestLogger());
 
     private static object BuildLegacyBlob(DateTimeOffset now)
     {

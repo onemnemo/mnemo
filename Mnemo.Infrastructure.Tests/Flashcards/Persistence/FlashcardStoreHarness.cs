@@ -22,6 +22,8 @@ internal sealed class FlashcardStoreHarness : IAsyncDisposable
     private readonly string _dbPath;
     private readonly TrashDatabase _trashDatabase;
 
+    public string DatabasePath => _dbPath;
+
     public FlashcardStore Store { get; }
 
     public LibraryStore LibraryStore { get; }
@@ -109,6 +111,7 @@ internal sealed class FlashcardStoreHarness : IAsyncDisposable
         await _trashDatabase.DisposeAsync();
         await LibraryStore.DisposeAsync();
         await Store.DisposeAsync();
+        SqliteTestPools.ClearPoolFor(_dbPath);
         foreach (var suffix in new[] { "", "-wal", "-shm" })
         {
             try { File.Delete(_dbPath + suffix); }

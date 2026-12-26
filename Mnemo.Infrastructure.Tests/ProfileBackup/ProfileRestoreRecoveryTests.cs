@@ -6,6 +6,32 @@ namespace Mnemo.Infrastructure.Tests.ProfileBackup;
 public sealed class ProfileRestoreRecoveryTests
 {
     [Fact]
+    public async Task A_failed_status_write_after_commit_retries_cleanup_without_undoing_the_restore()
+    {
+        using var source = await TestProfile.CreateAsync("source");
+        await source.SetStorageAsync("User.DisplayName", "\"Restored\"");
+        var archive = Path.Combine(source.Parent, "profile.mnemo-backup");
+        await source.Service().CreateAsync(archive, "0.10.0");
+        using var target = await TestProfile.CreateAsync("target");
+        await target.Service().StageRestoreAsync(archive, "0.10.0");
+        var statusPath = Path.Combine(target.Root, ProfileBackupService.RestoreStagingDirectoryName, ProfileRestoreStartup.StatusFileName);
+        Directory.CreateDirectory(statusPath);
+
+        var fault = await Record.ExceptionAsync(() => ProfileRestoreStartup.ApplyPendingAsync(target.Root, "0.10.0"));
+
+        Assert.True(fault is IOException or UnauthorizedAccessException);
+        Assert.Equal("\"Restored\"", await target.StoredValueAsync("User.DisplayName"));
+        Assert.True(ProfileRestoreStartup.IsUnfinished(target.Root));
+        Directory.Delete(statusPath);
+        var recovered = await ProfileRestoreStartup.ApplyPendingAsync(target.Root, "0.10.0");
+        Assert.True(recovered?.Success);
+        Assert.False(ProfileRestoreStartup.IsUnfinished(target.Root));
+        Assert.Null(await ProfileRestoreStartup.ApplyPendingAsync(target.Root, "0.10.0"));
+        Assert.Equal("\"Restored\"", await target.StoredValueAsync("User.DisplayName"));
+        Assert.Single(Directory.GetDirectories(RecoveryRoot(target)));
+    }
+
+    [Fact]
     public async Task A_second_restore_keeps_the_copy_the_first_one_made()
     {
         using var source = await TestProfile.CreateAsync("source");

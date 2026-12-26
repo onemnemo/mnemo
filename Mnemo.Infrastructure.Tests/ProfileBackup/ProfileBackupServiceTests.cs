@@ -300,7 +300,11 @@ public sealed class ProfileBackupServiceTests
         var archive = Path.Combine(profile.Parent, "failed.mnemo-backup");
 
         await Assert.ThrowsAsync<IOException>(() =>
-            profile.Service(checkpoint: _ => throw new IOException("write failed"))
+            profile.Service(checkpoint: stage =>
+            {
+                if (stage == ProfileBackupService.BackupCheckpoint.ArchiveReady)
+                    throw new IOException("write failed");
+            })
                 .CreateAsync(archive, "0.8.0-beta"));
 
         Assert.False(File.Exists(archive));
@@ -316,7 +320,11 @@ public sealed class ProfileBackupServiceTests
         await service.CreateAsync(archive, "0.8.0-beta");
         var previous = await File.ReadAllBytesAsync(archive);
         using var cancellation = new CancellationTokenSource();
-        var cancelling = profile.Service(checkpoint: _ => cancellation.Cancel());
+        var cancelling = profile.Service(checkpoint: stage =>
+        {
+            if (stage == ProfileBackupService.BackupCheckpoint.ArchiveReady)
+                cancellation.Cancel();
+        });
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
             cancelling.CreateAsync(archive, "0.8.0-beta", cancellation.Token));
