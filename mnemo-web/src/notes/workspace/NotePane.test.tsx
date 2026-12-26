@@ -7,6 +7,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { NoteDto } from '@/api/types';
 
+import { installLibrarySync } from '@/app/library-sync';
+import { notifySubscribers } from '@/events/subscribers';
+import { EventType } from '@/events/types';
 import { noteKey, refreshNotesAfterImport } from '../api';
 import { block, span } from '../editor/mapper/fixtures';
 import { serializeBlocks } from '../model/wire';
@@ -32,6 +35,7 @@ const realFetch = globalThis.fetch;
 let container: HTMLElement;
 let root: Root;
 let client: QueryClient;
+let stopLibrarySync: () => void;
 let serverText: Record<string, string>;
 let serverVer: Record<string, number>;
 
@@ -101,6 +105,7 @@ beforeEach(() => {
   document.body.appendChild(container);
   root = createRoot(container);
   client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  stopLibrarySync = installLibrarySync(client);
   serverText = {};
   serverVer = {};
   surface.mounts = 0;
@@ -116,19 +121,25 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   container.remove();
+  stopLibrarySync();
   client.clear();
   globalThis.fetch = realFetch;
 });
 
 describe('reopening a note another window changed', () => {
-  // Fails until the Host tells this window about notes written elsewhere.
-  it.fails('shows the text the other window saved', async () => {
+  it.each([EventType.NoteChanged, EventType.Reconnected])('shows the text the other window saved after %s', async (type) => {
     seed('n1', 'old text');
     seed('n2', 'other');
     render('n2');
     await settle();
 
     editedElsewhere('n1', 'text from the other window');
+    act(() => {
+      notifySubscribers({
+        type,
+        data: type === EventType.NoteChanged ? { noteId: 'n1', ver: 2, kind: 'content', origin: 'other' } : {},
+      });
+    });
     render('n1');
     await settle();
 
