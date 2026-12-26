@@ -318,6 +318,7 @@ export interface StudyIntervalsDto {
 export interface StudySessionDto {
   // current.front keeps its cloze markers. The client masks the prompt.
   sessionId: string
+  revision: number
   deckId: string
   deckName: string
   mode: SessionMode
@@ -343,7 +344,8 @@ export interface StartStudySessionDto {
 }
 
 export interface GradeCardDto {
-  // The server refuses a grade for anything but the head of its queue with 409 so a retried request cannot grade the next card.
+  // The same card can be the next learning step too.
+  revision: number
   cardId: string
   grade: ReviewGrade
 }

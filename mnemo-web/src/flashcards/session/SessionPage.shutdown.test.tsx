@@ -41,6 +41,7 @@ function studySession(): StudySessionDto {
     scope: "all",
     writesSchedule: false,
     autoReveal: "off",
+    revision: 0,
     startedEmpty: false,
     isFinished: false,
     canUndo: false,

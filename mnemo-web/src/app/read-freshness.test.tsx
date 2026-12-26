@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 const api = vi.hoisted(() => ({ apiFetch: vi.fn(), apiSend: vi.fn(), apiFetchExpecting: vi.fn() }))
 vi.mock("@/api/client", async (importOriginal) => ({ ...(await importOriginal<object>()), ...api }))
 
+const { apiFetchExpecting } = await vi.importActual<typeof import("@/api/client")>("@/api/client")
 const { queryClient } = await import("@/app/query-client")
 const { noteKey, noteListKey, noteQueryOptions, useNoteChangeCommitter, useNoteContentCommitter } = await import("@/notes/api")
 const { useLibraryData } = await import("@/library/api")
@@ -95,7 +96,8 @@ describe("writes that the page cache does not see", () => {
     const read = useDeckRead
     await visit(read)
 
-    await gradeCard("s", { cardId: "c", grade: "Good" } as never)
+    api.apiFetchExpecting.mockImplementationOnce(apiFetchExpecting)
+    await gradeCard("s", { cardId: "c", grade: "good", revision: 0 })
     await visit(read)
 
     expect(calls.filter((call) => call === "/decks/d1")).toHaveLength(2)
@@ -106,7 +108,8 @@ describe("writes that the page cache does not see", () => {
     const read = useDeckRead
     await visit(read)
 
-    await gradeCard("s", { cardId: "c", grade: "Good" } as never).catch(() => undefined)
+    api.apiFetchExpecting.mockImplementationOnce(apiFetchExpecting)
+    await gradeCard("s", { cardId: "c", grade: "good", revision: 0 }).catch(() => undefined)
     await visit(read)
 
     expect(calls.filter((call) => call === "/decks/d1")).toHaveLength(2)

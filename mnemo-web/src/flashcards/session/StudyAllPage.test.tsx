@@ -97,6 +97,7 @@ function sessionFor(deckId: string, graded: number): StudySessionDto {
     scope: "due",
     writesSchedule: true,
     autoReveal: "off",
+    revision: 0,
     startedEmpty: false,
     isFinished: current === null,
     canUndo: graded > 0,

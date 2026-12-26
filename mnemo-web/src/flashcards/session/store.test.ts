@@ -44,6 +44,7 @@ function card(id: string): CardDto {
 function session(over: Partial<StudySessionDto> = {}): StudySessionDto {
   return {
     sessionId: "s1",
+    revision: 4,
     deckId: "d1",
     deckName: "Deck",
     mode: "review",
@@ -76,6 +77,33 @@ beforeEach(() => {
   })
 })
 
+describe("retry after a later action", () => {
+  it("does not apply an old grade toast to a new turn of the same card", async () => {
+    mocks.gradeCard.mockRejectedValueOnce(new ApiError("lost", 500))
+    await useSession.getState().grade("good")
+    const retry = mocks.warning.mock.calls[0][1].primary.onClick
+    mocks.gradeCard.mockResolvedValueOnce(session({ revision: 5, graded: 1 }))
+    await useSession.getState().grade("good")
+    useSession.getState().reveal()
+    retry()
+    await flush()
+    expect(mocks.gradeCard).toHaveBeenCalledTimes(2)
+    expect(useSession.getState().revealed).toBe(true)
+  })
+
+  it("does not apply a stale undo toast to a previous review", async () => {
+    useSession.setState({ session: session({ graded: 2 }) })
+    mocks.undoGrade.mockRejectedValueOnce(new ApiError("lost", 500))
+    await useSession.getState().undo()
+    const retry = mocks.warning.mock.calls[0][1].primary.onClick
+    mocks.undoGrade.mockResolvedValueOnce(session({ revision: 5, graded: 1 }))
+    await useSession.getState().undo()
+    retry()
+    await flush()
+    expect(mocks.undoGrade).toHaveBeenCalledTimes(2)
+  })
+})
+
 describe("useSession grade failure", () => {
   it("leaves the card revealed and offers a retry instead of silently un-revealing it", async () => {
     mocks.gradeCard.mockRejectedValue(new ApiError("boom", 500))
@@ -100,7 +128,8 @@ describe("useSession grade failure", () => {
     await flush()
 
     expect(mocks.gradeCard).toHaveBeenCalledTimes(2)
-    expect(mocks.gradeCard).toHaveBeenNthCalledWith(2, "s1", { cardId: "c1", grade: "good" })
+    expect(mocks.gradeCard).toHaveBeenNthCalledWith(1, "s1", { cardId: "c1", grade: "good", revision: 4 })
+    expect(mocks.gradeCard).toHaveBeenNthCalledWith(2, "s1", { cardId: "c1", grade: "good", revision: 4 })
     expect(useSession.getState().session).toEqual(next)
   })
 
@@ -157,6 +186,8 @@ describe("useSession undo failure", () => {
     await flush()
 
     expect(mocks.undoGrade).toHaveBeenCalledTimes(2)
+    expect(mocks.undoGrade).toHaveBeenNthCalledWith(1, "s1", 4)
+    expect(mocks.undoGrade).toHaveBeenNthCalledWith(2, "s1", 4)
     expect(useSession.getState().session).toEqual(next)
   })
 })

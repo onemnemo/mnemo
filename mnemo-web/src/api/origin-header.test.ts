@@ -29,7 +29,7 @@ describe("the origin header on raw requests", () => {
   it("is sent when a card is graded", async () => {
     const fetchMock = stubFetch()
 
-    await gradeCard("s", { rating: 3 } as never)
+    await gradeCard("s", { cardId: "c", grade: "good", revision: 0 })
 
     expect(sentOrigin(fetchMock)).toBe(getPageOrigin())
   })

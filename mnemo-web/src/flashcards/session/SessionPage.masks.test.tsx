@@ -92,6 +92,7 @@ function session(current: CardDto): StudySessionDto {
     scope: "due",
     writesSchedule: true,
     autoReveal: "off",
+    revision: 0,
     startedEmpty: false,
     isFinished: false,
     canUndo: false,

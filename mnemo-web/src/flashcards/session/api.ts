@@ -1,4 +1,4 @@
-import { ApiError, apiFetch, apiRequest, apiSend, jsonBody } from "@/api/client"
+import { apiFetch, apiFetchExpecting, apiSend, jsonBody } from "@/api/client"
 import type { CardDto, GradeCardDto, StartStudySessionDto, StudySessionDto } from "@/api/types"
 import { afterStudyWrite } from "@/flashcards/api"
 
@@ -14,29 +14,18 @@ export function getSession(sessionId: string): Promise<StudySessionDto> {
   return apiFetch<StudySessionDto>(`${BASE}/${encodeURIComponent(sessionId)}`)
 }
 
-/** A 409 carries the live session state and it is returned. The request is hand-rolled because {@link apiFetch} drops error bodies. */
+// A lost reply can leave the host one turn ahead. Its 409 carries the resulting state.
+function postTurn(sessionId: string, action: "grade" | "undo", body: { revision: number }): Promise<StudySessionDto> {
+  const url = `${BASE}/${encodeURIComponent(sessionId)}/${action}`
+  return afterStudyWrite(apiFetchExpecting<StudySessionDto>(url, [409], jsonBody(body)).then(({ data }) => data))
+}
+
 export function gradeCard(sessionId: string, body: GradeCardDto): Promise<StudySessionDto> {
-  return afterStudyWrite(postGrade(sessionId, body))
+  return postTurn(sessionId, "grade", body)
 }
 
-async function postGrade(sessionId: string, body: GradeCardDto): Promise<StudySessionDto> {
-  const headers = new Headers({ "Content-Type": "application/json", Accept: "application/json" })
-  const response = await apiRequest(`${BASE}/${encodeURIComponent(sessionId)}/grade`, {
-    method: "POST",
-    headers,
-    body: JSON.stringify(body),
-  })
-
-  if (response.ok || response.status === 409) {
-    const data: unknown = await response.json()
-    return data as StudySessionDto
-  }
-
-  throw new ApiError(response.statusText, response.status)
-}
-
-export function undoGrade(sessionId: string): Promise<StudySessionDto> {
-  return afterStudyWrite(apiFetch<StudySessionDto>(`${BASE}/${encodeURIComponent(sessionId)}/undo`, { method: "POST" }))
+export function undoGrade(sessionId: string, revision: number): Promise<StudySessionDto> {
+  return postTurn(sessionId, "undo", { revision })
 }
 
 export function dropCard(sessionId: string, cardId: string): Promise<StudySessionDto> {

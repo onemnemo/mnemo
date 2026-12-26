@@ -72,6 +72,7 @@ function sessionOf(sessionId: string, current: CardDto | null, graded: number): 
     scope: "due",
     writesSchedule: true,
     autoReveal: "off",
+    revision: 0,
     startedEmpty: false,
     isFinished: current === null,
     canUndo: graded > 0,

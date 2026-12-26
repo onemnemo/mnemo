@@ -53,6 +53,7 @@ public sealed class StudySessionHttpTests
         {
             cardId = gradedId,
             grade = "good",
+            revision = 0,
         }));
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -93,6 +94,7 @@ public sealed class StudySessionHttpTests
         {
             cardId = gradedId,
             grade = "good",
+            revision = 0,
         }));
         Assert.Equal(HttpStatusCode.OK, first.StatusCode);
         var scheduleAfterFirst = await h.ReadScheduleAsync(gradedId);
@@ -101,6 +103,7 @@ public sealed class StudySessionHttpTests
         {
             cardId = gradedId,
             grade = "good",
+            revision = 0,
         }));
 
         Assert.Equal(HttpStatusCode.Conflict, replay.StatusCode);
@@ -127,10 +130,12 @@ public sealed class StudySessionHttpTests
         {
             cardId = gradedId,
             grade = "good",
+            revision = 0,
         }));
         Assert.Equal(HttpStatusCode.OK, graded.StatusCode);
+        var revision = Parse<StudySessionDto>(await graded.Content.ReadAsStringAsync()).Revision;
 
-        var response = await h.Client.PostAsync($"/api/study/sessions/{session.SessionId}/undo", null);
+        var response = await h.Client.PostAsync($"/api/study/sessions/{session.SessionId}/undo", JsonBody(new { revision }));
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var after = Parse<StudySessionDto>(await response.Content.ReadAsStringAsync());
@@ -150,18 +155,18 @@ public sealed class StudySessionHttpTests
         var (deckId, _) = await h.SeedDeckAsync("alpha", "beta");
         var session = await StartAsync(h, deckId);
         var firstId = session.Current!.Id;
-        var afterFirst = await PostAsync(h, session.SessionId, "grade", JsonBody(new { cardId = firstId, grade = "easy" }));
+        var afterFirst = await PostAsync(h, session.SessionId, "grade", JsonBody(new { cardId = firstId, grade = "easy", session.Revision }));
         var secondId = afterFirst.Current!.Id;
-        await PostAsync(h, session.SessionId, "grade", JsonBody(new { cardId = secondId, grade = "easy" }));
+        var afterSecond = await PostAsync(h, session.SessionId, "grade", JsonBody(new { cardId = secondId, grade = "easy", afterFirst.Revision }));
         await h.SetDueAsync(secondId, 5);
 
-        var refused = await PostAsync(h, session.SessionId, "undo", null);
+        var refused = await PostAsync(h, session.SessionId, "undo", JsonBody(new { afterSecond.Revision }));
 
         Assert.Equal(2, refused.Graded);
         Assert.True(refused.CanUndo);
         Assert.Equal(2, (await h.ReadReviewsAsync(deckId)).Count);
 
-        var undone = await PostAsync(h, session.SessionId, "undo", null);
+        var undone = await PostAsync(h, session.SessionId, "undo", JsonBody(new { refused.Revision }));
 
         Assert.Equal(1, undone.Graded);
         Assert.False(undone.CanUndo);
@@ -195,7 +200,7 @@ public sealed class StudySessionHttpTests
         var (deckId, _) = await h.SeedDeckAsync("alpha");
         var session = await StartAsync(h, deckId);
 
-        var response = await h.Client.PostAsync($"/api/study/sessions/{session.SessionId}/undo", null);
+        var response = await h.Client.PostAsync($"/api/study/sessions/{session.SessionId}/undo", JsonBody(new { session.Revision }));
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var state = Parse<StudySessionDto>(await response.Content.ReadAsStringAsync());
@@ -217,6 +222,7 @@ public sealed class StudySessionHttpTests
         {
             cardId = session.Current!.Id,
             grade = "brilliant",
+            revision = 0,
         }));
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
@@ -236,6 +242,7 @@ public sealed class StudySessionHttpTests
         {
             cardId = "",
             grade = "good",
+            revision = 0,
         }));
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
@@ -253,6 +260,7 @@ public sealed class StudySessionHttpTests
         {
             cardId = "card",
             grade = "good",
+            revision = 0,
         }));
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
@@ -326,6 +334,7 @@ public sealed class StudySessionHttpTests
         {
             cardId = gradedId,
             grade = "good",
+            revision = 0,
         }));
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -347,6 +356,7 @@ public sealed class StudySessionHttpTests
         {
             cardId = session.Current!.Id,
             grade = "good",
+            revision = 0,
         }));
         Assert.Equal(HttpStatusCode.OK, grade.StatusCode);
 

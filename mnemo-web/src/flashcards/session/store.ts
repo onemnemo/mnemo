@@ -98,8 +98,8 @@ export const useSession = create<SessionState>((set, get) => ({
 
     set({ busy: true })
     try {
-      // The card id stops a double tap grading an unseen card. A 409 returns live state.
-      const next = await gradeCard(session.sessionId, { cardId: current.id, grade })
+      const next = await gradeCard(session.sessionId, { cardId: current.id, grade, revision: session.revision })
+      if (get().session?.sessionId !== session.sessionId) return
       const now = Date.now()
       const since = state.mark === null ? 0 : Math.min(now - state.mark, MAX_CARD_MS)
       set({
@@ -113,9 +113,10 @@ export const useSession = create<SessionState>((set, get) => ({
       })
     } catch (error) {
       // The server may save the grade before an error. The card stays revealed.
+      if (get().session?.sessionId !== session.sessionId) return
       set({ busy: false })
       if (isMissing(error)) await restart(session.sessionId, "StudyRestartedGradeMessage")
-      else failed(error, "StudyGradeErrorTitle", () => void get().grade(grade))
+      else failed(session, error, "StudyGradeErrorTitle", () => void get().grade(grade))
     }
   },
 
@@ -125,7 +126,8 @@ export const useSession = create<SessionState>((set, get) => ({
 
     set({ busy: true })
     try {
-      const next = await undoGrade(session.sessionId)
+      const next = await undoGrade(session.sessionId, session.revision)
+      if (get().session?.sessionId !== session.sessionId) return
       const { log } = get()
       const at = log.findLastIndex((entry) => !entry.kept)
       if (next.graded >= session.graded) {
@@ -136,9 +138,10 @@ export const useSession = create<SessionState>((set, get) => ({
       }
       set({ session: next, busy: false, revealed: false, log: log.filter((_, i) => i !== at), mark: Date.now() })
     } catch (error) {
+      if (get().session?.sessionId !== session.sessionId) return
       set({ busy: false })
       if (isMissing(error)) await restart(session.sessionId, "StudyRestartedUndoMessage")
-      else failed(error, "StudyUndoErrorTitle", () => void get().undo())
+      else failed(session, error, "StudyUndoErrorTitle", () => void get().undo())
     }
   },
 
@@ -203,11 +206,16 @@ async function restart(lost: string, messageKey: string): Promise<void> {
   }
 }
 
-/** A retry is safe because a stale-card 409 returns the live state. */
-function failed(error: unknown, titleKey: string, retry: () => void) {
+/** A toast can outlive the turn or even the session it belongs to. */
+function failed(session: StudySessionDto, error: unknown, titleKey: string, retry: () => void) {
   const t = createTranslate(useI18nStore.getState().bundle)
   toast.warning(t("Flashcards", titleKey), {
     description: describeError(t, error),
-    primary: { label: t("Flashcards", "Retry"), onClick: retry },
+    primary: {
+      label: t("Flashcards", "Retry"),
+      onClick: () => {
+        if (useSession.getState().session === session) retry()
+      },
+    },
   })
 }

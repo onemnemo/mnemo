@@ -111,6 +111,8 @@ public static class StudySessionEndpoints
 
         if (string.IsNullOrWhiteSpace(body.CardId))
             return Results.BadRequest(new ErrorDto("card_required", "A grade must name the card it applies to."));
+        if (body.Revision is null or < 0)
+            return MissingRevision();
 
         var entry = registry.Get(sessionId, DateTimeOffset.UtcNow);
         if (entry is null)
@@ -118,6 +120,9 @@ public static class StudySessionEndpoints
 
         return await entry.MutateAsync(async () =>
         {
+            if (body.Revision != entry.Revision)
+                return await StaleAsync(entry, facts, cancellationToken).ConfigureAwait(false);
+
             var current = entry.Session.Current;
 
             // An empty queue is a normal answer when a grade races an unmount.
@@ -125,22 +130,19 @@ public static class StudySessionEndpoints
                 return Results.Ok(await StudySessionDto.FromEntryAsync(entry, facts, cancellationToken).ConfigureAwait(false));
 
             if (!string.Equals(current.Card.Id, body.CardId, StringComparison.Ordinal))
-            {
-                // A duplicate of an applied grade arrives here and gets the real state back.
-                return Results.Json(
-                    await StudySessionDto.FromEntryAsync(entry, facts, cancellationToken).ConfigureAwait(false),
-                    statusCode: StatusCodes.Status409Conflict);
-            }
+                return await StaleAsync(entry, facts, cancellationToken).ConfigureAwait(false);
 
             // Uses no request token because a cancel between commit and advance would keep a forgotten grade.
             if (await entry.Session.GradeAsync(grade, CancellationToken.None).ConfigureAwait(false))
                 entry.RecordGrade();
+            entry.AdvanceRevision();
             return Results.Ok(await StudySessionDto.FromEntryAsync(entry, facts, cancellationToken).ConfigureAwait(false));
         }, cancellationToken).ConfigureAwait(false);
     }
 
     private static async Task<IResult> UndoAsync(
         string sessionId,
+        UndoGradeDto body,
         StudySessionRegistry registry,
         IFlashcardFactService facts,
         CancellationToken cancellationToken)
@@ -149,15 +151,31 @@ public static class StudySessionEndpoints
         if (entry is null)
             return UnknownSession(sessionId);
 
+        if (body.Revision is null or < 0)
+            return MissingRevision();
+
         return await entry.MutateAsync(async () =>
         {
+            if (body.Revision != entry.Revision)
+                return await StaleAsync(entry, facts, cancellationToken).ConfigureAwait(false);
+
             // Uncancellable because stopping between the two steps would strand the session.
             if (await entry.Session.UndoAsync(CancellationToken.None).ConfigureAwait(false))
                 entry.RecordUndo();
+            entry.AdvanceRevision();
 
             return Results.Ok(await StudySessionDto.FromEntryAsync(entry, facts, cancellationToken).ConfigureAwait(false));
         }, cancellationToken).ConfigureAwait(false);
     }
+
+    private static IResult MissingRevision() =>
+        Results.BadRequest(new ErrorDto("revision_required", "A study action must name the session revision."));
+
+    private static async Task<IResult> StaleAsync(
+        StudySessionEntry entry, IFlashcardFactService facts, CancellationToken cancellationToken) =>
+        Results.Json(
+            await StudySessionDto.FromEntryAsync(entry, facts, cancellationToken).ConfigureAwait(false),
+            statusCode: StatusCodes.Status409Conflict);
 
     private static async Task<IResult> DropAsync(
         string sessionId,
@@ -176,6 +194,7 @@ public static class StudySessionEndpoints
         return await entry.MutateAsync(async () =>
         {
             entry.Session.Drop(body.CardId);
+            entry.AdvanceRevision();
             return Results.Ok(await StudySessionDto.FromEntryAsync(entry, facts, cancellationToken).ConfigureAwait(false));
         }, cancellationToken).ConfigureAwait(false);
     }

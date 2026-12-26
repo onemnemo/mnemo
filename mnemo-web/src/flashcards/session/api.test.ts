@@ -5,11 +5,12 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import { ApiError } from "@/api/client"
 import type { StudySessionDto } from "@/api/types"
 
-import { gradeCard } from "./api"
+import { gradeCard, undoGrade } from "./api"
 
 function session(overrides: Partial<StudySessionDto> = {}): StudySessionDto {
   return {
     sessionId: "s1",
+    revision: 5,
     deckId: "d1",
     deckName: "Deck",
     mode: "review",
@@ -56,32 +57,40 @@ describe("gradeCard", () => {
   it("posts the card id and grade to the session's grade route", async () => {
     respondWith(200, session())
 
-    await gradeCard("s1", { cardId: "card-a", grade: "good" })
+    await gradeCard("s1", { cardId: "card-a", grade: "good", revision: 4 })
 
     const { url, init } = lastRequest()
     expect(url).toBe("/api/study/sessions/s1/grade")
     expect(init.method).toBe("POST")
-    expect(JSON.parse(init.body as string)).toEqual({ cardId: "card-a", grade: "good" })
+    expect(JSON.parse(init.body as string)).toEqual({ cardId: "card-a", grade: "good", revision: 4 })
+  })
+
+  it("recovers the live state after retrying a committed undo", async () => {
+    const live = session({ graded: 1 })
+    respondWith(409, live)
+    await expect(undoGrade("s1", 4)).resolves.toEqual(live)
+    expect(lastRequest().url).toBe("/api/study/sessions/s1/undo")
+    expect(JSON.parse(String(lastRequest().init.body))).toEqual({ revision: 4 })
   })
 
   it("hands back the live state a stale-card 409 carries instead of throwing", async () => {
     const live = session({ graded: 2, current: null })
     respondWith(409, live)
 
-    await expect(gradeCard("s1", { cardId: "card-a", grade: "good" })).resolves.toEqual(live)
+    await expect(gradeCard("s1", { cardId: "card-a", grade: "good", revision: 4 })).resolves.toEqual(live)
   })
 
   it("still throws for any other failure", async () => {
     respondWith(404, { error: "unknown_session", message: "No study session 's1'." })
 
-    await expect(gradeCard("s1", { cardId: "card-a", grade: "good" })).rejects.toBeInstanceOf(ApiError)
+    await expect(gradeCard("s1", { cardId: "card-a", grade: "good", revision: 4 })).rejects.toBeInstanceOf(ApiError)
   })
 
   it("sends the bearer token when the host issued one", async () => {
     window.__MNEMO_TOKEN__ = "tok"
     respondWith(200, session())
 
-    await gradeCard("s1", { cardId: "card-a", grade: "good" })
+    await gradeCard("s1", { cardId: "card-a", grade: "good", revision: 4 })
 
     expect(new Headers(lastRequest().init.headers).get("Authorization")).toBe("Bearer tok")
   })

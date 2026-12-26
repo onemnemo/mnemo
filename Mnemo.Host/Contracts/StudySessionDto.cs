@@ -32,6 +32,7 @@ public sealed record StudyIntervalsDto(string Again, string Hard, string Good, s
 /// </remarks>
 public sealed record StudySessionDto(
     string SessionId,
+    long Revision,
     string DeckId,
     string DeckName,
     string Mode,
@@ -63,6 +64,7 @@ public sealed record StudySessionDto(
         var current = session.Current;
         return new StudySessionDto(
             entry.Id,
+            entry.Revision,
             session.DeckId,
             entry.DeckName,
             FlashcardWire.SessionMode(session.Mode),
@@ -82,7 +84,10 @@ public sealed record StudySessionDto(
 /// <summary>Scope applies to Cram only. AheadDays applies to Review only and counts days from tomorrow.</summary>
 public sealed record StartStudySessionDto(string DeckId, string Mode, string? Scope, int? AheadDays = null);
 
-/// <summary>A grade for any other card is refused so it never applies to the next card in the queue.</summary>
-public sealed record GradeCardDto(string CardId, string Grade);
+/// <summary>The next turn can show the same card after a learning step.</summary>
+public sealed record GradeCardDto(string CardId, string Grade, long? Revision);
+
+/// <summary>An undo applies to the turn that exposed it.</summary>
+public sealed record UndoGradeDto(long? Revision);
 
 public sealed record DropCardDto(string CardId);

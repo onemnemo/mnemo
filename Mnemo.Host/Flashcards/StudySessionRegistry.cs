@@ -150,6 +150,11 @@ public sealed class StudySessionEntry
 
     public bool StartedEmpty { get; }
 
+    /// <summary>Always advances under the mutation gate, even when an undo consumes a refused entry.</summary>
+    public long Revision { get; private set; }
+
+    internal void AdvanceRevision() => Revision++;
+
     /// <summary>Not the engine's Completed because that counts only cards that left the queue.</summary>
     public int Graded { get; private set; }
 
