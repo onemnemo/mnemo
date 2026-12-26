@@ -153,7 +153,14 @@ public sealed class StudySessionEntry
     /// <summary>Always advances under the mutation gate, even when an undo consumes a refused entry.</summary>
     public long Revision { get; private set; }
 
-    internal void AdvanceRevision() => Revision++;
+    // A reply may be lost before the client records the grade in its session summary.
+    public string? LastGrade { get; private set; }
+
+    internal void AdvanceRevision(string? lastGrade = null)
+    {
+        LastGrade = lastGrade;
+        Revision++;
+    }
 
     /// <summary>Not the engine's Completed because that counts only cards that left the queue.</summary>
     public int Graded { get; private set; }

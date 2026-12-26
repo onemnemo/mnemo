@@ -107,7 +107,7 @@ export const useSession = create<SessionState>((set, get) => ({
         busy: false,
         revealed: false,
         // A card that is gone by now is not graded and has no review to undo.
-        log: next.graded > session.graded ? [...state.log, { cardId: current.id, grade }] : state.log,
+        log: next.graded > session.graded ? [...state.log, { cardId: current.id, grade: next.lastGrade ?? grade }] : state.log,
         activeMs: state.activeMs + since,
         mark: now,
       })

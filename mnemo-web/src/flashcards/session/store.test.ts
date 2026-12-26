@@ -78,6 +78,15 @@ beforeEach(() => {
 })
 
 describe("retry after a later action", () => {
+  it("counts the saved grade when a different choice follows a lost reply", async () => {
+    useSession.setState({ log: [] })
+    mocks.gradeCard.mockRejectedValueOnce(new ApiError("lost", 500))
+    await useSession.getState().grade("again")
+    mocks.gradeCard.mockResolvedValueOnce({ ...session({ revision: 5, graded: 1 }), lastGrade: "again" })
+    await useSession.getState().grade("good")
+    expect(useSession.getState().log).toEqual([{ cardId: "c1", grade: "again" }])
+  })
+
   it("does not apply an old grade toast to a new turn of the same card", async () => {
     mocks.gradeCard.mockRejectedValueOnce(new ApiError("lost", 500))
     await useSession.getState().grade("good")

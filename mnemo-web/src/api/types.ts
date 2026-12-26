@@ -329,6 +329,7 @@ export interface StudySessionDto {
   isFinished: boolean
   canUndo: boolean
   graded: number
+  lastGrade?: ReviewGrade | null
   current: CardDto | null
   progress: StudyProgressDto
   // Null exactly when there is no current card.

@@ -43,6 +43,7 @@ public sealed record StudySessionDto(
     bool IsFinished,
     bool CanUndo,
     int Graded,
+    string? LastGrade,
     CardDto? Current,
     StudyProgressDto Progress,
     StudyIntervalsDto? Intervals)
@@ -75,6 +76,7 @@ public sealed record StudySessionDto(
             session.IsFinished,
             session.CanUndo,
             entry.Graded,
+            entry.LastGrade,
             current is null ? null : CardDto.FromModel(current.Card),
             StudyProgressDto.FromModel(session.Progress),
             current is null ? null : StudyIntervalsDto.FromSession(session));

@@ -133,9 +133,10 @@ public static class StudySessionEndpoints
                 return await StaleAsync(entry, facts, cancellationToken).ConfigureAwait(false);
 
             // Uses no request token because a cancel between commit and advance would keep a forgotten grade.
-            if (await entry.Session.GradeAsync(grade, CancellationToken.None).ConfigureAwait(false))
+            var counted = await entry.Session.GradeAsync(grade, CancellationToken.None).ConfigureAwait(false);
+            if (counted)
                 entry.RecordGrade();
-            entry.AdvanceRevision();
+            entry.AdvanceRevision(counted ? body.Grade.ToLowerInvariant() : null);
             return Results.Ok(await StudySessionDto.FromEntryAsync(entry, facts, cancellationToken).ConfigureAwait(false));
         }, cancellationToken).ConfigureAwait(false);
     }

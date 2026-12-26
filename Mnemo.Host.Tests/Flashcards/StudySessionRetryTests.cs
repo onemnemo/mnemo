@@ -8,6 +8,22 @@ namespace Mnemo.Host.Tests.Flashcards;
 public sealed class StudySessionRetryTests
 {
     [Fact]
+    public async Task AStaleChoiceReturnsTheGradeThatActuallyCounted()
+    {
+        await using var h = new StudySessionHttpHarness();
+        var session = await StartAsync(h, "alpha");
+        var cardId = Assert.IsType<CardDto>(session.Current).Id;
+        var path = $"/api/study/sessions/{session.SessionId}/grade";
+        await SendAsync(h, path, new { cardId, grade = "Again", revision = 0 });
+
+        using var stale = await h.Client.PostAsJsonAsync(path, new { cardId, grade = "good", revision = 0 });
+        Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
+        var body = await stale.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+        Assert.Single(await h.ReadReviewsAsync(session.DeckId));
+        Assert.Equal("again", body.GetProperty("lastGrade").GetString());
+    }
+
+    [Fact]
     public async Task RepeatedGradeOnTheSameLearningCardWritesOnceUntilTheNextTurn()
     {
         await using var h = new StudySessionHttpHarness();
@@ -42,6 +58,7 @@ public sealed class StudySessionRetryTests
         var replay = await SendAsync(h, $"{path}/undo", new { revision = 2 }, HttpStatusCode.Conflict);
 
         Assert.Equal(1, replay.Graded);
+        Assert.Null(replay.LastGrade);
         Assert.Equal(session.Current?.Id, Assert.Single(await h.ReadReviewsAsync(session.DeckId)).CardId);
         var last = await SendAsync(h, $"{path}/undo", new { revision = 3 });
         Assert.Equal(0, last.Graded);
