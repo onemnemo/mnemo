@@ -115,6 +115,47 @@ public sealed class NotesMnemoFormatAdapterProofingTests
         Assert.Empty(await target.Ignores.ListAsync("note-a", CancellationToken.None));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SkipKeepsTheLocalProofingChoicesEvenWhenEveryNoteIsSkipped(bool includeNewNote)
+    {
+        var source = new Profile();
+        await source.AddNoteAsync("note-a", "Spanish practice");
+        await source.Languages.SetAsync("note-a", new NoteLanguageEntry("custom", ["es-ES"]), CancellationToken.None);
+        await source.Ignores.AddAsync("note-a", "myocyte", CancellationToken.None);
+        if (includeNewNote)
+        {
+            await source.AddNoteAsync("note-b", "More practice");
+            await source.Languages.SetAsync("note-b", new NoteLanguageEntry("custom", ["es-ES"]), CancellationToken.None);
+            await source.Ignores.AddAsync("note-b", "myocyte", CancellationToken.None);
+        }
+
+        using var package = new PackageFile();
+        Assert.True((await source.Adapter.ExportAsync(new ImportExportRequest { FilePath = package.Path })).Success);
+
+        var target = new Profile();
+        await target.AddNoteAsync("note-a", "Local page");
+        await target.Languages.SetAsync("note-a", new NoteLanguageEntry("custom", ["de-DE"]), CancellationToken.None);
+        await target.Ignores.AddAsync("note-a", "Ordbanken", CancellationToken.None);
+        var import = await target.Adapter.ImportAsync(new ImportExportRequest
+        {
+            FilePath = package.Path,
+            Options = { [ImportExportOptionKeys.ConflictPolicy] = ImportConflictPolicy.Skip }
+        });
+
+        Assert.True(import.Success);
+        Assert.Equal("Local page", (await target.Notes.GetNoteAsync("note-a"))!.Title);
+        Assert.Equal(["de-DE"], (await target.Languages.GetAsync("note-a", CancellationToken.None))!.Languages);
+        Assert.Equal(["Ordbanken"], await target.Ignores.ListAsync("note-a", CancellationToken.None));
+        Assert.Equal(includeNewNote ? 2 : 0, import.ProcessedCounts["proofing"]);
+        if (includeNewNote)
+        {
+            Assert.Equal(["es-ES"], (await target.Languages.GetAsync("note-b", CancellationToken.None))!.Languages);
+            Assert.Equal(["myocyte"], await target.Ignores.ListAsync("note-b", CancellationToken.None));
+        }
+    }
+
     [Fact]
     public async Task APackageWithoutProofingStillImportsItsNotes()
     {

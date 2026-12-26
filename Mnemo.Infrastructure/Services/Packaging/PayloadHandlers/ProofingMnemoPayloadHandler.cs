@@ -93,11 +93,18 @@ public sealed class ProofingMnemoPayloadHandler : IMnemoPayloadHandler
         var noteIgnores = snapshot.NoteIgnores ?? [];
 
         var result = new MnemoPayloadImportResult();
-        var storedNoteIds = context.RemappedIds.TryGetValue(MnemoIdKinds.Notes, out var noteRenames)
-            ? noteRenames
-            : null;
+        var storedNoteIds = MnemoIdKinds.Of(context.RemappedIds, MnemoIdKinds.Notes);
+        // If every note was skipped there is no id map. Only a standalone proofing payload can use the original ids.
+        var includesNotes = context.Manifest.Entries.Any(e => string.Equals(e.PayloadType, MnemoIdKinds.Notes, StringComparison.OrdinalIgnoreCase));
 
-        // Everything merges rather than replaces so a word added since the backup is never taken back.
+        string? StoredNoteId(string id)
+        {
+            if (storedNoteIds.TryGetValue(id, out var stored))
+                return stored;
+            return includesNotes ? null : id;
+        }
+
+        // A word added since the backup is never taken back.
         var wordsSkipped = 0;
         foreach (var word in personalWords)
         {
@@ -135,8 +142,8 @@ public sealed class ProofingMnemoPayloadHandler : IMnemoPayloadHandler
             if (entry is null || string.IsNullOrWhiteSpace(entry.Mode))
                 continue;
 
-            var stored = await _noteLanguages
-                .SetAsync(StoredNoteId(storedNoteIds, packagedNoteId), new NoteLanguageEntry(entry.Mode, entry.Languages ?? []), cancellationToken)
+            var stored = StoredNoteId(packagedNoteId) is { } noteId && await _noteLanguages
+                .SetAsync(noteId, new NoteLanguageEntry(entry.Mode, entry.Languages ?? []), cancellationToken)
                 .ConfigureAwait(false);
             if (stored)
                 result.ImportedCount++;
@@ -149,14 +156,14 @@ public sealed class ProofingMnemoPayloadHandler : IMnemoPayloadHandler
             if (words is null)
                 continue;
 
-            var noteId = StoredNoteId(storedNoteIds, packagedNoteId);
+            var noteId = StoredNoteId(packagedNoteId);
             foreach (var word in words)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 if (string.IsNullOrWhiteSpace(word))
                     continue;
 
-                var stored = await _noteIgnores.AddAsync(noteId, word, cancellationToken).ConfigureAwait(false);
+                var stored = noteId is not null && await _noteIgnores.AddAsync(noteId, word, cancellationToken).ConfigureAwait(false);
                 if (stored)
                     result.ImportedCount++;
                 else
@@ -165,11 +172,6 @@ public sealed class ProofingMnemoPayloadHandler : IMnemoPayloadHandler
         }
 
         return result;
-    }
-
-    private static string StoredNoteId(IReadOnlyDictionary<string, string>? renames, string packagedNoteId)
-    {
-        return renames is not null && renames.TryGetValue(packagedNoteId, out var stored) ? stored : packagedNoteId;
     }
 
     private static bool IsShareShaped(MnemoPackageExportOptions options) =>
