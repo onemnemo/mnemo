@@ -19,6 +19,7 @@ release takes in the sections of its own betas and release candidates.
 ### Fixed
 
 - **Notes.** Typing `/` in a table cell no longer opens the slash menu.
+- **Notes.** Pressing Home and then Backspace quickly in a table cell no longer joins it with the cell before it. End and then Delete had the same problem with the next cell.
 
 ## 0.10.0-rc.3
 

@@ -10,6 +10,7 @@ import {
   type QuarantineReason,
 } from '../editor/mapper/document';
 import { blockIdentityPlugin } from '../editor/pipeline/block-identity';
+import { caretSyncPlugin } from '../editor/pipeline/caret-sync';
 import { invariantPipeline } from '../editor/pipeline/invariants';
 import { inputTriggerPlugin } from '../editor/pipeline/input-triggers';
 import { columnSplitterPlugin } from '../editor/pipeline/column-splitter';
@@ -81,6 +82,8 @@ export function editorPlugins(
   return [
     // First so an event from a text input inside the editor never reaches the plugins below as a document edit.
     nestedInputGuard(),
+    // Before every plugin that reads the selection on a key.
+    caretSyncPlugin(),
     ...(windowing ? windowingPlugins(windowing) : []),
     trailingClickPlugin(),
     // Ahead of ProseMirror's drag handler so a text range cannot start a native move or copy.

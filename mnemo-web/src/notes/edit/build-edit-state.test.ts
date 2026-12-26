@@ -46,17 +46,18 @@ describe('editorPlugins wiring', () => {
   it('wires the full stack in precedence order', () => {
     const { registry, inline } = editorSchema();
     const plugins = editorPlugins(registry, inline);
-    expect(plugins).toHaveLength(46);
+    expect(plugins).toHaveLength(47);
     expect(plugins[0].props.handleDOMEvents?.keydown).toBeTypeOf('function');
-    expect(plugins[1].props.handleDOMEvents?.mousedown).toBeTypeOf('function');
-    expect(plugins[2].props.handleDOMEvents?.dragstart).toBeTypeOf('function');
-    expect(plugins[3].props.handlePaste).toBeTypeOf('function');
-    expect(plugins[4].props.handleDOMEvents?.copy).toBeTypeOf('function');
-    expect(plugins[5].props.handleKeyDown).toBeTypeOf('function');
+    expect(plugins[1].props.handleDOMEvents?.keydown).toBeTypeOf('function');
+    expect(plugins[2].props.handleDOMEvents?.mousedown).toBeTypeOf('function');
+    expect(plugins[3].props.handleDOMEvents?.dragstart).toBeTypeOf('function');
+    expect(plugins[4].props.handlePaste).toBeTypeOf('function');
+    expect(plugins[5].props.handleDOMEvents?.copy).toBeTypeOf('function');
     expect(plugins[6].props.handleKeyDown).toBeTypeOf('function');
-    expect(plugins[10].props.handleTextInput).toBeTypeOf('function');
+    expect(plugins[7].props.handleKeyDown).toBeTypeOf('function');
     expect(plugins[11].props.handleTextInput).toBeTypeOf('function');
-    expect(plugins[13].props.handleTextInput).toBeTypeOf('function');
+    expect(plugins[12].props.handleTextInput).toBeTypeOf('function');
+    expect(plugins[14].props.handleTextInput).toBeTypeOf('function');
     expect(plugins.at(-1)?.spec.view).toBeTypeOf('function');
     expect(plugins.at(-2)?.spec.view).toBeTypeOf('function');
     expect(plugins.at(-3)?.spec.appendTransaction).toBeTypeOf('function');
