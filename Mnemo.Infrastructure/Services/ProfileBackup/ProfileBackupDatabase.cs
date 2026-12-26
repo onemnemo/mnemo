@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
+using Mnemo.Infrastructure.Services.Flashcards.Persistence;
 using Mnemo.Infrastructure.Storage;
 using Mnemo.Core.Models;
 using Mnemo.Core.Services;
@@ -65,6 +66,10 @@ internal static class ProfileBackupDatabase
 
         if (await SqliteCommands.TableExistsAsync(connection, "Storage", cancellationToken).ConfigureAwait(false))
         {
+            // The retired key may still be the only collection after a failed migration.
+            if (await FlashcardStoreMigrator.HasPendingCollectionAsync(connection, cancellationToken).ConfigureAwait(false))
+                throw new ProfileBackupException("backup_failed", "The flashcard collection has not finished migrating.");
+
             var keys = await ReadStorageKeysAsync(connection, cancellationToken).ConfigureAwait(false);
             var excluded = keys
                 .Where(key => ProfileBackupSettingsCatalog.Classify(key) != ProfileSettingClassification.Portable)

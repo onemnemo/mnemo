@@ -6,6 +6,33 @@ namespace Mnemo.Infrastructure.Tests.ProfileBackup;
 
 public sealed class ProfileBackupConsistencyTests
 {
+    [Theory]
+    [InlineData("""{"Decks":[{"Id":"legacy","Name":"History"}]}""")]
+    [InlineData("""{"Folders":[{"Id":"folder"}]}""")]
+    [InlineData("""{"SessionHistory":[{"DeckId":"legacy"}]}""")]
+    [InlineData("{")]
+    public async Task A_failed_legacy_import_cannot_leave_the_only_collection_out_of_a_backup(string legacy)
+    {
+        using var profile = await TestProfile.CreateAsync();
+        await profile.SetStorageAsync("flashcards.state.v2", legacy);
+        await using (var db = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={profile.DatabasePath};Pooling=False"))
+        {
+            await db.OpenAsync();
+            await using var command = db.CreateCommand();
+            command.CommandText = "DELETE FROM FlashcardCards; DELETE FROM FlashcardDecks;";
+            await command.ExecuteNonQueryAsync();
+        }
+
+        var archive = Path.Combine(profile.Parent, "profile.mnemo-backup");
+        await File.WriteAllTextAsync(archive, "previous backup");
+        var failure = await Assert.ThrowsAsync<ProfileBackupException>(() =>
+            profile.Service().CreateAsync(archive, "0.10.0"));
+
+        Assert.Equal("backup_failed", failure.Code);
+        Assert.Equal("previous backup", await File.ReadAllTextAsync(archive));
+        Assert.Equal(legacy, await profile.StoredValueAsync("flashcards.state.v2"));
+    }
+
     [Fact]
     public async Task An_avatar_replaced_before_the_setting_changes_cannot_leave_a_broken_backup()
     {

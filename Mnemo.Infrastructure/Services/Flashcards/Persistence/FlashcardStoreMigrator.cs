@@ -94,6 +94,24 @@ public sealed class FlashcardStoreMigrator : IFlashcardStoreMigrator
         }, cancellationToken).ConfigureAwait(false);
     }
 
+    internal static async Task<bool> HasPendingCollectionAsync(SqliteConnection conn, CancellationToken ct)
+    {
+        if (!await NeedsMigrationAsync(conn, ct).ConfigureAwait(false))
+            return false;
+
+        try
+        {
+            var (_, legacy) = await StorageJson.ReadAsync<LegacyState>(conn, null, LegacyKey, ct).ConfigureAwait(false);
+            return legacy is null || legacy.Decks is { Count: > 0 } || legacy.Folders is { Count: > 0 }
+                || legacy.SessionHistory is { Count: > 0 };
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            // A damaged collection cannot be assumed empty.
+            return true;
+        }
+    }
+
     private static async Task<bool> NeedsMigrationAsync(SqliteConnection conn, CancellationToken ct, SqliteTransaction? tx = null)
     {
         if (!await SqliteCommands.TableExistsAsync(conn, tx, "Storage", ct).ConfigureAwait(false))
