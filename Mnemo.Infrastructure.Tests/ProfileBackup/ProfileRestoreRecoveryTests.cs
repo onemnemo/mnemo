@@ -1,10 +1,76 @@
+using System.Text.Json;
 using Mnemo.Infrastructure.Services.ProfileBackup;
+using Mnemo.Sync.Setup;
 using TestProfile = Mnemo.Infrastructure.Tests.ProfileBackup.ProfileBackupServiceTests.TestProfile;
 
 namespace Mnemo.Infrastructure.Tests.ProfileBackup;
 
 public sealed class ProfileRestoreRecoveryTests
 {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_staged_request_left_open_during_cleanup_never_replaces_new_edits(bool interrupted)
+    {
+        using var source = await TestProfile.CreateAsync("source");
+        await source.SetStorageAsync("User.DisplayName", "\"Restored\"");
+        var archive = Path.Combine(source.Parent, "profile.mnemo-backup");
+        await source.Service().CreateAsync(archive, "0.10.0");
+        using var target = await TestProfile.CreateAsync("target");
+        await target.SetStorageAsync("User.DisplayName", "\"Original\"");
+        var stage = await target.Service().StageRestoreAsync(archive, "0.10.0");
+        var staging = Path.Combine(target.Root, ProfileBackupService.RestoreStagingDirectoryName);
+        var pending = Path.Combine(staging, ProfileBackupService.PendingRestoreFileName);
+        var archiveFileName = stage.OperationId + ".mnemo-backup";
+        var staged = Path.Combine(staging, archiveFileName);
+        if (interrupted)
+        {
+            var recoveryDirectoryName = "20260911-120000-" + stage.OperationId;
+            var recovery = Directory.CreateDirectory(Path.Combine(RecoveryRoot(target), recoveryDirectoryName));
+            File.Move(target.DatabasePath, Path.Combine(recovery.FullName, "mnemo.db"));
+            await File.WriteAllTextAsync(target.DatabasePath, "partial replacement");
+            await File.WriteAllTextAsync(Path.Combine(staging, ProfileBackupService.RestoreJournalFileName),
+                JsonSerializer.Serialize(new
+                {
+                    stage.OperationId,
+                    archiveFileName,
+                    recoveryDirectoryName,
+                    existingTargets = new[] { "mnemo.db" },
+                    phase = 1,
+                }, ProfileBackupArchive.SerializerOptions));
+        }
+
+        // Windows allows a reader to prevent deletion of both inputs without preventing the restore.
+        using (File.OpenRead(pending))
+        using (File.OpenRead(staged))
+        {
+            var status = await ProfileRestoreStartup.ApplyPendingAsync(target.Root, "0.10.0");
+            Assert.Equal(!interrupted, status?.Success);
+            Assert.Equal(interrupted ? "\"Original\"" : "\"Restored\"", await target.StoredValueAsync("User.DisplayName"));
+            if (OperatingSystem.IsWindows())
+            {
+                Assert.True(File.Exists(pending));
+                Assert.True(File.Exists(staged));
+            }
+        }
+
+        await target.SetStorageAsync("User.DisplayName", "\"New edits\"");
+        await target.WriteAssetAsync("images", "new.png", "new asset");
+        var sync = Directory.CreateDirectory(Path.Combine(target.Root, "sync")).FullName;
+        new SyncConfigStore(sync).Save(new SyncConfig { Enabled = true });
+        await File.WriteAllTextAsync(SyncFiles.StatePath(sync), "new sync state");
+        await ProfileRestoreStartup.ApplyPendingAsync(target.Root, "0.10.0");
+
+        Assert.Equal("\"New edits\"", await target.StoredValueAsync("User.DisplayName"));
+        Assert.Equal("new asset", await File.ReadAllTextAsync(Path.Combine(target.Root, "images", "new.png")));
+        Assert.True(new SyncConfigStore(sync).Load().Enabled);
+        Assert.Equal("new sync state", await File.ReadAllTextAsync(SyncFiles.StatePath(sync)));
+        Assert.False(ProfileRestoreStartup.IsUnfinished(target.Root));
+        Assert.False(File.Exists(pending));
+        Assert.False(File.Exists(staged));
+        Assert.Null(await ProfileRestoreStartup.ApplyPendingAsync(target.Root, "0.10.0"));
+    }
+
     [Fact]
     public async Task A_failed_status_write_after_commit_retries_cleanup_without_undoing_the_restore()
     {

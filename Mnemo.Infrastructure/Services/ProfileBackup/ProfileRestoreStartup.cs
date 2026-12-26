@@ -126,8 +126,7 @@ public static class ProfileRestoreStartup
             {
                 try
                 {
-                    Rollback(root, recovery, journal.ExistingTargets);
-                    ProfileBackupService.TryDeleteFile(journalPath, logger);
+                    await RollbackOnceAsync(root, recovery, journalPath, journal).ConfigureAwait(false);
                 }
                 catch (Exception rollbackException)
                 {
@@ -138,9 +137,11 @@ public static class ProfileRestoreStartup
                 }
             }
 
-            ProfileBackupService.TryDeleteFile(pendingPath, logger);
+            var requestRemoved = ProfileBackupService.TryDeleteFile(pendingPath, logger);
             ProfileBackupService.TryDeleteFile(archivePath, logger);
             ProfileBackupService.TryDeleteDirectory(extraction, logger);
+            if (journal is not null && requestRemoved)
+                ProfileBackupService.TryDeleteFile(journalPath, logger);
             return await RecordFailureAsync(
                     staging, recoveryName, "restore_failed", ex, logger, cancellationToken)
                 .ConfigureAwait(false);
@@ -222,7 +223,7 @@ public static class ProfileRestoreStartup
     {
         RestoreStatus status;
         var syncSettled = true;
-        if (journal.Phase == RestorePhase.Committed)
+        if (journal.Phase is RestorePhase.Committed or RestorePhase.SyncSettled)
         {
             status = new RestoreStatus(
                 true,
@@ -231,14 +232,22 @@ public static class ProfileRestoreStartup
                 null,
                 journal.BackupCreatedAtUtc,
                 journal.BackupAppVersion);
-            syncSettled = await ResetSyncAsync(root, logger, cancellationToken).ConfigureAwait(false);
+            if (journal.Phase == RestorePhase.Committed)
+            {
+                syncSettled = await ResetSyncAsync(root, logger, cancellationToken).ConfigureAwait(false);
+                if (syncSettled)
+                {
+                    await WriteJournalAsync(journalPath, journal with { Phase = RestorePhase.SyncSettled }, CancellationToken.None)
+                        .ConfigureAwait(false);
+                }
+            }
         }
         else
         {
             var recovery = Path.Combine(root, RecoveryDirectoryName, journal.RecoveryDirectoryName);
             try
             {
-                Rollback(root, recovery, journal.ExistingTargets);
+                await RollbackOnceAsync(root, recovery, journalPath, journal).ConfigureAwait(false);
             }
             catch (Exception ex)
             {
@@ -255,12 +264,13 @@ public static class ProfileRestoreStartup
             logger.Warning(LogCategory, $"Rolled back interrupted restore {journal.OperationId}.");
         }
 
-        ProfileBackupService.TryDeleteFile(
+        // A remaining request without its journal would install the archive again at the next launch.
+        var requestRemoved = ProfileBackupService.TryDeleteFile(
             Path.Combine(staging, ProfileBackupService.PendingRestoreFileName), logger);
         ProfileBackupService.TryDeleteFile(Path.Combine(staging, journal.ArchiveFileName), logger);
         ProfileBackupService.TryDeleteDirectory(Path.Combine(staging, "apply-" + journal.OperationId), logger);
         await WriteStatusAsync(staging, status, cancellationToken).ConfigureAwait(false);
-        if (syncSettled)
+        if (syncSettled && requestRemoved)
             ProfileBackupService.TryDeleteFile(journalPath, logger);
         if (status.Success)
         {
@@ -320,9 +330,8 @@ public static class ProfileRestoreStartup
         File.Exists(Path.Combine(dataRoot, ProfileBackupService.RestoreStagingDirectoryName, ProfileBackupService.RestoreJournalFileName));
 
     /// <summary>
-    /// Runs while the journal still exists so a crash before the journal is deleted repeats it. A failure is logged
-    /// and not thrown because the profile is already installed. Returns false when not even the reset marker could be
-    /// written. The caller must then keep the journal. That keeps sync off.
+    /// A reset marker lets sync finish the reset on startup. If the marker could not be written,
+    /// keep the committed phase so sync stays off and the next startup retries the reset.
     /// </summary>
     private static async Task<bool> ResetSyncAsync(string root, ILoggerService logger, CancellationToken cancellationToken)
     {
@@ -377,6 +386,17 @@ public static class ProfileRestoreStartup
             if (Directory.Exists(source))
                 Directory.Move(source, Path.Combine(root, name));
         }
+    }
+
+    private static async Task RollbackOnceAsync(string root, string recovery, string journalPath, RestoreJournal journal)
+    {
+        if (journal.Phase == RestorePhase.RolledBack)
+            return;
+
+        Rollback(root, recovery, journal.ExistingTargets);
+        // Repeating rollback after the profile reopens would remove any newly created asset directories.
+        await WriteJournalAsync(journalPath, journal with { Phase = RestorePhase.RolledBack }, CancellationToken.None)
+            .ConfigureAwait(false);
     }
 
     private static void Rollback(string root, string recovery, IReadOnlyList<string> existing)
@@ -561,6 +581,8 @@ public static class ProfileRestoreStartup
         Prepared,
         Installing,
         Committed,
+        RolledBack,
+        SyncSettled,
     }
 
     private sealed record RestoreJournal(
