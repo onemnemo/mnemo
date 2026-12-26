@@ -1881,7 +1881,7 @@
     "NoDecks": "Aucun paquet",
     "RestoredFormat": "{0} restauré",
     "RestoredToRootFormat": "« {0} » restauré à la racine, car son dossier n'existe plus.",
-    "RestoreContainerHeld": "Restaurez d'abord le dossier ou le paquet d'origine depuis la corbeille.",
+    "RestoreContainerHeld": "Restaurez d'abord le dossier, le paquet ou l'entrée d'origine depuis la corbeille.",
     "RestoreNeedsDestination": "Choisissez un paquet dans lequel restaurer cet élément.",
     "RestoreMissing": "Cet élément n'est plus dans la corbeille.",
     "RestoreNoLongerGenerated": "Cette carte ne peut être restaurée que si son texte à trous, son masque ou son modèle d'origine est disponible.",

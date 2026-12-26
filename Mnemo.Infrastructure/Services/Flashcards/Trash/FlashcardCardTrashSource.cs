@@ -166,6 +166,9 @@ public sealed class FlashcardCardTrashSource : ITrashSource
         {
             _store.HintAfterCommit(FlashcardSyncKinds.ReviewDay);
             // Every refusal is decided before the first write. A refused restore changes nothing.
+            if (await FlashcardTrashContents.HeldByIndependentFactAsync(writer, tx, entryId, ct).ConfigureAwait(false))
+                return new TrashRestore(TrashRestoreOutcome.BlockedByContainer);
+
             var now = DateTimeOffset.UtcNow;
             var check = await FlashcardOcclusionRestore
                 .PlanAsync(writer, tx, entryId, now, _logger, ct).ConfigureAwait(false);
@@ -217,7 +220,8 @@ public sealed class FlashcardCardTrashSource : ITrashSource
                 read.Transaction = tx;
                 read.CommandText = """
                     SELECT DISTINCT c.FactId FROM FlashcardCards c
-                    WHERE c.TrashId = $entry AND c.FactId IS NOT NULL
+                    JOIN FlashcardFacts f ON f.Id = c.FactId
+                    WHERE c.TrashId = $entry AND f.TrashId IS NULL
                       AND NOT EXISTS (
                           SELECT 1 FROM FlashcardCards other
                           WHERE other.FactId = c.FactId

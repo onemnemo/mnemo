@@ -1881,7 +1881,7 @@
     "NoDecks": "Ingen kortstokker",
     "RestoredFormat": "Gjenopprettet {0}",
     "RestoredToRootFormat": "Gjenopprettet «{0}» til toppnivået fordi mappen ikke finnes lenger.",
-    "RestoreContainerHeld": "Gjenopprett den opprinnelige mappen eller kortstokken fra papirkurven først.",
+    "RestoreContainerHeld": "Gjenopprett den opprinnelige mappen, kortstokken eller oppføringen fra papirkurven først.",
     "RestoreNeedsDestination": "Velg en kortstokk å gjenopprette dette elementet til.",
     "RestoreMissing": "Dette elementet er ikke lenger i papirkurven.",
     "RestoreNoLongerGenerated": "Dette kortet kan bare gjenopprettes hvis den opprinnelige luken, masken eller malen er tilgjengelig.",

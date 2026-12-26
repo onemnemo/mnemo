@@ -13,7 +13,7 @@ using Xunit;
 
 namespace Mnemo.Infrastructure.Tests.Flashcards;
 
-public sealed class FlashcardTrashTests
+public sealed partial class FlashcardTrashTests
 {
     private static readonly string ImagesDirectory = FlashcardPackageFixture.NewImagesDirectory();
 

@@ -1881,7 +1881,7 @@
     "NoDecks": "No decks",
     "RestoredFormat": "Restored {0}",
     "RestoredToRootFormat": "Restored “{0}” to the top level because its folder no longer exists.",
-    "RestoreContainerHeld": "Restore the original folder or deck from Trash first.",
+    "RestoreContainerHeld": "Restore the original folder, deck or entry from Trash first.",
     "RestoreNeedsDestination": "Choose a deck to restore this item to.",
     "RestoreMissing": "This item is no longer in Trash.",
     "RestoreNoLongerGenerated": "This card can only be restored if its original cloze, mask or template is available.",

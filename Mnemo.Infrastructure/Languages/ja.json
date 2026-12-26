@@ -1848,7 +1848,7 @@
     "NoDecks": "デッキがありません",
     "RestoredFormat": "「{0}」を復元しました",
     "RestoredToRootFormat": "「{0}」を最上位に復元しました。元のフォルダーがなくなったためです。",
-    "RestoreContainerHeld": "先にゴミ箱から元のフォルダーまたはデッキを復元してください。",
+    "RestoreContainerHeld": "先にゴミ箱から元のフォルダー、デッキ、または素材を復元してください。",
     "RestoreNeedsDestination": "この項目の復元先のデッキを選んでください。",
     "RestoreMissing": "この項目はもうゴミ箱にありません。",
     "RestoreNoLongerGenerated": "このカードは、元の穴埋め、マスク、またはテンプレートがある場合にのみ復元できます。",

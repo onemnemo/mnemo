@@ -1881,7 +1881,7 @@
     "NoDecks": "No hay mazos",
     "RestoredFormat": "Se restauró {0}",
     "RestoredToRootFormat": "Se restauró «{0}» al nivel superior porque su carpeta ya no existe.",
-    "RestoreContainerHeld": "Restaura primero la carpeta o el mazo original desde la papelera.",
+    "RestoreContainerHeld": "Restaura primero la carpeta, el mazo o la entrada original desde la papelera.",
     "RestoreNeedsDestination": "Elige un mazo en el que restaurar este elemento.",
     "RestoreMissing": "Este elemento ya no está en la papelera.",
     "RestoreNoLongerGenerated": "Esta tarjeta solo se puede restaurar si su hueco, máscara o plantilla original está disponible.",

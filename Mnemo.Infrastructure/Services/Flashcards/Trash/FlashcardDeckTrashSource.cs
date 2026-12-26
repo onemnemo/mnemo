@@ -121,7 +121,7 @@ public sealed class FlashcardDeckTrashSource : ITrashSource
                 folderHeld = !reader.IsDBNull(3);
             }
 
-            if (folderHeld)
+            if (folderHeld || await FlashcardTrashContents.HeldByIndependentFactAsync(writer, tx, entryId, ct).ConfigureAwait(false))
                 return new TrashRestore(TrashRestoreOutcome.BlockedByContainer);
 
             var rooted = folderId is not null && liveFolderId is null;

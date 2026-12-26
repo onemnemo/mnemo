@@ -128,8 +128,7 @@ public sealed class LibraryFolderTrashSource : ITrashSource
                 parentHeld = !reader.IsDBNull(4);
             }
 
-            // The folder this one sat in is in the trash as well so it comes back once that does.
-            if (parentHeld)
+            if (parentHeld || await FlashcardTrashContents.HeldByIndependentFactAsync(conn, tx, entryId, ct).ConfigureAwait(false))
                 return new TrashRestore(TrashRestoreOutcome.BlockedByContainer);
 
             var rooted = parentId is not null && liveParentId is null;

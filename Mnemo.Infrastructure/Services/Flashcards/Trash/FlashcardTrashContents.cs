@@ -6,6 +6,7 @@ using Microsoft.Data.Sqlite;
 using Mnemo.Core.Services;
 using Mnemo.Infrastructure.Services.Flashcards.Persistence;
 using Mnemo.Infrastructure.Services.Trash;
+using Mnemo.Infrastructure.Storage;
 
 namespace Mnemo.Infrastructure.Services.Flashcards.Trash;
 
@@ -79,6 +80,22 @@ internal static class FlashcardTrashContents
             """,
             entryId,
             cancellationToken).ConfigureAwait(false);
+    }
+
+    // A standalone material entry is anchored by the fact itself. Reclaiming it would orphan
+    // the entry and cause reconciliation to release its other cards.
+    public static async Task<bool> HeldByIndependentFactAsync(
+        SqliteConnection writer, SqliteTransaction tx, string entryId, CancellationToken cancellationToken)
+    {
+        if (!await SqliteCommands.TableExistsAsync(writer, tx, "FlashcardDecks", cancellationToken).ConfigureAwait(false))
+            return false;
+
+        return await TrashSql.CountForEntryAsync(writer, tx, """
+            SELECT EXISTS (
+                SELECT 1 FROM FlashcardCards c JOIN FlashcardFacts f ON f.Id = c.FactId
+                WHERE c.TrashId = $entry AND f.TrashId IS NOT NULL AND f.TrashId <> $entry
+                  AND NOT EXISTS (SELECT 1 FROM FlashcardDecks d WHERE d.TrashId = f.TrashId));
+            """, entryId, cancellationToken).ConfigureAwait(false) != 0;
     }
 
     /// <summary>A move is only undone while the material still sits in the deck the move set.</summary>

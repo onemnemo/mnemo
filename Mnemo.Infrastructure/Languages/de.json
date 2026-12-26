@@ -1881,7 +1881,7 @@
     "NoDecks": "Keine Stapel",
     "RestoredFormat": "{0} wiederhergestellt",
     "RestoredToRootFormat": "{0} wurde auf der obersten Ebene wiederhergestellt, weil der Ordner nicht mehr existiert.",
-    "RestoreContainerHeld": "Stelle zuerst den ursprünglichen Ordner oder Stapel aus dem Papierkorb wieder her.",
+    "RestoreContainerHeld": "Stelle zuerst den ursprünglichen Ordner, Stapel oder Eintrag aus dem Papierkorb wieder her.",
     "RestoreNeedsDestination": "Wähle einen Stapel, in dem dieses Element wiederhergestellt werden soll.",
     "RestoreMissing": "Dieses Element ist nicht mehr im Papierkorb.",
     "RestoreNoLongerGenerated": "Diese Karte kann nur wiederhergestellt werden, wenn ihr ursprünglicher Lückentext, ihre Maske oder ihre Vorlage verfügbar ist.",
