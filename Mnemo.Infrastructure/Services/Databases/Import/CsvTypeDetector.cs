@@ -17,27 +17,36 @@ public static partial class CsvTypeDetector
 
     public static string Detect(IEnumerable<string> values)
     {
-        bool number = true, check = true, date = true, any = false;
+        var column = new Column();
         foreach (var raw in values)
+            column.Add(raw);
+        return column.Type;
+    }
+
+    internal sealed class Column
+    {
+        private bool _number = true;
+        private bool _check = true;
+        private bool _date = true;
+        private bool _any;
+
+        public void Add(string raw)
         {
+            if (!_number && !_check && !_date)
+                return;
             var value = raw.Trim();
             if (value.Length == 0)
-                continue;
-            any = true;
-            number = number && TryNumber(value, out _);
-            check = check && TryCheck(value, out _);
-            date = date && TryDate(value, out _);
-            if (!number && !check && !date)
-                return PropertyTypes.Text;
+                return;
+            _any = true;
+            _number = _number && TryNumber(value, out _);
+            _check = _check && TryCheck(value, out _);
+            _date = _date && TryDate(value, out _);
         }
 
-        if (!any)
-            return PropertyTypes.Text;
-        if (number)
-            return PropertyTypes.Number;
-        if (check)
-            return PropertyTypes.Check;
-        return date ? PropertyTypes.Date : PropertyTypes.Text;
+        public string Type => !_any ? PropertyTypes.Text
+            : _number ? PropertyTypes.Number
+            : _check ? PropertyTypes.Check
+            : _date ? PropertyTypes.Date : PropertyTypes.Text;
     }
 
     /// <summary>The cell for a value under a detected type, or null when the value is empty.</summary>

@@ -60,6 +60,20 @@ describe("schemaSteps", () => {
     expect(steps[2].redo).toMatchObject({ set: { deleted: false } })
   })
 
+  it.each([999, 1000])("keeps the type change and %i new status groups in one guarded step", (count) => {
+    const ids = Array.from({ length: count }, (_, index) => "opt" + String(index).padStart(5, "0"))
+    const options = ids.map((id) => ({ id, group: "todo" }))
+    const after = database({ properties: [{ id: "p1", type: "status", config: { options } }] })
+    const steps = schemaSteps({
+      properties: [{ id: "p1", fields: { type: "select" } }],
+      options: ids.map((optionId) => ({ propertyId: "p1", optionId, fields: { group: null } })),
+    }, after)
+
+    expect(steps).toHaveLength(1)
+    expect(steps[0].undo).toMatchObject({ kind: "property", expect: { type: "status" }, set: { type: "select" }, statusOptionIds: ids })
+    expect(steps[0].redo).toMatchObject({ kind: "property", expect: { type: "select" }, set: { type: "status" }, statusOptionIds: ids })
+  })
+
   it("keeps the options a type change made", () => {
     const after = database({
       properties: [{ id: "p1", name: "S", type: "select", config: { options: [{ id: "o1", name: "x" }] } }] as never,

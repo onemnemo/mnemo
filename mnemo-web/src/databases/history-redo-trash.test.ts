@@ -9,7 +9,10 @@ const failure = (status: number) => Object.assign(new Error("refused"), { status
 
 let batches: number
 const say = vi.fn()
-const restoreBatch = vi.fn(async () => ({ pendingCount: 0 }))
+const restoreBatch = vi.fn<HistoryApi["restoreBatch"]>(async (batchId) => {
+  const offset = (Number(batchId.slice(1)) - 1) * 1000
+  return { pendingCount: 0, results: ids(offset, Math.min(2500, offset + 1000)).map((itemId) => ({ itemId, outcome: "restored" })) }
+})
 /** Refuses more than 1,000 rows like the host. */
 const trash = vi.fn(async (_databaseId: string, noteIds: readonly string[]): Promise<TrashDatabaseRowsResultDto> => {
   if (noteIds.length > 1000) throw failure(400)

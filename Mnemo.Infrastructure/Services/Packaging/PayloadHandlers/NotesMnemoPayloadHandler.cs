@@ -208,9 +208,9 @@ public sealed class NotesMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPaylo
             }
 
             // Recorded only after a successful save so a remap never points at a note that was not written.
-            result.Remap(MnemoIdKinds.Notes, note.NoteId, imported.NoteId);
+            result.RecordImportedId(MnemoIdKinds.Notes, note.NoteId, imported.NoteId);
             foreach (var (from, to) in decided)
-                PublishDatabaseId(result, from, to);
+                result.RecordImportedId(MnemoIdKinds.Databases, from, to);
             result.ImportedCount++;
         }
 
@@ -285,16 +285,6 @@ public sealed class NotesMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPaylo
             return next;
         });
         return mine;
-    }
-
-    /// <summary>
-    /// Lists the id even when it stays the same because the databases payload only imports what is listed.
-    /// </summary>
-    private static void PublishDatabaseId(MnemoPayloadImportResult result, string from, string to)
-    {
-        if (!result.RemappedIds.TryGetValue(MnemoIdKinds.Databases, out var ids))
-            result.RemappedIds[MnemoIdKinds.Databases] = ids = new Dictionary<string, string>(StringComparer.Ordinal);
-        ids[from] = to;
     }
 
     private async Task<IReadOnlyDictionary<string, string>> HeldIdsAsync(

@@ -208,6 +208,29 @@ public sealed class DatabasePackageTests
     }
 
     [Fact]
+    public async Task Skip_does_not_turn_an_existing_page_into_a_row_of_a_new_database()
+    {
+        await using var source = await Profile.CreateAsync();
+        var (host, database) = await source.SeedAsync();
+        await using var package = new PackageFile();
+        await source.ExportAsync(package, host.NoteId);
+
+        await using var target = await Profile.CreateAsync();
+        var local = NewNote("row-1", "My page");
+        Assert.True((await target.Notes.SaveNoteAsync(local)).IsSuccess);
+        var before = (await target.Notes.GetNoteAsync(local.NoteId))!;
+        var import = await target.ImportAsync(package, ImportConflictPolicy.Skip);
+
+        Assert.True(import.Success);
+        var page = (await target.Notes.GetNoteAsync(local.NoteId))!;
+        Assert.Equal((before.Title, before.ParentNoteId, before.FolderId, before.Ver),
+            (page.Title, page.ParentNoteId, page.FolderId, page.Ver));
+        Assert.Null(await target.Databases.GetRowAsync(local.NoteId));
+        Assert.Equal(2, (await target.Databases.ListRowsAsync(database.Id)).Count);
+        Assert.Contains(import.Warnings, warning => warning.Key == "PackageDatabaseRowsSkipped");
+    }
+
+    [Fact]
     public async Task Skip_leaves_a_database_that_is_already_here()
     {
         await using var profile = await Profile.CreateAsync();

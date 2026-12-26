@@ -1225,7 +1225,7 @@
     "DatabaseCsvImportFailed": "No se pudo importar el archivo CSV",
     "DatabaseCsvErrorEmpty": "El archivo CSV está vacío.",
     "DatabaseCsvErrorTooWide": "Elige un archivo CSV con un máximo de 200 columnas.",
-    "DatabaseCsvErrorTooLarge": "Elige un archivo CSV de 50 MB o menos.",
+    "DatabaseCsvErrorTooLarge": "Elige un archivo CSV de hasta 50 MB con un máximo de 100 000 filas y 1 000 000 de celdas.",
     "DatabaseCsvImportAction": "Importar CSV",
     "CsvReadAsWindows1252": "Este archivo se leyó como Windows-1252 en lugar de UTF-8. Comprueba los caracteres acentuados.",
     "CsvRaggedRows": "Algunas filas no coincidían con el encabezado. Las celdas que faltaban se dejaron en blanco y las sobrantes se descartaron.",

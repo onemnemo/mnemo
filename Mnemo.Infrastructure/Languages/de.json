@@ -1225,7 +1225,7 @@
     "DatabaseCsvImportFailed": "Die CSV-Datei konnte nicht importiert werden",
     "DatabaseCsvErrorEmpty": "Die CSV-Datei ist leer.",
     "DatabaseCsvErrorTooWide": "Wähle eine CSV-Datei mit höchstens 200 Spalten.",
-    "DatabaseCsvErrorTooLarge": "Wähle eine CSV-Datei mit höchstens 50 MB.",
+    "DatabaseCsvErrorTooLarge": "Wähle eine CSV-Datei mit höchstens 100.000 Zeilen, 1.000.000 Zellen und 50 MB.",
     "DatabaseCsvImportAction": "CSV importieren",
     "CsvReadAsWindows1252": "Mnemo hat diese Datei als Windows-1252 statt UTF-8 gelesen. Prüfe Zeichen mit Akzenten.",
     "CsvRaggedRows": "Einige Zeilen passten nicht zur Kopfzeile. Fehlende Zellen blieben leer, zusätzliche Zellen wurden verworfen.",

@@ -243,11 +243,49 @@ public static class DatabaseSchemaRestoreEndpoints
         foreach (var field in clear)
             SetPropertyField(copy, field, null);
 
+        if (change.ContainsKey("statusOptionIds") && RestoreStatusGroups(copy, change, expect, set) is { } refusal)
+            return refusal;
         if (!ValidProperty(copy, [.. set.Select(pair => pair.Key), .. clear]))
             return "invalid";
 
         Replace(properties, property, copy);
         return null;
+    }
+
+    private static string? RestoreStatusGroups(JsonObject copy, JsonObject change, JsonObject expect, JsonObject set)
+    {
+        if (Text(expect, "type") is not { } from || Text(set, "type") is not { } to
+            || (from == PropertyTypes.Status) == (to == PropertyTypes.Status)
+            || change["statusOptionIds"] is not JsonArray ids || ids.Count == 0)
+            return "invalid";
+
+        var pending = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var node in ids)
+        {
+            if (node is not JsonValue value || !value.TryGetValue<string>(out var id) || !pending.Add(id))
+                return "invalid";
+        }
+
+        // Work on the property copy so a later edit to any group also vetoes the type change.
+        foreach (var option in SchemaPrevious.OptionList(copy).OfType<JsonObject>())
+        {
+            if (SchemaPrevious.IdOf(option) is not { } id || !pending.Remove(id))
+                continue;
+            if (to == PropertyTypes.Status)
+            {
+                if (option["group"] is not null)
+                    return "changed";
+                option["group"] = StatusGroups.Todo;
+            }
+            else
+            {
+                if (Text(option, "group") != StatusGroups.Todo)
+                    return "changed";
+                option.Remove("group");
+            }
+        }
+
+        return pending.Count == 0 ? null : "deleted";
     }
 
     private static bool ValidProperty(JsonObject property, IReadOnlyCollection<string> changed)

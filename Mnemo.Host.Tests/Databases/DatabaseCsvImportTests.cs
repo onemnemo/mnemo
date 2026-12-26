@@ -145,6 +145,23 @@ public sealed class DatabaseCsvImportTests
         Assert.Equal(code, await ErrorCodeAsync(response));
     }
 
+    [Theory]
+    [InlineData(5001, 1, "csv_too_large")]
+    [InlineData(1, 201, "csv_too_wide")]
+    public async Task Preview_refuses_excess_rows_or_fields_before_creating_a_database(int count, int width, string code)
+    {
+        await using var h = new DatabaseHttpHarness();
+        await h.StartAsync();
+        var header = string.Join(',', Enumerable.Range(0, 200).Select(i => $"C{i}"));
+        var row = string.Join(',', Enumerable.Repeat("x", width));
+        var text = header + "\n" + string.Concat(Enumerable.Repeat(row + "\n", count));
+        var response = await h.Client.PostAsync("/api/databases/import/csv/uploads", Upload(text));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(code, await ErrorCodeAsync(response));
+        Assert.Empty(await h.Databases.ListAsync());
+    }
+
     [Fact]
     public async Task A_file_wider_than_200_columns_is_refused()
     {

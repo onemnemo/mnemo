@@ -60,6 +60,30 @@ public sealed class CsvImportTests
         Assert.Equal("text", CsvTypeDetector.Detect(["", " "]));
     }
 
+    [Theory]
+    [InlineData(200, 5001)]
+    [InlineData(1, 100001)]
+    public async Task Sparse_records_are_bounded_by_expanded_cells_and_row_count(int columns, int rows)
+    {
+        var header = string.Join(',', Enumerable.Repeat("Column", columns));
+        var bytes = Encoding.UTF8.GetBytes(header + "\n" + string.Concat(Enumerable.Repeat("x\n", rows)));
+        var error = await Assert.ThrowsAsync<CsvTableException>(() => CsvTables.ReadAsync(bytes));
+        Assert.Equal("csv_too_large", error.Code);
+    }
+
+    [Fact]
+    public async Task Preview_matches_import_including_late_type_changes_and_padded_cells()
+    {
+        var bytes = Encoding.UTF8.GetBytes("Page,Value,Value,Check\n" + string.Concat(Enumerable.Repeat("x,3,7,true\n", 50)) + "last,word\n");
+        var preview = await CsvTables.PreviewAsync(bytes);
+        var table = await CsvTables.ReadAsync(bytes);
+
+        Assert.Equal(table.Rows.Count, preview.RowCount);
+        Assert.Equal(table.Warnings, preview.Warnings);
+        Assert.Equal(CsvDatabaseBuilder.Columns(table), preview.Columns);
+        Assert.Equal(["title", "text", "number", "check"], preview.Columns.Select(c => c.Type));
+    }
+
     [Fact]
     public async Task Semicolons_ragged_rows_and_quoted_breaks_are_read()
     {

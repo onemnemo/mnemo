@@ -891,7 +891,7 @@ export interface SchemaPreviousDto {
 
 /** One change of `POST /api/databases/{id}/schema/restore`. */
 export type SchemaRestoreChange =
-  | { kind: "property"; propertyId: string; expect: Record<string, unknown>; set: Record<string, unknown>; clear?: string[] }
+  | { kind: "property"; propertyId: string; expect: Record<string, unknown>; set: Record<string, unknown>; clear?: string[]; statusOptionIds?: string[] }
   | { kind: "option"; propertyId: string; optionId: string; expect: Record<string, unknown>; set: Record<string, unknown>; clear?: string[] }
   | { kind: "view"; viewId: string; expect: Record<string, unknown>; set: Record<string, unknown>; clear?: string[] }
   | { kind: "view-insert"; view: unknown; index: number }

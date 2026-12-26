@@ -119,14 +119,26 @@ public sealed class DatabasesMnemoPayloadHandler : IMnemoPayloadHandler
         foreach (var packaged in listed)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var hostId = noteIds.GetValueOrDefault(packaged.HostNoteId, packaged.HostNoteId);
+            if (!noteIds.TryGetValue(packaged.HostNoteId, out var hostId))
+            {
+                result.SkippedCount++;
+                result.Warnings.Add(TransferWarning.Of("PackageDatabasesSkipped"));
+                continue;
+            }
+
+            var skippedRows = false;
             DatabaseResult<DatabaseAttached> attached;
             try
             {
                 var record = packaged.ToRecord(decided[packaged.Id], hostId);
-                var rows = rowsByDatabase[packaged.Id]
-                    .Select(r => r.ToAttached(noteIds.GetValueOrDefault(r.NoteId, r.NoteId)))
-                    .ToList();
+                var rows = new List<AttachedRow>();
+                foreach (var row in rowsByDatabase[packaged.Id])
+                {
+                    if (noteIds.TryGetValue(row.NoteId, out var storedId))
+                        rows.Add(row.ToAttached(storedId));
+                    else
+                        skippedRows = true;
+                }
                 attached = await _databases.AttachAsync(record, rows, cancellationToken).ConfigureAwait(false);
             }
             // InvalidDataException when the database that would be replaced cannot be read.
@@ -145,7 +157,7 @@ public sealed class DatabasesMnemoPayloadHandler : IMnemoPayloadHandler
             }
 
             result.ImportedCount++;
-            if (attached.Value is { Skipped: > 0 })
+            if (skippedRows || attached.Value is { Skipped: > 0 })
                 result.Warnings.Add(TransferWarning.Of("PackageDatabaseRowsSkipped", ("databaseTitle", DisplayTitle(packaged))));
         }
 

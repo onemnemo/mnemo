@@ -47,7 +47,10 @@ class Fake implements HistoryApi {
     return outcome()
   })
   trash = vi.fn(async (_id: string, ids: readonly string[]) => trashAnswer([...ids]))
-  restoreBatch = vi.fn(async () => ({ pendingCount: 0 }))
+  restoreBatch = vi.fn<HistoryApi["restoreBatch"]>(async (batchId) => ({
+    pendingCount: 0,
+    results: [{ itemId: batchId === "x" ? "a" : batchId === "y" ? "b" : "n1", outcome: "restored" }],
+  }))
   restoreSchema = vi.fn(async (_id: string, changes: readonly unknown[]): Promise<SchemaRestoreResultDto> => ({ database: {} as never, applied: changes.map((_, i) => i), skipped: [] }))
   /** Row keys by `noteId/viewId`. */
   places = new Map<string, string | null>([["n1/v1", "k1"]])
@@ -211,6 +214,31 @@ describe("failures while undoing", () => {
     expect(await undo("d1")).toBe(true)
   })
 
+  it("only trashes rows put back by this undo when a row was restored separately", async () => {
+    record("d1", "Rows", { kind: "rows-trashed", noteIds: ["a", "b", "c"], batchIds: ["x"] })
+    fake.restoreBatch.mockResolvedValueOnce({ pendingCount: 0, results: [{ itemId: "b", outcome: "restored" }, { itemId: "c", outcome: "rooted" }] })
+    expect(await undo("d1")).toBe(true)
+    expect(await redo("d1")).toBe(true)
+    expect(fake.trash).toHaveBeenCalledWith("d1", ["b", "c"])
+  })
+
+  it("does not offer redo when a successful batch response restored no rows", async () => {
+    record("d1", "Rows", { kind: "rows-trashed", noteIds: ["a"], batchIds: ["x"] })
+    fake.restoreBatch.mockResolvedValueOnce({ pendingCount: 0, results: [] })
+    expect(await undo("d1")).toBe(false)
+    expect(getSnapshot("d1").canRedo).toBe(false)
+    expect(fake.said).toEqual(["nothing"])
+  })
+
+  it("undo after redoing a creation leaves an independently restored row alone", async () => {
+    record("d1", "Rows", { kind: "rows-created", rows: ["a", "b"].map((noteId) => ({ noteId, title: "", values: {} })), batchIds: [] })
+    await undo("d1")
+    fake.restoreBatch.mockResolvedValueOnce({ pendingCount: 0, results: [{ itemId: "b", outcome: "restored" }] })
+    await redo("d1")
+    await undo("d1")
+    expect(fake.trash).toHaveBeenLastCalledWith("d1", ["b"], { b: { noteId: "b", title: "", values: {} } })
+  })
+
   it("restores the batches of a trash one by one when one of them is refused", async () => {
     record("d1", "Rows", { kind: "rows-trashed", noteIds: ["a", "b"], batchIds: ["x", "y"] })
     fake.restoreBatch.mockRejectedValueOnce(Object.assign(new Error("gone"), { status: 404 }))
@@ -230,6 +258,7 @@ describe("failures while undoing", () => {
 
     expect(await undo("d1")).toBe(true)
     expect(fake.restoreBatch).toHaveBeenLastCalledWith("x")
+    expect(entriesForTests("d1").redo.map((entry) => entry.parts)).toMatchObject([[{ noteIds: ["b"] }], [{ noteIds: ["a"] }]])
     expect(entriesForTests("d1").undo).toHaveLength(0)
   })
 

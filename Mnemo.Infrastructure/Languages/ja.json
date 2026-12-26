@@ -1202,7 +1202,7 @@
     "DatabaseCsvImportFailed": "CSV ファイルをインポートできませんでした",
     "DatabaseCsvErrorEmpty": "CSV ファイルが空です。",
     "DatabaseCsvErrorTooWide": "列が 200 列以下の CSV ファイルを選んでください。",
-    "DatabaseCsvErrorTooLarge": "50 MB 以下の CSV ファイルを選んでください。",
+    "DatabaseCsvErrorTooLarge": "10 万行、100 万セル、50 MB 以下の CSV ファイルを選んでください。",
     "DatabaseCsvImportAction": "CSV をインポート",
     "CsvReadAsWindows1252": "Mnemo はこのファイルを UTF-8 ではなく Windows-1252 として読み込みました。アクセント付きの文字を確認してください。",
     "CsvRaggedRows": "ヘッダーと一致しない行がありました。足りないセルは空白のままにし、余分なセルは破棄しました。",

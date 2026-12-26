@@ -100,7 +100,8 @@ internal sealed class CsvRecordReader
     /// <summary>Valid only after enumeration completes.</summary>
     public bool EndedInsideQuotedValue { get; private set; }
 
-    public async IAsyncEnumerable<CsvRecord> ReadAsync([EnumeratorCancellation] CancellationToken cancellationToken = default)
+    public async IAsyncEnumerable<CsvRecord> ReadAsync(
+        [EnumeratorCancellation] CancellationToken cancellationToken = default, int maxFields = int.MaxValue)
     {
         var buffer = new char[BufferSize];
         var value = new StringBuilder();
@@ -116,6 +117,8 @@ internal sealed class CsvRecordReader
             for (var i = 0; i < read; i++)
             {
                 var ch = buffer[i];
+                if (fields.Count >= maxFields)
+                    throw new InvalidDataException($"A CSV record exceeds {maxFields} fields.");
 
                 if (afterCarriageReturn)
                 {
@@ -218,6 +221,9 @@ internal sealed class CsvRecordReader
                 }
             }
         }
+
+        if (fields.Count >= maxFields)
+            throw new InvalidDataException($"A CSV record exceeds {maxFields} fields.");
 
         EndedInsideQuotedValue = state == State.Quoted;
 

@@ -59,6 +59,6 @@ it("finishes a running undo before the window closes", async () => {
   await new Promise((resolve) => setTimeout(resolve, 20))
   expect(closed).toBe(false)
 
-  answer({ pendingCount: 0 })
+  answer({ pendingCount: 0, results: [{ itemId: "n1", outcome: "restored" }] })
   await closing
 })

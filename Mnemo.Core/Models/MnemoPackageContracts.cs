@@ -115,14 +115,19 @@ public sealed class MnemoPayloadImportResult
 
     public int SkippedCount { get; set; }
 
-    /// <summary>Only ids that moved are listed. An id that is absent was stored as it arrived.</summary>
+    /// <summary>Notes and databases include every successful import. Other kinds list only changed ids.</summary>
     public Dictionary<string, Dictionary<string, string>> RemappedIds { get; } = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>A no-op when they match.</summary>
     public void Remap(string kind, string from, string to)
     {
-        if (string.Equals(from, to, StringComparison.Ordinal))
-            return;
+        if (!string.Equals(from, to, StringComparison.Ordinal))
+            RecordImportedId(kind, from, to);
+    }
+
+    /// <summary>Records a saved item even when it kept its id, so dependent payloads can exclude skipped items.</summary>
+    public void RecordImportedId(string kind, string from, string to)
+    {
         if (!RemappedIds.TryGetValue(kind, out var ids))
             RemappedIds[kind] = ids = new Dictionary<string, string>(StringComparer.Ordinal);
         ids[from] = to;
@@ -147,7 +152,7 @@ public sealed class MnemoPayloadImportContext
     /// <summary>A package written before kinds existed declares neither. This default matches it.</summary>
     public MnemoPackageManifest Manifest { get; init; } = new();
 
-    /// <remarks>A payload sees the renames of the payload types it names in ImportsAfter.</remarks>
+    /// <remarks>Maps package ids to stored ids from earlier payloads.</remarks>
     public IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> RemappedIds { get; init; }
         = new Dictionary<string, IReadOnlyDictionary<string, string>>(StringComparer.OrdinalIgnoreCase);
 }

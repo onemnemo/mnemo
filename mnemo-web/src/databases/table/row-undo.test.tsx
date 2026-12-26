@@ -95,7 +95,7 @@ it("reads the rows again after the undo restores them", async () => {
     const method = init?.method ?? "GET"
     if (method === "GET") return Promise.resolve(json(/\/databases\/db$/.test(target) ? dto : /\/rows$/.test(target) ? [row] : {}))
     if (/\/rows\/trash$/.test(target)) return Promise.resolve(json({ action: { batchId: "b1", entries: [entry], skippedCount: 0 }, skipped: [] }))
-    if (/\/trash\/batches\/b1\/restore$/.test(target)) return Promise.resolve(json({ restored: 1, pendingCount: 0 }))
+    if (/\/trash\/batches\/b1\/restore$/.test(target)) return Promise.resolve(json({ results: [{ itemId: entry.itemId, outcome: "restored" }], restoredCount: 1, pendingCount: 0 }))
     return Promise.resolve(json({}))
   })
   vi.stubGlobal("fetch", fetchMock)
@@ -110,4 +110,5 @@ it("reads the rows again after the undo restores them", async () => {
 
   expect(fetchMock.mock.calls.some(([url]) => /\/trash\/batches\/b1\/restore$/.test(String(url)))).toBe(true)
   expect(rowReads()).toBeGreaterThan(before)
+  expect(getSnapshot("db").canRedo).toBe(true)
 })

@@ -66,12 +66,32 @@ export function schemaSteps(previous: SchemaPreviousDto, after: DatabaseDto): Sc
     })
   }
 
+  // A conversion to status assigns the same group to every ungrouped option.
+  // Keep the ids with the type so even a large list fits in one restore step.
+  const converted = new Map<string, Set<string>>()
   for (const { id, fields } of previous.properties ?? []) {
     const now = find(after.properties, id)
     const names = Object.keys(fields)
+    const statusOptionIds: string[] = []
+    if ("type" in fields && now?.type === "status") {
+      const todo = new Set(optionsOf(now).filter((option) => isRecord(option) && option.group === "todo").map(idOf))
+      for (const option of previous.options ?? []) {
+        if (option.propertyId === id && option.fields.group === null && Object.keys(option.fields).length === 1 && todo.has(option.optionId)) {
+          statusOptionIds.push(option.optionId)
+        }
+      }
+      if (statusOptionIds.length > 0) converted.set(id, new Set(statusOptionIds))
+    }
     steps.push(
       stepOf(
-        ({ expect, set, clear }) => ({ kind: "property", propertyId: id, expect, set, ...(clear.length > 0 ? { clear } : {}) }),
+        ({ expect, set, clear }) => ({
+          kind: "property",
+          propertyId: id,
+          expect,
+          set,
+          ...(clear.length > 0 ? { clear } : {}),
+          ...(statusOptionIds.length > 0 ? { statusOptionIds } : {}),
+        }),
         names,
         (name) => fields[name],
         (name) => propertyField(now, name),
@@ -87,6 +107,7 @@ export function schemaSteps(previous: SchemaPreviousDto, after: DatabaseDto): Sc
   }
 
   for (const { propertyId, optionId, fields } of previous.options ?? []) {
+    if (converted.get(propertyId)?.has(optionId)) continue
     const options = optionsOf(find(after.properties, propertyId))
     const now = find(options, optionId)
     const names = Object.keys(fields)

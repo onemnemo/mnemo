@@ -7,6 +7,7 @@
  */
 
 import type { SchemaRestoreChange, SchemaRestoreResultDto, TrashDatabaseRowsResultDto } from "@/api/types"
+import type { TrashRestoreResultDto } from "@/trash/types"
 
 import type { BatchOutcome } from "./api"
 import { batchToWire, MAX_TRASH_ROWS, UNDO_CHUNK_BYTES, UNDO_CHUNK_ROWS, type BatchRequest, type BatchWrite } from "./batch"
@@ -68,7 +69,7 @@ export interface Entry {
 export interface HistoryApi {
   batch(databaseId: string, request: BatchRequest): Promise<BatchOutcome>
   trash(databaseId: string, noteIds: readonly string[], expect?: Readonly<Record<string, CreatedRow>>): Promise<TrashDatabaseRowsResultDto>
-  restoreBatch(batchId: string): Promise<{ pendingCount: number }>
+  restoreBatch(batchId: string): Promise<{ pendingCount: number; results: readonly Pick<TrashRestoreResultDto, "itemId" | "outcome">[] }>
   restoreSchema(databaseId: string, changes: readonly SchemaRestoreChange[]): Promise<SchemaRestoreResultDto>
   /** A null `set` removes the key. Fails with a client error if the current key is not `expect`. */
   restorePlace(databaseId: string, noteId: string, viewId: string, expect: string | null, set: string | null): Promise<void>
@@ -430,24 +431,37 @@ async function runCells(databaseId: string, part: Extract<Part, { kind: "cells" 
 
 /** Restores one batch at a time. A missing batch does not stop the others. Temporary failures can be retried. */
 async function restoreBatches(part: Extract<Part, { kind: "rows-trashed" | "rows-created" }>): Promise<PartRun> {
-  const restored: string[] = []
+  const restored = new Set<string>()
+  const batches: string[] = []
   const later: string[] = []
   let pending = 0
   let failure: unknown = null
   for (const batchId of part.batchIds) {
     try {
-      pending += (await client().restoreBatch(batchId)).pendingCount
-      restored.push(batchId)
+      const answer = await client().restoreBatch(batchId)
+      pending += answer.pendingCount
+      const before = restored.size
+      for (const result of answer.results) {
+        if (result.outcome === "restored" || result.outcome === "rooted") restored.add(result.itemId)
+      }
+      if (restored.size > before) batches.push(batchId)
     } catch (error) {
       if (isClientError(error)) continue
       later.push(batchId)
       failure = error
     }
   }
+  // A row restored separately is no longer in the batch. Redo must leave it alone.
+  const subset = (batchIds: string[], applied: boolean) =>
+    part.kind === "rows-trashed"
+      ? { ...part, batchIds, noteIds: part.noteIds.filter((id) => restored.has(id) === applied) }
+      : { ...part, batchIds, rows: part.rows.filter((row) => restored.has(row.noteId) === applied) }
+  const done = subset(batches, true)
+  const count = done.kind === "rows-trashed" ? done.noteIds.length : done.rows.length
   const run: PartRun = {
-    applied: restored.length > 0 ? { ...part, batchIds: restored } : null,
-    remaining: later.length > 0 ? { ...part, batchIds: later } : null,
-    kept: restored.length + later.length !== part.batchIds.length,
+    applied: count > 0 ? done : null,
+    remaining: later.length > 0 ? subset(later, false) : null,
+    kept: count < (part.kind === "rows-trashed" ? part.noteIds.length : part.rows.length),
     incomplete: pending > 0,
   }
   if (run.remaining) throw new TransientHistoryError(run, failure)

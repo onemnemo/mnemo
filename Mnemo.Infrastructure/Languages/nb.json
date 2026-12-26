@@ -1225,7 +1225,7 @@
     "DatabaseCsvImportFailed": "Kunne ikke importere CSV-filen",
     "DatabaseCsvErrorEmpty": "CSV-filen er tom.",
     "DatabaseCsvErrorTooWide": "Velg en CSV-fil med opptil 200 kolonner.",
-    "DatabaseCsvErrorTooLarge": "Velg en CSV-fil på maks 50 MB.",
+    "DatabaseCsvErrorTooLarge": "Velg en CSV-fil på maks 50 MB med opptil 100 000 rader og 1 000 000 celler.",
     "DatabaseCsvImportAction": "Importer CSV",
     "CsvReadAsWindows1252": "Mnemo leste denne filen som Windows-1252 i stedet for UTF-8. Sjekk bokstaver med aksenter.",
     "CsvRaggedRows": "Noen rader samsvarte ikke med overskriften. Manglende celler ble stående tomme, og ekstra celler ble forkastet.",

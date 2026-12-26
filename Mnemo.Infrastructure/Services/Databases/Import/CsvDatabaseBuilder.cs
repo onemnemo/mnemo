@@ -24,14 +24,16 @@ public static class CsvDatabaseBuilder
     public const string TextCut = "CsvTextCut";
 
     /// <summary>The columns as they will be imported. Repeated header names get a number so each property can be told apart.</summary>
-    public static IReadOnlyList<CsvColumn> Columns(CsvTable table)
+    public static IReadOnlyList<CsvColumn> Columns(CsvTable table) =>
+        Columns(table.Header, index => CsvTypeDetector.Detect(table.Rows.Select(row => row[index])));
+
+    internal static IReadOnlyList<CsvColumn> Columns(IReadOnlyList<string> header, Func<int, string> typeOf)
     {
-        var names = UniqueNames(table.Header);
+        var names = UniqueNames(header);
         var columns = new List<CsvColumn>(names.Count);
         for (var i = 0; i < names.Count; i++)
         {
-            var index = i;
-            var type = i == 0 ? PropertyTypes.Title : CsvTypeDetector.Detect(table.Rows.Select(r => r[index]));
+            var type = i == 0 ? PropertyTypes.Title : typeOf(i);
             columns.Add(new CsvColumn(names[i], type));
         }
 

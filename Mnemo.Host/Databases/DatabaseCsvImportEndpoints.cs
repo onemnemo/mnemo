@@ -160,10 +160,10 @@ public static class DatabaseCsvImportEndpoints
         var (uploadId, path) = await UploadedFile.StageAsync(file, cancellationToken).ConfigureAwait(false);
         try
         {
-            var table = await CsvTables.ReadAsync(await File.ReadAllBytesAsync(path, cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
-            var columns = CsvDatabaseBuilder.Columns(table).Select(c => new CsvColumnDto(c.Name, c.Type)).ToList();
+            var table = await CsvTables.PreviewAsync(await File.ReadAllBytesAsync(path, cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
+            var columns = table.Columns.Select(c => new CsvColumnDto(c.Name, c.Type)).ToList();
             runs.Register(uploadId);
-            return Results.Ok(new CsvUploadDto(uploadId, file.FileName, table.Rows.Count, columns, table.Warnings));
+            return Results.Ok(new CsvUploadDto(uploadId, file.FileName, table.RowCount, columns, table.Warnings));
         }
         catch (CsvTableException ex)
         {
