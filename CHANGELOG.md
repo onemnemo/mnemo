@@ -16,6 +16,10 @@ release takes in the sections of its own betas and release candidates.
 
 ## Unreleased
 
+### Fixed
+
+- **Notes.** Typing `/` in a table cell no longer opens the slash menu.
+
 ## 0.10.0-rc.3
 
 Version 0.10.0 adds databases, a new sidebar and French, and makes long notes faster.

@@ -12,7 +12,7 @@ import { matchesQuery } from './search';
 
 export const slashMenuKey = new PluginKey<CaretTrigger | null>('mnemo-slash-menu');
 
-const SLASH_READER: TokenReader = { trigger: '/', spaces: true };
+const SLASH_READER: TokenReader = { trigger: '/', spaces: true, skipsTableCells: true };
 
 export interface SlashMenuOptions {
   readonly translate?: (key: string) => string;

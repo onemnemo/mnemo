@@ -12,6 +12,7 @@ import { block, span, styled } from '../mapper/fixtures';
 import type { Block } from '../../model/types';
 import { editorHistory } from '../history';
 import { undo } from '../history';
+import { cellCaretPos, createTable } from '../table/model';
 import { slashMenuPlugin } from './slash-menu';
 
 const { schema, registry } = createEditorSchema();
@@ -157,6 +158,17 @@ describe('when the menu opens', () => {
     caretAtStart(view);
     type(view, '/');
     expect(isOpen()).toBe(false);
+  });
+
+  it('stays closed in a table cell, which holds only text', () => {
+    const view = mount([block('Text', [span('')])]);
+    view.dispatch(view.state.tr.insert(0, createTable(schema)));
+    const caret = cellCaretPos(view.state.doc.child(0), 0, 0, 0)!;
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, caret)));
+    type(view, '/');
+    expect(view.state.selection.$from.parent.textContent).toBe('/');
+    expect(isOpen()).toBe(false);
+    expect(press(view, 'Enter')).toBe(false);
   });
 
   it('stays closed while a range is selected', () => {

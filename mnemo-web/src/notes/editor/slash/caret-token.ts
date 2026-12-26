@@ -10,6 +10,8 @@ export interface TokenReader {
   readonly trigger: string;
   // The palette ends the token at a space because LaTeX names never hold one.
   readonly spaces: boolean;
+  // Set for a menu of blocks because a table cell holds only text.
+  readonly skipsTableCells?: boolean;
 }
 
 export interface TriggerToken {
@@ -34,6 +36,7 @@ export function readToken(state: EditorState, reader: TokenReader, at?: number):
   if (!state.selection.empty) return null;
   const ctx = blockContext(state);
   if (!ctx || ctx.line.type.spec.code === true) return null;
+  if (reader.skipsTableCells && ctx.block.type.name === 'tableCell') return null;
 
   const { $from } = state.selection;
   const marks = state.storedMarks ?? $from.marks();
