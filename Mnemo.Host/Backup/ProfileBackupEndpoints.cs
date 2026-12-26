@@ -46,9 +46,10 @@ public static class ProfileBackupEndpoints
         if (ExportDestination.Claim(body.Grant, grants, out var target) is { } refusal)
             return refusal;
 
-        var path = ExportDestination.PathFor(target, ".mnemo-backup");
+        var path = string.Empty;
         try
         {
+            path = ExportDestination.PathFor(target, ".mnemo-backup");
             await backups.CreateAsync(path, updates.CurrentDisplayVersion, cancellationToken).ConfigureAwait(false);
             if (target is not null)
                 return await ExportDestination.CommitAsync(target, path, settings).ConfigureAwait(false);

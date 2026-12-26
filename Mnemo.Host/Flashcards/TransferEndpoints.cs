@@ -304,9 +304,10 @@ public static class TransferEndpoints
                 return refusal;
 
             var extension = format.Extensions.FirstOrDefault() ?? ".mnemo";
-            var path = ExportDestination.PathFor(target, extension);
+            var path = string.Empty;
             try
             {
+                path = ExportDestination.PathFor(target, extension);
                 var request = new ImportExportRequest
                 {
                     ContentType = FlashcardsContentType,

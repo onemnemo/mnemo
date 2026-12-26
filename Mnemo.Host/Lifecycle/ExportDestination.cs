@@ -30,7 +30,9 @@ internal static class ExportDestination
         if (target is not null)
         {
             Directory.CreateDirectory(target.Directory);
-            return target.FullPath + ".part";
+            var path = Path.Combine(target.Directory, $".mnemo-{Guid.NewGuid():N}.part");
+            using var reservation = File.Open(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+            return path;
         }
 
         // Swept here too so a user who only exports still reclaims files a failed export left.

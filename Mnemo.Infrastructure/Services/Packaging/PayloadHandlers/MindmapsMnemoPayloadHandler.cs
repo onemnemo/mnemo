@@ -40,20 +40,18 @@ public sealed class MindmapsMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPa
 
     public async Task<MnemoPayloadExportData> ExportAsync(MnemoPayloadExportContext context, CancellationToken cancellationToken = default)
     {
-        var library = await _mindmaps.GetLibraryAsync(cancellationToken).ConfigureAwait(false);
-        var entries = library.IsSuccess && library.Value is not null
-            ? library.Value
-            : (IReadOnlyList<MindmapLibraryEntry>)Array.Empty<MindmapLibraryEntry>();
-
-        var foldersResult = await _mindmaps.GetFoldersAsync(cancellationToken).ConfigureAwait(false);
-        var allFolders = foldersResult.IsSuccess && foldersResult.Value is not null
-            ? foldersResult.Value
-            : (IReadOnlyList<MindmapFolder>)Array.Empty<MindmapFolder>();
-
         var selected = ResolveSelectedMapIds(context.Options);
+        // The library skips unreadable documents so the other maps can still open. An export must account for each expected id.
+        var expected = selected.Count > 0
+            ? selected
+            : Require(await _mindmaps.ListAsync(cancellationToken).ConfigureAwait(false)).Select(m => m.Id).ToHashSet(StringComparer.Ordinal);
+        var entries = Require(await _mindmaps.GetLibraryAsync(cancellationToken).ConfigureAwait(false));
+        var allFolders = Require(await _mindmaps.GetFoldersAsync(cancellationToken).ConfigureAwait(false));
         var chosen = selected.Count > 0
             ? entries.Where(e => selected.Contains(e.Document.Id)).ToList()
             : entries.ToList();
+        if (chosen.Count != expected.Count || !expected.SetEquals(chosen.Select(e => e.Document.Id)))
+            throw new InvalidDataException("A mindmap selected for export could not be read.");
 
         var maps = new List<MapSnapshotDto>(chosen.Count);
         foreach (var entry in chosen)
@@ -130,13 +128,10 @@ public sealed class MindmapsMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPa
         var result = new MnemoPayloadImportResult();
         var policy = context.Options.ConflictPolicy;
 
-        var listed = await _mindmaps.ListAsync(cancellationToken).ConfigureAwait(false);
-        var existingMapIds = new HashSet<string>(
-            listed.IsSuccess && listed.Value is not null ? listed.Value.Select(m => m.Id) : Enumerable.Empty<string>(),
-            StringComparer.Ordinal);
-        var usedTitles = new HashSet<string>(
-            listed.IsSuccess && listed.Value is not null ? listed.Value.Select(m => m.Title) : Enumerable.Empty<string>(),
-            StringComparer.OrdinalIgnoreCase);
+        // An unknown set of local ids cannot safely be treated as an empty library, even for Keep Both.
+        var listed = Require(await _mindmaps.ListAsync(cancellationToken).ConfigureAwait(false));
+        var existingMapIds = listed.Select(m => m.Id).ToHashSet(StringComparer.Ordinal);
+        var usedTitles = listed.Select(m => m.Title).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         // The trash keeps a deleted map's id taken. An incoming map under such an id gets a fresh id under any policy.
         var heldMapIds = await _trash.HeldMapIdsAsync(cancellationToken).ConfigureAwait(false);
@@ -262,8 +257,8 @@ public sealed class MindmapsMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPa
 
         var packaged = ReadSqlite(bytes).Maps.Select(m => m.Id).ToHashSet(StringComparer.Ordinal);
         evidence.InPackage = packaged.Count;
-        var listed = await _mindmaps.ListAsync(cancellationToken).ConfigureAwait(false);
-        foreach (var map in listed.IsSuccess && listed.Value is not null ? listed.Value : [])
+        var listed = Require(await _mindmaps.ListAsync(cancellationToken).ConfigureAwait(false));
+        foreach (var map in listed)
         {
             if (packaged.Contains(map.Id))
                 evidence.AlreadyHere++;
@@ -275,6 +270,11 @@ public sealed class MindmapsMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPa
         evidence.ReplaceWouldDiscard = evidence.AlreadyHere;
         return evidence;
     }
+
+    private static T Require<T>(Result<T> result) where T : class =>
+        result.IsSuccess && result.Value is not null
+            ? result.Value
+            : throw new InvalidOperationException(result.ErrorMessage ?? "The mindmap library could not be read.", result.Exception);
 
     private static HashSet<string> ResolveSelectedMapIds(MnemoPackageExportOptions options) =>
         ResolveIds(options, MnemoPayloadOptionKeys.MapIds);
@@ -400,10 +400,7 @@ public sealed class MindmapsMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPa
         if (folders.Count == 0)
             return new Dictionary<string, string>(StringComparer.Ordinal);
 
-        var existingResult = await _mindmaps.GetFoldersAsync(cancellationToken).ConfigureAwait(false);
-        var live = existingResult.IsSuccess && existingResult.Value is not null
-            ? existingResult.Value.ToList()
-            : new List<MindmapFolder>();
+        var live = Require(await _mindmaps.GetFoldersAsync(cancellationToken).ConfigureAwait(false));
 
         // A folder held by the trash refuses writes. Maps filed under it would vanish so the package folder takes a fresh id.
         var heldIds = await _trash.HeldFolderIdsAsync(cancellationToken).ConfigureAwait(false);
@@ -440,8 +437,8 @@ public sealed class MindmapsMnemoPayloadHandler : IMnemoPayloadHandler, IMnemoPa
     {
         if (ImportExportOptionKeys.GetStringOption(options, MnemoPayloadOptionKeys.MapTargetFolderId) is not { } target)
             return null;
-        var folders = await _mindmaps.GetFoldersAsync(cancellationToken).ConfigureAwait(false);
-        return folders.Value?.Any(f => f.Id == target) == true ? target : null;
+        var folders = Require(await _mindmaps.GetFoldersAsync(cancellationToken).ConfigureAwait(false));
+        return folders.Any(f => f.Id == target) ? target : null;
     }
 
     private async Task RestoreImageAssetsAsync(IReadOnlyDictionary<string, byte[]> files, CancellationToken cancellationToken)

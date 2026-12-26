@@ -120,6 +120,11 @@ public static class NotePdfEndpoints
                 await File.WriteAllBytesAsync(pending, bytes, cancellationToken).ConfigureAwait(false);
                 return await ExportDestination.CommitAsync(target!, pending, settings).ConfigureAwait(false);
             }
+            catch (OperationCanceledException)
+            {
+                ExportDestination.Discard(pending);
+                throw;
+            }
             catch (TypstToolchainUnavailableException ex)
             {
                 logger.Error(LogCategory, "Typst toolchain unavailable for PDF export.", ex);

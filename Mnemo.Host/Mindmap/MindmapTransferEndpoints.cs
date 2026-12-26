@@ -256,14 +256,19 @@ public static class MindmapTransferEndpoints
             string? singleTitle = null;
             if (folderIds.Length > 0)
             {
-                var folders = (await maps.GetFoldersAsync(cancellationToken).ConfigureAwait(false)).Value ?? [];
+                var folderResult = await maps.GetFoldersAsync(cancellationToken).ConfigureAwait(false);
+                if (!folderResult.IsSuccess || folderResult.Value is not { } folders)
+                    return Results.BadRequest(new ErrorDto("export_failed", folderResult.ErrorMessage ?? "Export failed."));
                 if (folderIds.FirstOrDefault(id => folders.All(f => f.Id != id)) is { } unknown)
                     return Results.BadRequest(new ErrorDto("unknown_folder", $"No mindmap folder '{unknown}'."));
 
                 var subtree = FolderSubtree.Of(folders, f => f.Id, f => f.ParentId, folderIds);
-                var library = (await maps.GetLibraryAsync(cancellationToken).ConfigureAwait(false)).Value ?? [];
+                // The document library omits damaged maps. Keep their ids so the export can refuse an incomplete folder.
+                var summaries = await maps.ListAsync(cancellationToken).ConfigureAwait(false);
+                if (!summaries.IsSuccess || summaries.Value is not { } library)
+                    return Results.BadRequest(new ErrorDto("export_failed", summaries.ErrorMessage ?? "Export failed."));
                 mapIds = mapIds
-                    .Concat(library.Where(e => e.FolderId is { } folder && subtree.Contains(folder)).Select(e => e.Document.Id))
+                    .Concat(library.Where(e => e.FolderId is { } folder && subtree.Contains(folder)).Select(e => e.Id))
                     .Distinct(StringComparer.Ordinal)
                     .ToArray();
                 if (mapIds.Length == 0)
@@ -284,9 +289,10 @@ public static class MindmapTransferEndpoints
                 return refusal;
 
             var extension = format.Extensions.FirstOrDefault() ?? ".mnemo";
-            var path = ExportDestination.PathFor(target, extension);
+            var path = string.Empty;
             try
             {
+                path = ExportDestination.PathFor(target, extension);
                 var result = await transfer.ExportAsync(
                         new ImportExportRequest
                         {

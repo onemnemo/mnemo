@@ -170,26 +170,51 @@ public sealed class ExportFileHttpTests : IAsyncDisposable
     {
         var target = Path.Combine(_folder, "occupied.mnemo");
         Directory.CreateDirectory(target);
+        await File.WriteAllTextAsync(target + ".part", "other download");
 
         var client = await ClientAsync();
         var response = await client.PostAsync("/api/app/export-file", Upload(GrantFor(target), [1], "occupied.mnemo"));
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
         Assert.Contains("write_failed", await response.Content.ReadAsStringAsync());
+        Assert.Equal("other download", await File.ReadAllTextAsync(target + ".part"));
+        Assert.Single(Directory.GetFiles(_folder));
     }
 
     [Fact]
-    public async Task LeavesTheOldExportIntactWhenTheWriteCannotFinish()
+    public async Task ReplacesOnlyTheGrantedFileWhenAnotherDownloadIsInProgress()
     {
         var target = Path.Combine(_folder, "deck.mnemo");
         await File.WriteAllBytesAsync(target, [9, 9, 9]);
-        Directory.CreateDirectory(target + ".part");
+        await File.WriteAllTextAsync(target + ".part", "other download");
 
         var client = await ClientAsync();
         var response = await client.PostAsync("/api/app/export-file", Upload(GrantFor(target), [1, 2], "deck.mnemo"));
 
-        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
-        Assert.Equal([9, 9, 9], await File.ReadAllBytesAsync(target));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal([1, 2], await File.ReadAllBytesAsync(target));
+        Assert.Equal("other download", await File.ReadAllTextAsync(target + ".part"));
+        Assert.Equal(2, Directory.GetFiles(_folder).Length);
+    }
+
+    [Fact]
+    public async Task CancellingOneWriteLeavesTheOtherWriteAndThePreviousExportIntact()
+    {
+        var target = new ExportTarget(_folder, Path.Combine(_folder, "deck.mnemo"));
+        await File.WriteAllTextAsync(target.FullPath, "previous export");
+        await File.WriteAllTextAsync(target.FullPath + ".part", "other download");
+        var first = ExportDestination.PathFor(target);
+        var second = ExportDestination.PathFor(target);
+        await File.WriteAllTextAsync(first, "one");
+        await File.WriteAllTextAsync(second, "two");
+
+        ExportDestination.Discard(first);
+
+        Assert.Equal("two", await File.ReadAllTextAsync(second));
+        Assert.Equal("other download", await File.ReadAllTextAsync(target.FullPath + ".part"));
+        Assert.Equal("previous export", await File.ReadAllTextAsync(target.FullPath));
+        ExportDestination.Discard(second);
+        Assert.Equal(2, Directory.GetFiles(_folder).Length);
     }
 
     [Fact]

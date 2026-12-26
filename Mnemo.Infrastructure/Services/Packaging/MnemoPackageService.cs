@@ -74,6 +74,7 @@ public sealed class MnemoPackageService : IMnemoPackageService
         MnemoPackageExportOptions options,
         CancellationToken cancellationToken = default)
     {
+        string? pending = null;
         try
         {
             if (string.IsNullOrWhiteSpace(outputFilePath))
@@ -88,12 +89,9 @@ public sealed class MnemoPackageService : IMnemoPackageService
                 .OrderBy(h => h.PayloadType, StringComparer.OrdinalIgnoreCase)
                 .ToArray();
 
-            var directory = Path.GetDirectoryName(outputFilePath);
-            if (!string.IsNullOrWhiteSpace(directory))
-                Directory.CreateDirectory(directory);
-
-            if (File.Exists(outputFilePath))
-                File.Delete(outputFilePath);
+            var destination = Path.GetFullPath(outputFilePath);
+            var directory = Path.GetDirectoryName(destination)!;
+            Directory.CreateDirectory(directory);
 
             var manifest = new MnemoPackageManifest
             {
@@ -106,9 +104,44 @@ public sealed class MnemoPackageService : IMnemoPackageService
                 CollectionId = await ResolveCollectionIdAsync().ConfigureAwait(false)
             };
 
-            await using var output = File.Create(outputFilePath);
-            using var archive = new ZipArchive(output, ZipArchiveMode.Create, leaveOpen: false);
+            var candidate = Path.Combine(directory, $".mnemo-{Guid.NewGuid():N}.part");
+            await using (var output = new FileStream(candidate, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, useAsync: true))
+            {
+                pending = candidate;
+                await WriteArchiveAsync(output, manifest, selectedHandlers, options, cancellationToken).ConfigureAwait(false);
+            }
+            cancellationToken.ThrowIfCancellationRequested();
+            File.Move(candidate, destination, overwrite: true);
+            return Result<MnemoPackageManifest>.Success(manifest);
+        }
+        catch (Exception ex)
+        {
+            if (pending is not null)
+            {
+                try
+                {
+                    File.Delete(pending);
+                }
+                catch (Exception cleanup) when (cleanup is IOException or UnauthorizedAccessException)
+                {
+                    _logger.Warning("MnemoPackageService", $"Could not remove the unfinished package at {pending}: {cleanup.Message}");
+                }
+            }
 
+            _logger.Error("MnemoPackageService", "Failed to export package.", ex);
+            return Result<MnemoPackageManifest>.Failure("Failed to export .mnemo package.", ex);
+        }
+    }
+
+    private static async Task WriteArchiveAsync(
+        Stream output,
+        MnemoPackageManifest manifest,
+        IEnumerable<IMnemoPayloadHandler> selectedHandlers,
+        MnemoPackageExportOptions options,
+        CancellationToken cancellationToken)
+    {
+        using (var archive = new ZipArchive(output, ZipArchiveMode.Create, leaveOpen: true))
+        {
             foreach (var handler in selectedHandlers)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -144,13 +177,6 @@ public sealed class MnemoPackageService : IMnemoPackageService
             {
                 await JsonSerializer.SerializeAsync(manifestStream, manifest, JsonOptions, cancellationToken).ConfigureAwait(false);
             }
-
-            return Result<MnemoPackageManifest>.Success(manifest);
-        }
-        catch (Exception ex)
-        {
-            _logger.Error("MnemoPackageService", "Failed to export package.", ex);
-            return Result<MnemoPackageManifest>.Failure("Failed to export .mnemo package.", ex);
         }
     }
 

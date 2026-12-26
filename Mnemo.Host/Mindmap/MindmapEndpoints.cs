@@ -186,6 +186,11 @@ public static class MindmapEndpoints
             await File.WriteAllBytesAsync(pending, outline, cancellationToken).ConfigureAwait(false);
             return await ExportDestination.CommitAsync(target, pending, settings).ConfigureAwait(false);
         }
+        catch (OperationCanceledException)
+        {
+            ExportDestination.Discard(pending);
+            throw;
+        }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             return ExportDestination.Failed(target, pending, logger, LogCategory, ex);
