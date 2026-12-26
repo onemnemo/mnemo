@@ -3,15 +3,14 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { apiFetch, apiSend, ApiError, jsonBody } from "@/api/client"
 import { dropAllIdleNotes, invalidateNoteLibrary, readNoteSummary } from "@/notes/api"
 import { metadataUpdateOf } from "@/notes/note-metadata"
-import { saveOpenNotes } from "@/notes/save/open-note"
+import { requireSavedNotes } from "@/notes/save/before-mutation"
 import type { TrashActionDto } from "@/trash/types"
 
-import { invalidateLibrary, libraryItemsKey, libraryKey } from "./keys"
+import { foldersKey, invalidateLibrary, libraryItemsKey } from "./keys"
 import { effectiveParentId } from "./tree-model"
 import type { QueryClient } from "@tanstack/react-query"
 import type { LibraryFolder, LibraryItem } from "./types"
 
-const foldersKey = [...libraryKey, "folders"] as const
 // Every write that changes how an item shows or where it sits invalidates the library key.
 const LIBRARY_STALE_MS = 5 * 60_000
 
@@ -88,7 +87,7 @@ export function useDeleteLibraryFolder() {
   return useMutation<TrashActionDto, ApiError, string>({
     mutationFn: async (id) => {
       // A page in the folder can be open with text not saved yet.
-      await saveOpenNotes()
+      await requireSavedNotes({ folderId: id })
       return apiFetch<TrashActionDto>(`/library/folders/${id}`, { method: "DELETE" })
     },
     onSuccess: () => refreshAfterFolderWrite(client),

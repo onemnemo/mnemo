@@ -35,7 +35,7 @@ import type {
 } from "@/api/types"
 import { invalidateLibrary } from "@/library/keys"
 import { invalidateNoteLibrary, noteKey } from "@/notes/api"
-import { saveOpenNote, saveOpenNotes } from "@/notes/save/open-note"
+import { requireSavedNotes } from "@/notes/save/before-mutation"
 import type { TrashActionDto } from "@/trash/types"
 
 import { decodeCell, encodeCell, type CellValue } from "./model/cell"
@@ -147,7 +147,7 @@ export async function trashDatabaseRows(
   expect?: TrashDatabaseRowsDto["expect"],
 ): Promise<TrashDatabaseRowsResultDto> {
   // A row's page can be open with unsaved text.
-  await saveOpenNotes()
+  await requireSavedNotes({ noteIds })
   const body: TrashDatabaseRowsDto = { noteIds: [...noteIds], ...(expect ? { expect } : {}) }
   return apiFetch<TrashDatabaseRowsResultDto>(`${path(databaseId)}/rows/trash`, jsonBody(body))
 }
@@ -233,6 +233,7 @@ export async function createDatabaseRow(
  * `database_row_held` for a trashed row.
  */
 export async function duplicateDatabaseRow(id: string, noteId: string): Promise<DatabaseRow> {
+  await requireSavedNotes({ noteIds: [noteId] })
   return rowFromDto(await apiFetch<DatabaseRowDto>(`${rowPath(id, noteId)}/duplicate`, { method: "POST" }))
 }
 
@@ -599,10 +600,7 @@ export function useCreateDatabaseRow() {
 export function useDuplicateDatabaseRow() {
   const client = useQueryClient()
   return useMutation<DatabaseRow, ApiError, { databaseId: string; noteId: string }>({
-    mutationFn: async ({ databaseId, noteId }) => {
-      await saveOpenNote(noteId)
-      return duplicateDatabaseRow(databaseId, noteId)
-    },
+    mutationFn: ({ databaseId, noteId }) => duplicateDatabaseRow(databaseId, noteId),
     onSuccess: (row, args) => {
       followRowNotes(client, [row.noteId])
       writeRow(client, args.databaseId, row, "create")

@@ -19,6 +19,15 @@ describe('saving an open note from outside its editor', () => {
     expect(second).toHaveBeenCalledTimes(2);
   });
 
+  it('refuses an incomplete save even when the previous revision reached the host', async () => {
+    const unregister = registerOpenNote('partial', async () => ({ status: 'saved', ver: 3, stillDirty: true }));
+    try {
+      expect(await saveOpenNote('partial')).toBe(false);
+    } finally {
+      unregister();
+    }
+  });
+
   it('says when an edit could not be stored', async () => {
     const saved = registerOpenNote('a', async () => ({ status: 'saved', ver: 2, stillDirty: false }));
     expect(await saveOpenNotes()).toBe(true);

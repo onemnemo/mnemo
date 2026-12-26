@@ -5,7 +5,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import type { EditorView } from 'prosemirror-view';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
-import { resetShutdownForTests, runShutdown } from '@/app/shutdown';
+import { isAnythingDirty, resetShutdownForTests, runShutdown } from '@/app/shutdown';
 import { useI18nStore } from '@/i18n/store';
 import { useSettingsStore } from '@/settings/store';
 import { useToastStore } from '@/stores/toast';
@@ -242,6 +242,51 @@ describe('saving a note by hand', () => {
 });
 
 describe('leaving a note with unsaved work', () => {
+  it('keeps shutdown waiting for a second edit when the page closed during a write', async () => {
+    openGate();
+    render();
+    type('x');
+    pressCtrlS();
+    await settle();
+    type('y');
+    unmount();
+
+    const ready = vi.fn();
+    const shutdown = runShutdown().then(ready);
+    await settle();
+    const dirty = isAnythingDirty();
+    const early = ready.mock.calls.length;
+    gate?.open();
+    gate = null;
+    await shutdown;
+    await settle();
+
+    expect(early).toBe(0);
+    expect(dirty).toBe(true);
+    expect(commits.map((entry) => entry.doc.textContent)).toEqual(['xhello', 'yxhello']);
+    expect(isAnythingDirty()).toBe(false);
+  });
+
+  it('saves an existing edit when autosave is enabled without further typing', async () => {
+    vi.useFakeTimers();
+    try {
+      render();
+      type('x');
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(5000);
+      });
+      expect(commits).toHaveLength(0);
+      await act(async () => {
+        useSettingsStore.setState({ values: { 'Editor.AutoSave': true } });
+        await vi.advanceTimersByTimeAsync(60_000);
+      });
+      expect(commits.map((entry) => entry.doc.textContent)).toEqual(['xhello']);
+      expect(probe.saveState).toBe('saved');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('writes it on the way out, even with autosave off', async () => {
     render();
     type('x');

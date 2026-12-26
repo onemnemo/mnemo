@@ -399,6 +399,30 @@ describe('flush', () => {
     expect(h.commits).toEqual([]);
   });
 
+  it('makes simultaneous flushes wait for the same final revision', async () => {
+    const h = harness();
+    const autosave = autosaveOn(h);
+    h.hold();
+    h.type('a');
+    h.tick(800);
+    await settle();
+    h.type('b');
+    const first = autosave.flush();
+    const second = autosave.flush();
+    let finished = false;
+    void second.then(() => { finished = true; });
+    h.open();
+    h.hold();
+    await settle();
+    const early = finished;
+    h.open();
+    await Promise.all([first, second]);
+
+    expect(early).toBe(false);
+    expect(h.commits).toEqual([1, 2]);
+    expect(h.authority.status().dirty).toBe(false);
+  });
+
   it('waits for a write in flight, then writes what that one missed', async () => {
     const h = harness();
     const autosave = autosaveOn(h);

@@ -62,8 +62,8 @@ export function useNoteVerbs({ id, title, favourite, note, beforeDelete, deleteF
       if (row) navigate('notes', row.noteId);
       return;
     }
-    const copy = await duplicateNote.mutateAsync({ id, title: nt('DuplicateNoteTitleFormat', { 0: title }) });
-    navigate('notes', copy.id);
+    const copy = await duplicateNote.mutateAsync({ id, title: nt('DuplicateNoteTitleFormat', { 0: title }) }).catch(() => null);
+    if (copy) navigate('notes', copy.id);
   };
 
   const remove = async () => {

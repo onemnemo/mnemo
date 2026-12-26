@@ -18,7 +18,7 @@ import { invalidateLibrary } from "@/library/keys"
 import { cachedSummary, databasesIn, movesNote, syncNoteEmptiness, syncNoteMetadata } from "@/notes/metadata-cache"
 import { metadataUpdateOf, type NoteMetadataPatch } from "@/notes/note-metadata"
 import { blocksJsonText } from "@/notes/model/wire"
-import { saveOpenNotes } from "@/notes/save/open-note"
+import { requireSavedNotes } from "@/notes/save/before-mutation"
 import type { TrashActionDto } from "@/trash/types"
 
 // A move changes the order and breadcrumbs below it, so most writes invalidate the whole tree.
@@ -399,17 +399,18 @@ function markNoteStale(client: QueryClient, id: string): void {
   void client.invalidateQueries({ queryKey: noteKey(id), exact: true, refetchType: "none" })
 }
 
-/** The host copies the stored note with its databases. The caller saves an open note first. */
+/** The host copies the stored page together with its databases and subpages. */
 export function useDuplicateNote() {
-  return useNotesMutation(({ id, title }: { id: string; title: string }) =>
-    apiFetch<NoteDto>(`/notes/${encodeURIComponent(id)}/duplicate`, jsonBody({ title })),
-  )
+  return useNotesMutation(async ({ id, title }: { id: string; title: string }) => {
+    await requireSavedNotes({ noteIds: [id] })
+    return apiFetch<NoteDto>(`/notes/${encodeURIComponent(id)}/duplicate`, jsonBody({ title }))
+  })
 }
 
 export function useDeleteNote() {
   return useNotesMutation(async (id: string) => {
     // The pages below the note are deleted with it. Any of them can be open with unsaved text.
-    await saveOpenNotes()
+    await requireSavedNotes({ noteIds: [id] })
     return apiFetch<TrashActionDto>(`/notes/${id}`, { method: "DELETE" })
   })
 }

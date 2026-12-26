@@ -67,6 +67,49 @@ public sealed class NoteBlockRowsTests
     }
 
     [Fact]
+    public async Task Distant_edits_do_not_rewrite_the_unchanged_blocks_between_them()
+    {
+        await using var h = await NoteSidMigrationHarness.CreateAsync(blockRows: true);
+        var ids = new SidGenerator();
+        var taken = new HashSet<string>(StringComparer.Ordinal);
+        var blocks = new List<Block>();
+        for (var i = 0; i < 600; i++)
+        {
+            var id = ids.NextBlockSid(taken);
+            taken.Add(id);
+            blocks.Add(Para($"line {i}", id));
+        }
+
+        var note = await PutAsync(h, blocks);
+        await ExecuteAsync(h, """
+            CREATE TABLE Writes (Sid TEXT);
+            CREATE TRIGGER CountUpdates AFTER UPDATE ON NoteBlocks BEGIN INSERT INTO Writes VALUES (new.Sid); END;
+            """);
+        blocks[10] = Para("first", blocks[10].Sid);
+        blocks[210] = Para("last", blocks[210].Sid);
+        var result = await h.Store.CommitChangeAsync(note.NoteId, Change(10, 201, blocks.GetRange(10, 201), blocks), note.Ver, "edits");
+
+        Assert.Equal(NoteCommitOutcome.Applied, result.Outcome);
+        Assert.Equal(Json(blocks), Json((await h.Notes.GetNoteAsync(note.NoteId))!.Blocks));
+        Assert.Equal(2, await ExecuteAsync(h, "SELECT COUNT(*) FROM Writes;"));
+    }
+
+    [Fact]
+    public async Task A_missing_row_in_the_unchanged_middle_aborts_both_edits()
+    {
+        await using var h = await NoteSidMigrationHarness.CreateAsync(blockRows: true);
+        var note = await PutAsync(h, Five(), "n1");
+        await ExecuteAsync(h, "DELETE FROM NoteBlocks WHERE Sid = 'ddddd';");
+        var blocks = Five();
+        blocks[0] = Para("first", "aaaaa");
+        blocks[4] = Para("last", "fffff");
+
+        await Assert.ThrowsAsync<JsonException>(() =>
+            h.Store.CommitChangeAsync(note.NoteId, Change(0, 5, blocks, blocks), note.Ver, "edits"));
+        Assert.Equal(0, await ExecuteAsync(h, "SELECT COUNT(*) FROM NoteBlocks WHERE Value LIKE '%first%' OR Value LIKE '%last%';"));
+    }
+
+    [Fact]
     public async Task Typing_writes_the_block_and_leaves_the_order_list_alone()
     {
         await using var h = await NoteSidMigrationHarness.CreateAsync(blockRows: true);

@@ -2,6 +2,7 @@
 import { QueryClient } from '@tanstack/react-query';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { useSettingsStore } from '@/settings/store';
 import { block, span } from '../editor/mapper/fixtures';
 import { buildNoteEditState } from './build-edit-state';
 import {
@@ -24,6 +25,22 @@ function built(blocks: readonly unknown[], ver = 1, weight = blocks.length): Bui
 afterEach(clearBuilt);
 
 describe('readBuilt', () => {
+  it('rebuilds a cached editor if the windowing setting changes its mode', () => {
+    const blocks = [{}];
+    const previous = useSettingsStore.getState().values;
+    try {
+      useSettingsStore.setState({ values: { 'Notes.Windowing': 'auto' } });
+      const entry = built(blocks);
+      writeBuilt('a', entry);
+      useSettingsStore.setState({ values: { 'Notes.Windowing': 'off' } });
+      expect(readBuilt('a', blocks, 1)).toBe(entry);
+      useSettingsStore.setState({ values: { 'Notes.Windowing': 'on' } });
+      expect(readBuilt('a', blocks, 1) === undefined).toBe(true);
+    } finally {
+      useSettingsStore.setState({ values: previous });
+    }
+  });
+
   it('hits on the same blocks array and version', () => {
     const blocks = [{}];
     const entry = built(blocks, 3);

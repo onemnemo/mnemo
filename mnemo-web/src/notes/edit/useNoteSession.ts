@@ -55,11 +55,13 @@ export function useNoteSession(options: UseNoteSessionOptions): UseNoteSessionRe
     const unsubscribe = session.subscribe((snapshot) => {
       setSaveState(snapshot.saveState);
     });
-    // Closing the window unmounts nothing. Cleanup therefore never runs and the host waits on this.
     const unregisterSave = registerOpenNote(options.noteId, () => session.flush());
     const release = holdNote(latest.current.place ?? 'page', options.noteId);
+    let closing: Promise<void> | undefined;
     const unregister = onShutdown(async () => {
+      if (closing) return closing;
       const result = await flushForExit(() => session.flush());
+      if (closing) return closing;
       await reportLostSave(options.noteId, result, 'shutdown');
     });
     // Reads dirtiness without materializing the remaining blocks of a chunked note.
@@ -81,16 +83,14 @@ export function useNoteSession(options: UseNoteSessionOptions): UseNoteSessionRe
     const cancelIdleStart = whenIdle(registerAssetSession, { timeoutMs: 1000, fallbackMs: 0 });
 
     return () => {
-      unregister();
-      unregisterDirty();
       unsubscribe();
       setView(null);
       // Cleared before close. A save during teardown then joins that close.
       if (sessionRef.current === session) sessionRef.current = null;
       closed = true;
       cancelIdleStart();
-      // The asset session closes after the final save so its sweep reads the saved references.
-      void session
+      // Shutdown can begin after navigation while a final edit is still queued behind a save.
+      closing = session
         .close()
         // Until then a save asked for from outside joins the closing one.
         .finally(() => {
@@ -101,6 +101,12 @@ export function useNoteSession(options: UseNoteSessionOptions): UseNoteSessionRe
           (result) => reportLostSave(options.noteId, result, 'close'),
           () => undefined,
         )
+        .finally(() => {
+          unregister();
+          unregisterDirty();
+        });
+      // The asset sweep must see the final saved references.
+      void closing
         .then(() => {
           if (assetSession) return closeNoteAssetSession(assetSession);
         })

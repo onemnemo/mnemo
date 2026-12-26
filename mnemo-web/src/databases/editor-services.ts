@@ -12,7 +12,7 @@ import type {
   DatabaseCreateServices,
   DatabaseReadServices,
 } from "@/notes/editor/registry/types"
-import { saveOpenNote } from "@/notes/save/open-note"
+import { requireSavedNotes } from "@/notes/save/before-mutation"
 import { dialog } from "@/stores/dialog"
 import { invalidateTrash } from "@/trash/api"
 import type { TrashActionDto } from "@/trash/types"
@@ -85,7 +85,7 @@ async function findDatabase(databaseId: string): Promise<DatabaseDto | null> {
 export function createDatabaseBlockServices(hostNoteId: string): DatabaseBlockServices {
   const refresh = () => invalidateTrash(queryClient)
   const returned = async () => {
-    await saveOpenNote(hostNoteId)
+    await requireSavedNotes(hostNoteId).catch(reportRefusal)
     refresh()
   }
 
@@ -109,7 +109,13 @@ export function createDatabaseBlockServices(hostNoteId: string): DatabaseBlockSe
     },
 
     async moveToTrash(databaseIds, blocks) {
-      await saveOpenNote(hostNoteId)
+      try {
+        await requireSavedNotes({ noteIds: [hostNoteId], databaseIds })
+      } catch (error) {
+        reportRefusal(error)
+        blocks.putBack()
+        return
+      }
       const taken = new Map<string, TrashActionDto>()
       for (const id of databaseIds) {
         if (blocks.isBack(id)) continue
@@ -135,7 +141,7 @@ export function createDatabaseBlockServices(hostNoteId: string): DatabaseBlockSe
           const database = await findDatabase(id)
           if (!database || database.hostNoteId === hostNoteId) continue
           // The block may have been cut or added there without that note being saved yet.
-          await saveOpenNote(database.hostNoteId)
+          await requireSavedNotes(database.hostNoteId)
           const stored = await findDatabase(id)
           if (stored?.isLive && stored.hostNoteId !== hostNoteId) shown.add(id)
         }
@@ -148,6 +154,7 @@ export function createDatabaseBlockServices(hostNoteId: string): DatabaseBlockSe
 
     async copy(databaseIds) {
       try {
+        await requireSavedNotes({ noteIds: [hostNoteId], databaseIds })
         const copies = new Map<string, string>()
         for (const id of databaseIds) {
           copies.set(

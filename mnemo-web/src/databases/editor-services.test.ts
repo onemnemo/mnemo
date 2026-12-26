@@ -235,6 +235,28 @@ describe("deleting and copying with the block", () => {
     expect(await ask("a")).toBe("Delete Untitled database?")
   })
 
+  it("puts the blocks back and stops copying when the editor cannot save", async () => {
+    stop()
+    stop = registerOpenNote("note-1", async () => ({ status: "failed", error: new Error("offline") }))
+    const putBack = vi.fn(() => true)
+    await services.moveToTrash(["a"], blocks(putBack))
+    await expect(services.copy(["a"])).rejects.toBeInstanceOf(Error)
+    expect(putBack).toHaveBeenCalledOnce()
+    expect(calls).toEqual([])
+    expect(toastTitles()).toContain("That change could not be saved")
+  })
+
+  it("refuses to decide whether another host still shows a block if its save failed", async () => {
+    databases = { a: databaseDto({ hostNoteId: "note-2" }) }
+    const stopOther = registerOpenNote("note-2", async () => ({ status: "conflict", ver: 5 }))
+    try {
+      await expect(services.shownElsewhere(["a"])).rejects.toBeInstanceOf(Error)
+      expect(toastTitles()).toContain("That change could not be saved")
+    } finally {
+      stopOther()
+    }
+  })
+
   it("saves the note before it moves the databases, and offers one undo", async () => {
     await services.moveToTrash(["a", "b"], blocks())
     expect(calls).toEqual(["save", "trash a", "trash b"])

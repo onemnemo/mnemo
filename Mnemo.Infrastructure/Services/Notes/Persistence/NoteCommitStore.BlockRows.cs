@@ -56,7 +56,13 @@ public sealed partial class NoteCommitStore
     private const string DeleteBlockSql = "DELETE FROM NoteBlocks WHERE NoteId = $note AND Sid = $sid;";
 
     private const string UpdateBlockSql =
-        "UPDATE NoteBlocks SET Value = CAST($value AS TEXT) WHERE NoteId = $note AND Sid = $sid;";
+        """
+        UPDATE NoteBlocks SET Value = CAST($value AS TEXT)
+        WHERE NoteId = $note AND Sid = $sid AND Value <> CAST($value AS TEXT);
+        """;
+
+    private const string MatchesBlockSql =
+        "SELECT 1 FROM NoteBlocks WHERE NoteId = $note AND Sid = $sid AND Value = CAST($value AS TEXT);";
 
     // Off until EnableBlockRowsAsync has a copy of the database from before. A note saved earlier keeps one value.
     private volatile bool _blockRows;
@@ -228,9 +234,20 @@ public sealed partial class NoteCommitStore
         Number(change.Blocks, change.From);
         await using (var insert = BlockCommand(conn, tx, noteId, InsertBlockSql))
         await using (var update = BlockCommand(conn, tx, noteId, UpdateBlockSql))
+        await using (var matches = BlockCommand(conn, tx, noteId, MatchesBlockSql))
         {
             foreach (var block in change.Blocks)
-                await WriteBlockAsync(gone.Remove(block.Sid) ? update : insert, noteId, block, ct).ConfigureAwait(false);
+            {
+                var existed = gone.Remove(block.Sid);
+                if (await ExecuteBlockAsync(existed ? update : insert, block, ct).ConfigureAwait(false) == 1)
+                    continue;
+
+                // An unchanged row and a missing row both report zero writes. Only the former is safe.
+                matches.Parameters["$sid"].Value = block.Sid;
+                matches.Parameters["$value"].Value = update.Parameters["$value"].Value;
+                if (!existed || await matches.ExecuteScalarAsync(ct).ConfigureAwait(false) is null)
+                    throw Unreadable(noteId, $"block {block.Sid} has no row");
+            }
         }
 
         await DeleteRowsAsync(conn, tx, noteId, gone, ct).ConfigureAwait(false);
@@ -288,12 +305,6 @@ public sealed partial class NoteCommitStore
         cmd.Parameters.Add("$sid", SqliteType.Text);
         cmd.Parameters.Add("$value", SqliteType.Blob);
         return cmd;
-    }
-
-    private static async Task WriteBlockAsync(SqliteCommand cmd, string noteId, Block block, CancellationToken ct)
-    {
-        if (await ExecuteBlockAsync(cmd, block, ct).ConfigureAwait(false) != 1)
-            throw Unreadable(noteId, $"block {block.Sid} has no row");
     }
 
     private static Task<int> ExecuteBlockAsync(SqliteCommand cmd, Block block, CancellationToken ct)

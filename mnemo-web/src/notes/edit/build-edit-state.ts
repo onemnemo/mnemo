@@ -65,6 +65,7 @@ import type { Block } from '../model/types';
 export type NoteEditState =
   | {
       readonly ok: true;
+      readonly windowed: boolean;
       readonly state: EditorState;
       readonly registry: BlockRegistry;
       // Saving serializes through this mapper since a second one would compare node types against another schema.
@@ -168,6 +169,7 @@ export function buildNoteEditState(
   const windowing = windowed ? createWindowingContext(registry) : null;
   return {
     ok: true,
+    windowed,
     state: EditorState.create({ schema, doc: result.doc, plugins: editorPlugins(registry, inline, services, windowing) }),
     registry,
     mapper,

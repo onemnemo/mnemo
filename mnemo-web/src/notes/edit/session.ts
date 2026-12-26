@@ -5,7 +5,7 @@
 
 import type { EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
-import { getSettingValue } from '@/settings/store';
+import { getSettingValue, useSettingsStore } from '@/settings/store';
 import {
   createNoteAuthority,
   type NoteAuthority,
@@ -102,6 +102,11 @@ export function createNoteSession(options: NoteSessionOptions): NoteSession {
     },
   });
 
+  const unsubscribeSetting = useSettingsStore.subscribe((next, prev) => {
+    if (options.autosave?.enabled !== undefined) return;
+    if (next.values['Editor.AutoSave'] !== prev.values['Editor.AutoSave']) autosave.refresh();
+  });
+
   let closing: Promise<SaveResult> | null = null;
 
   // Skipped while blocks are still loading in chunks. Focus would load the rest of them at once.
@@ -142,6 +147,7 @@ export function createNoteSession(options: NoteSessionOptions): NoteSession {
         if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(focusFrame);
         clearTimeout(focusTimer);
         // Keep the scheduler alive until the closing flush completes.
+        unsubscribeSetting();
         const saved = autosave.flush();
         unsubscribeHeights?.();
         void heights?.flush();

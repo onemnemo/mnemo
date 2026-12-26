@@ -38,6 +38,8 @@ export interface AutosaveOptions {
 export interface Autosave {
   /** It does not retry. */
   flush(): Promise<SaveResult>;
+  /** Recheck a changed autosave setting without requiring another edit. */
+  refresh(): void;
   /** Lets saving run again after a version conflict when the user chooses to overwrite. */
   resume(): void;
   /** Does not save. Call flush first if that is wanted. */
@@ -168,11 +170,16 @@ export function startAutosave(options: AutosaveOptions): Autosave {
   consider();
 
   return {
+    refresh: consider,
     async flush(): Promise<SaveResult> {
       cancel();
       // A save in flight holds the chance to write what it snapshotted so wait for it then write what it missed.
-      if (current) await current;
-      // That save own accounting may have queued a retry while we waited.
+      if (current) {
+        await current;
+        // Another caller may already be saving the edits that arrived during the first write.
+        if (current) return current;
+      }
+      // A failed save may have queued a retry while we waited.
       cancel();
       if (destroyed) return { status: 'skipped' };
       // Returns conflict instead of overwriting unseen server changes so exits can tell it from an empty flush.

@@ -1,6 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query';
 
 import type { EditorServices } from '../editor/registry/types';
+import { windowingActive } from '../editor/windowing/mode';
 import type { NoteEditState } from './build-edit-state';
 
 export const MAX_BUILT_NOTES = 4;
@@ -26,6 +27,7 @@ export function readBuilt(
 ): BuiltNote | undefined {
   const entry = entries.get(id);
   if (!entry || !blocks || entry.blocks !== blocks || entry.ver !== ver) return undefined;
+  if (entry.edit.windowed !== windowingActive(entry.edit.state.doc.childCount)) return undefined;
   entries.delete(id);
   entries.set(id, entry);
   return entry;

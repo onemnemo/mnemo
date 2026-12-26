@@ -23,10 +23,11 @@ export async function saveOpenNote(noteId: string): Promise<boolean> {
 }
 
 function isStored(result: SaveResult | void): boolean {
-  return !result || result.status === 'saved' || result.status === 'skipped';
+  return !result || result.status === 'skipped' || (result.status === 'saved' && !result.stillDirty);
 }
 
 /** For an action that can reach more notes than it names, such as an export with the pages below a note. */
-export async function saveOpenNotes(): Promise<boolean> {
-  return (await Promise.all([...saves.keys()].map(saveOpenNote))).every(Boolean);
+export async function saveOpenNotes(affected?: (id: string) => boolean): Promise<boolean> {
+  const ids = [...saves.keys()];
+  return (await Promise.all((affected ? ids.filter(affected) : ids).map(saveOpenNote))).every(Boolean);
 }
