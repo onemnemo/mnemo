@@ -37,7 +37,7 @@ jobs:
     steps:
       # The run's own commit, not whatever main is by the time this step runs, so the tag and
       # the release build below are the same commit.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
